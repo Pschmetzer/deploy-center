@@ -14,6 +14,7 @@ struct KeyHealthView: View {
         TimelineView(.periodic(from: .now, by: 10)) { ctx in
             List {
                 limits(now: ctx.date)
+                running
                 keys(now: ctx.date)
                 // Rotation, inventory, end dates, "might be known", handing the device in (IDEEN-74 G, KeyCareView.swift).
                 Section { NavigationLink { KeyCareView(store: store) } label: { Label(L("Key care …", "Schlüsselpflege …"), systemImage: "key.horizontal") } }
@@ -50,6 +51,16 @@ struct KeyHealthView: View {
                 }
             } header: { Text(L("API calls left", "Übrige API-Aufrufe")) } footer: {
                 Text(L("Updated as the app reads; this page reads nothing itself.", "Aktualisiert sich, während die App liest; diese Seite liest selbst nichts."))
+            }
+        }
+    }
+
+    /// Builds running at once per host, as the list read them: a host queues what is over the plan's concurrency.
+    @ViewBuilder private var running: some View {
+        let counts = [ProviderKind.vercel, .render].map { host in (host, store.projects.filter { $0.provider == host && $0.building }.count) }.filter { $0.1 > 0 }
+        if !counts.isEmpty {
+            Section(L("Builds running now", "Gerade laufende Builds")) {
+                ForEach(counts, id: \.0.rawValue) { LabeledContent($0.0.rawValue, value: "\($0.1)") }
             }
         }
     }

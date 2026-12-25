@@ -9,13 +9,15 @@ struct NotesFocusFilter: SetFocusFilterIntent {
 
     @Parameter(title: "Only failures", default: false) var failuresOnly: Bool
 
+    @Parameter(title: "Mute all", default: false) var muteAll: Bool
+
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(failuresOnly ? L("Only failures", "Nur Fehler") : L("All notifications", "Alle Mitteilungen"))")
+        DisplayRepresentation(title: "\(muteAll ? L("Muted", "Stumm") : failuresOnly ? L("Only failures", "Nur Fehler") : L("All notifications", "Alle Mitteilungen"))")
     }
 
     /// Called when the Focus turns on (with the choice) and off (with the default, which lifts it).
     func perform() async throws -> some IntentResult {
-        FocusNotes.store(failuresOnly: failuresOnly)
+        FocusNotes.store(failuresOnly: failuresOnly, muteAll: muteAll)
         return .result()
     }
 }

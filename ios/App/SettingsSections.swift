@@ -61,6 +61,20 @@ extension SettingsView {
         Label(ManagedRows.note(m), systemImage: "building.2").font(.footnote).foregroundStyle(.secondary)
     }
 
+    /// "Look only": on without a question, off only after Face ID. The role in force and where it comes from under it.
+    @ViewBuilder func observerRows(_ managed: ManagedConfig) -> some View {
+        let role = Roles.current(managed: managed, local: Roles.Role(rawValue: roleLocal))
+        let observer = Binding(get: { roleLocal == Roles.Role.viewer.rawValue || role.role == .viewer },
+                               set: { roleLocal = $0 ? Roles.Role.viewer.rawValue : "" })
+        Toggle(L("Look only (observer)", "Nur ansehen (Beobachter)"), isOn: guarded(observer, L("Allow deploys from this iPhone again", "Deploys von diesem iPhone wieder erlauben")))
+            .disabled(managed.role == .viewer)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Roles.header(role)).accessibilityLabel(Roles.spoken(role, locked: role.role == .viewer ? L("No deploy, rollback or cancel.", "Kein Deploy, Zurückrollen oder Abbrechen.") : nil))
+            Text(Roles.notAccessControl)
+        }
+        .font(.footnote).foregroundStyle(.secondary)
+    }
+
     /// The most important first: the lock and its wait, Face ID, strict protection, then hidden names (IDEEN-74 ui 1240).
     @ViewBuilder var protectionSection: some View {
         // What the company's MDM holds stays visible, greyed, with who set it (IDEEN-74 E383).
@@ -139,6 +153,7 @@ extension SettingsView {
                    isOn: managed.typeToConfirm == true ? .constant(true) : guarded($typeToConfirm, L("Deploy without typing the name", "Ohne Eintippen deployen")))
                 .disabled(managed.typeToConfirm == true)
             if managed.typeToConfirm == true { heldNote(managed) }
+            observerRows(managed)
             Toggle(L("Press and hold to deploy", "Zum Deployen gedrückt halten"), isOn: guarded($holdToConfirm, L("Deploy with a single tap", "Mit einem Tipp deployen")))
             // The side effect shows before it surprises (IDEEN-74 ui 1111).
             if Keychain.strict && notify {
@@ -167,6 +182,8 @@ extension SettingsView {
                         "Deine Organisation wartet vor einem Deploy mindestens \(managed.undoSeconds(user: 0)) Sek."), systemImage: "building.2")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            // A swipe by accident hides or asks to deploy: it can be switched off; the long press keeps every action.
+            Toggle(L("Swipe actions in the list", "Wischaktionen in der Liste"), isOn: Binding(get: { !swipeOff }, set: { swipeOff = !$0 }))
             // An iPad has no Taptic Engine: the switch would do nothing there (IDEEN-74 ui 1119).
             if !isPad {
                 Toggle(L("Vibrate on deploy and rollback", "Vibrieren beim Deployen und Zurückrollen"), isOn: Binding(get: { !hapticsOff }, set: { on in
@@ -296,6 +313,15 @@ extension SettingsView {
             if notesDenied {
                 Label(L("Notifications are off for Deploy Center.", "Mitteilungen sind für Deploy Center aus."), systemImage: "bell.slash").foregroundStyle(Color.warningText)
                 Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
+            }
+            // A note that does not arrive: send one and say what iOS would do with it.
+            if notify {
+                Button(L("Send a test notification", "Test-Mitteilung senden")) { Task { await testNote() } }
+                ForEach(noteCheck, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                if notesSummarized && noteCheck.isEmpty {
+                    Label(L("Notes arrive in the scheduled summary, not at once.", "Mitteilungen kommen in der geplanten Zusammenfassung an, nicht sofort."), systemImage: "clock.badge")
+                        .foregroundStyle(Color.warningText)
+                }
             }
             if notify {
                 adaptive(Picker(L("Notify about", "Mitteilen bei"), selection: $failuresOnly) {

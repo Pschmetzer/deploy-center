@@ -126,12 +126,13 @@ has "text: the lines near or over" "$(cli phone-feed)" "near or over a line: atl
 expect "savings: since, skipped, dollars" "$(jq -c '.savings | [.since, .skipped, .usd, .complete]' <<<"$o")" '["2026-10-01",120,36.4,true]'
 expect "domains: custom TLS and registrations, soonest first, the platform's own address left out" \
   "$(jq -c '.domains | [.problems, .total, [.list[] | "\(.kind):\(.host):\(.daysLeft)"]]' <<<"$o")" '[1,3,["tls:shop.example.com:12","registration:example.com:164","registration:example.org:null"]]'
-expect "claude: counts only" "$(jq -c '.claude | del(.asOf)' <<<"$o")" '{"running":2,"waiting":1,"done":3,"stopped":1,"open":7,"cloudOpen":5,"cloudDone":4}'
+expect "claude: counts only" "$(jq -c '.claude | del(.asOf)' <<<"$o")" '{"running":2,"waiting":1,"done":3,"stopped":1,"open":7,"cloudOpen":5,"cloudDone":4,"waiting30":0}'
 case "$o" in *"secret title"*|*"do not leak"*) fail "claude: no session title or account label" "$o" ;; *) ok "claude: no session title or account label" ;; esac
 expect "secrets: count and file names of the waiting changes, most found first; an unreadable scan is unknown" \
   "$(jq -c '.secrets | [.scanned, .found, [.projects[] | [.platform, .name, .id, .found, .files, .partial]]]' <<<"$o")" \
   '[2,2,[["vercel","atlas","prj_demo1",2,["config/app.env"],false],["render","api-demo","srv-demo2",0,[],true],["vercel","blog-demo","prj_demo3",null,[],false]]]'
 sh() { ( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e; pf_shape "$1" ) 2>/dev/null; }
+expect "claude: waiting 30 minutes or longer" "$(echo '{"totals":{},"accounts":[{"sessions":[{"state":"waiting","idleMin":45},{"state":"waiting","idleMin":5},{"state":"running","idleMin":90}]}]}' | sh claude | jq -c '.waiting30')" '1'
 expect "savings: 0 of an incomplete total is unknown, not \$0" "$(echo '{"since":"2026-10-01","total":{"skipped":4,"usd":0,"usdComplete":false}}' | sh savings | jq -c '[.usd, .complete]')" '[null,false]'
 expect "savings: a partial sum stays, marked incomplete" "$(echo '{"since":"2026-10-01","total":{"skipped":4,"usd":12,"usdComplete":false}}' | sh savings | jq -c '[.usd, .complete]')" '[12,false]'
 expect "domains: a list with a host that could not be read is no reading (the kept part stays)" \

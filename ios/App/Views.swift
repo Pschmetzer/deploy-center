@@ -111,7 +111,8 @@ struct RootView: View {
         return true
     }
     private func blockedText(_ p: PhoneProject) -> String {
-        "\(p.shownName): " + (p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
+        "\(p.shownName): " + (Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil)
+                              ?? p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
                               ?? L("It cannot be deployed from here.", "Es lässt sich hier nicht deployen."))
     }
 
@@ -157,7 +158,7 @@ struct RootView: View {
         let allAction: (() -> Void)? = store.locked || asks.busy || ready.isEmpty ? nil : { asks.deployAll = ready }
         return DeployActions(reload: { Task { await store.reload() } }, settings: openSettingsByKey, deploy: deployAction(),
                              deployAll: allAction, loading: store.loading, deployBlocked: blocked, rollback: rollbackAction(), openDomain: domainAction(),
-                             recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
+                             log: logAction(), recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
     }
 
     /// Three columns (groups, list, project) on a wide window; iPhone and narrow windows keep list and project.
@@ -525,6 +526,10 @@ struct RootView: View {
     private func rollbackAction() -> (() -> Void)? {
         guard !store.locked, !asks.busy, let p = selected, asks.canRollBack(p, store) else { return nil }
         return { asks.askRollback(p, store) }
+    }
+    private func logAction() -> (() -> Void)? {
+        guard !store.locked, let p = selected, p.latestId != nil || p.liveId != nil else { return nil }
+        return { store.logKey = p.key }
     }
     private func domainAction() -> (() -> Void)? {
         guard !store.locked, let d = selected?.shownDomain, let url = DetailStatus.domainURL(d) else { return nil }

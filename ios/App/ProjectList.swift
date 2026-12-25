@@ -54,6 +54,8 @@ struct ProjectList: View {
     /// Long repository groups opened in full (ui 51).
     @State private var openRepos: Set<String> = []
     @AppStorage("onlyChanged") private var onlyChanged = false
+    /// The swipes can be switched off in Settings: a swipe by accident does nothing then.
+    @AppStorage("swipeOff") private var swipeOff = false
     @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
     /// The "Up to date" section folded away (ui 53).
     @AppStorage("liveSectionCollapsed") private var liveCollapsed = false
@@ -149,6 +151,13 @@ struct ProjectList: View {
         .onChange(of: firstRead) { was, now in
             if was && !now && !store.projects.isEmpty {
                 AccessibilityNotification.Announcement(plural(store.projects.count, ("project loaded", "Projekt geladen"), ("projects loaded", "Projekte geladen"))).post()
+            }
+        }
+        // VoiceOver hears a failure that comes in while the list is open.
+        .onChange(of: store.projects) { old, new in
+            let added = ListNews.changes(old: old, new: new).failed
+            if !added.isEmpty {
+                AccessibilityNotification.Announcement(L("New failure: ", "Neuer Fehler: ") + added.map(\.shownName).joined(separator: ", ")).post()
             }
         }
         .onChange(of: store.offline) { _, off in
@@ -336,7 +345,11 @@ struct ProjectList: View {
         if !(vSize == .compact && AdaptiveLayout.summary(AdaptiveLayout.TextScale(typeSize)) == .row) {
             // The first heading of the screen looks like one (ui 134).
             let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
-            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)).font(.headline).accessibilityAddTraits(.isHeader)
+            let headline = ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)
+            // A long press takes the sentence along, for a chat or a ticket.
+            Text(headline).font(.headline).accessibilityAddTraits(.isHeader)
+                .contextMenu { Button { copy(headline) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") } }
+                .accessibilityAction(named: L("Copy", "Kopieren")) { copy(headline) }
             if UserDefaults.standard.bool(forKey: "costLine"), let usd = store.weekCost {
                 Text(L("Builds 7 days: \(CostLogic.money(usd, currency: feed?.costs?.currency))", "Builds 7 Tage: \(CostLogic.money(usd, currency: feed?.costs?.currency))"))
                     .font(.footnote).foregroundStyle(.secondary)
@@ -364,6 +377,7 @@ struct ProjectList: View {
             ClientOverview(store: store, query: $query)
             ClientLockRow(store: store, search: search)
             WallModeOffer()
+            ObserverLine()
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)
@@ -734,21 +748,25 @@ struct ProjectList: View {
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject, same: [String: String]) -> some View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
-            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key))
+            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key),
+            approvals: store.gateLocks[p.key].flatMap { $0.lock != nil && $0.need > 0 ? "\($0.have.count)/\($0.need)" : nil },
+            risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty)
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) } preview: { ProjectPeek(p: p) }
             .swipeActions(edge: .leading) {
-                Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
-                    .tint(Color.warningText)
-                if hideable(p) {
-                    Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
-                        .tint(.gray)
+                if !swipeOff {
+                    Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+                        .tint(Color.warningText)
+                    if hideable(p) {
+                        Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
+                            .tint(.gray)
+                    }
                 }
             }
             .hoverEffect(.highlight)
-            .modifier(DomainDrag(domain: p.shownDomain))
+            .modifier(ProjectDrag(p: p))
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                if asks.canDeploy(p, store) {
+                if !swipeOff && asks.canDeploy(p, store) {
                     Button { swipeUsed(); asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
                         .tint(.accentColor)
                         // Voice Control: "Tap Deploy Atlas" as well as "Tap Deploy".
@@ -767,6 +785,12 @@ struct ProjectList: View {
                 if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { copy(s) } }
                 if let url = p.dashboardURL { Button(L("Open in dashboard", "Im Dashboard öffnen")) { openURL(url) } }
             }
+    }
+
+    /// The Mac's rating of what waits, as the detail shows it (iPhone link); "red" or "yellow".
+    private func risk(of p: PhoneProject) -> String? {
+        guard p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot else { return nil }
+        return DetailStatus.risk(risks: s.autopilot.risks, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter)?.level
     }
 
     /// Waiting and failed projects can be hidden for a while; a failed old test branch need not shout all day (ui 125).
@@ -868,11 +892,12 @@ struct ProjectList: View {
 }
 
 
-/// A row can be dragged as the project's address into Notes or Mail beside the app (iPad); nothing without a domain.
-private struct DomainDrag: ViewModifier {
-    let domain: String?
+/// A row can be dragged as text into Notes or Mail beside the app (iPad): the name (the stand-in while names are hidden)
+/// and the address. Not where the organization turned sharing off.
+private struct ProjectDrag: ViewModifier {
+    let p: PhoneProject
     func body(content: Content) -> some View {
-        if let d = domain, let url = DetailStatus.domainURL(d) { content.draggable(url) } else { content }
+        if ManagedConfig.current.refusal(.share) == nil { content.draggable([p.shownName, p.shownDomain.flatMap(DetailStatus.domainURL)?.absoluteString].compactMap { $0 }.joined(separator: "\n")) } else { content }
     }
 }
 

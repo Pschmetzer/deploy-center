@@ -116,7 +116,8 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   vorher deine Projekte (höchstens 10 Sekunden). Fünf zum Ausprobieren:
   1. *Fehler vorlesen, wenn ich nach Hause komme:* Persönliche Automation „Ankommen“ zu Hause, dann „Fehlgeschlagene
      Deploys“; davor „Wenn die Zahl größer als 0 ist“, damit das iPhone still bleibt, wenn nichts fehlschlug.
-  2. *Morgenliste:* Persönliche Automation „Tageszeit“ 8:00, dann „Jetzt prüfen und sagen, was wartet“.
+  2. *Morgenliste:* Persönliche Automation „Tageszeit“ 8:00, dann „Jetzt prüfen und sagen, was wartet“. Fürs Büro dort
+     „Ankunft“ statt der Uhrzeit nehmen: Beim Hereinkommen hörst du, was wartet.
   3. *Ein Projekt per Action-Taste deployen:* „Einen Deploy vorbereiten“ mit gewähltem Projekt. Das öffnet nur die Frage;
      nichts startet, bis du mit Face ID bestätigst.
   4. *Nur Fehler, während ich arbeite:* Einstellungen → Fokus → ein Fokus (Arbeit, Schlafen …) → Fokusfilter →
@@ -246,7 +247,8 @@ Das iPhone kennt sechs Rollen: Beobachter (schaut nur), Notfall (rollt zurück u
 Release-Manager (Produktion, ein Projekt nach dem anderen), Deployer (alles außer den Regeln) und Admin. Heute kommt die
 Rolle vom MDM deiner Organisation (`role`: `viewer`, `deployer` oder `admin`); ohne MDM deployt das iPhone wie bisher.
 Jeder Deploy, Rollback, Abbruch und jede Render-Dienstaktion fragt sie vor Face ID, und eine Ablehnung nennt Rolle und
-Herkunft. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
+Herkunft. In den Einstellungen kann dieses iPhone außerdem auf „Nur ansehen (Beobachter)“ gestellt werden: sofort an,
+wieder aus nur nach Face ID. Die Knöpfe verschwinden, und eine Zeile über der Liste sagt es. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
 davon: jede kann nur Rechte wegnehmen.
 
 Die Rolle ist keine Zugriffskontrolle: der Schlüssel kann, was seine Rolle beim Anbieter erlaubt. Ein iPhone, das nur
@@ -281,6 +283,9 @@ Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für
 | Push-Mitteilungen | es gibt keinen Server von uns, der sie schickt: die App prüft im Hintergrund, wenn iOS es erlaubt, ein Hinweis kann also spät kommen |
 | Ein Deploy per Sprache | Siri antwortet aus dem zuletzt gespeicherten Stand; ein Deploy braucht immer einen Tipp und Face ID |
 | Eine Apple-Watch-App | gibt es nicht |
+| CarPlay | bewusst: hier gibt es nichts für unterwegs am Steuer |
+| Funktionen für den Apple Pencil | bewusst: es gibt nichts zu zeichnen oder von Hand zu schreiben |
+| Betrieb auf einem Mac mit Apple-Chip oder auf Apple Vision Pro | in der App abgeschaltet: der Mac hat eine eigene App, und die Vision Pro ist nicht getestet |
 | Schlüssel in Widgets | Widgets halten keine Schlüssel; ein Deploy-Knopf im Widget öffnet nur die Frage der App |
 
 ## Wenn etwas nicht geht
