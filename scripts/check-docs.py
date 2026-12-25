@@ -169,7 +169,7 @@ for what, have, places in count_claims():
                     if said != have:
                         problems.append(f'{rel}:{line_no}: says "{m.group(0)}", the code has {have} ({what})')
         if files and not found and "*" not in pattern:
-            count_warnings.append(f"{pattern}: the sentence with the number of {what} was not found (scripts/check-docs.py, count_claims)")
+            count_warnings.append(f"warning: {pattern}: the sentence with the number of {what} was not found (scripts/check-docs.py, count_claims)")
 
 # 4b. numbers in the iPhone docs come from the code: the QR code is refused after PhoneLink.qrMaxAge seconds
 pl = os.path.join(root, "shared", "PhoneLink.swift")
