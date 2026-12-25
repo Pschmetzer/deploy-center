@@ -1612,20 +1612,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) lib/x-settings.sh — SETTINGS_FILES fehlen u. a. slo.json, oncall.json, zones.json, merges.json, prs.json, speed.json und disk.json, ein Umzug verliert sie
 - [x] (schon gelöst) lib/perfclean.sh — „Nutzloser“ Dev-Server wird über den Session-cwd in den Argumenten statt über den Prozess-cwd bestimmt, Fehlmeldungen trotz offener Session
 - [x] (schon gelöst) lib/perfclean.sh — Veralteter „rot seit“-Stand nach Neustart oder Agent-Pause meldet sofort Überlast
-- [x] (schon gelöst) lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln
-- [x] (schon gelöst) lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht)
+- [x] lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln (Status: PR, [dc-task:1530086454])
+- [x] lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht) (schon gelöst: der Agent benennt clean.log ab 1 MB in clean.log.1 um, perf_upkeep, [dc-task:0255767240])
 - [x] (schon gelöst) lib/perf.sh — Lange xcodebuild-Läufe zählen als Prüflauf und sind nicht geschützt, Abräumen möglich (Verdacht)
-- [x] (schon gelöst: ein jq für alle Felder einer Runde) lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse
-- [x] (gebaut) lib/perfshed.sh — shed-stopped.tsv wächst endlos
+- [x] lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse (Status: PR, [dc-task:1484771233])
+- [x] lib/perfshed.sh — shed-stopped.tsv wächst endlos (schon gelöst: inzwischen auf main gebaut, [dc-task:3933977673])
 - [x] (schon gelöst) lib/perfdocker.sh — Compose-Portbereiche wie 5000-5001 werden nicht erkannt, genutzte Stacks wirken untätig
 - [x] (schon gelöst) lib/perfdocker.sh — Ein fehlender Container lässt den ganzen docker stop/start-Aufruf scheitern
 - [x] (schon gelöst) lib/perfdocker.sh — docker-Aufrufe ohne Timeout; ein hängender Daemon blockiert den Perf-Tick
-- [x] (schon gelöst) lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie
-- [x] (schon gelöst) lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt
-- [x] (schon gelöst) lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte
-- [x] (schon gelöst) lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt
-- [x] (schon gelöst) lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung
-- [x] (schon gelöst) lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung
+- [x] lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie (schon gelöst: den Zähler gibt es nicht mehr, gh wird ohne Deckel je Durchgang gefragt; die übrigen Zähler laufen in der Shell selbst, [dc-task:1232594894])
+- [x] lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt (schon gelöst: perf_branch_pr vergleicht den Stand des PR mit HEAD und meldet sonst NONE, [dc-task:4228914131])
+- [x] lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte (schon gelöst: ein awk-Abgleich mit dem Zwischenspeicher, gewachsene Transkripte werden ab der letzten Größe gelesen, [dc-task:1438205735])
+- [x] lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt (schon gelöst: perf_mcp_config liest die .mcp.json der Projekte, mit Test, [dc-task:1381677711])
+- [x] lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung (schon gelöst: Meldung „--days takes a number of days“ und Rückgabe 2, [dc-task:2063245487])
+- [x] lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung (schon gelöst: lg_check wählt Deutsch oder Englisch über disk_de, [dc-task:2247589868])
 - [x] (schon gelöst) lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
 - [x] (schon gelöst) lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
 - [x] (schon gelöst) lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
@@ -1776,17 +1776,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
 - `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
 - [x] `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
-- [x] `/facts/` plus `facts.json` als zitierbare Faktenquelle. (`docs/facts.json`, aus dem Code gebaut; eine eigene Seite braucht es dafür nicht)
-- Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. [Rest offen] (offen: welche Zahl in Prosa gemeint ist, ist nicht eindeutig; die Hosts stehen jetzt als Daten in `docs/facts.json`)
-- [V] verifiziert: im Code gelesen und/oder mit dem Skript beziehungsweise `af_mask` ausgeführt (offline, Test-Config in /tmp).
-- [I] Idee: im Code als Lücke erkennbar oder Feature; die Schlüsselwörter haben 0 bis 1 Treffer in IDEEN/CHANGELOG, nicht ausgeführt.
-- [T] Teilweise bereits notiert: der Punkt ist enger oder anders als der genannte IDEEN-Eintrag (Nummer genannt).
-- [x] `deploys`, `:675-680` `key_of`/`key_of_env`/`key_env_names`: Jeder Aufruf startet `<p>_meta | grep | sed | grep` (4 Prozesse), und ein `*_CMD` läuft bei jedem Aufruf neu … (die Schlüsselnamen werden ohne Programmstart gelesen)
-- `providers/hook.sh` `hook_pin`: Ist `HTTPS_PROXY`/`ALL_PROXY` gesetzt, löst der Proxy den Namen selbst auf; die `resolve =`-Zeile und die Prüfung gegen private Adressen … (bewusst offen: hinter einem Proxy löst nur er den Namen auf; die eigene Prüfung davor bleibt)
+- [x] `/facts/` plus `facts.json` als zitierbare Faktenquelle. (Status: PR, [dc-task:2688398597])
+- [x] Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. (Status: PR, [dc-task:1560886665])
+- [rejected: Legende für das Kürzel [V], keine Aufgabe] [V] verifiziert: im Code gelesen und/oder mit dem Skript beziehungsweise `af_mask` ausgeführt (offline, Test-Config in /tmp). [dc-task:1548236086]
+- [rejected: Legende für das Kürzel [I], keine Aufgabe] [I] Idee: im Code als Lücke erkennbar oder Feature; die Schlüsselwörter haben 0 bis 1 Treffer in IDEEN/CHANGELOG, nicht ausgeführt. [dc-task:1100624090]
+- [rejected: Legende für das Kürzel [T], keine Aufgabe] [T] Teilweise bereits notiert: der Punkt ist enger oder anders als der genannte IDEEN-Eintrag (Nummer genannt). [dc-task:3351579182]
+- [x] `deploys`, `:675-680` `key_of`/`key_of_env`/`key_env_names`: Jeder Aufruf startet `<p>_meta | grep | sed | grep` (4 Prozesse), und ein `*_CMD` läuft bei jedem Aufruf neu … (Status: PR, [dc-task:0510884168]; die Namen liest jetzt bash. Ein `*_CMD` läuft bewusst weiter je Aufruf: `key_of` läuft in Subshells, ein Zwischenspeicher müsste den Schlüssel auf die Platte schreiben.)
+- [x] `providers/hook.sh` `hook_pin`: Ist `HTTPS_PROXY`/`ALL_PROXY` gesetzt, löst der Proxy den Namen selbst auf; die `resolve =`-Zeile und die Prüfung gegen private Adressen … (Status: PR, [dc-task:0835956559]; `connect-to =` statt `resolve =`, der Proxy bekommt die geprüfte Adresse)
 - [x] `deploys` und `:2631-2645`: Die Aufrufe an die Routine-API und Anthropic setzen `--proto`/`--max-redirs` ebenfalls nicht; Aufruf mit `-K -` aber ohne `--proto =https`.
-- [x] `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette … (`deploys journal-anchor`: ein Hash zum Aufheben außerhalb, `check` findet ein neu geschriebenes Journal)
-- [x] `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.
-- [x] Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`.
+- [x] `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette … (Status: PR, [dc-task:1534598194]; `journal head` und `journal verify --expect <hash>`)
+- [x] `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0. (Status: PR, [dc-task:3505237817]; bei `list` und `changed`, die übrigen Befehle haben `jq`)
+- [x] Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`. (Status: PR, [dc-task:1536803591]; `--plain`, `--no-header` ist schon bei `hook add` vergeben)
 - [x] `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
 - Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR). (bewusst offen: hinter einer Pipe geben viele Befehle JSON statt Text aus; `deploys … | less` geht für Tabellen)
 - Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
@@ -1841,14 +1841,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste). (`deploys group list --graph`)
 - [x] `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`). (geprüft: schon gelöst, `deploys check` prüft die ganze Geschichte)
 - [x] `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` … (`deploys price set <host>` gilt jetzt auch in `cost-per-pr` und `fail-cost` für jeden Host, mit `--project`)
-- [x] OpenTelemetry-Export (OTLP/HTTP-JSON) für Deploy-Ereignisse (OpenTelemetry 2 Treffer; Prometheus-Ausgabe gibt es: `deploys`). (geprüft: schon gebaut)
-- [x] Alerting an PagerDuty/Opsgenie bei `verify` rot (PagerDuty 1 Treffer); `DEPLOYS_NOTIFY_CMD` genügt für Eigenbau, aber ein `--notify pagerduty:<routing key>` ohne Shell. (geprüft: schon da, `integrations/notify` mit `DEPLOYS_PAGERDUTY_KEY`; Opsgenie über eine eigene Vorlage)
+- [x] OpenTelemetry-Export (OTLP/HTTP-JSON) für Deploy-Ereignisse (OpenTelemetry 2 Treffer; Prometheus-Ausgabe gibt es: `deploys`). (geprüft: schon gebaut, `deploys otel`, [dc-task:3492406392])
+- [x] Alerting an PagerDuty/Opsgenie bei `verify` rot (PagerDuty 1 Treffer); `DEPLOYS_NOTIFY_CMD` genügt für Eigenbau, aber ein `--notify pagerduty:<routing key>` ohne Shell. (Status: PR, `deploys verify --notify pagerduty`; Opsgenie nicht: Atlassian stellt es 2027 ein, bis dahin eigene Vorlage, [dc-task:3438562199])
 - [x] `deploys report --month` als PDF/HTML-Seite mit Diagrammen (`journal report` ist Markdown): `--format html`. (`report --html`, ohne PDF: der Browser druckt es)
-- Beim ersten Start ohne Schlüssel: `deploys init` (Assistent: Anbieter wählen, Schlüssel per Pipe, `guard schedule on`).
-- `deploys status --json` und `changed --json` mit einem Feld `stale:true`, wenn Daten aus dem Cache stammen (Offline-Betrieb, `DEPLOYS_NO_GITHUB`). (offen: die Antworten kommen nie ungeprüft aus dem Cache (ETag), ohne GitHub fehlen die Felder; ein `stale` würde nichts Neues sagen)
+- [rejected: `deploys setup` zeigt die Schritte mit dem Befehl je Schritt, `deploys init` ist in PR #2904 für Repos vergeben; kein zweiter Assistent] Beim ersten Start ohne Schlüssel: `deploys init` (Assistent: Anbieter wählen, Schlüssel per Pipe, `guard schedule on`). [dc-task:1490504347]
+- [rejected: Stände kommen nie ungeprüft aus einem Cache; ohne GitHub ist der Head leer und `changed` meldet den Zustand schon als unbekannt] `deploys status --json` und `changed --json` mit einem Feld `stale:true`, wenn Daten aus dem Cache stammen (Offline-Betrieb, `DEPLOYS_NO_GITHUB`). [dc-task:2237190375]
 - [x] Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die … (geprüft: schon da, die Tabelle steht auf `docs/providers`)
-- `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 … (der Ordner ist nicht mehr in diesem Repo)
-- Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort. (offen: braucht ein echtes Konto zum Prüfen)
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 … [dc-task:3876294169]
+- [rejected: Paging ist laut Fly-Changelog opt-in über limit/cursor, ohne sie kommt alles (Stand aus der Websuche, fly.io war nicht erreichbar)] Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort. [dc-task:2441471652]
 - Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (offen: braucht ein echtes Konto zum Prüfen)
 - Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (offen: braucht ein echtes Konto zum Prüfen)
@@ -1860,14 +1860,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (offen: braucht ein echtes Konto zum Prüfen)
 - [x] providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht) (geprüft: schon gelöst, die Suche beginnt hinter dem geklonten Deploy)
 - providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (offen: die neue API braucht ein echtes Konto zum Prüfen)
-- [x] providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`) (geprüft: schon gelöst, einmal je Liste)
+- [x] providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`) (geprüft: schon gelöst, einmal je Liste, [dc-task:4275762716])
 - [x] providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.) (geprüft: schon gelöst, `par_room`)
 - [x] providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen
-- [x] providers/netlify.sh — Parallele Leser räumen ihre Temp-Ordner nur im Erfolgsfall auf
-- [x] providers/heroku.sh — `_has` (ebenso fly, deno, firebase) lädt alle Seiten, um einen Namen zu finden (geprüft: schon gelöst)
+- [x] providers/netlify.sh — Parallele Leser räumen ihre Temp-Ordner nur im Erfolgsfall auf (Status: in PR #2907, `par_tmp`, [dc-task:3766709774])
+- [x] providers/heroku.sh — `_has` (ebenso fly, deno, firebase) lädt alle Seiten, um einen Namen zu finden (geprüft: Heroku, Fly, Firebase fragen den Namen direkt; Deno Classic hat keine Abfrage je Name und wird abgeschaltet, [dc-task:0522896337])
 - [x] providers/vercel.sh — `vercel list` zeigt für GitLab-Projekte "AUTO (/)" (geprüft: schon gelöst)
 - [x] providers/render.sh — `cancel`/`rollback` liefern je Provider andere Felder (Render ohne `phase`, Vercel nur `state` bzw. ohne `phase`) (geprüft: schon gelöst, alle nennen `id`, `state`, `phase`)
-- [x] providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf (geprüft: schon gelöst, es liest die Läufe der ersten Seite; ein Schreibrecht lässt sich ohne Schreiben nicht prüfen)
+- [x] providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf (geprüft: schon gelöst, `set-key` liest die Läufe der ersten Seite; Schreibrecht lässt sich ohne Schreiben nicht prüfen, [dc-task:0756491561])
 - [x] providers/ghpages.sh — `add` prüft weder Workflow noch Branch (geprüft: schon gelöst, mit einem Schlüssel warnt es sofort)
 - [x] providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht) (geprüft: schon gelöst, ein unbekannter Zustand hat keine Phase)
 - [x] providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist (geprüft: schon gelöst)

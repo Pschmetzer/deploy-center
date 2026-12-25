@@ -95,6 +95,7 @@ if [ -f integrations/mcp/package-lock.json ]; then
 fi
 # server.mjs reads its version from package.json; nothing to set there.
 # The manual page names the version in its header: write it again (scripts/build-man.py reads deploys --help).
+if [ -f scripts/build-facts.py ] && [ -f site/facts.json ]; then python3 scripts/build-facts.py >/dev/null || die "build-facts.py failed"; fi
 if [ -f scripts/build-man.py ]; then python3 scripts/build-man.py >/dev/null || die "build-man.py failed"; fi
 if [ -f CITATION.cff ]; then
   sed -i.bak -e "s/^version: .*/version: \"$new\"/" -e "s/^date-released: .*/date-released: $(date +%Y-%m-%d)/" CITATION.cff && rm -f CITATION.cff.bak

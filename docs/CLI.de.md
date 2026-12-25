@@ -355,6 +355,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus 
 deploys note <project> "text"           # eine Zeile im Journal (Ergebnis `note`, 200 Zeichen); sie erscheint in `timeline`. Ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Berührt keine Plattform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (Ortszeit, wie das Deploy-Fenster); ein Fenster braucht 5 Versuche, um zu zählen
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
+deploys list --fields name,platform,auto   # JSON nur mit diesen Feldern, in dieser Reihenfolge (heißt auch --json; ebenso bei `changed`); ein Feld, das kein Projekt hat, ist null, mit Warnung
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
 deploys list --state failed --sort age --limit 5   # letzter Deploy fehlgeschlagen (oder building, live), neueste zuerst (oder nach Name), höchstens 5
@@ -463,6 +464,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # die Seite fragen;
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # 10 Sekunden vor dem Rollback herunterzählen (Strg-C stoppt es); höchstens 30 Minuten warten, bis der neueste Deploy fertig ist, bevor geprüft wird
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # Inhalt (muss vorkommen, darf nicht vorkommen), Header, Zertifikat, ein frischer Dienst; jede Anfrage fragt an einem CDN-Cache vorbei (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # die Antwort ist JSON mit "ok" bei .status; --bypass sendet das Token des Deployment-Schutzes (DEPLOYS_BYPASS_TOKEN oder Schlüsselbund-Eintrag deploy-center-bypass-<Projekt>), damit eine geschützte Seite wirklich geprüft wird
+deploys verify my-project --no-rollback --notify pagerduty   # ein fehlgeschlagener Check öffnet einen PagerDuty-Incident, der nächste gesunde schließt ihn; Routing-Key aus DEPLOYS_PAGERDUTY_KEY oder dem Schlüsselbund-Eintrag deploy-center-pagerduty (nie auf der Kommandozeile); EU-Konten setzen DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project   # grün/gelb/rot für das, was wartet: rot bei Migrationen und zerstörerischem SQL darin (DROP, TRUNCATE, DELETE FROM, eine NOT-NULL-Spalte ohne Default); gelb bei Abhängigkeiten, einem Lockfile ohne geändertes Manifest, Laufzeit, Env-Dateien, Konfiguration, einem neuen CI-Schritt, der selbst deployt (vercel --prod, eine Deploy-Hook-URL), einer API-Beschreibung, die Zeilen verliert, einem Commit, der den Live-Commit zurücknimmt, und einem großen Diff
 deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor), 3, wenn GitHub für eine Datei keinen Patch schickte (nicht geprüft)
 git diff A..B | deploys secrets --stdin # dasselbe an einem Diff, den du hineinleitest (für GitLab oder jedes Repo)
@@ -530,6 +532,7 @@ deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # den veröffentlichten Deploy sperren (spätere Builds gehen nicht live) oder entsperren; ohne --yes nur die Ansage
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
+# Ein https-Hook geht nur an die öffentliche Adresse, die sein Name bei der Prüfung hatte, auch über einen Proxy (er wird nach der Adresse gefragt, nicht nach dem Namen). Ein Proxy, der nur Namen annimmt: den Hook mit --allow-private hinzufügen, das schaltet die Adressprüfung ab.
 ```
 
 ## Team ([TEAM.de.md](TEAM.de.md))
@@ -549,9 +552,7 @@ deploys changes <project> [--days 90] [--json]   # der Change-Verlauf eines Proj
 deploys hygiene [--online] [--min-score <n>] [--json]   # eine Punktzahl für das, was Aufräumen braucht: Projekte (kein Deploy, kein Besitzer, keine Freigaberegel, fehlschlagend), fällige Schlüssel, mit --online ungeschützte Branches und veraltete Previews (Pull Request gemergt oder geschlossen, oder 30 Tage unberührt); keine Punktzahl, wenn kein Abschnitt angesehen werden konnte; Exit 1 unter --min-score. Liest nur
 deploys freeze ics > freezes.ics            # die gesperrten Zeiten aus window.json und die gemeinsamen Freezes und quietDays aus deploy-center.json als Kalender (Wochenregeln wiederholen sich); liest nur
 deploys team whoami   # dein GitHub-Login, Teams, die Rolle, die sie geben, Handy- und Break-Glass-Rechte
-deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
-deploys journal-anchor [--json]         # der Hash der neuesten Journal-Zeile, zum Aufheben außerhalb dieses Rechners (Mail, Ticket)
-deploys journal-anchor check <sha256> [--json]   # ist die Zeile noch da und die Kette ganz? findet ein neu geschriebenes Journal; Exit 1: nein
+deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys audit verify <file> [--json]   # die Hash-Kette eines Journals oder eines iPhone-Audit-Logs (das Handy schreibt das Journal-Format); Exit 1 bei einer Lücke
 deploys audit import <file>   # ein Log (iPhone-Audit-Log, Journal oder Team-Journal eines anderen Macs oder die Datei von export --logs) in <config>/audit aufbewahren (0700/0600): nur wenn die Kette hält und kein Text wie ein Schlüssel aussieht; ein schon bekanntes Log kommt nicht doppelt, eine längere Kopie ersetzt die kürzere
 deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # wer was getan hat, aus Journal, Team-Journal (Freigaben, --force) und importierten Logs, älteste zuerst; --csv entschärft Formeln, --ecs ist eine JSON-Zeile je Eintrag mit Feldnamen des Elastic Common Schema für ein SIEM. `audit imports` listet die importierten Logs
@@ -907,8 +908,8 @@ Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--
 Jeder Befehl mit JSON-Antwort nimmt außerdem `--jq '<Filter>'` (die Antwort durch jq, Text ohne Anführungszeichen), `--fields name,phase`
 (nur diese Felder jedes Eintrags; ein unbekanntes ist ein Fehler, der die anderen nennt) und `--output-file list.json` (die Antwort in
 eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
-bleibt der des Befehls: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `--plain` gibt Tabellen als
-Zeilen mit Tabulatoren aus, ohne Kopf, Polsterung und Farben. Auf einem zu schmalen Terminal werden die breitesten Zellen einer Tabelle
+bleibt der des Befehls: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `list` und `changed` geben
+für ein Feld, das kein Projekt hat, null und eine Warnung aus. Auf einem zu schmalen Terminal werden die breitesten Zellen einer Tabelle
 mit „…“ gekürzt, der Name zuletzt; eine Pipe oder Datei bekommt jede Zelle ganz.
 `digest`, `timeline` und `export` nehmen statt `--days` auch `--since 2026-12-01 --until 2026-12-07`: ganze UTC-Tage, beide eingeschlossen
 (`--since 30d` zählt zurück; ohne `--until` bis heute). Ein Digest mit `--until` lässt weg, was nur für jetzt bekannt ist: Ersparnis,
@@ -1095,7 +1096,6 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: Sekunden zwischen geplanten Läufen (Standard 300) und das Meiste, was ein Konfliktfix durch Claude dauern darf (Standard 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | selbst betriebene GitLab-Hosts (docs/GITLAB.md) |
 | `DEPLOYS_HTTP_TRACE` | `1`: eine Zeile je Aufruf an eine Plattform auf stderr (Methode, Pfad ohne Query, Status, Zeit; kein Header, kein Body); `--debug` setzt es |
-| `DEPLOYS_PLAIN` | `1`: was `--plain` setzt, Tabellen als Zeilen mit Tabulatoren ohne Kopf, Polsterung und Farben |
 | `DEPLOYS_TABLE_FIT` | `1`: Tabellen werden auch dann auf `COLUMNS` gekürzt, wenn die Ausgabe kein Terminal ist (für Tests) |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | was das globale `--quiet` und `--debug` setzen: nur das Ergebnis; der Trace der Aufrufe |
 | `DEPLOYS_PARALLEL` | wie viele Plattform- oder Git-Host-Lesevorgänge in einer Liste gleichzeitig laufen (Standard 8, höchstens 32; 3, solange GitHubs Budget unter 1000 liegt) |
@@ -1156,6 +1156,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_LAUNCH_DIR` | ein anderer Ordner für die launchd-Jobdateien (Standard `~/Library/LaunchAgents`; für Tests und Konten in einer Sandbox) |
 | `NO_COLOR` | keine Farbe |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | auf der Kommandozeile, überall; der letzte gilt und schlägt `NO_COLOR` und `CLICOLOR_FORCE` (`auto` löscht beide: ein Terminal bekommt Farbe, eine Pipe nicht) |
+| `--plain` | auf der Kommandozeile, überall | Tabellen als Zeilen mit Tabs: keine Kopfzeile, keine Auffüllung, keine Farbe und keine Summenzeile unter `changed`, `status` und `idle`. Für Skripte (`deploys changed --plain \| cut -f2`); nicht `--no-header`, das bei `hook add` einen HTTP-Header meint |
 
 **Budgetbremse.** `budget.json` (`deploys budget set 50`) hält die Dollar im Monat an Vercel-Build-Kosten.
 Bevor `deploy-changed --yes` etwas startet, addiert es die Kosten dieses Monats bis gestern

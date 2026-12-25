@@ -375,6 +375,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, fro
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or hour of the day your deploys failed more often (this machine's time, like the deploy window); a slot needs 5 tries to count
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
+deploys list --fields name,platform,auto   # JSON with only these fields, in this order (implies --json; also on `changed`); a field no project has is null, with a warning
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys list --state failed --sort age --limit 5   # newest deploy failed (or building, live), newest first (or by name), at most 5
@@ -483,6 +484,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # ask the site; rol
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # the answer is JSON with "ok" at .status; --bypass sends the deployment-protection token (DEPLOYS_BYPASS_TOKEN or keychain entry deploy-center-bypass-<project>) so a protected page is really checked
+deploys verify my-project --no-rollback --notify pagerduty   # a failed check opens a PagerDuty incident, the next healthy one resolves it; routing key from DEPLOYS_PAGERDUTY_KEY or the keychain item deploy-center-pagerduty (never on the command line); EU accounts set DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate), 3 when GitHub sent no patch for a file (not scanned)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
@@ -550,6 +552,7 @@ deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
+# An https hook is sent only to the public address its name had when checked, also through a proxy (it is asked for that address, not the name). A proxy that only takes names: add the hook with --allow-private, which turns the address check off.
 ```
 
 ## Team ([TEAM.md](TEAM.md))
@@ -569,9 +572,7 @@ deploys changes <project> [--days 90] [--json]   # one project's change history,
 deploys hygiene [--online] [--min-score <n>] [--json]   # one score for what needs tidying: projects (no deploy, no owner, no approval rule, failing), keys due, and with --online unprotected branches and stale previews (pull request merged or closed, or untouched for 30 days); no score when no section could be looked at; exit 1 below --min-score. Reads only
 deploys freeze ics > freezes.ics            # the closed times of window.json and the shared freezes and quiet days of deploy-center.json as a calendar (weekly rules repeat); reads only
 deploys team whoami                         # your GitHub login, teams, the role they give, phone and break-glass rights
-deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
-deploys journal-anchor [--json]         # the hash of the newest journal line, to keep outside this machine (a mail, a ticket)
-deploys journal-anchor check <sha256> [--json]   # is that line still there and the chain whole? finds a journal that was written anew; exit 1: no
+deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link
 deploys audit import <file>             # keep a log (an iPhone audit log, a journal or team journal of another Mac, or the file of export --logs) in <config>/audit (0700/0600): only when its chain holds and no text looks like a key; a log seen before is not added twice, a longer copy replaces the shorter
 deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # who did what, from the journal, the team journal (approvals, --force) and imported logs, oldest first; --csv defuses formulas, --ecs is one JSON line per entry with Elastic Common Schema names for a SIEM. `audit imports` lists the imported logs
@@ -945,8 +946,8 @@ Global options, before or after the command: `--json` (the answer as JSON), `--q
 Every command with a JSON answer also takes `--jq '<filter>'` (the answer through jq, text without quotes), `--fields name,phase`
 (only these fields of each entry; an unknown one is an error that names the others) and `--output-file list.json` (the answer into
 a file, whole or not at all, mode 600; a command that fails leaves the old file). `--json` is implied and the exit code stays the
-command's: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `--plain` prints tables as
-tab-separated lines without header, padding and colours. On a terminal that is too narrow the widest cells of a table are cut
+command's: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `list` and `changed` print
+null and a warning for a field no project has. On a terminal that is too narrow the widest cells of a table are cut
 with "…", the name last; a pipe or a file gets every cell whole.
 `digest`, `timeline` and `export` take `--since 2026-12-01 --until 2026-12-07` instead of `--days`: whole UTC days, both included
 (`--since 30d` counts back; without `--until` up to today). A digest with `--until` leaves out what is only known for now: savings,
@@ -1133,7 +1134,6 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |
 | `DEPLOYS_HTTP_TRACE` | `1`: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); `--debug` sets it |
-| `DEPLOYS_PLAIN` | `1`: what `--plain` sets, tables as tab-separated lines without header, padding and colours |
 | `DEPLOYS_TABLE_FIT` | `1`: tables are cut to `COLUMNS` even when the output is no terminal (for tests) |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | what the global `--quiet` and `--debug` set: only the result; the trace of the calls |
 | `DEPLOYS_PARALLEL` | how many platform or git host reads run at once in a list (default 8, at most 32; 3 while GitHub's budget is under 1000) |
@@ -1194,6 +1194,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LAUNCH_DIR` | another folder for the launchd job files (default `~/Library/LaunchAgents`; for tests and sandboxed accounts) |
 | `NO_COLOR` | no color |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | on the command line, anywhere; the last one wins and beats `NO_COLOR` and `CLICOLOR_FORCE` (`auto` clears both: a terminal gets color, a pipe does not) |
+| `--plain` | on the command line, anywhere | tables as tab-separated lines: no header row, no padding, no color, and no summary line under `changed`, `status` and `idle`. For scripts (`deploys changed --plain \| cut -f2`); not `--no-header`, which `hook add` uses for an HTTP header |
 
 **Budget brake.** `budget.json` (`deploys budget set 50`) holds dollars a month of Vercel build
 charges. Before `deploy-changed --yes` starts anything it adds this month's charges up to yesterday

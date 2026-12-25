@@ -36,7 +36,8 @@ job_lock() {  # job_lock <dir>
   fi
   # The pid file is made with O_EXCL (noclobber): Rust coreutils can answer two mkdirs at once with success,
   # and then only one of them gets the file.
-  ( set -C; echo "$$" > "$d/pid" ) 2>/dev/null || return 1
+  # JOB_LOCK_PID: the holder when that is not this shell ($$ stays the parent's pid in a background subshell).
+  ( set -C; echo "${JOB_LOCK_PID:-$$}" > "$d/pid" ) 2>/dev/null || return 1
 }
 # job_lock_wait <dir> <seconds>: job_lock, tried again every tenth of a second (every second after the first ten seconds, so a long
 # wait is no busy loop) for at most <seconds>; 0 when this process holds the lock, 1 when the time is over. One place for the
@@ -50,6 +51,6 @@ job_lock_wait() {
   done
 }
 job_unlock() {  # job_unlock <dir>
-  [ "$(cat "$1/pid" 2>/dev/null || true)" = "$$" ] || return 0
+  [ "$(cat "$1/pid" 2>/dev/null || true)" = "${JOB_LOCK_PID:-$$}" ] || return 0
   rm -f "$1/pid"; rmdir "$1" 2>/dev/null || true
 }
