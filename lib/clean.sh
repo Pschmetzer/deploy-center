@@ -49,7 +49,7 @@ clean_recent() {  # clean_recent <worktree> <days>
   # -z: names come as they are (without -z, git quotes and escapes non-ASCII names).
   while IFS= read -r -d '' f; do
     case "$f" in [RC]*|?[RC]*) IFS= read -r -d '' _ || true ;; esac   # a rename: the old name follows
-    n=$((n + 1)); [ "$n" -le 200 ] || break
+    n=$((n + 1)); [ "$n" -le 200 ] || return 0   # too many to look at: in use
     ! disk_found "$wt/${f:3}" -maxdepth 0 -mtime "-$days" || return 0
   done < <(git -C "$wt" status --porcelain -z --untracked-files=all 2>/dev/null)
   return 1
@@ -114,7 +114,8 @@ clean_main() {
   local at="$HOME"
   for r in "${roots[@]}"; do [ ! -d "$r" ] || { at="$r"; break; }; done
   local free; free="$(clean_free_gb "$at")"
-  if [ -n "$minfree" ] && [ "${free:-0}" -ge "$minfree" ]; then
+  [ -z "$minfree" ] || [ -n "$free" ] || die "Could not measure the free space on $at: nothing cleaned (--min-free)."
+  if [ -n "$minfree" ] && [ "$free" -ge "$minfree" ]; then
     if [ "${json:-0}" = 1 ]; then printf '{"skipped":true,"freeGB":%s,"minFreeGB":%s,"items":[]}\n' "$free" "$minfree"
     else echo "${free} GB free (at least $minfree wanted): nothing to do."; fi
     return 0

@@ -763,11 +763,11 @@ disk_clear_main() {
   case "$id" in
     docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
       if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/report.json") )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
-      else
-        local one; one="$(mktemp -d)"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
-        rep="$(jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"; rm -rf "$one"
+      else rep="$(one="$(mktemp -d)" || exit 0; trap 'rm -rf "$one"' EXIT; trap 'exit 130' INT TERM
+          (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
+          jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"
       fi ;;
-    *) rep="$(disk_report 0)" ;;
+    *) rep="" ;;   # worktrees and git-repack measure themselves below
   esac
   if [ "$id" = worktrees-idle ]; then
     local l; l="$(disk_old_worktrees named | grep '^go-' || true)"

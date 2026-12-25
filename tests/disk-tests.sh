@@ -826,6 +826,12 @@ printf '#!/bin/bash\n[ "$1" = info ] && printf "image-path      : %%s\\n" "%s/De
 mkdir -p "$HOME/Downloads/a/b/c" "$HOME/Desktop" "$HOME/Documents"
 for f in Downloads/old-tool.dmg Downloads/fresh.dmg Downloads/a/b/deep.pkg Downloads/a/b/c/too-deep.xip Desktop/mounted.dmg Documents/Phone.ipsw Downloads/notes.txt; do echo x > "$HOME/$f"; done
 old "$HOME/Downloads/old-tool.dmg" "$HOME/Downloads/a/b/deep.pkg" "$HOME/Downloads/a/b/c/too-deep.xip" "$HOME/Desktop/mounted.dmg" "$HOME/Documents/Phone.ipsw" "$HOME/Downloads/notes.txt"
+# Without Spotlight's "date added" the change time counts: files that only look old stay.
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/mdls"; chmod +x "$tmp/bin/mdls"
+expect "installers: no date added, a fresh change time stays" "$(json=1 cli disk clear installers --json | jq '.items | length')" 0
+printf '#!/bin/bash\nprintf "2020-01-02 03:04:05 +0000"\n' > "$tmp/bin/mdls"
+# A build result in a project folder without git is not a download.
+mkdir -p "$HOME/Documents/proj/dist"; echo '{}' > "$HOME/Documents/proj/package.json"; echo x > "$HOME/Documents/proj/dist/own.dmg"; old "$HOME/Documents/proj/dist/own.dmg"
 plan="$(json=1 cli disk clear installers --json)"
 tl='~'
 expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "$tl/Documents/Phone.ipsw,$tl/Downloads/a/b/deep.pkg,$tl/Downloads/old-tool.dmg"
