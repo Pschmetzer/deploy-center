@@ -24,7 +24,7 @@ func appLocale(german: Bool, system: Locale) -> Locale {
 }
 /// "9:12 AM" / "09:12", in the app's language.
 /// Money as the app's language writes it, not the Mac's region.
-func uiMoney(_ v: Double, code: String = "USD", digits: Int? = nil) -> String {
+func uiMoney(_ v: Double, code: String = CostMoney.base, digits: Int? = nil) -> String {
     let style = FloatingPointFormatStyle<Double>.Currency(code: code).locale(uiLocale)
     return v.formatted(digits.map { style.precision(.fractionLength($0)) } ?? style)
 }

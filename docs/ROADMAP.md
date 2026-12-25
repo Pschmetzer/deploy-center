@@ -803,7 +803,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - CostsSheet.swift: `NSPasteboard.general` direkt statt `Pasteboard.copy`; so fehlt eine zentrale Stelle für Sonderbehandlung (Markierung, spätere Auto-Löschung).
 - [x] (gab es schon: der Kopfkommentar nennt `DeployWindowConfig.swift`) DeployWindowSettings.swift: Der Kopfkommentar nennt „DeployWindowConfig in Model.swift“; die Datei heißt `DeployWindowConfig.swift`.
 - Hardcodierte Adressen verstreut: `console.anthropic.com` (ClaudeAI.swift), `claude.ai/code/routines` (Autofix.swift), `dashboard.render.com` (SetupViews.swift) …
-- „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard).
+- [x] „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard). (Status: PR, [dc-task:1933988343]; `CostMoney.base`; in Savings und Guard stehen nur noch Texte für den Menschen)
 - Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen.
 - [x] Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut. (schon gelöst: benannt in `Timing`, `TokenAge.limitDays`, `QuietDigest.maxAge`, `Journal.maxEntries`, `SiteLog`)
 - [x] Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36). (schon gelöst: nur noch `PrivateFile`)

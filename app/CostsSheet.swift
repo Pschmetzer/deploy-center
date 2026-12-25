@@ -41,7 +41,7 @@ struct CostsSheet: View {
     /// What the week's failed builds cost; the history is read off the main thread, not in the body.
     @State private var failedCost: (count: Int, usd: Double)?
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
-    @AppStorage(CostMoney.key) private var currency = "USD"
+    @AppStorage(CostMoney.key) private var currency = CostMoney.base
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
     private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: CostMoney.code(currency)) }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
@@ -111,7 +111,7 @@ struct CostsSheet: View {
             HStack {
                 Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if CostMoney.code(currency) != "USD" {
+                if CostMoney.code(currency) != CostMoney.base {
                     Text(CostMoney.isEstimated(currency, prices: PlatformSwitch.pricesData())
                          ? L("1 USD ≈ \(decimal(rate, 2)) \(currency) (rough built-in rate; set \(currency.lowercased())PerUsd in prices.json)", "1 USD ≈ \(decimal(rate, 2)) \(currency) (grober eingebauter Kurs; \(currency.lowercased())PerUsd in prices.json setzen)")
                          : L("1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd aus prices.json)"))
@@ -451,13 +451,13 @@ struct SavingCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 24) {
                 VStack(alignment: .leading) {
                     Text(L("before", "vorher")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(before, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
+                    Text(before, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
                 Image(systemName: "arrow.right").foregroundStyle(ink.opacity(0.5))
                 VStack(alignment: .leading) {
                     Text(L("now", "jetzt")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(after, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
+                    Text(after, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
             }
