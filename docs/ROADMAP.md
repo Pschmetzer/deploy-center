@@ -1730,7 +1730,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 - [x] Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein … (gebaut: tests/providers/app-states.sh) [dc-task:2856981543]
 - [x] Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen. (gebaut: team_gate_start, lib/team-approvals.sh) [dc-task:3414211358]
-- deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`).
+- [x] deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`). (gebaut: hook_scrub_env, lib/risk.sh) [dc-task:0584662595]
 - deploys `job_on`: Das launchd-Plist übernimmt nur `DEPLOYS_CONFIG`, `DEPLOYS_NOTIFY_CMD` und `DEPLOYS_DIR` (und PATH).
 - deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier …
 - deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus …

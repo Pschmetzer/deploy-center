@@ -174,6 +174,13 @@ printf '#!/bin/bash\necho "$DEPLOYS_HOOK $DEPLOYS_STATE $DEPLOYS_DEPLOY_ID" >> "
 cp "$DEPLOYS_CONFIG/hooks.d/on-failure-log" "$DEPLOYS_CONFIG/hooks.d/post-deploy-log"; chmod 755 "$DEPLOYS_CONFIG/hooks.d/"*
 ( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG"; hook_run post-deploy vercel shop abc ready dpl_123; hook_run on-failure vercel shop abc failed ) 2>/dev/null
 expect "404/403: post-deploy gets the deploy id, on-failure runs" "$(cat "$tmp/hooks.log" 2>/dev/null)" $'post-deploy ready dpl_123\non-failure failed '
+printf '#!/bin/bash\necho "${RENDER_API_KEY:-gone} ${VERCEL_TOKEN_CMD:-gone} ${GH_TOKEN:-gone} ${DEPLOYS_PROJECT:-gone} ${DEPLOYS_ANTHROPIC_API_KEY:-gone}" > "%s"\n' "$tmp/hookenv" > "$DEPLOYS_CONFIG/hooks.d/post-deploy-env"; chmod 755 "$DEPLOYS_CONFIG/hooks.d/post-deploy-env"
+( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG" RENDER_API_KEY=k1 VERCEL_TOKEN_CMD=c GH_TOKEN=gh1 DEPLOYS_ANTHROPIC_API_KEY=a; hook_run post-deploy vercel shop ) 2>/dev/null
+expect "a hook does not get Deploy Center's keys, gh's stay" "$(cat "$tmp/hookenv")" "gone gone gh1 shop gone"
+( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG" RENDER_API_KEY=k1 DEPLOYS_HOOK_KEEP=RENDER_API_KEY; hook_run post-deploy vercel shop ) 2>/dev/null
+expect "DEPLOYS_HOOK_KEEP hands a key over" "$(cat "$tmp/hookenv")" "k1 gone gone shop gone"
+export want="$(grep -ho '"keyEnv":\[[^]]*\]' providers/*.sh | sed 's/.*\[//' | grep -o '[A-Z][A-Z0-9_]*' | grep -vx 'GH_TOKEN\|GITHUB_TOKEN' | sort -u)"
+expect "every provider's key is on the hook list" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; for v in $want; do case " $(echo $HOOK_SECRETS) " in *" $v "*) ;; *) echo "$v" ;; esac; done' 2>/dev/null)" ""
 rm -rf "$DEPLOYS_CONFIG/hooks.d"
 # #407: the end of deploy-changed is a notification only when nobody watches and something started.
 expect "407: nothing started, no notification" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat'; run_notify 0 0 | wc -c | tr -d ' ') )" 0

@@ -808,6 +808,7 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - Eine Datei, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehört (root ausgenommen), läuft nie; die Zeile sagt, was zu `chmod`en ist.
 - Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist.
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
+- Ein Hook bekommt Deploy Centers eigene Schlüssel nicht: die Tokens der Hosts (`RENDER_API_KEY`, `VERCEL_TOKEN` …), `GITLAB_TOKEN`, die KI- und Routine-Schlüssel und ihre `<NAME>_CMD`-Variablen werden aus seiner Umgebung genommen. `GH_TOKEN` und `GITHUB_TOKEN` bleiben, für Hooks, die `gh` aufrufen. Um einen bewusst weiterzugeben: `export DEPLOYS_HOOK_KEEP="RENDER_API_KEY VERCEL_TOKEN"`.
 
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
 
