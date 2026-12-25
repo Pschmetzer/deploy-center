@@ -131,6 +131,5 @@ day_range_v() {
     bad) die_usage "--since takes a date (2026-12-01) or a number of days (30d), --until a date" ;;
     order) die_usage "--since is after --until" ;;
   esac
-  # shellcheck disable=SC2034  # the caller's variables
-  now="${r% *}" days="${r#* }"
+  printf -v now '%s' "${r% *}"; printf -v days '%s' "${r#* }"   # the caller's variables
 }
