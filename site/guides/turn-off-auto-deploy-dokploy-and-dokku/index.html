@@ -160,6 +160,14 @@
 <p>If a CI job does this push, change its trigger to a manual one, for example <code>workflow_dispatch</code> on GitHub. If only you push, there is nothing to turn off.</p>
 <div class="note"><p><b>Trade-offs.</b> The server runs what was last deployed, not what is on the main branch.</p></div>
 
+<h2 id="caprover">CapRover</h2>
+<p>CapRover builds on a push only when something calls it: a Git webhook you added to the repository, or a CI job that holds the app's <a href="https://caprover.com/docs/deployments/ci-cd">deployment token</a>. Remove that caller:</p>
+<ul>
+  <li><b>Webhook:</b> delete it in the repository's webhook settings on GitHub or GitLab.</li>
+  <li><b>CI job:</b> give it a manual trigger, for example <code>workflow_dispatch</code> on GitHub.</li>
+</ul>
+<p>To shut CI out completely, disable the app token in the app's <b>Deployment</b> tab. You can still deploy from the dashboard.</p>
+
 <h2 id="undo">Turn it back on</h2>
 <p>Turn <b>Autodeploy</b> on again in Dokploy, or restore the trigger of the CI job.</p>
 

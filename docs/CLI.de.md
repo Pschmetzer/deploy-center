@@ -205,7 +205,7 @@ deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [-
 deploys by-platform [--days 30] [--json]   # je Plattform: Projekte, Deploys, Fehler, Fehlerquote und die mittlere Build-Zeit (aus dem Journal; nur lesend)
 deploys bursts [--days 90] [--factor 3] [--min 5] [--json]   # Tage (UTC) mit dem Dreifachen der üblichen Deploy-Zahl oder mehr, mit ihren Fehlern und Projekten (aus dem Journal; nur lesend)
 deploys pairs [--days 90] [--within 10m] [--min 3] [--json]   # Projekte, die oft innerhalb von Minuten nacheinander deployt werden, als Kandidaten für deploys group (aus dem Journal; nur lesend)
-deploys failing [--unacked] [--all] [--json]    # die Projekte, deren neuester Start oder Fehler ein Fehler ist, mit der Zeit seitdem und dem Grund; ohne Netz, Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt)
+deploys failing [--unacked] [--all] [--json]    # die Projekte, deren neuester Start oder Fehler ein Fehler ist, mit der Zeit seitdem und dem Grund; ohne Netz, Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt); ignorierte und beim Host gelöschte Projekte fehlen (`--all` zeigt sie)
 deploys ack my-project "looking at the lockfile"   # einen Fehlschlag bestätigen (eine Journal-Zeile); failing und handover zeigen ihn, failing --unacked lässt ihn weg; ein neuer Fehlschlag braucht eine neue Bestätigung
 deploys journal-check [--limit 50] [--json]   # das Journal Zeile für Zeile geprüft: kein JSON, leer, fehlende Felder, keine ISO-Zeit, in der Zukunft, unbekanntes Ergebnis, falsche Reihenfolge, doppelt geschrieben; Exit 1 bei einem Problem (ändert nichts)
 deploys claim shop "looking at the build" [--for 4h]   # „ich kümmere mich“ um einen Fehlschlag: läuft allein ab (5m bis 24h), `claim --done shop` früher, `claim` listet sie; `outages` zeigt den Vermerk neben einem offenen Ausfall
@@ -348,7 +348,7 @@ deploys streak [--days 90] [--project <name>] [--json]   # Deploys in Folge ohne
 deploys dora [--days 30] [--project <p>] [--offline] [--markdown] [--json]   # die vier DORA-Kennzahlen mit ihrer Stufe (elite, high, medium, low): Deploy-Häufigkeit (live gegangene Deploys am Tag), Vorlaufzeit (Median vom Merge eines Pull Requests bis zum Deploy, der ihn live brachte: die Pull Requests aus dem Journal, ihre Merge-Zeit über gh, in dora-cache.json gemerkt; --offline fragt gh nicht und nimmt nur die gemerkten Zeiten), Fehlerquote (live gegangene Deploys, die vor dem nächsten zurückgerollt wurden), Wiederherstellungszeit (Median von einem fehlgeschlagenen Deploy bis zum nächsten, der live ging). Die Mac-App kopiert sie aus der Befehlspalette (⌘K). Nur lesend
 deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus dem Journal: wie viele live gingen, im Terminal gestartet wurden (Ausgang nicht im Journal), fehlschlugen und zurückgerollt wurden, das häufigste Projekt, der stärkste Tag, Monat und Wochentag, der schnellste und langsamste Build, die Build-Zeit gesamt, die längste Serie ohne Fehler, der erste und der letzte Deploy (lokale Daten; ohne --year das laufende Jahr). Die Mac-App kopiert es aus dem Markdown-Menü des Journals. Nur lesend
 deploys note <project> "text"           # eine Zeile im Journal (Ergebnis `note`, 200 Zeichen); sie erscheint in `timeline`. Ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Berührt keine Plattform.
-deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (UTC); ein Fenster braucht 5 Versuche, um zu zählen
+deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (Ortszeit, wie das Deploy-Fenster); ein Fenster braucht 5 Versuche, um zu zählen
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
@@ -804,11 +804,13 @@ in dessen Branch pushen kann, gehört dazu.
 
 ## Hooks: Skripte rund um einen Start (`hooks.d`)
 
-Ausführbare Dateien namens `pre-deploy*`, `post-deploy*` oder `on-failure*` in `~/.config/deploys/hooks.d` (der Konfigordner,
+Ausführbare Dateien namens `pre-deploy*`, `post-deploy*`, `on-failure*`, `on-rollback*` oder `on-freeze*` in `~/.config/deploys/hooks.d` (der Konfigordner,
 siehe `DEPLOYS_CONFIG`) laufen um jeden Start aus dem Terminal, `deploy-changed` und den
 geplanten Job herum. Sie bekommen `DEPLOYS_HOOK` (`pre-deploy`, `post-deploy` oder `on-failure`), `DEPLOYS_PLATFORM`,
 `DEPLOYS_PROJECT`, `DEPLOYS_SHA` und, nach dem Start, `DEPLOYS_STATE` und `DEPLOYS_DEPLOY_ID` (die Id des Deploys
-beim Host). `on-failure` läuft, wenn ein Start von `deploy-changed` selbst fehlschlug, mit `DEPLOYS_STATE=failed`. Ihre Ausgabe geht nach stderr.
+beim Host). `on-failure` läuft, wenn ein Start von `deploy-changed` selbst fehlschlug, mit `DEPLOYS_STATE=failed`.
+`on-rollback` läuft nach einem gelungenen Rollback (`DEPLOYS_STATE=rolledback`). `on-freeze` läuft, nachdem `deploys freeze` die Sperrzeiten geändert hat,
+mit `DEPLOYS_STATE` als `add`, `remove`, `match`, `clear` oder `import` und ohne Projekt. Ihre Ausgabe geht nach stderr.
 
 ```bash
 mkdir -p ~/.config/deploys/hooks.d
@@ -827,7 +829,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - Ein `pre-deploy`-Hook mit Exit-Code ungleich null stoppt diesen Start (der Rest einer Gruppe läuft weiter); ein `post-deploy`-Hook kann nichts stoppen.
 - Ein Hook, der länger als `DEPLOYS_HOOK_TIMEOUT` Sekunden läuft (Standard 300, `0` kein Limit), wird gestoppt und gilt als fehlgeschlagen.
 - Eine Datei, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehört (root ausgenommen), läuft nie; die Zeile sagt, was zu `chmod`en ist.
-- Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist.
+- Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist. Eine Zugriffsliste (ACL) auf macOS, die andere schreiben lässt, zählt genauso.
+- **Festschreiben (freiwillig):** Mit einer Datei `hooks.d/sha256sums` laufen nur die Dateien, die dort mit ihrem Hash stehen, und ein `pre-deploy`-Hook, der nicht passt, stoppt den Start. Nach jeder eigenen Änderung neu schreiben: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
 
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
@@ -881,6 +884,7 @@ Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
 `--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
 `deploys exit-codes` gibt die Tabelle unten in Kurzform aus; `deploys exit-codes 3` erklärt einen Code und die Befehle, die ihn benutzen; `--json` gibt dasselbe als `{general, commands}` aus.
+`deploys explain-error 429` (oder die ganze Meldung in Anführungszeichen) sagt, was ein Fehler eines Hosts bedeutet und was zu tun ist; ohne Angabe eine Liste, `--json` für Skripte.
 
 `deploys config export [<file>]` schreibt die Einstellungen dieses Macs (Preise, Regeln, Budget, Fenster, Anbieter, Overrides, Vercel-
 Repos) als eine JSON-Datei, ohne Schlüssel, Journal oder Hook-URLs; `deploys config import <file> [--yes]` prüft sie (jeder Teil
@@ -1064,6 +1068,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_REPOS_PARALLEL` | wie viele Repos `deploys repos` gleichzeitig ansieht (Standard 6) |
 | `DEPLOYS_REPOS_IDLE_MIN` | Minuten, die ein verknüpfter Worktree unbenutzt sein muss, bevor `deploys repos sync` ihn entfernt (Standard 1440) |
 | `DEPLOYS_REPOS_NO_GH`, `DEPLOYS_REPOS_NO_LSOF` | `1`: `deploys repos` fragt kein `gh` nach gemergten Pull Requests / kein `lsof` nach Prozessen in einem Worktree |
+| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Plattform-Aufrufs dauern darf (Standard 60) |
+| `DEPLOYS_RETRIES` | wie oft ein Plattform-Aufruf nach Ratenlimit, 5xx oder keiner Antwort wiederholt wird (0 bis 5, Standard 2); ein Start, der angekommen sein kann, wird nie noch einmal geschickt |
 | `HTTP_DEADLINE` | Sekunden, die ein Plattform-Aufruf insgesamt dauern darf, Versuche und Wartezeiten eingerechnet (Standard 120) |
 | `DEPLOYS_CLOUDFLARE_PER_PAGE` | Seitengröße der Cloudflare-Projektliste (Standard 10) |
 | `DEPLOYS_ANTHROPIC_API_KEY` | der Schlüssel für `deploys ai`, vor `ANTHROPIC_API_KEY` und dem Schlüsselbund |

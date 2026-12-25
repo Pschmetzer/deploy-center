@@ -641,7 +641,7 @@ team_ask() {
   type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
   [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
   me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
-  sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
+  sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
@@ -759,7 +759,7 @@ team_gate() {
   [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub repo is known for it (approvals are read from GitHub; a GitLab repo cannot have them yet)"
   [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
   if [ -z "$sha" ]; then
-    sha="$(gh api "repos/$repo/commits/${ref:-main}" --jq .sha 2>/dev/null | head -n 1)"
+    sha="$(gh api "repos/$repo/commits/$(ref_enc "${ref:-main}")" --jq .sha 2>/dev/null | head -n 1)"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
   fi
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
