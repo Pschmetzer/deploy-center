@@ -138,8 +138,8 @@ struct TeamSettings: View {
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
-            if let message {
-                if failed { ErrorText(Demo.scrub(message, items: allItems)) }
+            if let message = job.message {
+                if job.failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
         } header: {
