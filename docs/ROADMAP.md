@@ -1050,7 +1050,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. (schon da: app/FirstStart.swift)
 - [x] Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
 - [x] ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün. (verworfen: Voraussetzung fehlt)
-- Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß.
+- [rejected: Sichtprüfung am Mac, die eine Cloud-Sitzung nicht machen kann (die App läuft dort nicht); nicht angesehen. Im Code: helle Logos auf transparentem Grund bekommen eine dunkle Kachel (`Logo`, `isLightOnClear`, mit Test), dunkel eine graue; die Kostenbalken nutzen die Akzentfarbe des Systems] Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß. [dc-task:4213900712]
 - [x] Gruppen/Etiketten („Kunde A“, „intern“) mit Farbe; Filter und Sammel-Auswahl pro Etikett. (Gruppen-Filter und Sammel-Haken gab es, die Farbe ist neu)
 - [x] Gespeicherte Ansichten („Nur Prod + Änderungen“). (schon da: gespeicherte Suchen)
 - [x] Pins per Ziehen sortieren.
