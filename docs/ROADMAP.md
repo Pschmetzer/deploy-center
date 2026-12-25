@@ -1488,7 +1488,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 ## CLI
 
-- Completion (deploys): Nur das zweite Wort wird ergänzt. [Rest offen]
+- [x] (gebaut) Completion (deploys): Nur das zweite Wort wird ergänzt.
 - deploys `all_json`: Jeder Provider wird als eigener `$SELF`-Prozess gestartet, der Skript, lib/ und alle providers/*.sh neu parst (rund 12 000 Zeilen) und …
 - lib/team.sh `team_approvals`: `gh api --paginate repos/$repo/issues?state=open` lädt alle offenen Issues und PRs samt Beschreibung bei jedem Approval-Check.
 - lib/team.sh: Die Repo-Datei kann `approvals`, `ignored`, `window` und `observers` ändern; wer Schreibrechte hat, kann sich die Zwei-Personen-Regel selbst abschalten …
@@ -1505,16 +1505,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) lib/http.sh und render.sh: Bis zu sechs bis acht parallele Jobs (xargs -P 8, `rules_facts` 6) laufen bei 429 jeder für sich in den Backoff; ohne gemeinsame Sperre …
 - [x] (gebaut) Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit …
 - deploys (4598 Zeilen in einer Datei, `case`-Zweige mit 100 bis 300 Zeilen: `deploy-changed` 160, `doctor`, `details` 60): Die großen Zweige nach lib/commands/<name>.sh … [Rest offen]
-- `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem … [Rest offen]
+- [x] (gebaut) `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem …
 - `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich.
 - [x] (gebaut) Guide „Auto-Deploy für alle Vercel-Projekte per Shell-Schleife ausschalten“.
 - [x] (gebaut) Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich.
 - [x] (gebaut) Spickzettel `deploys` als Einzelblatt (Druck/PDF).
 - [x] (gebaut) Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe …
 - Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [Rest offen: Tabelle steht unter /docs/hosts/; Kosten pro Build brauchen Quellen]
-- `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von … [Rest offen]
+- [x] (gebaut) `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von …
 - [x] (schon gelöst) Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
-- Demo-Daten zum Ausprobieren: `deploys --demo`.
+- [x] (gebaut) Demo-Daten zum Ausprobieren: `deploys --demo`.
 - [x] (gebaut) Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite.
 - [x] `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht). (Status: PR: auch die glab-Variante liest Retry-After, über glab api --include) [dc-task:2177493693]
 - [x] (schon gelöst) `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
@@ -1525,8 +1525,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) `lib/risk.sh` `hook_run`: Hooks bekommen die gesamte Umgebung (in #402 notiert); zusätzlich fehlt ein Hash-Pinning: `hooks.d/sha256sums` und Prüfung vor dem Start.
 - [x] (gebaut) `DEPLOYS_RETRIES`, `DEPLOYS_HTTP_TIMEOUT` (heute nur intern `HTTP_MAX_TIME`, `HTTP_DEADLINE` in `lib/http.sh`) als dokumentierte Einstellungen und als Flags …
 - [x] (gebaut) Fehlermeldungen mit Fehlercode (`E-AUTH-401`, `E-RATE-429`) und `deploys explain-error <code>`; heute nur Freitext in `http_call` (`lib/http.sh`).
-- `lib/completion.sh` `subs_table`: Für `rollback --to <id>`, `logs --id <id>`, `watch <p> <id>`, `verify --path` gibt es keine Werte-Completion (Deploy-Ids aus `history` …
-- `lib/completion.sh`: Die Namensliste `names` wird nur von `cache_name`/`names.json` gefüllt (`deploys`) und nie neu geladen; ein neues Projekt erscheint erst nach einem …
+- `lib/completion.sh` `subs_table`: Für `rollback --to <id>`, `logs --id <id>`, `watch <p> <id>`, `verify --path` gibt es keine Werte-Completion (Deploy-Ids aus `history` … [Rest offen: Deploy-Ids; sie stehen in keiner lokalen Datei, `--path` und `--expect` sind da]
+- [x] (⏭ so gewollt: jede Liste schreibt die Namen neu, Tab fragt keinen Host) `lib/completion.sh`: Die Namensliste `names` wird nur von `cache_name`/`names.json` gefüllt (`deploys`) und nie neu geladen; ein neues Projekt erscheint erst nach einem …
 - Sechs Anbieter haben einen eigenen `*_call` mit Retry-Schleife (`render.sh`, `netlify.sh`, `cloudflare.sh`, `heroku.sh`, `digitalocean.sh`, `coolify.sh`), obwohl …
 - `man/`: Seiten je Befehl (`deploys-deploy(1)`, `deploys-freeze(1)`) statt einer Seite mit 24 KB; `deploys <cmd> --help` zeigt heute nur die Kopfzeilen-Zeile.
 - `deploys doctor --fix` kann `fixes.sh` Befehle nennen, führt sie aber nicht aus (`lib/fixes.sh`); `--fix --yes` für die ungefährlichen (`chmod go-w`, `hooks install`).
