@@ -1511,7 +1511,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich.
 - [x] (gebaut) Spickzettel `deploys` als Einzelblatt (Druck/PDF).
 - [x] (gebaut) Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe …
-- Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [Rest offen: Tabelle steht unter /docs/hosts/; Kosten pro Build brauchen Quellen]
+- [rejected: blockiert, keine Preisquellen] Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [Rest offen: Tabelle steht unter /docs/hosts/; Kosten pro Build brauchen Quellen] (Tabelle steht unter /docs/hosts/; die Preisseiten der Anbieter sind aus der Cloud-Sitzung nicht erreichbar, ohne Quellen keine Kosten pro Build. Marke entfernen, um es mit Netzzugang neu zu vergeben) [dc-task:0797544752]
 - `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von … [Rest offen]
 - [x] (schon gelöst) Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
 - Demo-Daten zum Ausprobieren: `deploys --demo`.
