@@ -202,7 +202,7 @@ No key is ever printed.
   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
-  deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
+  deploys hooks install|uninstall|status [<repo>|\-\-global]  the pre\-push check (integrations/hooks) in a repo, or new ones,
                                             after a pre\-push that is there already (core.hooksPath counts)
   deploys readonly [on|off]                 observer mode: commands that change something are refused
                                             (a guard against slips, not access control: docs/TEAM.md)
@@ -573,6 +573,9 @@ seconds a glab call may take before it is asked again (default 60)
 .TP
 .B DEPLOYS_GITLAB_CURL
 1 uses curl for GitLab even when glab is installed
+.TP
+.B DEPLOYS_GITLAB_CACHE_SECS
+seconds GitLab comparisons and open\-MR lists are kept (default 300; 0 asks every time)
 .TP
 .B DEPLOYS_VERCEL_NO_KEYCHAIN
 any value: the Vercel token of the keychain is not put in the CLI's environment

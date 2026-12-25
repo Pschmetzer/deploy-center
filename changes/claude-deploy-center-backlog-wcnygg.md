@@ -4,3 +4,5 @@
 - Security: when the shared team file asks less than before (fewer approvals, observers or deploy window gone, projects newly ignored, file removed), `deploys` says so once and `deploys team doctor` keeps it.
 - The two-person rule (`approvals`) works for GitLab repos: merge request approvals and `deploy-approved-by:` labels count, with the same rules as on GitHub.
 - GitLab projects: comparisons and open merge requests are kept for five minutes, as for GitHub, so a reload costs far fewer GitLab requests (`DEPLOYS_GITLAB_CACHE_SECS=0` to turn off).
+- `deploys hooks install --global --yes` puts the pre-push check into git's template folder, so every repo you clone or create from then on has it.
+- The monthly budget now counts Render too once you set a price for its build minute (`deploys price set render`); `deploys budget` says how much of the spend is Render's.

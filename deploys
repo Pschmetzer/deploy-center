@@ -196,7 +196,7 @@
 #   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
-#   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
+#   deploys hooks install|uninstall|status [<repo>|--global]  the pre-push check (integrations/hooks) in a repo, or new ones,
 #                                             after a pre-push that is there already (core.hooksPath counts)
 #   deploys readonly [on|off]                 observer mode: commands that change something are refused
 #                                             (a guard against slips, not access control: docs/TEAM.md)
@@ -2489,17 +2489,29 @@ case "${1:-} ${2:-}" in
     # The pre-push check of integrations/hooks/ in a git repo (default: this folder), next to its own hook.
     declare -F hooks_install >/dev/null || die "lib/hooks.sh is not next to deploys."
     # hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes]
-    r="."; hk="pre-push"; export HOOKS_YES=""; hsub="${2:-}"
+    r="."; hk="pre-push"; export HOOKS_YES=""; hsub="${2:-}"; hg=""
     [ "$hsub" != test ] || { shift 2; hooks_test "$@"; exit $?; }
     if [ $# -ge 2 ]; then shift 2; else shift $#; fi
     while [ $# -gt 0 ]; do
       case "$1" in
         --hook) hk="${2:-}"; [ $# -ge 2 ] || die_usage "--hook takes pre-push or pre-commit"; shift ;;
         --yes) export HOOKS_YES=1 ;;
-        -*) die_usage "Unknown option $1. Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+        --global) hg=1 ;;
+        -*) die_usage "Unknown option $1. Usage: deploys hooks install|uninstall|status [<repo folder>|--global] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
         *) r="$1" ;;
       esac; shift
     done
+    if [ -n "$hg" ]; then
+      [ "$r" = . ] || die_usage "--global takes no repo folder."
+      case "$hsub" in
+        install) hooks_global_install "$hk" ;;
+        uninstall) hooks_global_uninstall "$hk" ;;
+        status) st="$(hooks_global_status_json "$hk")"
+                if [ "$json" = 1 ]; then echo "$st"; else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end) for new repos\(if .hooksPath then ", but core.hooksPath \(.hooksPath) is set, so git ignores it" else "" end): \(.templateDir // "no init.templateDir set")"'; fi ;;
+        *) die "Usage: deploys hooks install|uninstall|status --global [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+      esac
+      exit $?
+    fi
     [ -d "$r" ] || die "No folder $r."
     case "$hsub" in
       install) hooks_install "$r" "$hk" ;;
@@ -2507,7 +2519,7 @@ case "${1:-} ${2:-}" in
       status) st="$(hooks_status_json "$r")"
               if [ "$json" = 1 ]; then echo "$st"
               else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end)\(if .chained then ", after the pre-push that was there (pre-push.local)" else "" end)\(if .husky then ", Husky manages the hooks here" else "" end)\(if .localExecutable == false then ", WARNING: pre-push.local is not executable and is not run" else "" end)\(if .outdated then ", OUTDATED: run deploys hooks install again" else "" end): \(.hooksDir)"'; fi ;;
-      *) die "Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+      *) die "Usage: deploys hooks install|uninstall|status [<repo folder>|--global] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
     esac ;;
 
   "readonly "*)
