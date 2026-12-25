@@ -1,0 +1,1 @@
+- `deploys timeline` now also shows the guard switching auto-deploy off, allowances given and withdrawn, failed builds handed to Claude and settings changed with `deploys`.
