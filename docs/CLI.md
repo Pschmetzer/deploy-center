@@ -108,6 +108,7 @@ deploys traffic <project>   # page views since the live deploy and in the same t
 deploys attack-mode <project> on [--hours <n>]|off [--yes] | status [--json]   # Vercel's Attack Challenge Mode for some hours (default 1; visitors get a challenge page), or off; asks first
 deploys ci-rerun <project> [--yes]   # start the failed jobs of the newest failed GitHub Actions run of the project's branch again (gh run rerun --failed); asks first
 deploys render-scale <service> <instances> [--yes]   # set how many instances a Render service runs (billed per instance; ignored while autoscaling is on); asks first
+deploys render-cost [--json]                          # what the running Render instances cost a month and so far this month: instance type × instances × time, with a dated price table (an estimate, not an invoice; cron jobs, databases, disks, bandwidth not in it); your own prices: DEPLOYS_RENDER_PRICES=<file>; reads only
 deploys render-job <service> "<command>" [--yes]   # start a one-off job on a Render service (billed by Render); asks first
 deploys crons [<project>...] [--json]   # Vercel cron jobs (path, schedule, switched off or not; switch them off at Vercel) and Render cron jobs with their last run of the past 30 days (exit 1 when it failed); reads only
 deploys render-expiry [--days <n>] [--json]   # your free Render Postgres databases with the time left until they expire (deleted 14 days later); no date is "unknown"; exit 1 within 7 days

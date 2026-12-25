@@ -2700,7 +2700,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. (`ListExtras.swift`)
 - [x] Kosten im Widget (Mittel: 7-Tage-Kosten). (`widgets/`)
 - [x] CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). (`lib/x-cost-centers.sh`)
-- Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). (`lib/x-render-cost.sh`)
+- [x] Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). (`lib/x-render-cost.sh`) (`deploys render-cost`; Preise aus Drittquellen, Cron-Jobs nicht geschätzt, Status: PR, [dc-task:0168249362])
 - Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. (`ClientVercel.swift`)
 - [x] Build-Minuten-Verbrauch (soweit API) je Konto. (`KeyHealth.swift`) (gab es schon: Ansicht „Build-Zeit“ für das Vercel-Konto; Render meldet keine)
 - CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen.
