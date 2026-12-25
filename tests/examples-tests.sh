@@ -380,4 +380,13 @@ DEPLOYS_CONFIG="$tmp/afreal" ./deploys autofix main off >/dev/null 2>&1; rc=$?
 DEPLOYS_CONFIG="$tmp/afreal" ./deploys autofix routine trig_x >/dev/null 2>&1
 expect "autofix workflow: the CLI takes both settings" "$rc:$?:$(jq -r .on "$tmp/afreal/autofix-main-on.json"):$(cat "$tmp/afreal/autofix-routine")" "0:0:false:trig_x"
 
+# examples/starter/: copies of the examples above, and a workflow of it runs only once its variable is set.
+S=examples/starter
+for w in daily-deploy claude-pr-ship-check; do
+  expect "starter: $w is the example plus its switch" "$(sed -E '/vars\.(DAILY_DEPLOY|SHIP_CHECK)/d' $S/.github/workflows/$w.yml | cmp - examples/$w.yml 2>&1)" ""
+done
+expect "starter: the schedule waits for DAILY_DEPLOY" "$(grep -Fxc "    if: github.event_name == 'workflow_dispatch' || vars.DAILY_DEPLOY == 'true'" $S/.github/workflows/daily-deploy.yml)" 1
+expect "starter: the comment waits for SHIP_CHECK" "$(grep -Fxc "      vars.SHIP_CHECK == 'true' &&" $S/.github/workflows/claude-pr-ship-check.yml)" 1
+expect "starter: renovate.json is the example's" "$(cmp $S/renovate.json examples/renovate.json 2>&1)" ""
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

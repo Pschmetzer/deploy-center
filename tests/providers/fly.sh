@@ -30,6 +30,7 @@ export FLY_API_TOKEN="fm_secret_token_123" FLY_ORG=fixture-org
 . ./providers/fly.sh
 
 expect "meta is one valid line with the token variable" "$(fly_meta | jq -c '[.id, .keyEnv[0], .defaultOn]')" '["fly","FLY_API_TOKEN",false]'
+expect "meta: deploy is a restart" "$(fly_meta | jq -r .deployMeans)" "restart"
 expect "json: phases from the machines" "$(fly_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: one app, the url and dashboard" "$(fly_json | jq -r '.[] | select(.name == "alpha") | "\(.url) \(.dashboardUrl) \(.lastMsg)"')" "https://alpha.fly.dev https://fly.io/apps/alpha release v7, image fixture/web:deployment-01FIXTURE"
 expect "json: deployable only with a running machine to restart (IDEAS 37)" "$(fly_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":false,"delta":false,"gamma":false}'

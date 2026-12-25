@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadApprovals, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadApprovals, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, capsOf, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
@@ -27,6 +27,16 @@ const DEPLOY_TIMEOUT_MS = 300_000;
 const alreadyBuilding = () => t("A build is running already. A second one costs again.");
 /** Build logs open as documents of this scheme: read-only, never saved, no "unsaved" prompt. */
 const LOG_SCHEME = "deploy-center-log";
+/** One line for a platform where a deploy is not a new build, so nobody thinks a merge went live; else nothing. */
+function meansLines(platform: string): string[] {
+  switch (capsOf(platform).means) {
+    case "restart": return [t("Only a restart: nothing is built, a merged change does not go live.")];
+    case "rebuild": return [t("Builds what is already defined there again; your newest commit may not be in it.")];
+    case "release": return [t("Releases an existing version: nothing is built.")];
+    default: return [];
+  }
+}
+
 /** Colours errors, warnings and links in them (syntaxes/build-log.tmLanguage.json). */
 const LOG_LANGUAGE = "deploycenter-log";
 /** The estimate of the next deploy is read again when another commit waits, otherwise at most this often: `plan` reads everything anew. */
@@ -454,7 +464,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   private async startOne(run: Runner, p: Project): Promise<{ ok: boolean; text: string; url: string | null; unsure?: boolean }> {
     const r = await run(deployArgs(p, false, p.headSha), DEPLOY_TIMEOUT_MS);
     const d = parseDeploy(r.stdout);
-    if (r.code === 0 && d) return { ok: true, text: t("{0}: started ({1})", p.name, d.state ?? t("queued")), url: d.url };
+    if (r.code === 0 && d) return { ok: true, text: [t("{0}: started ({1})", p.name, d.state ?? t("queued")), ...meansLines(p.platform)].join(" "), url: d.url };
     return { ok: false, text: `${p.name}: ${deployFailure(r)}`, url: null, unsure: r.timedOut };
   }
 
@@ -485,6 +495,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   private async deployOne(run: Runner, p: Project): Promise<void> {
     // A building project never counts as waiting, so "nothing is waiting" would be wrong while one runs.
     const what = [
+      ...meansLines(p.platform),
       ...(p.waiting ? [describe(p)] : p.building ? [] : [t("Nothing is known to be waiting; this deploys the newest commit again.")]),
       ...(p.building ? [alreadyBuilding()] : []),
     ];
@@ -873,7 +884,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   private async deployMany(run: Runner, waiting: Project[]): Promise<void> {
     const previews = await this.previewsOf(run, waiting);
     const lines = waiting.flatMap((p, i) => [`• ${p.name}: ${describe(p)}`,
-      ...[...(p.building ? [alreadyBuilding()] : []), ...deployPreviewLines(previews[i])].map((l) => `    ${l}`)]);
+      ...[...meansLines(p.platform), ...(p.building ? [alreadyBuilding()] : []), ...deployPreviewLines(previews[i])].map((l) => `    ${l}`)]);
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(count(waiting.length, "Deploy {0} project of this repo to production?", "Deploy {0} projects of this repo to production?"),
       { modal: true, detail: [...(previews.includes(null) ? this.closedLines() : []), ...lines].join("\n") }, go);

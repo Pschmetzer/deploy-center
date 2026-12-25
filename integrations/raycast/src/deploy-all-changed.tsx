@@ -9,9 +9,10 @@ import {
   mayHaveStarted,
   planCost,
   platformLabel,
+  providerCaps,
   plural,
 } from "./lib/deploys";
-import { costText, planDrift } from "./lib/text";
+import { costText, meansNote, planDrift } from "./lib/text";
 import { changedItemProps, commitsText, sortByAge } from "./lib/changed";
 import { ErrorView, ProjectActions, WarningItem, errorMessage } from "./lib/ui";
 
@@ -91,7 +92,13 @@ export default function DeployAllChanged() {
     }
     const key = (p: ChangedProject) => `${p.platform}/${p.name}`;
     const gone = list.filter((p) => !fresh.some((f) => key(f) === key(p))).map((p) => p.name);
-    const lines = fresh.map((p) => `• ${p.name} (${platformLabel(p.platform)}, ${commitsText(p)})`).join("\n");
+    const platforms = await providerCaps();
+    const lines = fresh
+      .map((p) => {
+        const means = meansNote(platforms.get(p.platform)?.means);
+        return `• ${p.name} (${platformLabel(p.platform)}, ${commitsText(p)})${means ? `: ${means}` : ""}`;
+      })
+      .join("\n");
     const note = gone.length ? `\n\nNo longer waiting, left out: ${gone.join(", ")}` : "";
     // An estimate for the confirmed run, when the CLI can work it out; never a reason to hold back.
     const cost = costText(await planCost());

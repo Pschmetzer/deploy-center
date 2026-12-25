@@ -116,6 +116,7 @@ tests/prscheck-tests.sh 40
 tests/pure-reports-tests.sh 17
 tests/recurring-tests.sh 26
 tests/release-tests.sh 224
+tests/render-blueprints-tests.sh 10
 tests/render-workspaces-tests.sh 5
 tests/repos-cleanup-tests.sh 25
 tests/repos-tests.sh 36
@@ -146,6 +147,7 @@ tests/x-api-shape-tests.sh 3
 tests/x-backlog-check-tests.sh 4
 tests/x-backup-check-tests.sh 13
 tests/x-beta-invite-tests.sh 5
+tests/x-branch-cost-tests.sh 8
 tests/x-brief-tests.sh 1
 tests/x-build-in-public-tests.sh 3
 tests/x-cache-cost-tests.sh 1
@@ -161,6 +163,7 @@ tests/x-done-check-tests.sh 7
 tests/x-effort-tests.sh 3
 tests/x-emergency-tests.sh 1
 tests/x-idea-dice-tests.sh 4
+tests/x-ignore-step-tests.sh 11
 tests/x-incident-timeline-tests.sh 8
 tests/x-launch-check-tests.sh 1
 tests/x-leak-check-tests.sh 2
@@ -184,6 +187,7 @@ tests/x-recall-tests.sh 3
 tests/x-release-name-tests.sh 4
 tests/x-release-page-tests.sh 5
 tests/x-render-health-tests.sh 39
+tests/x-render-usage-tests.sh 8
 tests/x-retire-tests.sh 3
 tests/x-revive-tests.sh 2
 tests/x-rollback-drill-tests.sh 2

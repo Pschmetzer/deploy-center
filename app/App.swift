@@ -127,7 +127,8 @@ struct SettingsView: View {
         }
         // A tab item cannot carry a red dot of its own: the title gets one.
         .tabItem {
-            Label(t.title + (SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix) ? " •" : ""),
+            Label(t.title + (SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix,
+                                                     notificationsDenied: notificationsDenied) ? " •" : ""),
                   systemImage: t.symbol)
         }.tag(t)
     }
