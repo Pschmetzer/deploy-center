@@ -149,3 +149,33 @@ day_range_v() {
 
 # screen_over <text>: over what is on the terminal, from its top; the rest of each line and of the screen is cleared after it.
 screen_over() { printf '\033[H'; printf '%s\n' "$1" | awk '{ printf "%s\033[K\n", $0 }'; printf '\033[J'; }
+
+# The lines of <new> after the last line of <old> (all of <new> when that line is gone): a log that is read again
+# and again (logs --follow) shows only what is new.
+log_new_lines() {  # log_new_lines <old file> <new file>
+  local last; last="$(grep -v '^[[:space:]]*$' "$1" 2>/dev/null | tail -n 1)"
+  if [ -z "$last" ]; then cat "$2"; return 0; fi
+  # Not one line but the last five of the old log, matched as a block: a repeated line ("npm warn ...",
+  # "#5 DONE") no longer makes the match jump to its last repeat and swallow what is new. The longest
+  # block that is found wins, at its first place; nothing found: all of <new>.
+  awk 'FNR == NR { if ($0 !~ /^[ \t]*$/) { n++; o[n] = $0 } next }
+    { a[++m] = $0 }
+    END {
+      kmax = n < 5 ? n : 5; idx = 0
+      for (k = kmax; k >= 1 && !idx; k--)
+        for (i = k; i <= m && !idx; i++) {
+          ok = 1
+          for (j = 0; j < k; j++) if (a[i - j] != o[n - j]) { ok = 0; break }
+          if (ok) idx = i
+        }
+      if (!idx && m) print "… none of the lines shown before came again: some lines may be missing here" | "cat 1>&2"
+      for (i = idx + 1; i <= m; i++) print a[i]
+    }' "$1" "$2"
+}
+
+# log_json <platform> <project> <deploy id or --runtime or empty> <text to search or empty>: the masked log on stdin as JSON.
+log_json() {
+  jq -Rsc --arg p "$1" --arg n "$2" --arg d "$3" --arg g "$4" '(sub("\n$"; "") | if . == "" then [] else split("\n") end) as $l
+    | {project:$n, platform:$p, deploy:(if $d == "" or $d == "--runtime" then null else $d end), runtime:($d == "--runtime"),
+       lines:[$l[] | select($g == "" or (ascii_downcase | contains($g | ascii_downcase)))]}'
+}
