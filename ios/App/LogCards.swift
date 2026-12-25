@@ -49,6 +49,9 @@ struct ShaRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(LogLines.spelled(short) + (at.map { ", " + relative($0) } ?? ""))
+        // The tap's own action, said as a button.
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { copy(sha) }
         .accessibilityAction(named: L("Copy", "Kopieren")) { copy(sha) }
         .accessibilityAction(named: L("Open on GitHub", "Auf GitHub öffnen")) { if let u = commitURL { openURL(u) } }
         .task(id: copied) {

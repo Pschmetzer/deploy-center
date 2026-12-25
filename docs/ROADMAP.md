@@ -2284,7 +2284,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten). (Debug-Start `-demoProjects 200`, Start in `ios/smoke.sh`, Test: gespeicherte Liste 131 KB; „zwei Anbieter?“ wird nicht mehr je Zeile gerechnet. RAM am Gerät nicht gemessen.) [dc-task:2016337799]
 - ✅ (schon vorhanden: `ios/smoke.sh`, hell und dunkel, Vergleich mit `SMOKE_COMPARE`) Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
 - ✅ (schon vorhanden: `check-strings.py` ohne Befund) Lokalisierung: alle Texte in L(en, de), check-strings grün.
-- Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.
+- [x] Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten. (Am Code geprüft: rote, grüne und blasse Texte auf die geprüften Farben, kleine Knöpfe 44 pt, Antippen-Zeilen für VoiceOver. Im Simulator nicht angesehen.) [dc-task:4184605058]
 - Fehlertexte einheitlich über FailureHint.
 - ✅ (schon vorhanden: toleranter `PhoneFeed` mit Zukunfts-Fixture, `DefaultFalse`) Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
 - App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
