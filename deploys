@@ -150,8 +150,7 @@
 #   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck, orphaned
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
-#   deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <p>] [--platform <p>] [--result <r>] [--out <file>]   journal and costs, fixed columns, secrets masked
-#   deploys export --format sarif --check <id> [--out <file>]   the findings of one check as SARIF for GitHub code scanning (no secrets)
+#   deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <p>] [--platform <p>] [--result <r>] [--out <file>]   journal and costs, fixed columns, secrets masked; --format sarif --check <id>: a check's findings for code scanning
 #   deploys doctor --fix [--json]             what to do about each problem (shown only, nothing is run)
 #   --force "why"                             deploy inside a closed window; the reason goes to the journal
 #
@@ -299,9 +298,8 @@ if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
     echo "Error: a test run must not write the real history ($DEPLOYS_JOURNAL)" >&2; exit 1 ;;
   esac
 fi
-# DEPLOYS_PROFILE=<name>: a second account per platform (another Vercel team, another Render account). It has its own
-# config folder, <config>/profiles/<name>, and its own keychain items, deploy-center-<p>@<name>, with no fallback to
-# the default ones: a missing key must not act on the other account. Variables like RENDER_API_KEY still come first.
+# DEPLOYS_PROFILE=<name>: a second account per platform, with its own <config>/profiles/<name> and keychain items
+# deploy-center-<p>@<name>. No fallback to the default ones: a missing key must not act on the other account.
 KC_SUFFIX=""
 case "${DEPLOYS_PROFILE:-}" in
   ''|default) ;;
@@ -3929,22 +3927,7 @@ case "${1:-} ${2:-}" in
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
       [ "$json" = 0 ] || die_usage "--watch draws a table for a person; for JSON, call deploys status --json again each time"
-      # GitHub is asked at the start and then about every 100 s, whatever the interval; in between its last
-      # "with changes" stays in the closing line, with its age. A terminal is drawn over in place (cursor home,
-      # the rest of each line and of the screen cleared), not cleared first, which flickers.
-      gat=""; gsaid=""; tty=""; [ -t 1 ] && [ "${TERM:-}" != dumb ] && tty=1
-      [ -z "$tty" ] || printf '\033[H\033[2J'
-      while :; do
-        g="$nogh"; [ -n "$g" ] || [ -z "$gat" ] || [ $((SECONDS - gat)) -ge 100 ] || g=1
-        out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
-        last="${out##*$'\n'}"
-        if [ -z "$g" ]; then gat=$SECONDS; gsaid="$(printf '%s\n' "$last" | sed -n 's/^[0-9]* building, \(.*\)\.$/\1/p')"
-        elif [ -z "$nogh" ] && [ -n "$gsaid" ]; then case "$last" in *" building.") out="${out%.}, $gsaid (GitHub $((SECONDS - gat)) s ago)." ;; esac
-        fi
-        if [ -n "$tty" ]; then printf '\033[H%s\033[K\n\033[J' "${out//$'\n'/$'\033[K\n'}"   # a pipe or file gets no control characters
-        else printf '%s\n' "$out"; fi
-        sleep "$every"
-      done
+      status_watch "$every" "$nogh"
     fi
     # What is building right now, on every platform, and what the newest attempt said.
     rc=0; all="$(DEPLOYS_NO_GITHUB="$nogh" all_json)" || rc=$?

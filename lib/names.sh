@@ -107,3 +107,24 @@ status_counts() {
   [ -z "$unknown" ] || echo "$unknown" >&2
   echo "$1" | jq -r --argjson u "$(grep -c . <<<"$unknown")" '"\(map(select(.building)) | length) building, \(map(select(.changed)) | length) with changes\(if $u > 0 then ", \($u) unknown" else "" end)."'
 }
+
+# status_watch <seconds> <no-github: 1 or empty>: `deploys status --watch`, until Ctrl-C.
+status_watch() {
+  local every="$1" nogh="$2" gat gsaid tty g out last
+  # GitHub is asked at the start and then about every 100 s, whatever the interval; in between its last
+  # "with changes" stays in the closing line, with its age. A terminal is drawn over in place (cursor home,
+  # the rest of each line and of the screen cleared), not cleared first, which flickers.
+  gat=""; gsaid=""; tty=""; [ -t 1 ] && [ "${TERM:-}" != dumb ] && tty=1
+  [ -z "$tty" ] || printf '\033[H\033[2J'
+  while :; do
+    g="$nogh"; [ -n "$g" ] || [ -z "$gat" ] || [ $((SECONDS - gat)) -ge 100 ] || g=1
+    out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
+    last="${out##*$'\n'}"
+    if [ -z "$g" ]; then gat=$SECONDS; gsaid="$(printf '%s\n' "$last" | sed -n 's/^[0-9]* building, \(.*\)\.$/\1/p')"
+    elif [ -z "$nogh" ] && [ -n "$gsaid" ]; then case "$last" in *" building.") out="${out%.}, $gsaid (GitHub $((SECONDS - gat)) s ago)." ;; esac
+    fi
+    if [ -n "$tty" ]; then printf '\033[H%s\033[K\n\033[J' "${out//$'\n'/$'\033[K\n'}"   # a pipe or file gets no control characters
+    else printf '%s\n' "$out"; fi
+    sleep "$every"
+  done
+}
