@@ -934,6 +934,30 @@
      "position": 145,
      "url": "https://deploycenter.app/guides/azure-static-web-apps-deploy-only-by-hand/",
      "name": "Azure Static Web Apps by hand"
+    },
+    {
+     "@type": "ListItem",
+     "position": 146,
+     "url": "https://deploycenter.app/guides/turn-off-heroku-automatic-deploys/",
+     "name": "Turn off Heroku automatic deploys"
+    },
+    {
+     "@type": "ListItem",
+     "position": 147,
+     "url": "https://deploycenter.app/guides/fly-io-deploy-only-by-hand/",
+     "name": "Fly.io deploys by hand"
+    },
+    {
+     "@type": "ListItem",
+     "position": 148,
+     "url": "https://deploycenter.app/guides/turn-off-firebase-app-hosting-automatic-rollouts/",
+     "name": "Firebase App Hosting rollouts"
+    },
+    {
+     "@type": "ListItem",
+     "position": 149,
+     "url": "https://deploycenter.app/guides/dependabot-and-renovate-fewer-preview-builds/",
+     "name": "Fewer builds from update bots"
     }
    ]
   }
@@ -1015,6 +1039,9 @@
   <a href="/guides/publish-github-pages-only-by-hand/"><b>GitHub Pages only by hand</b><span>Switch the source to GitHub Actions and keep workflow_dispatch as the only trigger.</span></a>
   <a href="/guides/bitbucket-pipelines-manual-deploy/"><b>Manual deploy in Bitbucket Pipelines</b><span>trigger: manual on the deploy step, so a push tests but does not ship.</span></a>
   <a href="/guides/azure-static-web-apps-deploy-only-by-hand/"><b>Azure Static Web Apps by hand</b><span>Change the trigger of the generated workflow, and its job condition with it.</span></a>
+  <a href="/guides/turn-off-heroku-automatic-deploys/"><b>Turn off Heroku automatic deploys</b><span>The switch on the Deploy tab, manual deploys and what review apps still do.</span></a>
+  <a href="/guides/fly-io-deploy-only-by-hand/"><b>Fly.io deploys by hand</b><span>Change the trigger of the fly deploy workflow, or run the command yourself.</span></a>
+  <a href="/guides/turn-off-firebase-app-hosting-automatic-rollouts/"><b>Firebase App Hosting rollouts</b><span>Turn automatic rollouts off, or limit them to some paths, and roll out by hand.</span></a>
 </div>
 <h2 id="cost">Build costs</h2>
 <div class="cards">
@@ -1029,6 +1056,7 @@
   <a href="/guides/github-actions-minutes-per-workflow/"><b>GitHub Actions minutes per repo and workflow</b><span>See how many GitHub Actions minutes each repo and workflow used in the last 30 days, the most first, with failed runs and an estimated cost, using deploys ci-minutes.</span></a>
   <a href="/guides/mac-hangs-when-agents-build-together/"><b>A build gate for Claude Code agents that hang your Mac</b><span>A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.</span></a>
   <a href="/guides/free-disk-space-on-a-developer-mac/"><b>Free disk space on a developer Mac: what comes back</b><span>See where the space on your Mac goes (Docker, node_modules, Xcode, caches) with deploys disk, and free only what comes back by itself. Nothing is deleted without --yes.</span></a>
+  <a href="/guides/dependabot-and-renovate-fewer-preview-builds/"><b>Fewer builds from update bots</b><span>Group updates, run the bot less often and merge the safe ones automatically.</span></a>
 </div>
 <h2 id="ship">Deploy safely</h2>
 <div class="cards">

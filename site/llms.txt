@@ -179,6 +179,10 @@
 - [GitHub Pages only by hand](https://deploycenter.app/guides/publish-github-pages-only-by-hand/): Switch the source to GitHub Actions and keep workflow_dispatch as the only trigger.
 - [Manual deploy in Bitbucket Pipelines](https://deploycenter.app/guides/bitbucket-pipelines-manual-deploy/): trigger: manual on the deploy step, so a push tests but does not ship.
 - [Azure Static Web Apps by hand](https://deploycenter.app/guides/azure-static-web-apps-deploy-only-by-hand/): Change the trigger of the generated workflow, and its job condition with it.
+- [Turn off Heroku automatic deploys](https://deploycenter.app/guides/turn-off-heroku-automatic-deploys/): The switch on the Deploy tab, manual deploys and what review apps still do.
+- [Fly.io deploys by hand](https://deploycenter.app/guides/fly-io-deploy-only-by-hand/): Change the trigger of the fly deploy workflow, or run the command yourself.
+- [Firebase App Hosting rollouts](https://deploycenter.app/guides/turn-off-firebase-app-hosting-automatic-rollouts/): Turn automatic rollouts off, or limit them to some paths, and roll out by hand.
+- [Fewer builds from update bots](https://deploycenter.app/guides/dependabot-and-renovate-fewer-preview-builds/): Group updates, run the bot less often and merge the safe ones automatically.
 
 ## Comparisons
 
