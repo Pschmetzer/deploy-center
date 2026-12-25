@@ -22,7 +22,7 @@ The token is tried first (`projects` query) and saved in the keychain (`deploy-c
 
 ## Turn push-deploys off
 
-Not available from here: `deploys railway autodeploy-off` is refused without a call. In Railway, disconnect the branch in the service settings.
+`deploys railway autodeploy-off <service>|--all` deletes the service's deployment trigger (the branch whose pushes Railway builds). It notes the trigger in `railway-triggers.json` in the config folder first, and `deploys railway autodeploy-on <service>|--all` makes it again from there (`--dry-run` says what it would turn on). Deploys from here name the commit themselves, so they need no trigger. A trigger you removed in Railway's own settings is not noted and not made again. `deploys guard` includes Railway once it is on.
 
 ## Deploy by hand
 

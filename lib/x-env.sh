@@ -1,19 +1,24 @@
 # shellcheck shell=bash
-# lib/x-env.sh — `deploys env <project> list|diff|set|rm`: the environment variables of a project at its host.
+# lib/x-env.sh — `deploys env`: the environment variables of a project at its host, and a .env file (pull and push: lib/envfile.sh).
 #
 #   deploys env <p> list [--json]                  the names and where each applies, never a value
 #   deploys env <p> diff [<file>]                  without a file: production against preview (env-diff); with an
 #                                                  .env file: the names the host lacks, and those only the host has
-#   deploys env <p> set <NAME> [--target <t>]... [--yes]   the value from stdin (or asked for, not shown)
-#   deploys env <p> rm  <NAME> [--target <t>]... [--yes]
+#   deploys env <p> set <NAME> [--target <t>]...   [--yes]   the value from stdin (or asked for, not shown)
+#   deploys env <p> rm  <NAME> [--target <t>]...   [--yes]
+#   deploys env pull <p> [--target preview] [--out <file>]   a .env file (0600) from the host
+#   deploys env push <p> <file> --target production|preview [--yes]
 #
 # Hosts: Vercel, Render, Netlify, Coolify; DigitalOcean lists and compares only (changing a variable there through the
 # API starts a deployment). set and rm ask first (without a terminal they need --yes) and start no deploy: the change
 # counts from the next one. A value is never printed, journaled, cached or put on a command line.
 # Sourced by deploys; uses die, die_usage, require_write, confirm_live, resolve, safe_name, journal_cli, the providers' *_call.
-# x-command: env | list, compare, set and remove a project's environment variables (never shows a value) | deploys env <project> list [--json] | diff [<file>] | set <NAME> [--target <t>] [--yes] | rm <NAME> [--target <t>] [--yes]
+# x-command: env | list, compare, set and remove a project's environment variables (never shows a value); pull and push a .env file (0600) | deploys env <project> list [--json] | diff [<file>] | set <NAME> [--target <t>] [--yes] | rm <NAME> [--target <t>] [--yes] | pull <project> [--target preview] [--out <file>] | push <project> <file> --target production|preview [--yes]
 
-ENVC_USAGE="Usage: deploys env <project> list [--json] | diff [<file>] | set <NAME> [--target production|preview|development]... [--yes] | rm <NAME> [--target <t>]... [--yes]"
+ENVC_USAGE="Usage: deploys env <project> list [--json] | diff [<file>] | set <NAME> [--target production|preview|development]... [--yes] | rm <NAME> [--target <t>]... [--yes] | pull <project> [--target preview] [--out <file>] | push <project> <file> --target production|preview [--yes]"
+
+# shellcheck source=lib/envfile.sh
+. "${BASH_SOURCE[0]%/*}/envfile.sh"
 
 # envc_netlify_base <site id>: the account the site's variables live under.
 envc_netlify_base() {
@@ -117,6 +122,10 @@ envc_rm() {
 envc_file_names() { sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$1" | sort -u; }
 
 x_env_main() {
+  case "${1:-}" in
+    pull) shift; env_pull "$@"; return ;;
+    push) shift; env_push "$@"; return ;;
+  esac
   local p="" verb="" arg="" yes="" t='[]' rows have hit v what
   while [ "$#" -gt 0 ]; do
     case "$1" in

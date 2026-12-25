@@ -99,7 +99,7 @@ struct VercelProject: Decodable {
     let name: String; let auto: Bool; let repo: String?; let ref: String?; let deployable: Bool
     let domain: String?; let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
     let lastSha: String?; let headSha: String?
-    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?
+    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?; let pendingAuthors: [String]?
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
@@ -147,7 +147,7 @@ struct VercelProject: Decodable {
         unknownWhy = l.unknownWhy(repo: l.str("repo"), head: l.str("headSha") != nil || l.num("headAt") != nil)
         changed = l.bool("changed")
         pendingCommits = Item.int(l.num("pendingCommits"))
-        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
+        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList"); pendingAuthors = l.obj("pendingAuthors")
         openPRs = Item.int(l.num("openPRs"))
         building = l.bool("building")
         pendingPartial = l.bool("pendingPartial")
@@ -174,7 +174,7 @@ struct RenderService: Decodable {
     let url: String?; let domain: String?; let repo: String?; let ref: String?
     let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
     let lastSha: String?; let headSha: String?
-    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?
+    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?; let pendingAuthors: [String]?
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
@@ -213,7 +213,7 @@ struct RenderService: Decodable {
         unknownWhy = l.unknownWhy(repo: l.str("repo"), head: l.str("headSha") != nil || l.num("headAt") != nil)
         changed = l.bool("changed")
         pendingCommits = Item.int(l.num("pendingCommits"))
-        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
+        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList"); pendingAuthors = l.obj("pendingAuthors")
         openPRs = Item.int(l.num("openPRs"))
         building = l.bool("building")
         pendingPartial = l.bool("pendingPartial")
@@ -240,7 +240,7 @@ protocol ProjectRow {
     var repo: String? { get }; var ref: String? { get }; var domain: String? { get }
     var lastAt: Double? { get }; var lastState: String? { get }; var headAt: Double? { get }; var headMsg: String? { get }
     var lastSha: String? { get }; var headSha: String? { get }
-    var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }; var pendingList: [ShippedPR]? { get }
+    var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }; var pendingList: [ShippedPR]? { get }; var pendingAuthors: [String]? { get }
     var building: Bool? { get }; var pendingPartial: Bool? { get }; var oldestPendingAt: Double? { get }; var rewritten: Bool? { get }
     var openDrafts: Int? { get }; var openBots: Int? { get }; var lastMsg: String? { get }; var risk: Risk? { get }
     var lastBy: String? { get }; var lastSource: String? { get }
@@ -261,7 +261,7 @@ extension ProjectRow {
              domain: domain, lastAt: date(lastAt), lastState: phase?.lowercased() == "queued" && triggeredSha != nil ? "queued" : lastState,
              headAt: date(headAt), headMsg: headMsg, lastSha: lastSha, headSha: headSha,
              repo: repo, ref: ref, changed: changed, pendingCommits: pendingCommits,
-             pendingPRs: pendingPRs, pendingList: pendingList, openPRs: openPRs, lastMsg: lastMsg, lastBy: lastBy, lastSource: lastSource, openDrafts: openDrafts, openBots: openBots,
+             pendingPRs: pendingPRs, pendingList: pendingList, pendingAuthors: pendingAuthors, openPRs: openPRs, lastMsg: lastMsg, lastBy: lastBy, lastSource: lastSource, openDrafts: openDrafts, openBots: openBots,
              building: building ?? false, pendingPartial: pendingPartial ?? false,
              oldestPendingAt: date(oldestPendingAt), rewritten: rewritten ?? false, risk: risk,
              latestState: latestState, latestId: latestId, latestSha: latestSha,
@@ -440,6 +440,8 @@ struct Item: Identifiable {
     var pendingPRs: Int? = nil
     /// The waiting pull requests by number and title (the script's pendingList, at most 100): what the next deploy takes live.
     var pendingList: [ShippedPR]? = nil
+    /// Who wrote the waiting commits, newest first (the script's pendingAuthors).
+    var pendingAuthors: [String]? = nil
     var openPRs: Int? = nil
     var lastMsg: String? = nil
     var lastBy: String? = nil
@@ -558,8 +560,8 @@ extension Item {
     /// newest deploy is build_failed, pre_deploy_failed or update_failed.
     var lastFailed: Bool {
         switch platform {
-        case .vercel: return (latestState ?? lastState ?? "").lowercased() == "error"
-        case .render: return ["build_failed", "pre_deploy_failed", "update_failed"].contains((lastState ?? "").lowercased())
+        case .vercel: return DeployWord(latestState ?? lastState) == .error
+        case .render: return DeployWord(lastState).map(DeployWord.renderFailures.contains) ?? false
         }
     }
     /// Failed, by either source: a deploy started here that failed, or the platform's last build.

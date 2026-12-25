@@ -71,7 +71,7 @@ fi
 while read -r rm glob file status; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
   printf '%s\n%s' "$(cat "$FIX/$file")" "${status:-200}"; exit 0
 done < "$FIX/routes"

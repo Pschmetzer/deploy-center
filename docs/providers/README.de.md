@@ -11,11 +11,13 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Render](render.de.md) | ja | ja | ja | ja | ja | nein |
 | [Netlify](netlify.de.md) | ja | nein | ja | ja | nein | ja |
 | [Cloudflare Pages](cloudflare.de.md) | ja | nein | nein | ja | ja | ja |
+| [Cloudflare Workers](workers.de.md) | ja | ja | ja | nein | ja | nein |
+| [Argo CD](argocd.de.md) | ja | ja | ja | ja | nein | nein |
 | [AWS Amplify](amplify.de.md) | ja | ja | ja | ja | ja | ja |
 | [DigitalOcean App Platform](digitalocean.de.md) | ja | nein | ja | ja | ja | nein |
 | [Coolify](coolify.de.md) | ja | ja | ja | ja | ja | nein |
 | [Fly.io](fly.de.md) | nein | nein | nein | nein | nein | nein |
-| [Railway](railway.de.md) | nein | ja | ja | ja | ja | nein |
+| [Railway](railway.de.md) | ja | ja | ja | ja | ja | nein |
 | [Heroku](heroku.de.md) | nein | nein | nein | ja | ja | nein |
 | [Firebase Hosting](firebase.de.md) | nein | nein | nein | ja | nein | nein |
 | [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |

@@ -35,4 +35,22 @@ func suite_deploy_chat() {
         .joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8)
     expect("transcript: a long tool output hides no message before it", Transcript.messages(f).map(\.text), ["before", "after"])
     try? FileManager.default.removeItem(at: f)
+    var shelf = HubShelf()
+    let work = shelf.addFolder(" Work ")!, url = URL(string: "https://claude.ai/code/session_01Abc")!
+    expect("folders: a taken name is the same folder", shelf.addFolder("work") == work && shelf.addFolder("  ") == nil && shelf.folders.count == 1, true)
+    shelf.change("s1", saved: .init(name: "shop", account: "a", url: url, started: 1)) { $0.folder = work }
+    expect("folders: a session is in its folder", shelf.place("s1") == .folder(work), true)
+    expect("folders: a kept cloud session stays when the cloud list drops it", shelf.missing(from: []).map(\.name) + shelf.missing(from: ["s1"]).map(\.name), ["shop"])
+    shelf.change("s1") { $0.pinned = true }
+    expect("folders: pinned shows on top only", shelf.place("s1") == .pinned, true)
+    shelf.change("s1") { $0.archived = true }
+    expect("folders: archived, but never one that asks", shelf.place("s1") == .archive && shelf.place("s1", asks: true) == .pinned, true)
+    shelf.change("s1") { $0.archived = false; $0.pinned = false }
+    shelf.rename("s1", " New name ")
+    expect("folders: renamed", shelf.marks["s1"]?.name, "New name")
+    expect("folders: survives saving", (try? JSONDecoder().decode(HubShelf.self, from: JSONEncoder().encode(shelf))) == shelf, true)
+    shelf.removeFolder(work)
+    expect("folders: removing one keeps its content", shelf.place("s1") == .list && shelf.folders.isEmpty, true)
+    shelf.rename("s1", "")
+    expect("folders: nothing left to remember", shelf.marks.isEmpty, true)
 }

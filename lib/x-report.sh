@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/x-report.sh — `deploys report`: the week or the month in one report, from the journal.
 #
-#   deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]
+#   deploys report [--week | --month | --quarter] [--json | --csv | --md | --html] [--no-savings]
 #
 # --week is the last 7 days (the default), --month the last 30, --quarter the last 90 (against the 90 before; IDEEN-NEU #189). The report holds the deploys, the failures and their
 # rate, the build minutes (the `seconds` the app writes on "live" lines), the slowest builds, the projects, the same
@@ -9,7 +9,7 @@
 # which needs the network: --no-savings leaves it out). --csv prints one line per project (for a spreadsheet);
 # --md the same report as Markdown, a table per project (for an issue, a wiki or a monthly mail; IDEEN-12 E #60).
 # Reads only; starts nothing. Sourced by deploys; uses journal_file, SELF, die_usage, json and digest_savings.
-# x-command: report | the week or the month: deploys, failures, build minutes, savings, slowest builds | deploys report [--week|--month|--quarter] [--json|--csv|--md] [--no-savings]
+# x-command: report | the week or the month: deploys, failures, build minutes, savings, slowest builds | deploys report [--week|--month|--quarter] [--json|--csv|--md|--html] [--no-savings]
 
 # report_from <now epoch> <days>: stdin is the journal (JSON lines); prints the report as one JSON object.
 report_from() {
@@ -86,6 +86,29 @@ report_md() {
     (if (.slowestBuilds | length) > 0 then "", "Slowest builds:", "", (.slowestBuilds[] | "- \(.seconds | dur): \(.name | cell) (\(.platform | cell)), \(.at[0:16] | sub("T"; " "))") else empty end)'
 }
 
+# report_html: stdin is the report JSON; one page without scripts or anything loaded from outside, with a bar per project.
+# Print it from the browser for a PDF. Every text goes through @html.
+report_html() {
+  jq -r '
+    def h: tostring | @html;
+    def dur: if . >= 60 then "\(. / 60 | floor)m \(. % 60 | floor)s" else "\(. | floor)s" end;
+    ([.projects[].deploys] | max // 1 | if . < 1 then 1 else . end) as $top
+    | "<!doctype html>", "<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">",
+    "<title>Deploy report \(.since[0:10] | h) to \(.until[0:10] | h)</title>",
+    "<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{text-align:left;padding:.35rem .6rem;border-bottom:1px solid #8884}.n{text-align:right;font-variant-numeric:tabular-nums}.bar{display:block;height:.7rem;min-width:2px;background:#2a6fdb;border-radius:2px;print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body>",
+    "<h1>Deploy report</h1><p>\(.since[0:10] | h) to \(.until[0:10] | h)</p>",
+    "<table><thead><tr><th scope=\"col\"></th><th scope=\"col\" class=\"n\">This \(if .period == "days" then "time" else .period end | h)</th><th scope=\"col\" class=\"n\">Before</th></tr></thead><tbody>",
+    (["Deploys", .deploys, .previous.deploys], ["Failures", "\(.failures)\(if .failureRate != null then " (\(.failureRate)%)" else "" end)", .previous.failures],
+     ["Build minutes", .buildMinutes, .previous.buildMinutes], ["Rolled back", .rollbacks, ""]
+     | "<tr><th scope=\"row\">\(.[0] | h)</th><td class=\"n\">\(.[1] | h)</td><td class=\"n\">\(.[2] | h)</td></tr>"), "</tbody></table>",
+    (if .savings != null then "<p>Saved by auto-deploy off (estimate): \(.savings.skippedBuilds | h) builds\(if .savings.usd != null then ", about $\(.savings.usd | h)" else "" end).</p>" else empty end),
+    (if (.projects | length) > 0 then "<h2>Projects</h2><table><thead><tr><th scope=\"col\">Project</th><th scope=\"col\">Platform</th><th scope=\"col\" class=\"n\">Deploys</th><th scope=\"col\" style=\"width:30%\"><span aria-hidden=\"true\"></span></th><th scope=\"col\" class=\"n\">Failed</th><th scope=\"col\" class=\"n\">Build minutes</th></tr></thead><tbody>",
+       (.projects[] | "<tr><td>\(.name | h)</td><td>\(.platform | h)</td><td class=\"n\">\(.deploys | h)</td><td aria-hidden=\"true\"><span class=\"bar\" style=\"width:\(.deploys * 100 / $top | floor)%\"></span></td><td class=\"n\">\(.failures | h)</td><td class=\"n\">\(.buildMinutes | h)</td></tr>"), "</tbody></table>"
+     else "<p>Nothing in the journal for this time.</p>" end),
+    (if (.slowestBuilds | length) > 0 then "<h2>Slowest builds</h2><ul>", (.slowestBuilds[] | "<li>\(.seconds | dur): \(.name | h) (\(.platform | h)), \(.at[0:16] | sub("T"; " ") | h)</li>"), "</ul>" else empty end),
+    "</body></html>"'
+}
+
 x_report_main() {
   local days=7 savings=1 fmt=text jf now out sv=null
   [ "${json:-0}" != 1 ] || fmt=json   # deploys takes --json off the line itself
@@ -97,8 +120,9 @@ x_report_main() {
       --json) fmt=json ;;
       --csv) fmt=csv ;;
       --md|--markdown) fmt=md ;;
+      --html) fmt=html ;;
       --no-savings) savings=0 ;;
-      *) die_usage "Unknown option $1. Usage: deploys report [--week|--month|--quarter] [--json|--csv|--md] [--no-savings]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys report [--week|--month|--quarter] [--json|--csv|--md|--html] [--no-savings]" ;;
     esac
     shift
   done
@@ -115,6 +139,7 @@ x_report_main() {
   case "$fmt" in
     json) json=1; jq . <<<"$out" ;;
     csv) report_csv <<<"$out" ;;
+    html) report_html <<<"$out" ;;
     md) report_md <<<"$out"; ! declare -F perfout_week >/dev/null || perfout_week md <<<"$out" ;;
     *) report_print <<<"$out"; ! declare -F perfout_week >/dev/null || perfout_week text <<<"$out" ;;
   esac

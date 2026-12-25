@@ -24,6 +24,17 @@ deploys journal verify --expect <hash>    # exits with 1 when the line with that
 
 It covers the lines up to that hash, together with the chain check. Lines added later are covered by the next hash you keep.
 
+## Keep it short
+
+The Mac app moves old lines into `journal-archive-YYYY-MM.jsonl` by itself. Where only the command line runs (Linux), do it by hand or from cron:
+
+```bash
+deploys journal prune --before 2026-01-01 --dry-run   # how many lines would move
+deploys journal prune --before 2026-01-01
+```
+
+Nothing is deleted, `export`, `report` and `deploys audit` read the archives too, and the chain goes on from the last archived line.
+
 ## Export it
 
 ```bash
@@ -31,7 +42,7 @@ deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 ```
 
-The CSV has the columns `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,usd_estimate`; where the Mac writes decimals with a comma, the app separates the cells with `;` so that a spreadsheet opens it as it is. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything.
+The CSV has the columns `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,trigger,usd_estimate`; where the Mac writes decimals with a comma, the app separates the cells with `;` so that a spreadsheet opens it as it is. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything. `trigger` says what in the Mac app started the deploy: `click`, `menubar`, `palette` or `shortcut`; entries the script writes use `source` instead.
 
 ## Back it up
 

@@ -3,7 +3,7 @@
 # Mac app hands to the phone (iCloud Keychain item "phonefeed", docs/IDEEN-72-ios.md "Offen für Mac (Brücke)").
 #
 #   deploys phone-feed [--json]                    from this Mac's files and the parts kept from the last refresh
-#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude, secrets, health)
+#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, DNS, claude, secrets, health)
 #   deploys phone-feed --refresh-all [--json]      asks again for every part (--part <name>: only that one)
 #   deploys phone-feed status [--json]             each kept part: fresh, due, too old, never read; the feed's size
 #
@@ -14,7 +14,8 @@
 # <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, and the project and team lines of
 # `deploys project-budget` and `deploys team-budget` that are near or over, every 6 h), the savings since
 # auto-deploy went off (`deploys ledger --json`, daily), certificate and registration expiry of the custom domains
-# (`deploys domains --json`, `deploys domains-expiry --json`, daily) and the Claude session counts (`deploys
+# (`deploys domains --json`, `deploys domains-expiry --json`, daily), the custom domains whose DNS does not point at
+# their host (`deploys dns-check --json`, daily; only those, never "ok") and the Claude session counts (`deploys
 # desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
 # lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line), and the health scores
 # of `deploys health --no-ci --json` (hourly: the average, the worst 20 projects, open failures), and the Actions audit of
@@ -25,11 +26,11 @@
 # ios/Tests/fixtures/phonefeed-v1.json (a newer version only adds fields; a change that breaks must raise "version").
 # Sourced by deploys; uses SELF, CONFIG_DIR, WINDOW, window_json, journal_file, load_savings, sv_rate, atomic_write, die_usage, json.
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_PHONE_FEED_NOW (epoch), DEPLOYS_PHONE_FEED_SELF (a stand-in for deploys).
-# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, Claude, secrets in waiting changes) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]
+# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, DNS, Claude, secrets in waiting changes) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]
 
 PF_FORMAT="deploy-center-phone-feed"
 PF_VERSION=1
-PF_PARTS="budget savings domains claude secrets health actions"
+PF_PARTS="budget savings domains dns claude secrets health actions"
 
 pf_dir() { echo "$CONFIG_DIR/phone-feed"; }
 pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
@@ -179,6 +180,15 @@ pf_shape() {
             else {host: .domain, kind: "registration", daysLeft, state} end ]
       | unique_by([.kind, .host]) | sort_by([(.daysLeft // 999999), .host])
       | {problems: ([.[] | select(.state == "warn" or .state == "expired")] | length), total: length, list: .[0:10]}' ;;
+    # Only the domains that do not point at their host: a proxy ("unknown") is no problem, and a lookup that failed says
+    # nothing. No lookup at all that worked is no reading.
+    dns) jq -c '
+      def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      if (.domains | type) != "array" then error("no dns")
+      elif (.domains | length) > 0 and (.unchecked // 0) >= (.domains | length) then error("no lookup")
+      else [.domains[] | select(.state == "elsewhere" or .state == "none")
+             | {host: (.host | clean), platform: (.platform | clean), state, pointsTo: [.pointsTo[]? | clean]}] as $bad
+        | {problems: ($bad | length), total: (.domains | length), list: $bad[0:10]} end' ;;
     claude) jq -c 'if (.totals | type) == "object" then
         {running: .totals.running, waiting: .totals.waiting, done: .totals.done, stopped: .totals.stopped, open: .totals.open,
          cloudOpen: (.cloud.totals.open // null), cloudDone: (.cloud.totals.done // null),
@@ -244,6 +254,7 @@ pf_fetch() {
       [ ! -s "$CONFIG_DIR/team-budgets.json" ] || bash "$s" team-budget --json 2>/dev/null ;;
     savings) bash "$s" ledger --json 2>/dev/null ;;
     domains) bash "$s" domains --json 2>/dev/null; bash "$s" domains-expiry --json --exit-zero 2>/dev/null ;;
+    dns) bash "$s" dns-check --exit-zero --json 2>/dev/null ;;
     claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
     secrets) pf_secrets_rows "$s" ;;
     health) bash "$s" health --no-ci --json 2>/dev/null ;;
@@ -324,10 +335,11 @@ pf_print() {
     "  Budget: \(if .budget == null then "unknown" elif .budget.configured | not then "none" else "\(.budget.spentUsd | money) of \(.budget.monthlyUsd | money)" end)\(if (.budget.lines // []) | length > 0 then ", near or over a line: \(.budget.lines | map(.name) | join(", "))" else "" end)",
     "  Savings: \(if .savings == null then "unknown" else "\(.savings.usd | money), \(.savings.skipped) builds skipped since \(.savings.since // "?")" end)",
     "  Domains: \(if .domains == null then "unknown" else "\(.domains.total) checked, \(.domains.problems) to renew soon" end)",
+    "  DNS: \(if .dns == null then "unknown" elif .dns.problems == 0 then "no problem in \(.dns.total) domain(s)" else "\(.dns.problems) of \(.dns.total) domain(s) do not point at their host: deploys dns-check" end)",
     "  Claude: \(if .claude == null then "unknown" else "\(.claude.running) running, \(.claude.waiting) waiting on you, \(.claude.done) done" end)",
     "  Secrets in waiting changes: \(if .secrets == null then "unknown" elif .secrets.found == 0 then "none found in \(.secrets.scanned) project(s)" else "\(.secrets.found) line(s) look like a secret: deploys secrets <project>" end)",
     "  Workflow permissions: \(if .actions == null then "unknown" elif .actions.writeAll == 0 then "no write-all in \(.actions.workflows) workflow(s)" else "\(.actions.writeAll) workflow(s) with permissions: write-all: deploys actions-audit" end)\(if (.actions.unpinned // 0) > 0 then ", \(.actions.unpinned) action(s) not pinned to a commit" else "" end)",
-    (if [.budget, .savings, .domains, .claude, .secrets, .actions] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
+    (if [.budget, .savings, .domains, .dns, .claude, .secrets, .actions] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
 }
 
 # pf_status <now>: each kept part with its time, its interval and whether it is fresh, due, too old (shown as unknown),

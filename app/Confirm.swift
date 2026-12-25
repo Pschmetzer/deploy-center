@@ -9,6 +9,10 @@ import AppKit
 enum OwnerCheck {
     static let key = "ownerCheck"
     static var on: Bool { UserDefaults.standard.bool(forKey: key) }
+    /// On top of the switch: every live deploy asks, not only several at once or a critical project, so a slip of
+    /// the hand (or whoever reaches the unlocked Mac) puts nothing live alone.
+    static let everyLiveKey = "ownerCheckEveryLive"
+    static var everyLive: Bool { on && UserDefaults.standard.bool(forKey: everyLiveKey) }
     /// Whether this Mac can ask at all (Touch ID or a password; any Mac with a login can).
     static var available: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) }
 
@@ -49,12 +53,14 @@ enum OwnerCheck {
         a.runModal()
     }
 
-    /// When several projects go live at once, or one marked critical, it asks; one other project alone does not.
-    nonisolated static func needed(projects: Int, critical: Bool = false) -> Bool { projects > 1 || critical }
+    /// When several projects go live at once, or one marked critical, it asks; one other project alone only with `every`.
+    nonisolated static func needed(projects: Int, critical: Bool = false, every: Bool = false) -> Bool {
+        projects > 1 || critical || (every && projects > 0)
+    }
 
     /// Before live deploys, however they were started: true when nothing needs asking, or the person confirmed.
     @MainActor static func confirmLive(_ count: Int, critical: Bool) async -> Bool {
-        guard needed(projects: count, critical: critical) else { return true }
+        guard needed(projects: count, critical: critical, every: everyLive) else { return true }
         return await confirm(L("put \(plural(count, "project", "projects")) live", "\(plural(count, "Projekt", "Projekte")) live schalten"))
     }
 }

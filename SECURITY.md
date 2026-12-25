@@ -30,6 +30,21 @@ build.
 | newest release (see [Releases](https://github.com/Pschmetzer/deploy-center/releases/latest)) | yes |
 | anything older | no, update first |
 
+## If a signing key is lost or revoked
+
+Updates carry two signatures: the Developer ID that Apple issues, and an EdDSA key of the app's updater. What you would see:
+
+- **The Developer ID certificate is replaced** (expired, or its key is lost): the next release is signed with a new certificate of
+  the same Apple team. The app updates as usual, and the checks in [integrations/VERIFY.md](integrations/VERIFY.md) show the same team id.
+- **A certificate is revoked** because its key may be in other hands: macOS refuses to open apps signed with it. A new
+  release and an advisory in this repo's Security tab say which versions are affected and how to replace the app by hand
+  (download from the releases page, check it, move it over the old one). Your settings stay.
+- **The updater's key is lost or changed**: updates stop, and the app has to be replaced by hand once; the release notes say so.
+  (An update could bring a new key along while the old one still exists, but the release script does not publish such a release yet.)
+
+An update the app refuses is a reason to stop, not to work around: compare the download with VERIFY.md, and report it as above.
+For maintainers, the steps are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Threat model
 
 Deploy Center runs as you, on your Mac (or in your CI job), with your Vercel, Render and GitHub
@@ -37,7 +52,7 @@ logins. It has no server of its own. What it protects:
 
 1. **Your keys**: the Render API key, the Claude routine token, the Anthropic API key, the tokens
    of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku,
-   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; an AWS profile name for
+   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy; an AWS profile name for
    Amplify), deploy hook URLs, the Vercel, GitHub and GitLab CLI logins, and the keys handed to
    the iPhone app.
 2. **Your build minutes and live sites**: nothing may start a build, a rollback or a cancel unless
@@ -190,7 +205,8 @@ The iPhone app has no login of its own. It gets keys from the Mac in one of two 
 - **QR code** (*Show a QR code for the iPhone …*): the same keys, as base64 JSON behind
   `deploycenter-link:1:`. They are not encrypted: anyone who sees or photographs the code has the
   keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than 90
-  seconds ago, but the keys in it do not expire.
+  seconds ago, but the keys in it do not expire. You can lock the code with a password (at least 8
+  characters; AES-GCM, key from PBKDF2): the iPhone asks for it, and no screen shows it.
 
 Use a Vercel token made only for the phone, and a Render key you can revoke. If a code may have
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link

@@ -275,7 +275,7 @@ shows what the change does for which project.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
 | `freeze`, `window`, `quietDays` | yes | yes |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac. An older iPhone app does not know a rule that is newer than itself: update it before you add the rule, or set `iphone.allowDeploy: false` until then |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |
@@ -355,6 +355,13 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 The same check runs wherever production deploys start: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
+
+It holds on every host, also Netlify, Cloudflare Pages, a deploy hook and the others. Some of them cannot be told
+which commit to build: there the head of the branch is what is checked, and a push that lands between the check
+and the build is built too.
+
+In `deploy-changed --yes` a project that lacks approvals is not a failed start: it is listed as skipped, the others
+start, and the run ends with 0 (2 with `--strict`).
 
 ### From approval to deploy, step by step
 
@@ -582,7 +589,7 @@ met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` on
 | `maxDeploysPerDay: 4` | there were that many deploys of the project today (UTC), counted in this Mac's journal |
 | `minMinutesBetweenDeploys: 15` | the last deploy started less than that ago |
 | `noDeployAfterFailureMinutes: 15` | a deploy failed less than that ago (a rollback is never held back) |
-| `requireLabel: "client-approved"` | a pull request between the live commit and this one does not carry that label (the client's or the product owner's yes to its preview); a commit without a pull request has none |
+| `requireLabel: "client-approved"` | a pull request between the live commit and this one does not carry that label (the client's or the product owner's yes to its preview); a commit without a pull request has none; the live commit cannot be read (it can be on Vercel and Render) |
 | `requirePreviewWhenRed: true` | the risk of what waits is red (`deploys risk`: migrations) and the same commit has no finished preview yet |
 | `quietDays: ["2026-12-24"]` | today is one of these days: a short form of a freeze of the whole day |
 

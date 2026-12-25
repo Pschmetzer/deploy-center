@@ -237,3 +237,11 @@ import AppKit
     } else { expect("render row decodes", false, true) }
 
 }
+
+/// The platforms' state words (DeployState.swift).
+func suite_deploy_words() {
+    expect("state word: capitals as Vercel sends them", DeployWord("READY"), DeployWord.ready)
+    expect("state word: Render's underscores", DeployWord("pre_deploy_failed"), DeployWord.preDeployFailed)
+    expect("state word: a word nobody knows", DeployWord("half_done") == nil, true)
+    expect("state word: every word has its own text", DeployWord.allCases.allSatisfy { !DeployState.text($0.rawValue).isEmpty }, true)
+}

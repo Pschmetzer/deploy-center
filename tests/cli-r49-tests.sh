@@ -27,6 +27,36 @@ expect "self-update --check offline: exit 1" "$rc" 1
 has "self-update --check offline: says when it last knew" "$out" "Last checked 0 day(s) ago: the latest release was 9.9.9."
 has "self-update --check offline --json: lastKnown" "$(bash deploys self-update --check --json 2>&1)" '"lastKnown":{"latest":"9.9.9","daysAgo":0}'
 
+# self-update --install: a copy as install.sh lays it out (<prefix>/lib/deploys) and a made-up release 99.0.0.
+pre="$tmp/pre"; mkdir -p "$pre/lib/deploys"
+cp -R deploys lib providers VERSION "$pre/lib/deploys/"
+mkdir -p "$tmp/stage/deploys-cli-99.0.0"; cp -R "$pre/lib/deploys/." "$tmp/stage/deploys-cli-99.0.0/"
+echo 99.0.0 > "$tmp/stage/deploys-cli-99.0.0/VERSION"
+mk_release() {  # mk_release [wrong]: the folder of release 99.0.0, with a wrong checksum when asked
+  local r="$tmp/rel2" h
+  rm -rf "$r"; mkdir -p "$r/latest/download" "$r/download/v99.0.0"
+  tar -czf "$r/download/v99.0.0/deploys-cli-99.0.0.tar.gz" -C "$tmp/stage" deploys-cli-99.0.0
+  h="$({ sha256sum "$r/download/v99.0.0/deploys-cli-99.0.0.tar.gz" 2>/dev/null || shasum -a 256 "$r/download/v99.0.0/deploys-cli-99.0.0.tar.gz"; } | cut -d' ' -f1)"
+  [ "${1:-}" != wrong ] || h="$(printf '%064d' 0)"
+  printf '%s  deploys-cli-99.0.0.tar.gz\n' "$h" > "$r/latest/download/checksums.txt"
+}
+export DEPLOYS_UPDATE_BASE="file://$tmp/rel2"
+mk_release wrong
+out="$(bash "$pre/lib/deploys/deploys" self-update --install 2>&1)"; rc=$?
+expect "install: a wrong checksum exits 1" "$rc" 1
+has "install: a wrong checksum is named" "$out" "SHA-256 mismatch"
+expect "install: nothing changed" "$(cat "$pre/lib/deploys/VERSION")" "$(cat VERSION)"
+mk_release
+out="$(bash deploys self-update --install 2>&1)"; rc=$?
+expect "install: a git checkout is not replaced (exit 1)" "$rc" 1
+has "install: says how that copy is updated" "$out" "Nothing was changed."
+out="$(bash "$pre/lib/deploys/deploys" self-update --install 2>&1)"; rc=$?
+expect "install: exit 0" "$rc" 0
+expect "install: the new version is there" "$(cat "$pre/lib/deploys/VERSION")" 99.0.0
+expect "install: no work folder is left" "$(ls -A "$pre/lib")" deploys
+has "install again: up to date" "$(bash "$pre/lib/deploys/deploys" self-update --install 2>&1)" "up to date"
+bash deploys self-update --install --check >/dev/null 2>&1; expect "install and check together: usage" "$?" 2
+
 # Completion: the list of commands is read from the real script (the built-in list is only a safety net).
 words="$(bash deploys completion bash 2>/dev/null | tr ' ' '\n' | sort -u | wc -l | tr -d ' ')"
 [ "$words" -ge 100 ] && ok "completion: well over a hundred words (the case labels are read: $words)" || fail "completion: the list shrank to the safety net" "$words"

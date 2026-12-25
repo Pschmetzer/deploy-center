@@ -26,6 +26,17 @@ deploys journal verify --expect <hash>    # endet mit 1, wenn die Zeile mit dies
 
 Zusammen mit der Prüfung der Kette deckt er die Zeilen bis zu diesem Hash ab. Spätere Zeilen deckt der nächste aufbewahrte Hash ab.
 
+## Kurz halten
+
+Die Mac-App verschiebt alte Zeilen selbst nach `journal-archive-JJJJ-MM.jsonl`. Wo nur die Kommandozeile läuft (Linux), geht das von Hand oder per cron:
+
+```bash
+deploys journal prune --before 2026-01-01 --dry-run   # wie viele Zeilen wandern würden
+deploys journal prune --before 2026-01-01
+```
+
+Gelöscht wird nichts, `export`, `report` und `deploys audit` lesen die Archive mit, und die Kette geht von der letzten archivierten Zeile weiter.
+
 ## Exportieren
 
 ```bash
@@ -33,7 +44,7 @@ deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 ```
 
-Die CSV hat die Spalten `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,usd_estimate`; wo der Mac Dezimalzahlen mit Komma schreibt, trennt die App die Zellen mit `;`, damit eine Tabellenkalkulation sie so öffnet. Text, den eine Tabellenkalkulation als Formel lesen könnte (beginnt mit `=`, `+`, `-` oder `@`), bekommt ein `'` davor; das Öffnen der Datei führt also nichts aus.
+Die CSV hat die Spalten `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,trigger,usd_estimate`; wo der Mac Dezimalzahlen mit Komma schreibt, trennt die App die Zellen mit `;`, damit eine Tabellenkalkulation sie so öffnet. Text, den eine Tabellenkalkulation als Formel lesen könnte (beginnt mit `=`, `+`, `-` oder `@`), bekommt ein `'` davor; das Öffnen der Datei führt also nichts aus. `trigger` sagt, was in der Mac-App den Deploy gestartet hat: `click`, `menubar`, `palette` oder `shortcut`; Einträge des Skripts nutzen dafür `source`.
 
 ## Sichern
 

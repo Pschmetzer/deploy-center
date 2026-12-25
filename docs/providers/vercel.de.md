@@ -46,6 +46,7 @@ bis du sagst, woher es deployt: `deploys vercel map <projekt> <owner/repo> [bran
 ```bash
 deploys vercel deploy <projekt>              # der neueste Commit des gemerkten Branches
 deploys vercel deploy <projekt> --preview    # erst eine Vorschau
+deploys vercel deploy <projekt> --env staging   # in eine eigene Umgebung des Projekts, nie Production
 deploys vercel deploy <projekt> --sha <commit>
 ```
 

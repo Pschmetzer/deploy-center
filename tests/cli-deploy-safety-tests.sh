@@ -20,6 +20,9 @@ cat > "$tmp/bin/gh" <<'GH'
 #!/bin/bash
 case "$*" in
   auth*) exit 0 ;;
+  # A repo gh can read, with no team file: what real gh says, so no rule of the team applies.
+  *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  "api repos/acme/shop"|"api repos/acme/blog") echo '{"full_name":"x"}' ;;
   *check-runs*) echo '{"check_runs":[]}' ;;
   */status*) echo '{"state":"success","statuses":[]}' ;;
   */commits/main*) echo '{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","commit":{"committer":{"date":"2026-01-01T00:00:00Z"},"message":"change"}}' ;;
@@ -33,7 +36,7 @@ zfake_meta() { printf '%s\n' '{"id":"zfake","label":"Fake","noun":"project","def
 zfake_ready() { return 0; }
 zfake_json() { echo '[{"id":"p1","name":"shop","repo":"acme/shop","ref":"main","lastSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","auto":false,"deployable":true},{"id":"p2","name":"blog","repo":"acme/blog","ref":"main","lastSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","auto":false,"deployable":true}]'; }
 zfake_has() { case "$1" in shop) echo p1;; blog) echo p2;; *) return 1;; esac; }
-zfake_deploy_json() { echo "deploy $1" >> "$CALLS"; echo "{\"id\":\"dpl_$1\",\"state\":\"building\"}"; }
+zfake_deploy_json() { if [ -e "$CALLS.held-$1" ]; then : > "$CONFIG_DIR/team-refused.$$"; exit 1; fi; [ ! -e "$CALLS.broken-$1" ] || exit 1; echo "deploy $1" >> "$CALLS"; echo "{\"id\":\"dpl_$1\",\"state\":\"building\"}"; }
 zfake_cancel() { echo "cancel $*" >> "$CALLS"; echo '{}'; }
 zfake_status() { printf 'dpl_p1\t%s\t%s\n' "${PHASE:-building}" "${PHASE:-BUILDING}"; }
 zfake_latest() { printf 'dpl_p1\tbuilding\tBUILDING\n'; }
@@ -64,6 +67,19 @@ expect "deploy platform:name: a project rule holds" "$rc:$(calls)" "1:"
 printf '{"site":["zfake:blog","zfake:shop"]}' > "$DEPLOYS_CONFIG/groups.json"
 reset; fake group run site --yes >/dev/null 2>&1; rc=$?
 expect "a group with platform:name members: a project rule holds" "$rc:$(calls)" "1:"
+
+# --- a project the approval rule holds (team_gate leaves this mark) is skipped, not a failed start ---
+rm -f "$DEPLOYS_CONFIG/window.json"; reset; : > "$CALLS.held-p1"
+out="$(fake deploy-changed --yes 2>&1)"; rc=$?
+expect "held by approvals: exit 0, the other one starts" "$rc:$(calls)" "0:deploy p2 "
+case "$out" in *"shop skipped: held by the approval rule"*"1 started, 0 failed to start, 1 skipped."*) ok "held by approvals: listed as skipped" ;; *) fail "held by approvals: listed as skipped" "$out" ;; esac
+expect "held by approvals: no failed start in the journal" "$(jq -r 'select(.name == "shop" and .result == "failed") | .name' "$DEPLOYS_JOURNAL" | wc -l | tr -d ' ')" "0"
+reset; fake deploy-changed --yes --strict >/dev/null 2>&1; rc=$?
+expect "held by approvals with --strict: exit 2" "$rc" "2"
+rm -f "$CALLS.held-p1"; reset; : > "$CALLS.broken-p1"
+out="$(fake deploy-changed --yes 2>&1)"; rc=$?
+expect "a real failed start still ends with 1" "$rc:$(echo "$out" | grep -c '1 started, 1 failed to start')" "1:1"
+rm -f "$CALLS.broken-p1"; rule
 
 # --- --force: only what was closed is journaled as forced ---
 forced_of() { jq -r --arg n "$1" 'select(.name == $n and .result == "forced") | .name' "$DEPLOYS_JOURNAL" | wc -l | tr -d ' '; }

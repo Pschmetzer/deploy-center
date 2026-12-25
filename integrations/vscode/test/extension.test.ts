@@ -106,13 +106,18 @@ test("deploy this repo: one confirmation, then each waiting project; failures ar
   vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: repo } }];
   const c = await ready();
   assert.equal(c.matched, true);
+  // The list sorts by name, which would put the backend first by chance: here the frontend stands first.
+  c.shown.sort((a, b) => b.name.localeCompare(a.name));
+  assert.deepEqual(c.shown.filter((p) => p.waiting).map((p) => p.name), ["app-web", "api"]);
   vs.answers.warning.push("Deploy");
   await c.deployRepo();
   assert.match(said("warning")[0], /Deploy 2 projects of this repo/);
+  // The backend (Render) of the same repo is started before the frontend, and listed first.
+  assert.match(String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail), /• api:[\s\S]*• app-web:/);
   // As for a single deploy: the risk and the rule of each, under its name.
   const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
   assert.match(detail, /• app-web: .*\n {4}Rule "weekend" says hold\.\n[^]* {4}Risk: high/);
-  assert.match(cliCalls(), /app-web/); assert.match(cliCalls(), /render\ndeploy-json\napi/);
+  assert.match(cliCalls(), /render\ndeploy-json\napi[\s\S]*vercel\ndeploy-json\napp-web/);
   assert.match(said("error")[0], /^1 started, 1 failed to start\. api: /);
 });
 

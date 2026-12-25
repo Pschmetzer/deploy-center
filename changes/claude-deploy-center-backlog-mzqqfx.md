@@ -1,0 +1,8 @@
+- `deploys costs` and `cost-centers` read Vercel's charges in one request for the whole range instead of one per day, so a 90-day view is much quicker.
+- A deploy hook header sends a platform key (`$RENDER_API_KEY`, `$GITHUB_TOKEN`, `$COOLIFY_TOKEN` …) only to that platform; other hosts need `DEPLOYS_HOOK_ENV_ALLOW="NAME@host"`.
+- Deploy hooks: a `--status-url` on the hook's own host is asked with the hook's headers, list answers (GitHub runs, DigitalOcean deployments) are read, and a failed GitHub run no longer shows as ready.
+- New host, off until enabled: Cloudflare Workers (Workers Builds): list, push builds off and on, deploy a branch or commit, cancel, build logs and history.
+- Argo CD: a new opt-in host. See your applications, turn auto-sync off, and sync, roll back or stop a sync by hand.
+- Vercel: with a token, Deploy Center works without the `vercel` CLI and Node (lists, deploys, rollback, costs, doctor). Traffic, comments, cache purge and budgets still need the CLI.
+- Amplify: apps in several AWS regions, with `deploys amplify regions eu-central-1,us-east-1` or `DEPLOYS_AMPLIFY_REGIONS`.
+- `deploys ignore` takes a reason and an end: `deploys ignore <project> "why" --for 7d` or `--until 2026-12-24`; `ignore --list` and `why` show both.

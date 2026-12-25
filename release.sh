@@ -107,7 +107,7 @@ fi
 if [ -f .release.env ]; then
   [ -O .release.env ] || die ".release.env is not owned by you; it is run as a script, so it is not used"
   [ -z "$(find .release.env -perm -020 -o -perm -002 2>/dev/null)" ] || die ".release.env can be written by others (chmod 600 .release.env)"
-  # shellcheck disable=SC1091
+  # shellcheck disable=SC1091  # the file exists on the release machine only
   . ./.release.env
 fi
 # One signing identity for build.sh and release.sh: build.sh reads ~/.config/deploys/signing-identity; release.sh takes it from there

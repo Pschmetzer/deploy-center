@@ -24,7 +24,7 @@ CLOUDFLARE_API="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$CLOUDFLARE_API" in https://*) ;; *) echo "Cloudflare: CLOUDFLARE_API_BASE must be an https:// address; it is not used" >&2; CLOUDFLARE_API="https://refused.invalid" ;; esac
-CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare"
+CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 CLOUDFLARE_STATE="$CONFIG_DIR/cloudflare.json"
 USER="${USER:-$(id -un)}"
@@ -122,9 +122,9 @@ cf_call() {
   # command, as cf_call's own does; .success and .result are read the same way after it.
   if [ -z "${CLOUDFLARE_HEADERS:-}" ] && declare -F http_call >/dev/null && [ "${1:-}" != -F ] && [ "${1:-}" != --form-string ]; then
     # shellcheck disable=SC2034  # read by http_call
-    local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys cloudflare set-key; the token needs Pages: Edit"
-    # shellcheck disable=SC2034
-    [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs Pages: Edit"
+    local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys cloudflare set-key; the token needs ${CF_NEEDS:-Pages: Edit}"
+    # shellcheck disable=SC2034  # read by http_call
+    [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs ${CF_NEEDS:-Pages: Edit}"
     out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "${1:-}" ) )" || exit 1
     if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then
       # No errors[] (only messages, or no JSON): the start of the answer is the cause, never an empty line.
@@ -175,7 +175,7 @@ cf_call() {
     msg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)" || msg=""
     case "$code" in
       000) hint=" (no answer: network or timeout)";;
-      401|403) hint=" (the Cloudflare token is wrong, expired or lacks Pages: Edit: $fix)";;
+      401|403) hint=" (the Cloudflare token is wrong, expired or lacks ${CF_NEEDS:-Pages: Edit}: $fix)";;
       404) hint=" (not found: renamed or deleted?)";;
       429) hint=" (rate limit: try again in a minute)";;
       5*) hint=" (Cloudflare had a problem: try again later)";;
@@ -503,6 +503,29 @@ cloudflare_cli_previews() {
   local out; out="$(cf_call GET "$(cf_proj "${1:?project}")/deployments?env=preview&per_page=50")" || exit 1
   printf '%s' "$out" | jq "$CF_PHASE"'[.[] | select(.environment == "preview") | {id, branch:(.deployment_trigger.metadata.branch // null),
       url:(.url // null), phase:cf_phase, at:(.created_on | cf_t)}] | group_by(.branch // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
+}
+
+# cloudflare_previews <project>: [{id, createdAt, url, branch, protected}] of the finished preview deployments, for
+# `deploys prune`. A deployment with an alias (the newest of its branch) is protected.
+cloudflare_previews() {
+  local page=1 out all="" proj
+  proj="$(cf_proj "${1:?project}")" || return 1
+  while :; do
+    out="$(cf_call GET "$proj/deployments?env=preview&page=$page&per_page=25")" || return 1
+    printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Cloudflare: no deployment list in the answer" >&2; return 1; }
+    all="$all$(printf '%s' "$out" | jq -c "$CF_PHASE"'.[] | select(.environment == "preview" and (cf_phase | IN("ready", "failed", "canceled")))
+      | {id, createdAt:(.created_on | cf_t), url:(.url // null), branch:(.deployment_trigger.metadata.branch // null), protected:((.aliases // []) | length > 0)}')"$'\n'
+    [ "$(printf '%s' "$out" | jq length)" -ge 25 ] && [ "$page" -lt 40 ] || break
+    page=$((page + 1))
+  done
+  printf '%s' "$all" | jq -sc .
+}
+
+# cloudflare_preview_delete <project> <deployment id>: 0 deleted, 1 failed. Without force: an aliased one is refused.
+cloudflare_preview_delete() {
+  case "${2:-}" in ''|*[!A-Za-z0-9-]*) echo "Cloudflare: \"${2:-}\" is not a deployment id" >&2; return 1 ;; esac
+  local proj; proj="$(cf_proj "${1:?project}")" || return 1
+  ( cf_call DELETE "$proj/deployments/$2" ) >/dev/null
 }
 
 # cloudflare_history <project> [n]: the last n deployments (production and preview) as a table
