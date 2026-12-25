@@ -134,3 +134,6 @@ day_range_v() {
   now="${r% *}" days="${r#* }"
   : "$now" "$days"   # read by the caller
 }
+
+# screen_over <text>: over what is on the terminal, from its top; the rest of each line and of the screen is cleared after it.
+screen_over() { printf '\033[H'; printf '%s\n' "$1" | awk '{ printf "%s\033[K\n", $0 }'; printf '\033[J'; }

@@ -21,7 +21,7 @@
 #     [--when-green [--wait 30m] [--strict]] [--wait-for-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
-#   deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] [--json]   what deploy-changed --yes would start, and an estimate of its cost
+#   deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] [--json]   what deploy-changed --yes would start, and an estimate of its cost
 #   deploys eta [<p>...] [--days 90] [--json]   how long the waiting deploys take: one after the other and all at once, from each project's median build time (journal)
 #   deploys schedule daily [HH:MM] [--name <n>] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off [--name <n>] | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
 #                                             deploy-changed --yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
@@ -1591,7 +1591,7 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out; [ "$id" != "-" ] || id="$2"
   park_note "$1" "$2" "${3:-}" "" >&2; hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
-  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; team_refused_take 2>/dev/null || journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
+  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; if team_refused_take 2>/dev/null; then return 76; fi; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
   journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
   printf '%s\n' "$out"
@@ -3919,8 +3919,8 @@ case "${1:-} ${2:-}" in
       while :; do
         g="$nogh"; [ $((round % 10)) = 0 ] || g=1
         out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
-        if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
-        printf '%s\n' "$out"; round=$((round + 1)); sleep "$every"
+        # A terminal: written over the old table, not cleared first (that flickered). A pipe or file gets no control characters.
+        if [ -t 1 ]; then [ "$round" != 0 ] || clear 2>/dev/null || true; screen_over "$out"; else printf '%s\n' "$out"; fi; round=$((round + 1)); sleep "$every"
       done
     fi
     # What is building right now, on every platform, and what the newest attempt said.
@@ -4489,19 +4489,19 @@ case "${1:-} ${2:-}" in
   "plan "*)
     # What deploy-changed would do, and what it would cost: its preview with a price per build.
     # --when-green asks CI as deploy-changed --when-green does. Starts nothing.
-    green=""; since=""; skipf=""; greenrisk=""; only=(); excl=(); platf=""; maxn=0; shift
+    green=""; since=""; skipf=""; greenrisk=""; only=(); excl=(); platf=""; maxn=0; pstat=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --when-green) green=1 ;;
         --starred) starred=1 ;;
         --skip-failed) skipf=1 ;;
-        --only-green-risk) greenrisk=1 ;;
+        --only-green-risk) greenrisk=1 ;; --status) pstat=1 ;;
         --since) since="$(duration_s "${2:-}")" || die_usage "--since takes a time like 1d, 12h or 30m"; [ "$since" -gt 0 ] || die_usage "--since takes a time like 1d, 12h or 30m"; shift ;;
         --only) [ -n "${2:-}" ] || die_usage "--only takes a project name"; safe_name "$2"; only+=("$2"); shift ;;
         --exclude) [ -n "${2:-}" ] || die_usage "--exclude takes a project name"; safe_name "$2"; excl+=("$2"); shift ;;
         --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
         --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
-        *) die "Unknown option $1. Usage: deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--json]" ;;
       esac
       shift
     done
@@ -4527,6 +4527,7 @@ case "${1:-} ${2:-}" in
     ! declare -F envdiff_rows >/dev/null || out="$(echo "$out" | jq -c --argjson p "$(echo "$out" | jq -c .projects | envdiff_rows)" '.projects = $p')"
     out="$(echo "$out" | jq -c --argjson w "$(window_json)" --argjson b "$(budget_json "$(echo "$out" | jq .total.usd)")" \
       '. + {window:{denied:($w.denied // false), reason:($w.reason // null)}, budget:$b}')"
+    [ -z "$pstat" ] || out="$(plan_status <<<"$out")"   # --status: hosts in trouble (lib/x-provider-status.sh)
     if [ "$json" = 1 ]; then echo "$out" | jq .
     elif [ "$(echo "$out" | jq '.projects | length')" = 0 ]; then echo "Nothing to deploy."
     else echo "$out" | plan_print; park_notes "$list"; fi
@@ -4658,8 +4659,9 @@ case "${1:-} ${2:-}" in
         [ "$json" = 1 ] || echo "Note: $2: $note." >&2
       fi
       if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"
-        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi; elif [ $? = 75 ]; then skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"
-      else bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
+        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi; else case $? in 75) skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"; return 0 ;;
+          76) skip=$((skip+1)); say "$1" "$2" skipped "its approvals are missing (deploys team ask $2)"; return 0 ;; esac
+        bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
     }
     # Held by a rule: named and counted as skipped, never started.
     while IFS=$'\t' read -r plat name why; do
@@ -4671,8 +4673,9 @@ case "${1:-} ${2:-}" in
     done <<< "$(echo "$failskip" | jq -r '.[] | "\(.platform)\t\(.name)\t\(.reason)"')"
     # A frontend after the backend of its repo, as the app's queue does: a Vercel project whose
     # repo also has a project on another platform in this batch starts last (sort_by is stable).
-    todo="$(echo "$list" | jq -r '. as $all | sort_by(. as $x | if $x.platform == "vercel" and $x.repo
-          and ($all | any(.platform != "vercel" and .repo == $x.repo)) then 1 else 0 end)
+    # Projects of one of your groups (deploys group) start in its order, after those in no group and before such frontends.
+    todo="$(echo "$list" | jq -r --argjson g "$(groups_read)" '. as $all | [$g[] | arrays[]] as $o | sort_by(. as $x | ($o | index("\($x.platform):\($x.name)") // index($x.name)) as $r | if $r then [0.5, $r] elif $x.platform == "vercel" and $x.repo
+          and ($all | any(.platform != "vercel" and .repo == $x.repo)) then [1, 0] else [0, 0] end)
         | .[] | [.platform, .name, (.id // "-"), (.repo // ""), (.headSha // ""), (.ref // "")] | join("\u001f")')"
     if [ -z "$green" ]; then
       while IFS=$'\037' read -r plat name id _ _ _; do start "$plat" "$name" "" "" "$id"; done <<< "$todo"
