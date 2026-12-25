@@ -1624,7 +1624,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt (schon gelöst: perf_branch_pr vergleicht den Stand des PR mit HEAD und meldet sonst NONE, [dc-task:4228914131])
 - [x] lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte (schon gelöst: ein awk-Abgleich mit dem Zwischenspeicher, gewachsene Transkripte werden ab der letzten Größe gelesen, [dc-task:1438205735])
 - [x] lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt (schon gelöst: perf_mcp_config liest die .mcp.json der Projekte, mit Test, [dc-task:1381677711])
-- lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung
+- [x] lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung (schon gelöst: Meldung „--days takes a number of days“ und Rückgabe 2, [dc-task:2063245487])
 - lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung
 - lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
 - lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
