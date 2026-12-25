@@ -103,7 +103,7 @@ an argument list and a timeout, never a shell. Before the deploy question it rea
 A deploy is `deploys <platform> deploy-json <name>`,
 which takes the same one-minute start lock as the app, so a double click cannot start two builds.
 Logs, release notes and the site address come from `deploys logs`, `deploys notes` and `deploys open`;
-a rollback is `deploys <platform> rollback <name>` and stopping a build `deploys <platform> cancel <name>`, both only after a confirmation.
+a rollback is `deploys <platform> rollback <name> --yes` and stopping a build `deploys <platform> cancel <name> --yes`, both only after a confirmation.
 
 It does not read or send anything else. No telemetry.
 

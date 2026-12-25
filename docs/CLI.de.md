@@ -22,7 +22,7 @@ Wer lieber aus einer Liste wählt, statt zu tippen: Die [fzf-Auswahl](../integra
 | einen Build bis zum Ende verfolgen | `deploys watch my-project` |
 | lesen, warum ein Build scheiterte | `deploys logs my-project 200 --grep error` |
 | die letzten Deploys sehen, oder nur die fehlgeschlagenen | `deploys history my-project 30 --failed` |
-| zum Deploy davor zurückgehen | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` startet es sofort |
+| zum Deploy davor zurückgehen | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` fragt es erst (ohne Terminal braucht es `--yes`) |
 | einen laufenden Build stoppen | `deploys cancel my-project` |
 | das Wochenende für Deploys sperren | `deploys freeze add sat,sun 0 --reason "weekend"` |
 | sehen, was Builds kosten | `deploys costs` (Vercel) oder `deploys cost-per-pr` (`deploys fail-cost`: nur die fehlgeschlagenen) |
@@ -583,7 +583,7 @@ deploys notes my-project --format slack   # slack, markdown oder html, nach Art 
 deploys history my-project [n]   # die letzten n Deploys
 deploys history my-project 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys logs my-project [lines] [--follow]  # das Ende des neuesten Build-Logs; --follow liest es erneut (DEPLOYS_FOLLOW_EVERY), bis der Build endet
-deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (startet sofort: der Befehl ist das Ja; zuerst --dry-run ausführen)
+deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (fragt erst [y/N]; ein Skript gibt --yes mit; zuerst --dry-run ausführen)
                                         # ein Rollback merkt sich den abgelösten Commit (rolled-back.json): deploy-changed, die Zeitpläne, Autoship und „Alles deployen“ lassen genau diesen Commit aus, bis ein neuer da ist; `deploys deploy my-project` startet ihn trotzdem
 deploys rollback my-project --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
 deploys pin my-project --live ["before the refactor"]   # den Commit des neuesten Live-Deploys, der geklappt hat, als bekannt gut merken (oder `pin mein-projekt <sha>`); `rollback --dry-run` und die Rollback-Frage der App nennen ihn; `pin` listet alle, `pin mein-projekt --remove` vergisst einen (pins.json)

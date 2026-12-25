@@ -32,12 +32,12 @@
 #   deploys preview-links [--pr <n>|--branch <b>] [--all] [--markdown] [--json]   the preview address of every project in one list (reads only)
 #   deploys stale-previews [--days 14] [--json]   previews whose pull request is merged or closed, or untouched for days (reads only)
 #   deploys review-queue [--all] [--no-drafts] [--markdown] [--json]   open pull requests with a ready preview, newest first, with their addresses
-#   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
+#   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"] [--yes]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
-#   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
+#   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing; else it asks, --yes in a script)
 #   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
-#   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
+#   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on (asks; --yes in a script)
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
@@ -3387,10 +3387,12 @@ provider_cmd() {
   elif [ -z "$verb" ]; then sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1
   else die "$(meta_str "$p" label) has no command \"$asked\". Its commands: $(provider_verbs "$p")"; fi
   # Production starts wait for the deploy window (docs/SAFE-DEPLOY.md); a forced one is journaled.
-  local name="${1:-}" a=() x; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|rollback|cancel)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it (promote asks by itself and reads it). The window, locks and journal go by the name as given
+  local name="${1:-}" a=() x yes=""; args_has --yes "$@" && yes=1; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|rollback|cancel)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it (promote asks by itself and reads it). The window, locks and journal go by the name as given
   case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;;
     promote) [[ " $* " == *" --dry-run "* ]] || freeze_check "$name" ;; esac
   resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"; case "$verb" in rollback|cancel) [ $# = 0 ] || { provider_rb_words "$verb" "$p" "$SVC_ID" "$name" "${@:2}"; set -- "$SVC_ID" ${RB_ARGS[@]+"${RB_ARGS[@]}"}; } ;; esac
+  # Typed by hand: deploy, rollback and cancel ask at a terminal and refuse without one. deploy-json (programs) is named for it.
+  case "$asked" in deploy|rollback|cancel) [ -z "$name" ] || confirm_live "$(go_question "$asked" "$name")" "$yes" "deploys $p $asked $name" || return 1 ;; esac
   case "$verb" in
     deploy|deploy_json|promote)
       if [ -n "${frozen:-}" ]; then
@@ -3437,13 +3439,13 @@ case "${1:-} ${2:-}" in
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""; yes=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
-        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
+        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
@@ -3458,6 +3460,7 @@ case "${1:-} ${2:-}" in
     [ -z "$wto" ] || duration_s "$wto" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
     [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
     [ -z "$sha" ] || [ -z "$ref" ] || die_usage "--sha or --ref, not both. Nothing was started."
+    [ -n "$dry" ] || confirm_live "$(go_question deploy "$name")" "$yes" "deploys deploy $name" || exit 1
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
     gname="$name"; isgroup=""; case "$name" in group:*) gname="${name#group:}"; isgroup=1 ;; esac
@@ -3653,14 +3656,15 @@ case "${1:-} ${2:-}" in
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own
     # command does the work (so the window, the journal and the observer rule are the same as there).
     # The words after the project are checked first (rollback_args): a dash word must not reach the host as an id.
-    verb="$1"; name="$2"; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
+    verb="$1"; name="$2"; yes=""; args_has --yes "${@:3}" && yes=1; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     r="$(lookup "$name")" || exit 1
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
     need_cap "$plat" "$verb" "$verb $name"; [ "$verb" != cancel ] || cancel_pick "$name" "$plat" "$pid" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
+    confirm_live "$(go_question "$verb" "$name")" "$yes" "deploys $verb $name" || exit 1
     # The global flags the parser took (--json, --force "why", --color) go along: the provider run reads its own command line.
     gfl=(); [ "$json" != 1 ] || gfl+=(--json); [ "$forced" != 1 ] || gfl+=(--force "$force_reason")
-    exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" ${gfl[@]+"${gfl[@]}"} ;;
+    exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" --yes ${gfl[@]+"${gfl[@]}"} ;;
 
   "config export"*|"config import"*)
     [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."

@@ -91,7 +91,7 @@ groups_run() {
   for m in "${mem[@]}"; do
     i=$((i + 1))
     echo "[$i/$n] $m"
-    if ! "$SELF" deploy "$m" --wait ${pv:+--preview} ${fa[@]+"${fa[@]}"}; then
+    if ! "$SELF" deploy "$m" --wait --yes ${pv:+--preview} ${fa[@]+"${fa[@]}"}; then
       echo "$m did not go live; the rest of the group was not started." >&2
       return 1
     fi

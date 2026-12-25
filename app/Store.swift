@@ -2147,7 +2147,7 @@ final class Store: ObservableObject {
         set(item.platform, item.id, .running(cancelling))
         Task {
             // `deploys <platform> cancel`: Vercel takes the deploy id alone, the others the project and the deploy.
-            let args = item.platform == .vercel ? ["vercel", "cancel", id] : [item.platform.cli, "cancel", item.id, id]
+            let args = item.platform == .vercel ? ["vercel", "cancel", id, "--yes"] : [item.platform.cli, "cancel", item.id, id, "--yes"]
             do { _ = try await Tool.run(args) }
             catch {
                 cancelled.remove(Self.key(item))
@@ -2249,7 +2249,7 @@ final class Store: ObservableObject {
         Task {
             defer { vercelRollbacks.remove(Self.key(item)) }
             do {
-                let r = try await Tool.json([p.cli, "rollback", item.id], as: Started.self, timeout: 300)
+                let r = try await Tool.json([p.cli, "rollback", item.id, "--yes"], as: Started.self, timeout: 300)
                 unsureStarts[Self.key(item)] = nil
                 if p == .vercel {
                     rollbackReasons[Self.key(item)] = Self.rollbackNote(rollbackReasons[Self.key(item)], to: r.id)   // the journal names the target

@@ -43,7 +43,9 @@ zfake_cli_latest() { case "${LATEST:-line}" in
   done) echo '{"id":"dpl_9","phase":"ready","state":"READY"}' ;;
   tab) printf 'dpl_9\tbuilding\tBUILDING\n' ;; esac; }
 FAKE
-fake() { bash "$app/deploys" "$@"; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+fake() { bash "$app/deploys" "$@" $(yes_for "$@"); }
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 export CALLS="$tmp/calls"
 calls() { sort "$CALLS" | tr '\n' ' '; }
@@ -97,6 +99,16 @@ fake vercel map shop acme/shop main --no-check >/dev/null 2>&1
 out="$(fake vercel deploy shop --timeout 30m 2>&1)"; rc=$?
 expect "vercel deploy --timeout 30m is taken" "$rc:$(echo "$out" | grep -c 'deploy started')" "0:1"
 fake vercel deploy shop --timeout soon >/dev/null 2>&1; expect "vercel deploy --timeout soon is refused" "$?" 2
+
+# --- without --yes and without a terminal nothing starts, stops or goes back ---
+printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"; rm -f "$DEPLOYS_CONFIG/window.json"
+for c in "deploy shop" "deploy shop --preview" "deploy shop --wait" "cancel shop" "cancel zfake:shop dpl_p1" "zfake deploy shop" "zfake cancel shop dpl_p1"; do
+  reset; out="$(bash "$app/deploys" $c 2>&1 </dev/null)"; rc=$?
+  expect "no --yes: deploys $c is refused" "$rc:$(calls):$(grep -c -- '--yes' <<<"$out")" "1::1"
+done
+reset; bash "$app/deploys" deploy shop --dry-run >/dev/null 2>&1 </dev/null; expect "no --yes: a dry run is free" "$?:$(calls)" "0:"
+reset; bash "$app/deploys" deploy shop --yes >/dev/null 2>&1 </dev/null; expect "--yes: the start happens" "$(calls)" "deploy p1 "
+reset; bash "$app/deploys" cancel shop dpl_p1 --yes >/dev/null 2>&1 </dev/null; expect "--yes: the cancel happens" "$(calls)" "cancel p1 dpl_p1 "
 
 echo; [ "$fails" = 0 ] && echo "cli-deploy-safety: all passed" || echo "cli-deploy-safety: $fails failed"
 [ "$fails" = 0 ]

@@ -17,7 +17,9 @@ mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
 . ./deploys
 set +e
 root="$PWD"
-cli() { env -u DEPLOYS_LIB bash "$root/deploys" "$@"; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+cli() { env -u DEPLOYS_LIB bash "$root/deploys" "$@" $(yes_for "$@"); }
 
 # --- 59: secrets flags keys, not email addresses or long lines ---
 long="$(head -c 5000 /dev/zero | tr '\0' x)"
@@ -132,7 +134,7 @@ zfake_rollback() { echo "rollback $* json=$json forced=${forced:-} reason=${forc
 zfake_cancel() { echo "cancel $* json=$json"; }
 FAKE
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
-fake() { env -u DEPLOYS_LIB bash "$app/deploys" "$@"; }
+fake() { env -u DEPLOYS_LIB bash "$app/deploys" "$@" $(yes_for "$@"); }
 expect "rollback: --json and --force go to the provider" "$(fake rollback shop --json --force "hotfix" 2>&1)" "rollback p1 json=1 forced=1 reason=hotfix"
 expect "cancel: --json goes to the provider" "$(fake cancel shop --json 2>&1)" "cancel p1 json=1"
 # cancel without an id looks up the running deploy; a finished one is not canceled

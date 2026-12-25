@@ -43,7 +43,9 @@ zfake_cli_latest() { case "${LATEST:-line}" in
   done) echo '{"id":"dpl_9","phase":"ready","state":"READY"}' ;;
   tab) printf 'dpl_9\tbuilding\tBUILDING\n' ;; esac; }
 FAKE
-fake() { bash "$app/deploys" "$@"; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+fake() { bash "$app/deploys" "$@" $(yes_for "$@"); }
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 export CALLS="$tmp/calls"
 calls() { sort "$CALLS" | tr '\n' ' '; }

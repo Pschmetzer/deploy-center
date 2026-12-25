@@ -110,8 +110,8 @@ und fehlgeschlagen ist, ohne GitHub-Aufrufe) aus, mit `execFile`, einer Argument
 der Deploy-Frage liest sie `deploys preview <name> --json` (startet nichts; höchstens 30 s, wird weggelassen, wenn es scheitert).
 Ein Deploy ist `deploys <platform> deploy-json <name>`, das dieselbe Startsperre von einer Minute nimmt wie die App, also kann
 ein Doppelklick nicht zwei Builds starten. Logs, Release Notes und die Adresse der Seite kommen aus `deploys logs`,
-`deploys notes` und `deploys open`; ein Rollback ist `deploys <platform> rollback <name>` und das Stoppen eines Builds
-`deploys <platform> cancel <name>`, beides nur nach einer Bestätigung.
+`deploys notes` und `deploys open`; ein Rollback ist `deploys <platform> rollback <name> --yes` und das Stoppen eines Builds
+`deploys <platform> cancel <name> --yes`, beides nur nach einer Bestätigung.
 
 Sie liest und sendet sonst nichts. Keine Telemetrie.
 
