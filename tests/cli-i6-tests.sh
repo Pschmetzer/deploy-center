@@ -189,6 +189,9 @@ x="$(args)"
 expect "scan: builds and tests are allowed as before" "$(echo "$x" | grep -c 'Bash(npm run \*)')" 1
 x="$(DEPLOYS_SCAN_NO_RUN=1 args)"
 expect "scan: with DEPLOYS_SCAN_NO_RUN nothing of the repo runs" "$(echo "$x" | grep -cE 'Bash\((npm|npx|pytest|cargo|pnpm|yarn|bun|python3|go|swift)'):$(echo "$x" | grep -c 'Bash(git diff\*)'):$(echo "$x" | grep -c 'cannot install, build or test')" "0:1:1"
+# autofix.json keeps the newest 500 hand-overs, and an older one that pauses a project.
+( DEPLOYS_LIB=1 . ./deploys; AUTOFIX_STATE="$tmp/af.json"; jq -nc '{other:1, fires:([{deployId:"old"},{deployId:"held", paused:true}] + [range(500) | {deployId:"d\(.)"}])}' | af_save ) 2>/dev/null
+expect "autofix.json is cut to the newest 500, the paused one stays" "$(jq -r '"\(.fires | length) \(.fires[0].deployId) \(.fires[1].deployId) \(.fires[-1].deployId) \(.other)"' "$tmp/af.json")" "501 held d0 d499 1"
 # #407: the end of deploy-changed is a notification only when nobody watches and something started.
 expect "407: nothing started, no notification" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat'; run_notify 0 0 | wc -c | tr -d ' ') )" 0
 expect "407: started and failed, one message" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat > "$NT"' NT="$tmp/nt"; run_notify 2 1 >/dev/null; cat "$tmp/nt") )" "deploy-changed: 2 started, 1 failed to start"
