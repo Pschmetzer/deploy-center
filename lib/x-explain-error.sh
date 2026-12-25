@@ -38,7 +38,7 @@ explain_error_find() {
     *"NOT LOGGED IN"*|*"WRONG OR EXPIRED"*) word=auth ;; *"UNKNOWN OPTION"*|*"UNKNOWN COMMAND"*|*USAGE:*) word=usage ;;
   esac
   # GitHub's 403 for a used-up budget is a limit, not a missing right.
-  case "$http:$up" in 403:*"RATE LIMIT"*) http=429 ;; esac
+  case "$http:$up" in 403:*"RATE LIMIT"*|403:*E-RATE-*) http=429 ;; esac
   # A code of the 500s that is not listed means the same as 500.
   case "$http" in 500|502|503|504) ;; 5??) http=500 ;; esac
   explain_error_rows | awk -F'|' -v h="$http" -v w="$word" '

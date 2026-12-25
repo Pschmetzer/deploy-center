@@ -137,7 +137,7 @@ deploys keys confirm --yes [--note "..."]   # festhalten, dass die Liste angeseh
 deploys key-store [--json]              # wo Schlüssel liegen, und die Namen der in Dateien abgelegten (zum Entfernen die Datei löschen). Ohne macOS-Schlüsselbund legt DEPLOYS_KEY_STORE=file deploys <host> set-key einen Schlüssel in eine Datei, die nur du lesen kannst
 deploys profile [list] [--json]         # ein zweiter Satz Konten, Schlüssel, Regeln und Verlauf: deploys profile create work, dann DEPLOYS_PROFILE=work deploys ...; der Beobachtermodus der Hauptkonfiguration gilt in jedem, geplante Jobs laufen nur für die Hauptkonfiguration
 deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft, und das Alter der neuesten Journal-Sicherung
-deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an, führt nichts aus und ändert nichts (Sperrdateien, die ein abgestürzter Lauf im Einstellungsordner ließ und die älter als eine Stunde sind, werden mit dem `rm`-Befehl genannt, nie entfernt)
+deploys doctor --fix [--yes] [--json]   # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an (Sperrdateien, die ein abgestürzter Lauf im Einstellungsordner ließ und die älter als eine Stunde sind, werden mit dem `rm`-Befehl genannt, nie entfernt). --yes führt die zwei harmlosen Arten aus: `chmod go-w` im Einstellungsordner und `hooks install` in dem gemerkten Repo, in dem du stehst
 deploys demo [list|changed|why] [--json]   # die alltäglichen Befehle mit ausgedachten Projekten: ein Blick ohne Konto; fragt niemanden und kann nichts starten
 deploys init [<folder>] [--json]        # ein Repo vorbereiten: was von deploy-center.json und der AGENTS.md-Regel fehlt, und der Befehl, der es anlegt; schreibt selbst nichts
 deploys init config [<folder>] | agents   # der Text der beiden Dateien auf stdout
@@ -569,7 +569,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys config --diff [--json]          # nur, was dieser Mac anders einstellt als die geteilten Dateien: geteilter Wert, Wert hier, welche Datei
-deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team add|remove owner/repo | pin owner/repo [commit|--remove] | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
 deploys team validate deploy-center.json    # unbekannte Schlüssel und falsche Typen, bevor du die Datei committest
 deploys team validate owner/repo            # dieselbe Prüfung für die Datei, die GitHub auf dem Standard-Branch hat
@@ -889,6 +889,11 @@ chmod 700 ~/.config/deploys/hooks.d/*
 
 **Nur für einen Aufruf:** `deploys deploy mein-projekt --wait --on-success './melde.sh ok' --on-failure './melde.sh fehlgeschlagen'`. Erfolg heißt Exit 0 (mit `--wait`: live; ohne: der Start wurde angenommen); Fehlschlag ist jedes andere Ende des Befehls, auch ein abgelehnter Start, aber kein falscher Aufruf und kein Strg-C. Der Befehl läuft mit `bash`, sieht `DEPLOYS_PROJECT` und `DEPLOYS_EXIT`, schreibt nach stderr und ändert den Exit-Status nicht. `--dry-run` führt keinen aus. Die `hooks.d`-Skripte laufen zusätzlich.
 
+**Was ein Skript sieht.** Deine Umgebung, ohne die eigenen Schlüssel von deploys (`DEPLOYS_*_TOKEN`, `DEPLOYS_*_KEY`,
+`DEPLOYS_*_SECRET`). Schlüssel der Hoster (`VERCEL_TOKEN` und Ähnliche) werden weitergegeben, weil Skripte sie nutzen. Mit
+`DEPLOYS_HOOK_ENV=minimal` bekommt ein Skript nur `PATH`, `HOME`, die Sprache, Proxy-Einstellungen, `DEPLOYS_*` und die
+Variablen aus `DEPLOYS_HOOK_KEEP="SLACK_WEBHOOK_URL GH_TOKEN"`.
+
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
 
 ## JSON
@@ -938,7 +943,7 @@ Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 `deploys <platform> json --one <project>` fragt den Git-Host nur zu diesem einen Projekt (das „Dieses Projekt neu laden“ der App); die Antwort enthält nur dieses Projekt (die App behält ihre anderen Zeilen).
 
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
-`--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
+`--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--retries <n>` und `--http-timeout <Sekunden>` (wie oft ein Plattform-Aufruf wiederholt wird und wie lange ein Versuch dauern darf), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
 Jeder Befehl mit JSON-Antwort nimmt außerdem `--jq '<Filter>'` (die Antwort durch jq, Text ohne Anführungszeichen), `--fields name,phase`
 (nur diese Felder jedes Eintrags; ein unbekanntes ist ein Fehler, der die anderen nennt) und `--output-file list.json` (die Antwort in
 eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl oder war ein Host nicht lesbar, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
@@ -1140,8 +1145,11 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_REPOS_PARALLEL` | wie viele Repos `deploys repos` gleichzeitig ansieht (Standard 6) |
 | `DEPLOYS_REPOS_IDLE_MIN` | Minuten, die ein verknüpfter Worktree unbenutzt sein muss, bevor `deploys repos sync` ihn entfernt (Standard 1440) |
 | `DEPLOYS_REPOS_NO_GH`, `DEPLOYS_REPOS_NO_LSOF` | `1`: `deploys repos` fragt kein `gh` nach gemergten Pull Requests / kein `lsof` nach Prozessen in einem Worktree |
-| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Plattform-Aufrufs dauern darf (Standard 60) |
-| `DEPLOYS_RETRIES` | wie oft ein Plattform-Aufruf nach Ratenlimit, 5xx oder keiner Antwort wiederholt wird (0 bis 5, Standard 2); ein Start, der angekommen sein kann, wird nie noch einmal geschickt |
+| `DEPLOYS_COMPLETION_REFRESH` | Stunden, nach denen die Tab-Vervollständigung die Projektnamen im Hintergrund neu liest (Standard 24; `0` nie) |
+| `DEPLOYS_HOOK_ENV` | `minimal`: ein `hooks.d`-Skript bekommt nur das Nötigste deiner Umgebung (siehe „Hooks“ unten) |
+| `DEPLOYS_HOOK_KEEP` | Namen der Variablen, die ein `hooks.d`-Skript trotzdem bekommt, mit Leerzeichen oder Komma getrennt |
+| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Plattform-Aufrufs dauern darf (Standard 60); `--http-timeout` setzt es |
+| `DEPLOYS_RETRIES` | wie oft ein Plattform-Aufruf nach Ratenlimit, 5xx oder keiner Antwort wiederholt wird (0 bis 5, Standard 2); ein Start, der angekommen sein kann, wird nie noch einmal geschickt; `--retries` setzt es |
 | `HTTP_DEADLINE` | Sekunden, die ein Plattform-Aufruf insgesamt dauern darf, Versuche und Wartezeiten eingerechnet (Standard 120) |
 | `DEPLOYS_CLOUDFLARE_PER_PAGE` | Seitengröße der Cloudflare-Projektliste (Standard 10) |
 | `DEPLOYS_ANTHROPIC_API_KEY` | der Schlüssel für `deploys ai`, vor `ANTHROPIC_API_KEY` und dem Schlüsselbund |
