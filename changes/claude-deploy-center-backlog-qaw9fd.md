@@ -1,0 +1,1 @@
+- `deploys ignore` also takes a project that was removed at its host (the journal still knows it), so `deploys failing` stops listing it.

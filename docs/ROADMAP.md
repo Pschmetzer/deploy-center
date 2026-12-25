@@ -1654,7 +1654,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/x-env-check.sh — Für ein Projekt wird die ganze Plattformliste geladen (schon gelöst: DEPLOYS_ONLY, nur eine Plattform)
 - [x] lib/x-env-check.sh — Go, Rust, PHP und Java werden nicht durchsucht (os.Getenv, env::var, getenv) (schon gelöst)
 - [x] lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt (schon gelöst: parallel)
-- lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
+- [x] lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1 (gebaut: ignore nimmt auch Namen aus dem Journal; ignorierte fielen schon heraus) [dc-task:3561129854]
 - [x] lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht) (schon gelöst: fsck, neuer Klon)
 - lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
 - [x] lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s) (schon gelöst: eine Minute gemerkt)

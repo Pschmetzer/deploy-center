@@ -4031,7 +4031,9 @@ case "${1:-} ${2:-}" in
     bare="$p"; case "$p" in *:*) if is_provider "${p%%:*}"; then bare="${p#*:}"; fi ;; esac
     set -- ignore "$p" $undo
     # A typo would be ignored silently for ever: a name never seen in a list read is refused.
-    if [ "${3:-}" != "--undo" ] && [ -s "$CONFIG_DIR/names" ] && ! grep -qxF -- "$bare" "$CONFIG_DIR/names"; then
+    # A project removed at its host is gone from the list read but stays in the journal (and in `deploys failing`).
+    if [ "${3:-}" != "--undo" ] && [ -s "$CONFIG_DIR/names" ] && ! grep -qxF -- "$bare" "$CONFIG_DIR/names" &&
+      ! jq -eRn --arg n "$bare" 'first(inputs | fromjson? | objects | select(.name == $n)) | true' "$(journal_all_file)" >/dev/null 2>&1; then
       die "No project or service named \"$p\" was seen yet (deploys changed reads the names)"
     fi
     # Under a lock: two ignores at once must not lose one of the names (busy: it says so and stops).

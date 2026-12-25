@@ -102,6 +102,13 @@ rm -f "$DEPLOYS_CONFIG/ignored.json"; bash deploys ignore --list >/dev/null 2>&1
 expect "ignore: the list file is made whole" "$(cat "$DEPLOYS_CONFIG/ignored.json")" "[]"
 echo alpha > "$DEPLOYS_CONFIG/names"; bash deploys ignore zzz >/dev/null 2>&1
 expect "ignore: a typo leaves no temp file" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c '^\.ignore\.')" 0
+# A project removed at its host is in no list any more, only in the journal: it can still be ignored, so `failing` lets it go.
+ij="$DEPLOYS_CONFIG/ignore-journal.jsonl"
+echo '{"at":"2026-01-02T10:00:00Z","platform":"Vercel","name":"gone-app","result":"failed"}' > "$ij"
+DEPLOYS_JOURNAL="$ij" bash deploys failing >/dev/null 2>&1; expect "ignore: a removed project fails first" "$?" 1
+DEPLOYS_JOURNAL="$ij" bash deploys ignore gone-app >/dev/null 2>&1; expect "ignore: a name only the journal knows" "$?" 0
+DEPLOYS_JOURNAL="$ij" bash deploys failing >/dev/null 2>&1; expect "ignore: failing is quiet then" "$?" 0
+rm -f "$ij" "$DEPLOYS_CONFIG/ignored.json"
 
 # 394: version --json is made by jq.
 expect "version --json: valid, with the providers" "$(bash deploys --version --json | jq -r '.providers | length > 5')" true
