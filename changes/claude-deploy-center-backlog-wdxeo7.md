@@ -1,2 +1,3 @@
 - `deploys disk clear worktrees-merged`, `worktrees-idle` and `git-repack` no longer measure the whole disk first.
 - `disk clear installers` without a Spotlight "date added" no longer offers a download that just arrived with an old server time.
+- Without Full Disk Access, opened Mail attachments no longer look empty: the app and `disk clear mail-downloads` say what is missing.

@@ -879,6 +879,10 @@ unset DEPLOYS_APP_ROOTS; rm -f "$tmp/bin/mdfind"
 MD="$LB/Containers/com.apple.mail/Data/Library/Mail Downloads"
 fill "$MD/OLD-1" 32; fill "$MD/NEW-2" 32; old "$MD/OLD-1"
 expect "mail-downloads: plan" "$(json=1 cli disk clear mail-downloads --json | jq -r '[.items[].name] | join(",")')" "Mail Downloads/OLD-1"
+# Without Full Disk Access ls fails: an empty list would read as "nothing there".
+printf '#!/bin/bash\ncase "$*" in *"Mail Downloads") exit 1 ;; esac\nexec /bin/ls "$@"\n' > "$tmp/bin/ls"; chmod +x "$tmp/bin/ls"
+expect "mail-downloads: unreadable is an error, not an empty list" "$(out="$(json=1 cli disk clear mail-downloads --json 2>&1)" && echo ran || echo refused) $(grep -c 'Full Disk Access' <<<"$(json=1 cli disk clear mail-downloads --json 2>&1 >/dev/null)")" "refused 1"
+rm -f "$tmp/bin/ls"
 cli disk clear mail-downloads --yes >/dev/null 2>&1
 expect "mail-downloads: old gone, new stays" "$([ ! -e "$MD/OLD-1" ] && [ -d "$MD/NEW-2" ] && echo yes)" yes
 

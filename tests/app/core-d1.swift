@@ -57,6 +57,7 @@ import Foundation
     expect("d1 plan change: no old plan, nothing to compare", DiskRules.planChange(old: nil, new: plan(100, [])), String?.none as Any)
     expect("d1 plan none", DiskRules.planStale(nil, now: t), true)
     expect("d1 docker error", DiskRules.checkError("docker-volumes", "Cannot connect to the Docker daemon").lowercased().contains("docker"), true)
+    expect("d1 mail without access", DiskRules.checkError("mail-downloads", "Mail Downloads cannot be read: give Deploy Center or the terminal Full Disk Access").contains("Deploy Center"), true)
     expect("d1 typed confirm", DiskRules.typedConfirmOK("vol1 ", expected: "vol1"), true)
     expect("d1 typed confirm wrong", DiskRules.typedConfirmOK("vol", expected: "vol1"), false)
     let items = (1...8).map { DiskRules.TrashItem(name: "f\($0)", kb: $0 * 10, modified: t.addingTimeInterval(-Double($0) * 86400)) }

@@ -1565,7 +1565,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht) („date added“ aus Spotlight zählte schon; ohne dieses Datum zählt jetzt die ctime statt nur der mtime) [dc-task:1334349951]
 - [x] lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik (schon da: `disk_junk_in_repo` lässt alles in Git-Checkouts aus, auch in der Automatik; jetzt mit Test) [dc-task:2593855367]
 - lib/diskjunk.sh — mdfind-Timeout oder Spotlight aus gilt als „nicht installiert“, Daten installierter Apps werden angeboten
-- lib/diskjunk.sh — Mail-Downloads wirken ohne Zugriffsrecht einfach leer
+- [x] lib/diskjunk.sh — Mail-Downloads wirken ohne Zugriffsrecht einfach leer (die CLI sagte es nur auf stderr; jetzt scheitert `disk clear mail-downloads` mit dem Grund, und die App zeigt ihn) [dc-task:1154881387]
 - lib/diskjunk.sh — Per mv in den Papierkorb fehlt „Zurücklegen“
 - lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar
 - lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft
