@@ -18,6 +18,10 @@ pbpaste | deploys northflank set-key
 
 `set-key` probiert das Token zuerst an der API aus und speichert es nur dann im Schlüsselbund (`deploy-center-northflank`), wenn Northflank es annimmt. `NORTHFLANK_TOKEN` in der Umgebung gewinnt vor dem Schlüsselbund. Das Token geht über stdin an curl, nie als Argument.
 
+## Seitenadresse
+
+Der erste öffentliche HTTP-Port liefert die Adresse: eine eigene Domain darauf, sonst sein `code.run`-Name (nicht, wenn dieses Routing abgeschaltet ist). Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Dafür werden die Ports jedes Dienstes einmal zusätzlich gelesen (`GET …/services/{id}/ports`).
+
 ## Push-Deploys abschalten
 
 Nicht möglich. Die Build-Regeln eines Services änderst du in der Northflank-Konsole; `deploys northflank autodeploy-off` sagt das und schickt nichts.

@@ -5,3 +5,4 @@
 - Cloudflare: `autodeploy-off --all` skips direct-upload projects instead of ending with an error.
 - Deno Deploy: "Deploy" redeploys the newest successful deployment, never a failed or unfinished one, and says when a newer one was left out.
 - Deploy hooks with a status address no longer slow every reload: they are asked side by side, for at most 5 s in the list.
+- Koyeb and Northflank services now have a site address, so verify, certificate, DNS and site checks cover them.
