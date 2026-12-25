@@ -2161,7 +2161,15 @@ chmod +x "$rd/bin"/*
 expect "CLI-107: --publish --dry-run prints the plan and exits 0" \
   "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" env -u DEVELOPER_ID -u NOTARY_PROFILE -u RELEASE_REPO -u TAP_DIR ./release.sh --publish --dry-run 2>&1 | grep -c -e '^Dry run' -e 'is new: created' -e 'would upload' -e 'not checked'; echo "rc=${PIPESTATUS[0]}")" $'4\nrc=0'
 expect "CLI-107: only reads were made: no release, tag, build, notarization or upload" \
-  "$(grep -v -e '^gh repo view' -e '^gh api' -e '^xcrun --show-sdk-version' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
+  "$(grep -v -e '^gh repo view' -e '^gh api' -e '^gh release view' -e '^xcrun --show-sdk-version' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
+# A version that is public already is refused before anything slow, and --finish is named.
+sed 's#^case "$\*" in #case "$*" in *"release view"*) echo "${PUBLIC_DRAFT:-false}" ;; #' "$rd/bin/gh" > "$rd/bin/gh.public"
+mkdir -p "$rd/bin-public"; mv "$rd/bin/gh.public" "$rd/bin-public/gh"; chmod +x "$rd/bin-public/gh"
+public_run() { (cd "$rd/repo" && PATH="$rd/bin-public:$rd/bin:$PATH" env -u DEVELOPER_ID -u NOTARY_PROFILE -u RELEASE_REPO -u TAP_DIR ./release.sh --publish --dry-run "$@" 2>&1; echo "rc=$?"); }
+out="$(public_run)"
+expect "release: a public version stops before the build and names --finish" "$(grep -c -e 'is published already.*--finish' -e '^rc=1' -e '^Dry run' <<<"$out")" "2"
+expect "release: --force-republish goes on" "$(public_run --force-republish | grep -c -e '^Dry run' -e '^rc=0')" "2"
+expect "release: a draft goes on" "$(PUBLIC_DRAFT=true public_run | grep -c -e '^Dry run' -e '^rc=0')" "2"
 # A release never takes the Sparkle feed or key from the environment (local update tests only).
 expect "release: SPARKLE_FEED_URL and SPARKLE_PUBLIC_KEY from the environment are ignored" \
   "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" SPARKLE_FEED_URL=https://evil.test/appcast.xml SPARKLE_PUBLIC_KEY=AAAA ./release.sh --publish --dry-run 2>&1 | grep -c -e 'ignoring SPARKLE_FEED_URL' -e 'ignoring SPARKLE_PUBLIC_KEY')" "2"

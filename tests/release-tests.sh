@@ -609,6 +609,21 @@ contains "release: says what a deadline looks like" "$out" "NOTARY_DEADLINE must
 contains "release: the pre-upload check is verify-app.sh" "$(cat release.sh)" 'scripts/verify-app.sh "$ZIP"'
 contains "release: the app is smoke-tested before the upload" "$(cat release.sh)" "deploys --version fails inside the app"
 contains "release: the stable zip name is an asset" "$(cat release.sh)" "DeployCenter-universal.zip"
+# release.sh, the wait for Apple: "info" failing (no network) goes on, more than 30 times, until Apple answers.
+wait_loop() {  # wait_loop <rounds without a network> <deadline in seconds>
+  bash -c "set -euo pipefail
+    down=$1 calls=0 id=abc NOTARY_PROFILE=p NOTARY_DEADLINE_S=$2
+    die() { echo \"die: \$*\"; exit 1; }
+    refused() { die refused; }
+    sleep() { SECONDS=\$((SECONDS + \$1)); }
+    xcrun() { [ \"\$2\" = info ] || return 1; [ \"\$try\" -gt \"\$down\" ] || return 1; echo '{\"status\":\"Accepted\"}'; }
+    $(sed -n '/^  wait_t0=\$SECONDS$/,/^  done$/p' "$repo/release.sh")
+    echo \"accepted after \$try\"" 2>&1
+}
+expect "release: no network while waiting for Apple goes on past 30 tries" "$(wait_loop 40 100000 | tail -n 1)" "accepted after 41"
+out="$(wait_loop 100000 600)"; expect "release: without a network the deadline ends the wait" "$?" 1
+contains "release: the end is said, not silent" "$out" "is over and Apple has not answered"
+
 # build.sh --install: a second copy in /Applications is named, with both paths and which one is old.
 second_copy() {  # second_copy <version just installed> <version of the other copy, "" = none>
   local d="$tmp/copies-$1-${2:-none}"
