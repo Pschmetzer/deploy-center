@@ -93,19 +93,20 @@ disk_junk_open_files() { local l; l="$(disk_lsof -nP -u "$(id -u)" -Fn)" || retu
 disk_junk_in_use() { DISK_P="$1" awk 'BEGIN { p = ENVIRON["DISK_P"] } $0 == p || index($0, p "/") == 1 { f = 1; exit } END { exit !f }'; }
 
 # Whether a file came into its folder more than <days> days ago (Spotlight's "date added"): a download keeps the
-# server's old time. Without that date the file times alone count.
+# server's old time. Without that date the change time counts, which a download cannot bring with it.
 disk_junk_added_old() {  # disk_junk_added_old <path> <days>
   local a cut
   a="$(mdls -raw -name kMDItemDateAdded "$1" 2>/dev/null || true)"
-  [[ "$a" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8} ]] || return 0
+  [[ "$a" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8} ]] || { [ -n "$(find "$1" -maxdepth 0 -ctime +"$2" 2>/dev/null)" ]; return; }
   cut="$(date -u -v-"$2"d '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%d %H:%M:%S')"
   [[ "${a:0:19}" < "$cut" ]]
 }
-# Whether <path> lies in a git work tree below <top>: a build result of one's own, not a download.
+# Whether <path> lies in a git work tree or a project folder below <top>: a build result of one's own, not a download.
 disk_junk_in_repo() {  # disk_junk_in_repo <path> <top>
   local d="${1%/*}"
   while [ "${#d}" -ge "${#2}" ]; do
     [ ! -e "$d/.git" ] || return 0
+    [ "$d" = "$2" ] || ! disk_has_manifest "$d" || return 0
     d="${d%/*}"
   done
   return 1

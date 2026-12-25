@@ -80,6 +80,8 @@ expect "journal: housekeeping is no deploy" "$(jq -r 'select(.name == "clean") |
 
 out="$(cli clean --root "$tmp/root" --min-free 1 --json)"
 expect "enough free space: skipped" "$(echo "$out" | jq .skipped)" true
+mkdir -p "$tmp/dfbin"; printf '#!/bin/bash\nexit 1\n' > "$tmp/dfbin/df"; chmod +x "$tmp/dfbin/df"
+expect "free space unknown with --min-free: nothing is cleaned" "$(PATH="$tmp/dfbin:$PATH" cli clean --root "$tmp/root" --min-free 1 --yes 2>&1 | grep -c 'nothing cleaned')" 1
 
 # --docker: build cache and dangling images through a fake docker, never volumes or containers.
 mkdir -p "$tmp/dbin"; cat > "$tmp/dbin/docker" <<'D'

@@ -826,6 +826,12 @@ printf '#!/bin/bash\n[ "$1" = info ] && printf "image-path      : %%s\\n" "%s/De
 mkdir -p "$HOME/Downloads/a/b/c" "$HOME/Desktop" "$HOME/Documents"
 for f in Downloads/old-tool.dmg Downloads/fresh.dmg Downloads/a/b/deep.pkg Downloads/a/b/c/too-deep.xip Desktop/mounted.dmg Documents/Phone.ipsw Downloads/notes.txt; do echo x > "$HOME/$f"; done
 old "$HOME/Downloads/old-tool.dmg" "$HOME/Downloads/a/b/deep.pkg" "$HOME/Downloads/a/b/c/too-deep.xip" "$HOME/Desktop/mounted.dmg" "$HOME/Documents/Phone.ipsw" "$HOME/Downloads/notes.txt"
+# Without Spotlight's "date added" the change time counts: files that only look old stay.
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/mdls"; chmod +x "$tmp/bin/mdls"
+expect "installers: no date added, a fresh change time stays" "$(json=1 cli disk clear installers --json | jq '.items | length')" 0
+printf '#!/bin/bash\nprintf "2020-01-02 03:04:05 +0000"\n' > "$tmp/bin/mdls"
+# A build result in a project folder without git is not a download.
+mkdir -p "$HOME/Documents/proj/dist"; echo '{}' > "$HOME/Documents/proj/package.json"; echo x > "$HOME/Documents/proj/dist/own.dmg"; old "$HOME/Documents/proj/dist/own.dmg"
 plan="$(json=1 cli disk clear installers --json)"
 tl='~'
 expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "$tl/Documents/Phone.ipsw,$tl/Downloads/a/b/deep.pkg,$tl/Downloads/old-tool.dmg"
@@ -1063,6 +1069,9 @@ expect "idle apply: only the planned paths left" "$(ls "$IC/lora-alpha" | tr '\n
 expect "idle apply: they are in the Trash" "$(ls "$HOME/.Trash" | awk '/^demo_0/{n++} END{print n+0}')" 3
 expect "idle apply: putback knows them" "$(cli disk putback | grep -c "lora-alpha/demo_0")" 3
 expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | index("lora-alpha")' "$DEPLOYS_CONFIG/disk/idle.json")" null
+# Sizes in the names are no training steps: neither file is a checkpoint of the other.
+rnd "$IC/tiles/up_512.safetensors" 1100000; rnd "$IC/tiles/up_1024.safetensors" 1100000; find "$IC/tiles" -exec touch -t 202001020304 {} +
+expect "idle: sizes are no checkpoint steps" "$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh | jq -c '[.folders[] | select(.name == "tiles") | [(.goes | length), (.stays | length)]]')" '[[0,2]]'
 touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
 rm -rf "$IC/zoo/bench-sort/venv"
 expect "idle apply: a changed plan is refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply bench-sort --yes 2>&1 | grep -c 'changed since')" 1

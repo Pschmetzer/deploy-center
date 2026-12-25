@@ -227,7 +227,9 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
     [ -n "$sha" ] || return 1
     git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$sha" "" || { disk_stash_back "$wt" "$sha"; return 1; }   # "": only if it is new
     n="$(git -C "$repo" stash list --format='%H' 2>/dev/null | awk -v s="$sha" '$1 == s { print NR - 1; exit }')"
-    [ -z "$n" ] || git -C "$repo" stash drop -q "stash@{$n}" >/dev/null 2>&1 || true
+    # Looked at again right before the drop: a stash pushed meanwhile moves the numbers. Then the entry stays.
+    [ -z "$n" ] || [ "$(git -C "$repo" rev-parse -q --verify "stash@{$n}" 2>/dev/null)" != "$sha" ] ||
+      git -C "$repo" stash drop -q "stash@{$n}" >/dev/null 2>&1 || true
   fi
   # A worktree without ignored files leaves no empty folder behind.
   rmdir "$dest" 2>/dev/null || true

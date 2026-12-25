@@ -91,6 +91,11 @@ w="$(wt deep)"; mkdir -p "$w/d"; echo x > "$w/d/ü.txt"; old "$w" "$repo/.git/wo
 touch "$w/d/ü.txt"; touch -t 202001010000 "$w/d"
 expect "non-ASCII change: recent" "$(clean_recent "$w" 2 && echo recent || echo idle)" recent
 
+# More changed files than are looked at: in use, never "nothing was saved lately".
+w="$(wt many)"; mkdir -p "$w/d"; for i in $(seq 201); do : > "$w/d/$i"; done
+find "$w/d" -exec touch -t 202001010000 {} +; old "$w" "$repo/.git/worktrees/many"
+expect "201 old changes: in use" "$(clean_recent "$w" 2 && echo recent || echo idle)" recent
+
 # Sizes add up over several du runs (500 paths each).
 printf '#!/bin/bash\nshift 2\nfor f; do printf "100\\t%%s\\n" "$f"; done\necho $# >> "%s/du-runs"\n' "$tmp" > "$tmp/bin/du"; chmod +x "$tmp/bin/du"; hash -r
 expect "du: every run counts" "$(for i in $(seq 1200); do printf 'f%s\0' "$i"; done | disk_sum0_kb)" 120000
