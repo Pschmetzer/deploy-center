@@ -28,7 +28,7 @@ case "$NETLIFY_API" in
   http://localhost*|http://127.0.0.1*) [ "${DEPLOYS_TESTING:-}" = 1 ] || { echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1"; } ;;
   *) echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1" ;;
 esac
-NETLIFY_KEYCHAIN="deploy-center-netlify"
+NETLIFY_KEYCHAIN="deploy-center-netlify${KC_SUFFIX:-}"
 NETLIFY_HOOK_TITLE="deploy-center"
 # The line to add to netlify.toml. Exit 0 means "skip this build" to Netlify.
 # The $ in these three is for Netlify's shell, not this one.
@@ -71,6 +71,7 @@ netlify_hooks_edit() {
 }
 # curl_cfg_quote (a value for a curl config line on stdin) and http_paginate from lib/http.sh, for a provider run on its own.
 # shellcheck source=../lib/http.sh
+declare -F http_soft >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 declare -F http_paginate >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
@@ -113,73 +114,35 @@ netlify_ratelimit() {
 # netlify_call METHOD PATH|URL [BODY] — the answer on stdout; on failure a reason on stderr, rc 1.
 # The token goes to curl on stdin (-K -), so it never shows in the process list.
 netlify_call() {
-  local method="$1" path="$2" body="${3:-}" key="" url out code try err
+  local method="$1" path="$2" body="${3:-}" key="" url
   # A full URL is a build hook: it needs no token, and only Netlify's own hook address is taken.
   # The URL comes from netlify-hooks.json; a changed file must not send the token, or a build
   # request, anywhere else.
+  local shown="${path%%\?*}"
   case "$path" in
     http*) case "$path" in
-             https://api.netlify.com/build_hooks/*) url="$path" ;;
+             https://api.netlify.com/build_hooks/*) url="$path"; shown="(build hook)" ;;
              *) echo "Netlify: refused to post to ${path%%\?*}: a build hook is https://api.netlify.com/build_hooks/<id> (check netlify-hooks.json)" >&2; return 1 ;;
            esac ;;
     *) key="$(netlify_key)" || return 1; url="$NETLIFY_API$path" ;;
   esac
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  # The body from a 0600 file, like http_call: not an argument `ps` shows.
-  local bodyf=""
-  if [ -n "$body" ]; then bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$body" > "$bodyf"
-    args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  # The URL and the token go to curl on stdin (-K -), never as arguments: a build hook URL is a secret
-  # (anyone with it can start a build) and `ps` shows every argument. A quote or line break in either
-  # must not add a directive of its own, so both are escaped (and a line break refused).
-  local cfg qurl qkey=""
-  qurl="$(curl_cfg_quote "$url")" || { echo "Netlify: the URL has a line break in it (check netlify-hooks.json)" >&2; return 1; }
-  if [ -n "$key" ]; then
-    qkey="$(curl_cfg_quote "$key")" || { echo "Netlify: the token has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
-  fi
-  cfg="url = \"$qurl\""; [ -z "$qkey" ] || cfg="$cfg"$'\n'"header = \"Authorization: Bearer $qkey\""
-  local hdr; err="$(mktemp)"; hdr="$(mktemp)"
-  args+=(-D "$hdr")
-  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # (single quotes: the handler runs inside this function, where the locals are still set)
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
-  for try in 1 2 3; do
-    : > "$hdr"
-    out="$(printf '%s\n' "$cfg" | curl "${args[@]}" -w '\n%{http_code}' 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    # Only reads are repeated: a POST that timed out may have started a build already.
-    case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep "$(netlify_wait "$try" "$hdr")"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  # The doctor asks for the headers (rate limit) with NETLIFY_HEADERS=<file>.
-  [ -z "${NETLIFY_HEADERS:-}" ] || cp "$hdr" "$NETLIFY_HEADERS" 2>/dev/null || true
-  rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  if [[ "$code" != 2* ]]; then
-    local hint="" fix="deploys netlify set-key" msg
-    [ -n "${NETLIFY_AUTH_TOKEN:-}" ] && fix="check NETLIFY_AUTH_TOKEN in the environment"
-    case "$code" in
-      000) hint=" (no answer: network or timeout)";;
-      401|403) hint=" (the Netlify token is wrong or expired: $fix)";;
-      404) hint=" (not found: renamed or deleted?)";;
-      422) hint=" (Netlify refused it)";;
-      429) hint=" (rate limit: try again in a minute)";;
-      5*) hint=" (Netlify had a problem: try again later)";;
-    esac
-    msg="$(printf '%s' "$out" | jq -r '.message // .error // empty' 2>/dev/null)" || msg=""
-    # Not JSON (curl's own error, a proxy's HTML page): its first 200 characters, on one line.
-    [ -n "$msg" ] || msg="$(printf '%s' "$out" | tr '\n\r\t' '   ' | cut -c1-200)"
-    local shown="${path%%\?*}"; case "$shown" in http*) shown="(build hook)";; esac
-    echo "Netlify $method $shown -> HTTP $code$hint${msg:+: $msg}" >&2
-    return 1
-  fi
-  printf '%s' "$out"
+  # The URL (a build hook URL is a secret) and the token go to curl on stdin; retries, time limits and temp files are
+  # http_call's (lib/http.sh, PRV-130). The doctor asks for the headers (rate limit) with NETLIFY_HEADERS=<file>.
+  # shellcheck disable=SC2034
+  local HTTP_GET_ONLY=1 HTTP_SECRET_URL=1 HTTP_SHOW="$shown" HTTP_AUTH="${key:+Authorization: Bearer $key}" HTTP_HEADERS="${NETLIFY_HEADERS:-}" HTTP_WAIT_FN=netlify_wait \
+    HTTP_FIX="deploys netlify set-key" HTTP_HINT_FN=netlify_hint HTTP_MSG_JQ='.message // .error // empty'
+  http_soft Netlify "$method" "$url" "$body"
+}
+netlify_hint() {  # netlify_hint <code>
+  local fix="deploys netlify set-key"
+  [ -z "${NETLIFY_AUTH_TOKEN:-}" ] || fix="check NETLIFY_AUTH_TOKEN in the environment"
+  case "$1" in
+    401|403) echo " (the Netlify token is wrong or expired: $fix)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    422) echo " (Netlify refused it)" ;;
+    429) echo " (rate limit: try again in a minute)" ;;
+    5*) echo " (Netlify had a problem: try again later)" ;;
+  esac
 }
 
 netlify_sites() {
@@ -645,6 +608,32 @@ netlify_cli_previews() {
   echo "$out" | jq "$NETLIFY_JQ"'[.[] | select(.context == "deploy-preview" and (skipped | not)) | {id, pr:(.review_id // null), branch:(.branch // null),
       url:(.deploy_ssl_url // .deploy_url // null), state, phase:(.state | phase), at:(.created_at | t), title:(.title // null)}]
     | group_by(.pr // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
+}
+
+# netlify_previews <site id>: [{id, createdAt, url, branch, protected}] of the finished deploy previews and branch
+# deploys, for `deploys prune` (never production; the published deploy and the newest of each branch deploy stay).
+netlify_previews() {
+  local id site pub page=1 chunk all=""
+  id="$(netlify_id_fast "${1:?site}")" || return 1
+  site="$(netlify_call GET "/sites/$id")" || return 1
+  pub="$(printf '%s' "$site" | jq -r '.published_deploy.id // ""')"
+  while :; do
+    chunk="$(netlify_call GET "/sites/$id/deploys?per_page=100&page=$page")" || return 1
+    printf '%s' "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: no deploy list in the answer" >&2; return 1; }
+    all="$all$(printf '%s' "$chunk" | jq -c --arg p "$pub" "$NETLIFY_JQ"'.[] | select((.context == "deploy-preview" or .context == "branch-deploy")
+        and (.state == "ready" or .state == "error") and .id != $p)
+      | {id, createdAt:(.created_at | t), url:(.deploy_ssl_url // .deploy_url // null), branch:(.branch // null), context}')"$'\n'
+    [ "$(printf '%s' "$chunk" | jq length)" -ge 100 ] && [ "$page" -lt 30 ] || break
+    page=$((page + 1))
+  done
+  printf '%s' "$all" | jq -sc 'sort_by(-(.createdAt // 0)) | ([.[] | select(.context == "branch-deploy")] | group_by(.branch) | map(max_by(.createdAt // 0).id)) as $live
+    | map(. as $d | {id, createdAt, url, branch, protected: any($live[]; . == $d.id)})'
+}
+
+# netlify_preview_delete <site id> <deploy id>: 0 deleted, 1 failed.
+netlify_preview_delete() {
+  case "${2:-}" in ''|*[!A-Za-z0-9]*) echo "Netlify: \"${2:-}\" is not a deploy id" >&2; return 1 ;; esac
+  netlify_call DELETE "/deploys/$2" >/dev/null
 }
 
 # netlify_history <site> <n>: the last n deploys, a table (WHEN (UTC), STATE, COMMIT, TRIGGER = context, TOOK).

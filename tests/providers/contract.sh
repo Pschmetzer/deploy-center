@@ -33,6 +33,7 @@ PHASES='["queued","building","ready","failed","canceled"]'
 # How each capability is tried when a provider says it does not have it.
 cap_call() {  # cap_call <p> <cap>
   case "$2" in
+    deploy) echo "${1}_deploy_json $CONTRACT_ID" ;;
     preview) echo "${1}_deploy_json $CONTRACT_ID --preview" ;;
     sha) echo "${1}_deploy_json $CONTRACT_ID --sha abc1234" ;;
     off) echo "${1}_off $CONTRACT_ID" ;;
@@ -75,7 +76,7 @@ for f in providers/*.sh; do
        (.keyEnv | type == "array" and all(type == "string")), (.keychain == null or (.keychain | type == "string")),
        ((.defaultOn // false) | type == "boolean"),
        (.caps | type == "object" and ([.off, .sha, .cancel, .rollback, .logs, .preview] | all(type == "boolean")))] | all' 2>&1)" "true"
-  expect "$p: _meta has no fields of its own" "$(echo "$meta" | jq -c 'keys - ["auth","billing","caps","default","defaultOn","id","keyEnv","keychain","label","name","needs","note","noun","onDryRun","profileEnv","runtimeLogs","urlEnv"]')" "[]"
+  expect "$p: _meta has no fields of its own" "$(echo "$meta" | jq -c 'keys - ["auth","billing","caps","componentLogs","default","defaultOn","id","keyEnv","keychain","label","name","needs","note","noun","onDryRun","profileEnv","runtimeLogs","urlEnv"]')" "[]"
   expect "$p: _meta is one line (deploys greps it)" "$(printf '%s\n' "$meta" | grep -c .)" "1"
   [ "$p" = vercel ] || [ "$p" = render ] || expect "$p: off by default" "$(echo "$meta" | jq -c '.defaultOn // false')" "false"
 
@@ -178,12 +179,16 @@ for f in providers/*.sh; do
   if [ "$rc" = 0 ] || [ "$rc" = 1 ]; then how=ended; elif [ "$rc" = 142 ]; then how="still running after 20 s: $(tail -n 2 "$tmp/watch" | tr '\n' ' ')"; fi
   expect "$p: deploys watch ends (live 0, failed 1)" "$how" "ended"
   rm -rf "$tmp/config-$p/locks"
+  # A provider whose host cannot start anything (caps.deploy false) is only checked for the refusal (the caps loop below).
+  if [ "$(echo "$meta" | jq -r '.caps.deploy')" != false ]; then
   d="$(lib "$p" "${p}_deploy_json $CONTRACT_ID")"
   expect "$p: _deploy_json prints id, url, state, phase" \
     "$(echo "$d" | jq -c --argjson ph "$PHASES" '[has("id"), has("url"), has("state"), (.phase as $x | $ph | index($x) != null)] | all' 2>&1)" "true"
   # A start that fails without a clear "no" (HTTP 502, a timed-out connection) may have gone through: its lock stays.
-  # (Vercel has its own suite, Hook starts nothing it can look up, Railway reads through POST too: its reads fail first.)
-  case "$p" in vercel|hook|railway) ;; *)
+  # (Vercel has its own suite, Hook starts nothing it can look up, Railway reads through POST too and Scalingo exchanges
+  # its token with one: their reads fail first. tests/providers/scalingo.sh checks the lock after a failed start itself.)
+  # Platform.sh logs in with a POST (the token exchange), so here the login fails before anything is started.
+  case "$p" in vercel|hook|railway|scalingo|platformsh) ;; *)
     : > "$CALLS"; rm -rf "$tmp/config-$p/locks"
     CURLFAIL_WRITES=502 AWSFAIL_WRITES=1 lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null 2>&1
     expect "$p: a start that failed without a clear answer keeps its lock" "$(find "$tmp/config-$p/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "1"
@@ -198,6 +203,7 @@ for f in providers/*.sh; do
     expect "$p: a second start right after a good one is refused, nothing written" "$([ "$rc2" != 0 ] && echo refused || echo started):$(grep -cE '^curl (POST|PUT|PATCH|DELETE) |start-job' "$CALLS")" "refused:0"
     rm -rf "$tmp/config-$p/locks" ;;
   esac
+  fi
   expect "$p: _url prints an address" "$(lib "$p" "${p}_url $CONTRACT_ID" | grep -c '^https://')" "1"
   doc="$(lib "$p" "${p}_doctor")"
   expect "$p: _doctor prints a JSON object" "$(echo "$doc" | jq -r type 2>&1)" "object"

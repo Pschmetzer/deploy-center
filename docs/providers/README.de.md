@@ -17,18 +17,23 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [DigitalOcean App Platform](digitalocean.de.md) | ja | nein | ja | ja | ja | nein |
 | [Coolify](coolify.de.md) | ja | ja | ja | ja | ja | nein |
 | [Fly.io](fly.de.md) | nein | nein | nein | nein | nein | nein |
-| [Railway](railway.de.md) | nein | ja | ja | ja | ja | nein |
+| [Railway](railway.de.md) | ja | ja | ja | ja | ja | nein |
 | [Heroku](heroku.de.md) | nein | nein | nein | ja | ja | nein |
 | [Firebase Hosting](firebase.de.md) | nein | nein | nein | ja | nein | nein |
 | [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |
 | [Koyeb](koyeb.de.md) | nein | nein | ja | nein | ja | nein |
 | [Northflank](northflank.de.md) | nein | ja | ja | nein | ja | nein |
-| [Deno Deploy](deno.de.md) | nein | nein | nein | ja | ja | nein |
+| [Azure Static Web Apps](azureswa.de.md) | nein | nein | nein | nein | nein | nein |
+| [Clever Cloud](clevercloud.de.md) | nein | ja | ja | nein | nein | nein |
+| [Cloud Run](cloudrun.de.md) | nein | nein | nein | ja | nein | nein |
+| [Platform.sh](platformsh.de.md) | nein | nein | ja | nein | ja | nein |
+| [Scalingo](scalingo.de.md) | ja | nein | nein | nein | ja | nein |
+| [Deno Deploy](deno.de.md) | nein | nein | ja | nein | ja | nein |
 | [Deploy-Hook](hook.de.md) | nein | nein | nein | nein | nein | nein |
 
-`deploys history <name> [n]` listet die letzten Deploys (Zeit, Zustand, Commit, Auslöser, Build-Dauer; auch mit `--json`) bei jedem Host außer Fly.io (seine API führt keine Liste der Releases) und Deploy-Hooks (keine API dahinter).
+`deploys history <name> [n]` listet die letzten Deploys (Zeit, Zustand, Commit, Auslöser, Build-Dauer; auch mit `--json`) bei jedem Host außer Fly.io (seine API führt keine Liste der Releases), Azure Static Web Apps (nur der aktuelle Zustand einer Umgebung) und Deploy-Hooks (keine API dahinter).
 
-Fly.io, Heroku und Firebase Hosting haben hinter ihrer API keinen Build-Dienst: "Deployen" startet die Maschinen oder Dynos neu (Fly.io, Heroku) oder macht eine vorhandene Version live (Firebase Hosting) und baut oder lädt nie Code hoch. Deno Deploy, Koyeb und Railway deployen das neueste Deployment oder den Service neu, und GitHub Pages löst den Workflow der Site aus. Ihre Seiten sagen genau, was jeder tut.
+Fly.io, Heroku und Firebase Hosting haben hinter ihrer API keinen Build-Dienst: "Deployen" startet die Maschinen oder Dynos neu (Fly.io, Heroku) oder macht eine vorhandene Version live (Firebase Hosting) und baut oder lädt nie Code hoch. Koyeb und Railway deployen das neueste Deployment oder den Service neu, und GitHub Pages löst den Workflow der Site aus. Cloud Run macht aus der neuesten Revision eine neue. Azure Static Web Apps wird nur gelesen: Dort lässt sich nichts starten. Ihre Seiten sagen genau, was jeder tut.
 
 Ein "nein" ist das, was die API des Hosts heute erlaubt, oder das, was Deploy Center nicht an einem echten
 Konto geprüft hat; die Seite jedes Hosts sagt, was davon. Ein Deploy-Hook startet nur einen Build: Eine 2xx-Antwort zählt als fertig.

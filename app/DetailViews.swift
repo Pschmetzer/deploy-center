@@ -762,7 +762,7 @@ struct ProjectDetail: View {
                     if let c, c.status == "done" {
                         Text(L("\(plural(c.osv ?? 0, "vulnerable package", "vulnerable packages")) · \(plural(c.gitleaks ?? 0, "secret", "secrets")) · \(plural(c.semgrep ?? 0, "code finding", "code findings"))",
                                "\(plural(c.osv ?? 0, "unsicheres Paket", "unsichere Pakete")) · \(plural(c.gitleaks ?? 0, "Secret", "Secrets")) · \(plural(c.semgrep ?? 0, "Code-Fund", "Code-Funde"))"))
-                            .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.good : Color.warningText)
+                            .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.successText : Color.warningText)
                         if c.fixable > 0, !store.observer {
                             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.scanForBugs(item, findings: true) } }
                                 .disabled(!store.canScan(item))
@@ -800,7 +800,7 @@ struct ProjectDetail: View {
                 if let run {
                     switch run.status {
                     case "running": Text(L("Claude is looking for bugs …", "Claude sucht nach Bugs …")).font(.caption).foregroundStyle(.secondary)
-                    case "clean": Text(L("Last scan: nothing to fix", "Letzter Scan: nichts zu beheben")).font(.caption).foregroundStyle(Color.good)
+                    case "clean": Text(L("Last scan: nothing to fix", "Letzter Scan: nichts zu beheben")).font(.caption).foregroundStyle(Color.successText)
                     case "pr":
                         if let u = run.prUrl.flatMap(URL.init(string:)) {
                             Button(L("Fix PR with \(plural(run.fixes ?? 0, "fix", "fixes"))", "Fix-PR mit \(plural(run.fixes ?? 0, "Fix", "Fixes"))")) { SafeLink.open(u) }.buttonStyle(.link).font(.caption).copyLinkMenu(u)
@@ -894,7 +894,7 @@ struct ProjectDetail: View {
                 HStack(spacing: 6) {
                     // A shape per level, so the colour is not the only sign.
                     Image(systemName: r.isRed ? "exclamationmark.octagon.fill" : (r.level == "yellow" ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
-                        .foregroundStyle(r.isRed ? Color.dangerText : (r.level == "yellow" ? Color.warningText : Color.good))
+                        .foregroundStyle(r.isRed ? Color.dangerText : (r.level == "yellow" ? Color.warningText : Color.successText))
                         .accessibilityHidden(true)
                     Text(title).font(.headline)
                 }
@@ -955,6 +955,11 @@ struct ProjectDetail: View {
                             .font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
                             .background(Capsule().fill(Color.secondary.opacity(0.15)))
                     }
+                    if d.docsOnly {
+                        Text(L("docs only", "nur Doku"))
+                            .font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                    }
                     Spacer()
                     if let u = d.compareUrl.flatMap(URL.init(string:)) {
                         Button(L("On \(GitHost(item).name)", "Auf \(GitHost(item).name)")) { SafeLink.open(u) }.buttonStyle(.link).copyLinkMenu(u)
@@ -963,6 +968,16 @@ struct ProjectDetail: View {
                 Text(L(plural(d.files, "file", "files") + ", +\(d.additions) −\(d.deletions) lines",
                        plural(d.files, "Datei", "Dateien") + ", +\(d.additions) −\(d.deletions) Zeilen"))
                     .font(.caption).foregroundStyle(.secondary)
+                if d.docsOnly {
+                    HStack(spacing: 8) {
+                        Text(L("Only Markdown files or docs/ changed. Unless the site shows them, this deploy can wait.",
+                               "Nur Markdown-Dateien oder docs/ geändert. Zeigt die Seite sie nicht an, kann dieser Deploy warten."))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(L("Not today", "Heute nicht")) { store.snoozeToday(item); dismiss() }
+                            .buttonStyle(.link).font(.caption)
+                            .help(L("Hides the project until tomorrow", "Blendet das Projekt bis morgen aus"))
+                    }
+                }
                 let twins = Self.sharedWith(item, allItems)
                 if !twins.isEmpty {
                     let names = twins.map(Demo.mask).joined(separator: ", ")
@@ -1055,7 +1070,7 @@ struct ProjectDetail: View {
         } else if item.headUnknown {
             Label(item.unknownText, systemImage: "questionmark.circle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
         } else {
-            Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
         }
     }
 
@@ -1113,7 +1128,7 @@ struct ProjectDetail: View {
                     if pr.mergeReady { tag(L("ready to merge", "merge-bereit")) }
                     Spacer(minLength: 8)
                     Image(systemName: pr.ci == "failed" ? "xmark.circle.fill" : pr.ci == "running" ? "clock" : pr.ci == "passed" ? "checkmark.circle.fill" : "minus.circle")
-                        .foregroundStyle(pr.ci == "failed" ? Color.dangerText : pr.ci == "passed" ? Color.good : Color.secondary)
+                        .foregroundStyle(pr.ci == "failed" ? Color.dangerText : pr.ci == "passed" ? Color.successText : Color.secondary)
                         .help(Self.ciText(pr.ci)).accessibilityLabel(Self.ciText(pr.ci))
                 }
             }

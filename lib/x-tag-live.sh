@@ -16,7 +16,7 @@
 # {at, platform, name, repo, sha, prs:[{n, title}]}, or nothing.
 live_last() {  # optional 3rd argument "live": only lines that recorded a confirmed live result, not a start
   jq -cRs --arg p "$1" --argjson now "$2" --arg only "${3:-}" "$INSIGHTS_JQ"'
-    [ lines($now; 36500)[] | select(started and ($only != "live" or .result == "live") and .name == $p
+    [ lines($now; 36500)[] | select((if $only == "live" then .result == "live" and (started or .followUp == true) else started end) and .name == $p
         and ((.repo // "") | tostring | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
         and ((.sha // "") | tostring | test("^[0-9a-f]{7,40}$"))) ]
     | sort_by(.t) | last

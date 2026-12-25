@@ -3,7 +3,36 @@
 
 import Foundation
 
+func runCrashLogTests() {
+    let json = Data(#"""
+    {"crashDiagnostics":[{"diagnosticMetaData":{"appVersion":"2.0","signal":11,"exceptionReason":{"composedMessage":"secret-project"}},
+      "callStackTree":{"callStacks":[{"threadAttributed":false,"callStackRootFrames":[{"binaryName":"Other","offsetIntoBinaryTextSegment":1}]},
+        {"threadAttributed":true,"callStackRootFrames":[{"binaryName":"App","offsetIntoBinaryTextSegment":42,
+          "subFrames":[{"binaryName":"UIKit","offsetIntoBinaryTextSegment":7}]}]}]}}],
+     "hangDiagnostics":[{"diagnosticMetaData":{"hangDuration":"5 sec"}}]}
+    """#.utf8)
+    let blocks = CrashLog.blocks(fromDiagnostics: json)
+    check(blocks == ["crash\nappVersion: 2.0\nsignal: 11\n  App +42\n  UIKit +7", "hang\nhangDuration: 5 sec"],
+          "crash reports: the named fields and the stopped thread, no free text")
+    check(CrashLog.blocks(fromDiagnostics: Data("not json".utf8)).isEmpty && CrashLog.blocks(fromDiagnostics: Data("{}".utf8)).isEmpty,
+          "crash reports: anything else gives nothing")
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("crash-" + UUID().uuidString)
+    let before = CrashLog.url
+    CrashLog.url = folder.appendingPathComponent("reports")
+    defer { CrashLog.url = before; try? FileManager.default.removeItem(at: folder) }
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    CrashLog.add(["old"], at: now.addingTimeInterval(-31 * 86_400), now: now)
+    for i in 0..<12 { CrashLog.add(["r\(i)"], at: now.addingTimeInterval(Double(i - 20)), now: now) }
+    let kept = CrashLog.load(now: now)
+    check(kept.count == CrashLog.limit && kept.first?.lines == ["r11"] && !kept.contains { $0.lines == ["old"] },
+          "crash reports: the newest ten, nothing older than 30 days")
+    check(CrashLog.text(Array(kept.prefix(1))).hasSuffix("r11"), "crash reports: the text to share")
+    CrashLog.clear()
+    check(CrashLog.load(now: now).isEmpty, "crash reports: cleared")
+}
+
 func runPrivacyNetTests() {
+    runCrashLogTests()
     // Backoff: Retry-After wins, else 1, 2, 4 s with at most a quarter more, never past the longest wait (I675–I678).
     check(NetGuard.backoff(attempt: 1, retryAfter: nil, longest: 8, jitter: 0) == 1, "backoff: first wait 1 s")
     check(NetGuard.backoff(attempt: 3, retryAfter: nil, longest: 8, jitter: 1) == 5, "backoff: third wait 4 s + 25 %")

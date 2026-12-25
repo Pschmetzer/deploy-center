@@ -194,7 +194,7 @@ deployat_tick() {
     echo "Deploying $pl:$n (planned for $(deployat_fmt "$at"))"
     # The agreed commit, not whatever is pushed between the check above and the start (where the host can pin one).
     pin=""; if [ -n "$sha" ] && meta_flag "$pl" sha 2>/dev/null; then pin=1; fi
-    "$SELF" deploy "$pl:$n" ${pin:+--sha "$sha"} || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true
+    "$SELF" deploy "$pl:$n" ${pin:+--sha "$sha"} --yes || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true
       deployat_tell "$pl:$n did not start at its planned time: refused or failed (deploys history)."; }
   done 3< <(jq -c '.[]' <<<"$due")
   if [ "$(deployat_load | jq length)" = 0 ]; then job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true; fi

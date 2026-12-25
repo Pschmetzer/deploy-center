@@ -86,6 +86,7 @@ gitleaks, oxlint und ruff arbeiten ganz offline. OSV-Scanner sendet die Namen un
 
 ```
 deploys check start <owner/repo> [branch]
+deploys export --format sarif --check <id>       dieselben Funde als SARIF für GitHub Code Scanning
 deploys check show <id>                          findings (secrets redacted)
 deploys scan start <owner/repo> [branch] --findings <id>
 ```
@@ -96,6 +97,8 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | `DEPLOYS_CHECK_TIMEOUT` | `900` | Sekunden pro Werkzeug; Semgrep prüft ein großes Repo in Teilen, dann pro Teil |
 | `DEPLOYS_SEMGREP_PART` | `3000` | Dateien pro Teil |
 
+**SARIF.** `deploys export --format sarif --check <id> --out check.sarif` schreibt die Funde von OSV-Scanner, Semgrep und den Lintern dieses Checks für [GitHub Code Scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github) (Action `upload-sarif` oder die API `code-scanning/sarifs`); deploys lädt selbst nichts hoch. Funde von Geheimnissen stehen nicht in der Datei, und ein Werkzeug, das nicht alles geprüft hat, bleibt weg, damit seine offenen Alerts nicht geschlossen werden.
+
 ## Funde: was offen ist und seit wann
 
 ```bash
@@ -104,7 +107,7 @@ deploys findings owner/repo --all        # mit Fingerabdruck, seit wann und was 
 
 - **Fingerabdrücke** bleiben, wenn Zeilen und Meldungen wandern: `osv|Datei|Ökosystem|Paket|Version`, `sg|Regel|Datei`, `lk|Regel|Datei` (Secrets), `cx|Datei|Wörter des Titels` (Codex; ein umformulierter Titel ist ein neuer). Mehrere Treffer einer Regel in einer Datei sind ein Fund mit allen Zeilen.
 - **Offen, in Arbeit und behoben werden berechnet**, nicht gespeichert: Ein Fund ist behoben, wenn ein vollständiger Check ihn nicht mehr hat, und in Arbeit, solange der Pull Request seines Scans offen ist. Ein Check, dessen Werkzeug scheiterte, erledigt nichts. Kommt ein Fund zurück, ist er wieder offen und neu.
-- **Deine Urteile** zu Secrets (`deploys leaks mark`) und Codex-Funden (`deploys codex mark`) stehen hier als `accepted` oder `falsePositive`. `findings-state.json` hält den Branch eines Fixes.
+- **Deine Urteile** zu Secrets (`deploys leaks mark`) und Codex-Funden (`deploys codex mark`) stehen hier als `accepted` oder `falsePositive`. `deploys findings set owner/repo '<Fingerabdruck>' ignored|falsePositive|accepted [--note <warum>]` entscheidet einen Paket- oder Code-Fund (den Fingerabdruck in Anführungszeichen setzen); `open` nimmt es zurück. `findings-state.json` hält diese Entscheidungen und den Branch eines Fixes.
 - **`deploys overview --json`** nennt je Repo eine Dringlichkeit mit Gründen: `critical` (ein Secret im heutigen Code, das kein Test oder Beispiel ist, ein neues Secret der letzten Nachtprüfung, ein Paket mit CVSS ab 9), `high` (ein hoher Fund der letzten sieben Tage, den der erste Check noch nicht hatte, ein Paket mit CVSS ab 7), `medium` (andere hohe Funde, verwundbare Pakete, Secrets nur in der Historie), `low` und `none`. `neverChecked` und `stale` (seit 14 Tagen kein Check) sind eigene Kennzeichen.
 - **`deploys overview refresh`** speichert einen neuen Blick in zwei Schritten: was auf diesem Mac liegt, dann die Pull Requests; antwortet GitHub nicht, bleiben die letzten samt ihrer Zeit (`prsAt`). Jede Änderung ist eine Zeile in `history/overview/<Tag>.jsonl`; Tage, die über 31 Tage alt sind, werden mit gzip gepackt, keiner wird gelöscht.
 - Checks stehen 30 Tage in der Liste, der neueste je Repo dauerhaft; ältere Einträge wandern nach `scan/checks-archive/`.

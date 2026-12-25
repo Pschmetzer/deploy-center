@@ -10,7 +10,9 @@ import WidgetKit
 
 @MainActor
 final class PhoneStore: ObservableObject, DeployStage {
-    @Published var projects: [PhoneProject] = []
+    @Published var projects: [PhoneProject] = [] { didSet { mixedHosts = Set(projects.map(\.provider)).count > 1 } }
+    /// Projects on both hosts: worked out once per list, not once per row.
+    private(set) var mixedHosts = false
     @Published var loading = false
     @Published var loadedAt: Date?
     @Published var errors: [String] = []
@@ -33,6 +35,10 @@ final class PhoneStore: ObservableObject, DeployStage {
     @Published var messageIsError = false
     /// The note offers "Reload": an answer got lost, so the list may be behind.
     @Published var messageOffersReload = false
+    /// The note offers "Try again" for a deploy whose Face ID was canceled: the project whose question opens again.
+    @Published var messageRetryKey: String?
+    /// The last `authenticate` ended with a cancel, and its note is the one shown.
+    var authCanceled = false
     /// The project whose deploy waits out the undo window (IDEEN-72 C61); clearing it takes the deploy back.
     /// The deploys waiting out the undo window, oldest first; each starts unless its key is taken out.
     @Published var undoKeys: [String] = []
@@ -397,7 +403,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog(); CrashLog.clear()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
@@ -424,6 +430,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         if !error, messageIsError, message != nil { queued = (text, project, success, Date()); return }
         messageProject = project
         messageOffersReload = reload
+        messageRetryKey = nil
         messageIsSuccess = success && !error
         message = text; messageIsError = error; messageSerial += 1    // the toast shows it and VoiceOver hears it there
     }
@@ -546,10 +553,21 @@ final class PhoneStore: ObservableObject, DeployStage {
         return out
     }
 
+    /// How many made-up projects the demo shows: the six, or in a debug build what `-demoProjects` says.
+    private static var demoCount: Int {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-demoProjects"), i + 1 < args.count else { return 0 }
+        return min(1000, Int(args[i + 1]) ?? 0)
+        #else
+        return 0
+        #endif
+    }
+
     func load() async -> Bool {
         await refreshLink()
         if demo {
-            projects = DemoData.projects(); loadedAt = Date(); errors = []; stale = []; keyRefused = false
+            projects = DemoData.projects(count: Self.demoCount); loadedAt = Date(); errors = []; stale = []; keyRefused = false
             Background.providerTimes = [:]; writeSnapshot(); return true
         }
         // Offline: keep what is there; the list says so, and the path monitor reloads when it is back.
@@ -692,6 +710,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     var lockout = AuthLockout()
 
     func authenticate(_ reason: String) async -> Bool {
+        authCanceled = false
         if let s = lockout.remaining() {
             say(L("Too many tries. Deploying is paused for \(s) s.", "Zu viele Versuche. Deployen ist noch \(s) s pausiert."), error: true)
             return false
@@ -727,6 +746,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             switch e.code {
             case .userCancel, .systemCancel, .appCancel, .userFallback:
                 say(L("Canceled. Nothing was started.", "Abgebrochen. Es wurde nichts gestartet."))
+                authCanceled = !messageIsError    // behind a standing error the note waits: no button on that one
             case .biometryLockout:
                 say(L("Face ID is locked after too many tries. Unlock the device with its code, then try again.",
                       "Face ID ist nach zu vielen Versuchen gesperrt. Entsperre das Gerät mit dem Code und versuch es dann noch einmal."), error: true)
@@ -815,6 +835,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // One Live Activity for the batch; each project still follows its own build.
         if todo.count > 1 { bundle(Set(todo.map(\.key)), title: L("Deploy all", "Alle deployen")) }
         batchHaptic = false; defer { batchHaptic = nil }
+        if todo.count > 1 { bulkStart = (Set(todo.map(\.key)), 0) }
+        defer { bulkStart = nil }
         let gated = gates
         await withTaskGroup(of: Void.self) { g in
             for p in todo { g.addTask { await self.deploy(p, authenticated: true, gated: gated[p.key]) } }
@@ -830,6 +852,17 @@ final class PhoneStore: ObservableObject, DeployStage {
         @MainActor var words: String { LiveDeploy.batchWords(live: ok, failed: result.count - ok, total: keys.count) }
     }
     var batch: Batch?
+    /// The run of several that is going out now, and how many of its deploys are on their way.
+    private var bulkStart: (keys: Set<String>, started: Int)?
+    func startedNote(_ p: PhoneProject, demo: Bool) -> String {
+        let demoMark = demo ? L(" (demo)", " (Demo)") : ""
+        guard var b = bulkStart, b.keys.contains(p.key) else {
+            return demo ? L("Deploy started (demo).", "Deploy gestartet (Demo).") : L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet.")
+        }
+        b.started += 1
+        bulkStart = b
+        return ActivityWords.startedWords(b.started, of: b.keys.count) + demoMark + "."
+    }
     /// The runs with an activity of their own.
     var solo: [String: LiveDeploy] = [:]
 
@@ -900,6 +933,11 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
     }
 
+    func offerRetry(_ p: PhoneProject) {
+        guard authCanceled else { return }
+        authCanceled = false
+        messageRetryKey = p.key
+    }
     func deployConfirmed(_ p: PhoneProject) {
         // "Deploy all" vibrates once for the batch, not once per project.
         if batchHaptic != true { Haptics.play(.deploy); if batchHaptic == false { batchHaptic = true } }

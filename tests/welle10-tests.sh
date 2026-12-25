@@ -58,6 +58,12 @@ expect "risk: every risky file is named by some reason (the two lists agree)" \
 # 300 files is what GitHub lists at most: the answer is a floor, said so.
 many="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0}]}')"
 expect "risk: 300 files is partial" "$(echo "$many" | jq -c "$RISK_DEF"' risk | [.partial, .level]')" '[true,"yellow"]'
+docs_only() { jq -c "$RISK_DEF"' risk | .docsOnly' <<<"$1"; }
+expect "risk: Markdown and docs/ are docs only" "$(docs_only '{"files":[{"filename":"README.md"},{"filename":"docs/a.png"}]}')" "true"
+expect "risk: one code file is not docs only" "$(docs_only '{"files":[{"filename":"README.md"},{"filename":"src/a.js"}]}')" "false"
+expect "risk: a file renamed into docs/ is not docs only" "$(docs_only '{"files":[{"filename":"docs/a.md","previous_filename":"src/a.js"}]}')" "false"
+expect "risk: the same on GitLab, whose comparison names both paths" "$(jq -c "$RISK_DEF$GITLAB_JQ"' glfiles | risk | .docsOnly' <<<'{"diffs":[{"old_path":"src/a.js","new_path":"docs/a.md"}]}')" "false"
+expect "risk: nothing changed is not docs only" "$(docs_only '{"files":[]}')" "false"
 expect "risk: 20 files is not partial" "$(echo '{"files":[{"filename":"a"}]}' | jq -c "$RISK_DEF"' risk | .partial')" "false"
 cmp300="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0, patch:"@@ -0,0 +1 @@\n+hello"}]}')"
 expect "secret scan: 300 files is partial, not clean" "$(echo "$cmp300" | jq -c "$SECRETS_JQ"' | [.secrets, .secretsPartial]')" '[[],true]'
@@ -194,9 +200,9 @@ expect "no user-facing message points at docs/providers/ (a path a curl or Homeb
   "$(grep -hn 'docs/providers/' deploys providers/*.sh lib/*.sh | grep -vc '^[0-9]*:[[:space:]]*#')" "0"
 
 # --- the bug scan never runs the repo's own hooks, and its report is masked ---
-expect "scan: commit and push skip hooks of the scanned repo" "$(grep -c 'core.hooksPath=/dev/null' deploys)" "2"
-expect "scan: both pass --no-verify" "$(grep -c -- '--no-verify' deploys)" "2"
-expect "scan: the report goes through af_mask before the PR" "$(grep -c 'af_mask < "\$log"' deploys)" "1"
+expect "scan: commit and push skip hooks of the scanned repo" "$(grep -c 'core.hooksPath=/dev/null' lib/scan.sh)" "2"
+expect "scan: both pass --no-verify" "$(grep -c -- '--no-verify' lib/scan.sh)" "2"
+expect "scan: the report goes through af_mask before the PR" "$(grep -c 'af_mask < "\$log"' lib/scan.sh)" "1"
 
 # --- CI, owners and examples agree with the repo ---
 miss=""

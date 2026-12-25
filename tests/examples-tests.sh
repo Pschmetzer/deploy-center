@@ -258,6 +258,19 @@ for f in examples/*.sh; do
   expect "$b is named in examples/README.md" "$(grep -c "($b)" examples/README.md | sed 's/^0$/0/;s/^[1-9].*/1/')" 1
 done
 
+# 11b. pre-deploy-perf-budget: a stand-in lighthouse; under the budget or unmeasured stops the start
+mkdir -p "$tmp/lhbin"
+printf '#!/bin/bash\n[ -z "${LH_FAIL:-}" ] || exit 1\nprintf %s "{\\"categories\\":{\\"performance\\":{\\"score\\":${LH_PERF:-0.9}},\\"accessibility\\":{\\"score\\":0.95}}}"\n' > "$tmp/lhbin/lighthouse"
+chmod +x "$tmp/lhbin/lighthouse"
+lh() { env -i PATH="$tmp/lhbin:$PATH" DEPLOYS_PROJECT=example-web PERF_URL=https://staging.example.test "$@" bash examples/pre-deploy-perf-budget.sh >/dev/null 2>&1; echo $?; }
+expect "perf budget: met" "$(lh)" 0
+expect "perf budget: performance under the minimum" "$(lh LH_PERF=0.79)" 1
+expect "perf budget: accessibility under the minimum" "$(lh PERF_MIN_A11Y=96)" 1
+expect "perf budget: not measured" "$(lh LH_FAIL=1)" 1
+expect "perf budget: no address" "$(lh PERF_URL=)" 1
+expect "perf budget: another project passes" "$(lh PERF_PROJECTS=other LH_PERF=0.1)" 0
+expect "perf budget: a preview start passes" "$(lh DEPLOYS_TARGET=preview LH_PERF=0.1)" 0
+
 # 12. the new post-deploy hooks: one POST each, secrets only on curl's stdin, odd input makes no call
 mkdir -p "$tmp/hkbin"
 cat > "$tmp/hkbin/curl" <<'SH'
@@ -350,5 +363,14 @@ DIARY_DIR="$tmp/diary" DEPLOYS_PROJECT=api DEPLOYS_PLATFORM=render DEPLOYS_SHA='
 expect "diary: a line per start, a line break in a name stays in it" "$(cat "$tmp"/diary/????-??-??.md | sed 's/^- ..:.. /T /')" \
   $'T web- forged started on vercel, abcdef0\nT api started on render'
 expect "diary: without a folder it does nothing" "$(DIARY_DIR="$tmp/none" bash examples/post-deploy-diary.sh >/dev/null 2>&1; echo "$?:$([ -e "$tmp/none" ] && echo made)")" "0:"
+
+# examples/starter/: copies of the examples above, and a workflow of it runs only once its variable is set.
+S=examples/starter
+for w in daily-deploy claude-pr-ship-check; do
+  expect "starter: $w is the example plus its switch" "$(sed -E '/vars\.(DAILY_DEPLOY|SHIP_CHECK)/d' $S/.github/workflows/$w.yml | cmp - examples/$w.yml 2>&1)" ""
+done
+expect "starter: the schedule waits for DAILY_DEPLOY" "$(grep -Fxc "    if: github.event_name == 'workflow_dispatch' || vars.DAILY_DEPLOY == 'true'" $S/.github/workflows/daily-deploy.yml)" 1
+expect "starter: the comment waits for SHIP_CHECK" "$(grep -Fxc "      vars.SHIP_CHECK == 'true' &&" $S/.github/workflows/claude-pr-ship-check.yml)" 1
+expect "starter: renovate.json is the example's" "$(cmp $S/renovate.json examples/renovate.json 2>&1)" ""
 
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

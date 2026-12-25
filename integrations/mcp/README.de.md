@@ -31,21 +31,25 @@ Lockfile legt es fest (`@modelcontextprotocol/sdk` 1.32.2). Jeder Agent-Host, de
 Node-Server, und die Tests steuern ihn über stdio aus `integrations/tests/run.sh` mit demselben Ersatz-`deploys` wie
 die anderen Erweiterungen.
 
+`deploys mcp` startet diesen Server von dort, wo dein `deploys` ihn hat (im Bundle der Mac-App oder in einem Klon nach `npm ci`), ein Pfad zu `server.mjs` ist nicht nötig. Ein Client mit Fenster (Claude Desktop, ein Editor) findet `deploys` in seinem kurzen `PATH` manchmal nicht: trage dann den vollen Pfad ein (`which deploys`). Ohne `deploys mcp` (ältere Version) nimm `"command": "node"` mit dem Pfad zu `integrations/mcp/server.mjs`.
+
 ### Claude Code
 
 ```bash
-claude mcp add deploys -- node /path/to/deploy-center/integrations/mcp/server.mjs
+claude mcp add deploys -- deploys mcp
 ```
 
 Mit erlaubten Deploys (siehe [Sicherheit](#sicherheit)):
 
 ```bash
-claude mcp add deploys -e DEPLOYS_MCP_ALLOW_DEPLOY=1 -- node /path/to/deploy-center/integrations/mcp/server.mjs
+claude mcp add deploys -e DEPLOYS_MCP_ALLOW_DEPLOY=1 -- deploys mcp
 ```
 
 Mit `--scope user` ist er in jedem Projekt da. `claude mcp list` zeigt ihn.
 
 ### Claude Desktop
+
+Als eine Datei: `scripts/build-mcpb.sh` schreibt `dist/deploy-center-<version>.mcpb`; ein Doppelklick installiert sie. Sie liest nur und ist nicht signiert. Von Hand:
 
 `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
@@ -53,8 +57,8 @@ Mit `--scope user` ist er in jedem Projekt da. `claude mcp list` zeigt ihn.
 {
   "mcpServers": {
     "deploys": {
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"],
+      "command": "deploys",
+      "args": ["mcp"],
       "env": { "DEPLOYS_MCP_ALLOW_DEPLOY": "0" }
     }
   }
@@ -76,8 +80,8 @@ Server nur lesen und sagt das einmal auf stderr.
 {
   "mcpServers": {
     "deploys": {
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -92,8 +96,8 @@ Server nur lesen und sagt das einmal auf stderr.
   "servers": {
     "deploys": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -105,8 +109,8 @@ Codex, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.deploys]
-command = "node"
-args = ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+command = "deploys"
+args = ["mcp"]
 ```
 
 Gemini CLI, in `~/.gemini/settings.json` (alle Projekte) oder `.gemini/settings.json` (ein Projekt):
@@ -115,8 +119,8 @@ Gemini CLI, in `~/.gemini/settings.json` (alle Projekte) oder `.gemini/settings.
 {
   "mcpServers": {
     "deploys": {
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -129,8 +133,8 @@ Zed, in seiner `settings.json` (Zed: Open Settings):
   "context_servers": {
     "deploys": {
       "source": "custom",
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -338,8 +342,8 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Schätzung: was Auto-Deploy im Monat kosten würde (Builds, Minuten, USD) gegenüber einem Deploy am Tag. `days` 1–90, Standard 30. |
 | `deploys_ledger` | `deploys ledger --json` | Schätzung: übersprungene Builds und gesparte Minuten und USD, seit Auto-Deploy aus ist. |
 | `deploys_deploy(project, commit?, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Jede Plattform, die `deploys` kennt; die CLI prüft Deploy-Fenster und Freigaben. Gibt `id`, `url`, `state` zurück. Keine Vorschau auf Render. Ein Produktions-Deploy eines Projekts, bei dem nichts wartet, braucht `force: true`. |
-| `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Produktion zurück auf den Deploy, der davor live war, oder auf den Deploy, den `id` nennt (die Frage an den Menschen nennt ihn). |
-| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Stoppt einen Build, der in der Warteschlange steht oder baut, über die `id`, die `deploys_deploy` zurückgab; was live ist, bleibt live. Fragt den Menschen wie bei einem Deploy; zählt nicht gegen die Grenzen (es startet nichts). Abgelehnt auf einer Plattform, deren `caps.cancel` false ist. Mit `preview` nur ein Build, den dieser Server selbst gestartet hat. |
+| `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>] --yes` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Produktion zurück auf den Deploy, der davor live war, oder auf den Deploy, den `id` nennt (die Frage an den Menschen nennt ihn). |
+| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id> --yes` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Stoppt einen Build, der in der Warteschlange steht oder baut, über die `id`, die `deploys_deploy` zurückgab; was live ist, bleibt live. Fragt den Menschen wie bei einem Deploy; zählt nicht gegen die Grenzen (es startet nichts). Abgelehnt auf einer Plattform, deren `caps.cancel` false ist. Mit `preview` nur ein Build, den dieser Server selbst gestartet hat. |
 
 `deploys_simulate` und `deploys_ledger` beantworten „Was kostet uns Auto-Deploy?“ und „Was hat das Abschalten
 gespart?“. Ihre Zahlen sind Schätzungen aus Pushes auf GitHub und dem durchschnittlichen Build jedes Projekts; das Feld
@@ -542,3 +546,17 @@ ohne Elicitation, die Grenze je Lauf, zwei Aufrufe zugleich, ein Start im Timeou
 
 Noch nicht getestet: ein echter Deploy über jeden Host (Claude Code, Claude Desktop, Cursor, VS Code).
 Alle Erweiterungen auf einen Blick: [was getestet ist](../README.de.md#was-getestet-wird-und-was-nicht).
+
+## Auf npm veröffentlichen
+
+Der Ordner ist als npm-Paket `deploys-mcp` vorbereitet; es liegt **noch nicht auf npm**. Danach braucht ein Client
+weder Klon noch App: `claude mcp add deploys -- npx -y deploys-mcp` (die CLI `deploys` selbst bleibt nötig). Das
+Veröffentlichen ist ein Schritt des Maintainers, nach `npm ci` und den Tests:
+
+```bash
+cd integrations/mcp
+npm pack --dry-run     # was veröffentlicht würde
+npm publish
+```
+
+Der Workflow **Publish integrations** macht dasselbe aus einem Tag `mcp-v<version>`, mit dem Secret `NPM_TOKEN`.

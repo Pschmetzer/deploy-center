@@ -5,7 +5,7 @@
 # af_notify, af_classify, atomic_write; from autofix_run: all, now, dry, AUTOFIX_FAILED.
 
 af_hang_file() { echo "$CONFIG_DIR/autofix-hangs.json"; }
-af_cancel() { "$SELF" cancel "$1:$2" "$3"; }  # <platform> <project> <deploy id>
+af_cancel() { "$SELF" cancel "$1:$2" "$3" --yes; }  # <platform> <project> <deploy id>
 
 # Seconds a build of this project may run (history on stdin), nothing without a green build to compare.
 af_hang_limit() {

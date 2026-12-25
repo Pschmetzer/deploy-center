@@ -212,7 +212,7 @@ hook_url_save() {
   local n="$1" u="$2"
   if [ "$(hook_store)" = keychain ]; then
     # Through `security -i` on stdin: the URL never shows up in the process list.
-    printf 'add-generic-password -U -a %s -s %s%s -w "%s"\n' "$USER" "$HOOK_KEYCHAIN_PREFIX" "$n" "$u" | security -i >/dev/null \
+    printf 'add-generic-password -U -a %s -s %s%s -w "%s"\n' "$USER" "$HOOK_KEYCHAIN_PREFIX" "$n${KC_SUFFIX:-}" "$u" | security -i >/dev/null \
       || die "Could not save the hook URL in the keychain"
   else
     mkdir -p "$CONFIG_DIR/hook-urls" && chmod 700 "$CONFIG_DIR/hook-urls"
@@ -221,16 +221,16 @@ hook_url_save() {
   fi
 }
 hook_url_get() {
-  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1" -w 2>/dev/null
+  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1${KC_SUFFIX:-}" -w 2>/dev/null
   else cat "$(hook_url_file "$1")" 2>/dev/null; fi
 }
 # Whether one is stored, without reading it out.
 hook_url_stored() {
-  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1" >/dev/null 2>&1
+  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1${KC_SUFFIX:-}" >/dev/null 2>&1
   else [ -s "$(hook_url_file "$1")" ]; fi
 }
 hook_url_forget() {
-  if [ "$(hook_store)" = keychain ]; then security delete-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1" >/dev/null 2>&1 || true
+  if [ "$(hook_store)" = keychain ]; then security delete-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1${KC_SUFFIX:-}" >/dev/null 2>&1 || true
   else rm -f "$(hook_url_file "$1")"; fi
 }
 
@@ -409,7 +409,10 @@ hook_json() {
   i=0
   for n in ${names[@]+"${names[@]}"}; do
     ph="$(cat "$tmpd/$i" 2>/dev/null)"; i=$((i + 1))
-    case "$ph" in *"status address"*) list="$(echo "$list" | jq --arg n "$n" --arg p "${ph%%$'\t'*}" 'map(if .name == $n and .lastState == "triggered" then .phase = $p else . end)')" ;; esac
+    case "$ph" in *"status address"*) list="$(echo "$list" | jq --arg n "$n" --arg p "${ph%%$'\t'*}" 'map(if .name == $n and (.lastState == "triggered" or ((.lastState // "" | startswith("trigger failed")) and ($p == "failed" or $p == "canceled"))) then .phase = $p
+          # The build of this trigger failed: its commit is not live. buildFailed keeps the project waiting (CHANGED_RULE),
+          # latestSha lets lib/shafail.sh hold that commit back, so nothing builds it again by itself.
+          | if $p == "failed" or $p == "canceled" then . + {buildFailed:true, latestSha:.lastSha} else . end else . end)')" ;; esac
   done
   rm -rf "$tmpd"
   # No GitHub calls here: `deploys hook json` adds the branch heads (provider_json).

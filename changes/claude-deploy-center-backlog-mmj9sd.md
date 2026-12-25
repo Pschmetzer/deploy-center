@@ -1,0 +1,9 @@
+- `deploys team pin <owner/repo> [<commit>]` reads a repo's shared `deploy-center.json` from one commit, so a later push changes no rule on this Mac until you move the pin.
+- `hooks.d` scripts no longer see deploys' own keys, and `DEPLOYS_HOOK_ENV=minimal` passes only the basics of your environment.
+- `--retries` and `--http-timeout` set `DEPLOYS_RETRIES` and `DEPLOYS_HTTP_TIMEOUT` for one command.
+- A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`) that `deploys explain-error` takes.
+- Tab completion offers deploy ids for `rollback --to`, `logs --id` and `watch`, and paths for `verify --path`.
+- Tab completion reads the project names again in the background when they are a day old, so a new project shows up (`DEPLOYS_COMPLETION_REFRESH`).
+- The calls of Render, Netlify, Cloudflare, Heroku, DigitalOcean and Coolify go through the shared HTTP client: the same retries, timeouts, `--retries`/`--http-timeout` and error codes everywhere.
+- `deploys doctor --fix --yes` runs the harmless fixes itself: `chmod go-w` in the settings folder and the pre-push check in the repo you are in.
+- `deploys <command> --help` also lists the options of that command.

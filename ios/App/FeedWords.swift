@@ -47,6 +47,7 @@ enum FeedWords {
                              text: L("Health on the Mac: \(a) of 100", "Gesundheit am Mac: \(a) von 100")
                                   + (open == 0 ? "" : open == 1 ? L(", 1 failure still open", ", 1 Fehler noch offen") : L(", \(open) failures still open", ", \(open) Fehler noch offen"))))
         }
+        if let l = sloLine(f.slo, hideNames: hideNames) { out.append(l) }
         if !showCosts {
         } else if f.budget?.over == true {
             out.append(.init(tone: .alert, symbol: "dollarsign.circle", text: L("Over the monthly budget", "Über dem Monatsbudget")))
@@ -84,6 +85,31 @@ enum FeedWords {
             out.append(.init(tone: .info, symbol: "leaf", text: L("Saved about $\(Int(u.rounded())) since auto-deploy went off", "Etwa \(Int(u.rounded())) $ gespart, seit Auto-Deploy aus ist")))
         }
         return out
+    }
+
+    /// How much of the error budget the failed deploys used: a goal of 99.9 % allows 0.1 % of them to fail, so 1 failure in
+    /// 2,500 is 40 %. Nil for a goal of 100 % (no budget), bad numbers or nothing deployed.
+    static func budgetUsed(goal: Double?, deploys: Int?, failures: Int?) -> Int? {
+        guard let g = goal, g > 0, g < 100, let d = deploys, let f = failures, d >= 0, f >= 0, d + f > 0 else { return nil }
+        let used = Double(f) / Double(d + f) / ((100 - g) / 100) * 100
+        return used.isFinite ? Int(used.rounded()) : nil
+    }
+
+    /// The project that used most of its error budget, and how many more are over theirs.
+    static func sloLine(_ s: PhoneFeed.SLO?, hideNames: Bool) -> Line? {
+        guard let goal = s?.goalPercent else { return nil }
+        let used = (s?.rows ?? []).compactMap { r in budgetUsed(goal: goal, deploys: r.deploys, failures: r.failures).map { (name: r.project, percent: $0) } }
+        guard let worst = used.max(by: { $0.percent < $1.percent }) else { return nil }
+        let g = String(format: "%g", goal), p = worst.percent
+        let who = hideNames ? "" : worst.name.map { ", " + $0 } ?? ""
+        let more = used.filter { $0.percent > 100 }.count - 1
+        if p > 100 {
+            let rest = more <= 0 ? "" : more == 1 ? L(", 1 more project over", ", 1 weiteres Projekt darüber") : L(", \(more) more projects over", ", \(more) weitere Projekte darüber")
+            return Line(tone: .alert, symbol: "gauge.with.dots.needle.100percent",
+                        text: L("SLO \(g) %: error budget used up (\(p) %\(who))", "SLO \(g) %: Fehlerbudget aufgebraucht (\(p) %\(who))") + rest)
+        }
+        return Line(tone: p >= 80 ? .warning : .info, symbol: "gauge.with.dots.needle.33percent",
+                    text: L("SLO \(g) %: \(p) % of the error budget used\(who)", "SLO \(g) %: \(p) % des Fehlerbudgets verbraucht\(who)"))
     }
 
     /// The week's build cost with its trend, a day far above the usual, the dearest failure and the project lines over
@@ -132,7 +158,7 @@ enum FeedWords {
     /// sends only the ten that run out next, so nil is "unknown", not "fine".
     static func domainNote(_ f: PhoneFeed, domains: [String], now: Date = Date()) -> String? {
         guard f.fresh(now: now) else { return nil }
-        let names = domains.map { d in String((d.components(separatedBy: "://").last ?? d).prefix { $0 != "/" && $0 != ":" }).lowercased() }
+        let names = domains.map(bareHost)
         let match = (f.domains?.list ?? []).filter { e in
             guard let h = e.host?.lowercased(), !h.isEmpty, e.daysLeft != nil else { return false }
             // A registration covers its subdomains; a certificate is for its own host.
@@ -140,6 +166,27 @@ enum FeedWords {
         }.min { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }
         guard let m = match, let left = m.daysLeft else { return nil }
         return "\(expiryWhat(m.kind)) \(expiryWhen(left))"
+    }
+
+    /// "https://shop.example.com:443/a" → "shop.example.com".
+    private static func bareHost(_ d: String) -> String {
+        String((d.components(separatedBy: "://").last ?? d).prefix { $0 != "/" && $0 != ":" }).lowercased()
+    }
+
+    /// The DNS problem of one of the project's domains, as the Mac's `deploys dns-check` found it. Nil is "no problem
+    /// known", not "fine".
+    static func dnsNote(_ f: PhoneFeed, domains: [String], now: Date = Date()) -> String? {
+        guard f.fresh(now: now) else { return nil }
+        let names = domains.map(bareHost)
+        guard let d = f.dns?.list?.first(where: { names.contains($0.host?.lowercased() ?? "") }), let host = d.host else { return nil }
+        switch d.state {
+        case "none": return L("DNS: \(host) has no record", "DNS: \(host) hat keinen Eintrag")
+        case "elsewhere":
+            guard let to = d.pointsTo, !to.isEmpty else { return nil }
+            let at = to.joined(separator: "/")
+            return L("DNS: \(host) points at \(at), not at its host", "DNS: \(host) zeigt auf \(at), nicht auf seinen Anbieter")
+        default: return nil
+        }
     }
 
     /// Bars for a sparkline, 0...1, oldest first; nil when there is nothing to draw.

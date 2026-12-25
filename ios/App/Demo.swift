@@ -3,9 +3,24 @@
 import Foundation
 
 enum DemoData {
-    static func projects(now: Date = Date()) -> [PhoneProject] {
+    static func projects(now: Date = Date()) -> [PhoneProject] { projects(now: now, suffix: "") }
+
+    /// The six again and again under new names until there are <count>, to see how the list holds up with many
+    /// (debug builds: the launch argument `-demoProjects 200`). At least the six.
+    static func projects(count: Int, now: Date = Date()) -> [PhoneProject] {
+        var out = projects(now: now)
+        var round = 2
+        while out.count < count {
+            out += projects(now: now, suffix: "-\(round)").prefix(count - out.count)
+            round += 1
+        }
+        return out
+    }
+
+    private static func projects(now: Date, suffix: String) -> [PhoneProject] {
         func p(_ k: ProviderKind, _ name: String, repo: String, commits: Int, prs: Int, live: String?, latest: String?,
                age: Double, msg: String, liveMsg: String, domain: String) -> PhoneProject {
+            let name = name + suffix
             var x = PhoneProject(provider: k, id: name, name: name)
             x.repo = repo; x.branch = "main"; x.deployable = true; x.domain = domain
             x.liveSha = "a1b2c3d" + name; x.headSha = commits > 0 ? "f9e8d7c" + name : x.liveSha
