@@ -2463,7 +2463,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] ✅ (`ios/Tests/fixtures/phone-feed-v1.json`) Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac.
 - [x] (schon da: `ios/Tests/main.swift`) Swift-Test: ein Feed mit unbekannten Feldern und `version: 9` decodiert.
 - [x] ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests).
-- Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments).
+- [rejected: die Bildzeit lässt sich nur mit Instruments auf einem Gerät messen, das hat eine Cloud-Sitzung nicht; ohne Messung ist nichts zu optimieren. Von Hand am Mac prüfen] Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments). [dc-task:3728222860]
 - [x] (schon da: `smoke.sh` öffnet Insights mit dem Demo-Feed) Snapshot-Tests der neuen Feed-Ansichten (smoke.sh).
 - [x] ✅ (`scripts/check-appstore.py` BUILT) `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe).
 - [x] (trifft nicht zu: kein Widget decodiert den Feed) Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit.
