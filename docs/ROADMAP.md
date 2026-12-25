@@ -1496,8 +1496,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/githost.sh: Je GitLab-Projekt `compare`, `merge_base` und bis zu zwei weitere Aufrufe plus ein Aufruf je MR, ohne ETag/Cache (GitHub nutzt `gh api --cache 5m` …
 - Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud …
 - lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo.
-- lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`. [Rest offen]
-- lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
+- [x] (gebaut) lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`.
+- [x] (gebaut) lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
 - lib/plan.sh und lib/savings.sh: `plan` und `deploy-changed --yes` mit Budget starten `deploys costs` zwei- bis dreimal (`plan_facts` mit 7 Tagen, `budget_spent` mit bis …
 - lib/plan.sh `budget`: Nur ein Monatsbetrag für Vercel-Build-Dollar; Render und die übrigen Anbieter zählen nicht (Kommentar plan.sh).
 - Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen]
@@ -1513,14 +1513,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [Rest offen]
 - Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und …
 - `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von … [Rest offen]
-- Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
+- [x] (schon gelöst) Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
 - Demo-Daten zum Ausprobieren: `deploys --demo`.
 - Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite. [Rest offen]
 - `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht).
-- `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
+- [x] (schon gelöst) `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
 - `lib/risk.sh` `hook_run`: Rechte aus `ls -ld | cut -c1-10` zwischen Prüfung und Ausführung (TOCTOU) und mit ACL-Zeichen in Spalte 11 fehleranfällig.
-- `lib/digest.sh`, `lib/insights.sh`: "Busiest day"/`when --by hour` rechnen in UTC, `freeze`/`window.json` in Ortszeit.
-- `deploys`, `lib/nightly.sh`, `providers/vercel.sh`, `providers/hook.sh`: `strftime` in jq gibt UTC ohne Kennzeichnung aus ("2026-11-26 14:05").
+- [x] (gebaut) `lib/digest.sh`, `lib/insights.sh`: "Busiest day"/`when --by hour` rechnen in UTC, `freeze`/`window.json` in Ortszeit.
+- [x] (schon gelöst) `deploys`, `lib/nightly.sh`, `providers/vercel.sh`, `providers/hook.sh`: `strftime` in jq gibt UTC ohne Kennzeichnung aus ("2026-11-26 14:05").
 - `lib/team.sh`: Die geteilte `deploy-center.json` wird vom Default-Branch ohne Commit-Pin gelesen.
 - `lib/risk.sh` `hook_run`: Hooks bekommen die gesamte Umgebung (in #402 notiert); zusätzlich fehlt ein Hash-Pinning: `hooks.d/sha256sums` und Prüfung vor dem Start.
 - `DEPLOYS_RETRIES`, `DEPLOYS_HTTP_TIMEOUT` (heute nur intern `HTTP_MAX_TIME`, `HTTP_DEADLINE` in `lib/http.sh`) als dokumentierte Einstellungen und als Flags …
@@ -1615,7 +1615,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln
 - lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht)
 - lib/perf.sh — Lange xcodebuild-Läufe zählen als Prüflauf und sind nicht geschützt, Abräumen möglich (Verdacht)
-- lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse
+- [x] (schon gelöst: ein jq für alle Felder einer Runde) lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse
 - lib/perfshed.sh — shed-stopped.tsv wächst endlos
 - lib/perfdocker.sh — Compose-Portbereiche wie 5000-5001 werden nicht erkannt, genutzte Stacks wirken untätig
 - lib/perfdocker.sh — Ein fehlender Container lässt den ganzen docker stop/start-Aufruf scheitern
@@ -1654,9 +1654,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/x-env-check.sh — Für ein Projekt wird die ganze Plattformliste geladen (schon gelöst: DEPLOYS_ONLY, nur eine Plattform)
 - [x] lib/x-env-check.sh — Go, Rust, PHP und Java werden nicht durchsucht (os.Getenv, env::var, getenv) (schon gelöst)
 - [x] lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt (schon gelöst: parallel)
-- lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
+- [x] (gebaut) lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
 - [x] lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht) (schon gelöst: fsck, neuer Klon)
-- lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
+- [x] (gebaut) lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
 - [x] lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s) (schon gelöst: eine Minute gemerkt)
 - [x] deploys — Von einem gescheiterten Provider-Lesen bleibt nur die letzte stderr-Zeile (schon gelöst: die Error-Zeile geht vor)
 - [x] deploys — repos.json-Grundgerüst wird mit ">" angelegt (schon gelöst: Temp-Datei und mv)
@@ -1709,9 +1709,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
 - Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … [Rest offen]
 - `deploys self-update` für reine CLI-Installationen. [Rest offen]
-- Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … [Rest offen]
-- lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft.
-- lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`.
+- Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … [Rest offen: `details --json` sagt jetzt `onlyDocs`; Kennzeichen und Vorschlag in der App fehlen]
+- [x] (gebaut) lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft.
+- [x] (⏭ so gewollt und im Kopf der Datei beschrieben: den Ausfall meldet `dns-check`) lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`.
 - [x] lib/clean.sh — `git merge-tree … | head -n 1` mit sehr vielen Konflikten kann SIGPIPE geben; dann gilt der Zweig als nicht prüfbar (harmlos: es wird nichts gelöscht). (gebaut)
 - [x] lib/autofixlocal.sh — ein Projektname mit Leerzeichen (Render erlaubt ihn) wird Teil des Branch-Namens, git lehnt ab. (schon gelöst: tr im Branch-Namen)
 - [x] lib/prepare.sh — ein kaputtes `window.json` gilt beim vorbereiteten Deploy als „nicht gesperrt“; der Deploy selbst prüft das Fenster erneut, nur die Meldung irrt. (schon gelöst: gilt als gesperrt)
