@@ -4,12 +4,13 @@ Die deutsche Fassung von [FIRST-START.md](FIRST-START.md). Verlinkte Seiten ohne
 
 Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut. Nichts davon ändert ein Projekt, bevor du einen Knopf drückst und bestätigst.
 
-Der Rundgang hat drei Schritte: **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
+Der Rundgang hat vier Schritte (als Beobachter drei); ist noch keine Plattform verbunden, kommt davor **Plattformen verbinden**. **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
 
 ## Nach Ziel wählen
 
 | Du willst | Fang hier an |
 |---|---|
+| Vercel oder Render verbinden | [Plattformen verbinden](#plattformen-verbinden) |
 | erst schauen, nichts ändern | [1. Nur ansehen](#1-nur-ansehen), oder ohne Konto die [Beispielprojekte](#ohne-konto-beispielprojekte) |
 | wissen, was Auto-Deploy dich kostet | [2. Ein Trockenlauf](#2-ein-trockenlauf) |
 | keine Builds mehr bezahlen, die keiner wollte | [3. Erst ein Projekt](#3-erst-ein-projekt), dann [Nach dem Rundgang](#nach-dem-rundgang) |
@@ -19,6 +20,10 @@ Der Rundgang hat drei Schritte: **Überspringen** schließt ihn, **Zurück** und
 ## Ohne Konto: Beispielprojekte
 
 **Hilfe → Mit Beispielprojekten ausprobieren …** (auch ein Link auf dem Einrichtungsbildschirm) öffnet ein Fenster mit erfundenen Projekten neben einer kurzen Anleitung in vier Schritten: einen Host verbinden, deine Projekte finden, was Auto-Deploy aus ändert und was „wartet“ heißt. Du kannst Beispielprojekte anhaken und **Angehakte deployen (simuliert)** drücken: sie bauen kurz und gehen live, nur in diesem Fenster. Nichts wird aus einem Konto gelesen und nichts deployt.
+
+## Plattformen verbinden
+
+Erscheint nur, wenn keine Plattform verbunden ist. **Vercel verbinden** oder **Render verbinden** öffnet den Einrichtungsbildschirm der Plattform; der Rundgang schließt sich und kommt wieder, sobald du verbunden bist. **Erst mit Beispielprojekten ausprobieren** braucht kein Konto.
 
 ## 1. Nur ansehen
 
@@ -35,6 +40,10 @@ Der zweite Schritt fragt „Was würde Auto-Deploy kosten?“: Er zählt die Pus
 Such dir ein Projekt aus, das ein wenig warten darf. Auto-Deploy geht nur dafür aus, du bestätigst in einem Dialog. Der Rest bleibt, wie er ist. Ein Push baut dieses Projekt nicht mehr; du deployst es aus der App.
 
 Zurücknehmen: [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
+
+## 4. Autopilot einrichten
+
+Freiwillig, und für Beobachter nicht zu sehen. Der Speed-Modus mergt einen Stapel Pull Requests in Runden und lässt Autofix an fehlgeschlagenen Builds arbeiten (deployt nur nach `deploys speed set deploy on`), Autofix gibt einen fehlgeschlagenen Build an Claude, der einen Pull Request öffnet und nie mergt (ein gemergter Fix wird deployt, solange der Build noch rot ist), und der Morgenbericht fasst zusammen, was über Nacht geschah. Alle drei sind aus, bis du sie hier oder in den Einstellungen einschaltest; **Alle Hintergrund-Jobs zeigen …** listet die übrigen.
 
 ## Nach dem Rundgang
 

@@ -1,1 +1,2 @@
 - The CLI reference now lists the basic `deploys logins` commands (list, check, open, mark, watch, schedule), in English and German.
+- The first-start page now describes the "Connect platforms" step and the fourth step, the autopilot (speed mode, autofix, morning report).
