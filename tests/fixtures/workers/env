@@ -1,0 +1,5 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export CLOUDFLARE_API_TOKEN=cf_fixture CLOUDFLARE_ACCOUNT_ID=acc1
+CONTRACT_ID=api CONTRACT_NAME=api CONTRACT_DEPLOY=b-2
+# What turns the deploy's files into a finished one for the `deploys watch` check (a sed script).
+CONTRACT_DONE='s/"status":"running","build_outcome":null/"status":"stopped","build_outcome":"success"/g'

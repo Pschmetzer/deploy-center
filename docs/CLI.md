@@ -437,6 +437,7 @@ deploys logs my-project --errors         # only the part around the first error 
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed
+deploys ignore my-project "moving away" --for 7d   # with a reason and an end (or --until 2026-12-24: counted again from 00:00 that day); --list shows both
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)
 deploys list                            # every project on every provider that is on
@@ -1151,9 +1152,10 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_CONFIRM_TIMEOUT` | seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: when a line cannot be written to the history (full disk, read-only file), the command stops with an error instead of a warning, for setups that must keep a complete record |
 | `DEPLOYS_VERCEL_TIMEOUT` | seconds one `vercel` call may take (default 60; falls back to `DEPLOYS_CLI_TIMEOUT` when that is set) |
-| `DEPLOYS_VERCEL_REST` | `1` sends Vercel calls straight to `api.vercel.com` with the token (keychain or `VERCEL_TOKEN`) instead of through the `vercel` CLI: no Node start per call. Needs `curl` and a token; without them the CLI is used. Default off |
+| `DEPLOYS_VERCEL_REST` | `1` sends Vercel calls straight to `api.vercel.com` with the token (keychain or `VERCEL_TOKEN`) instead of through the `vercel` CLI: no Node start per call. Needs `curl` and a token; without them the CLI is used. Without the `vercel` CLI this is what happens anyway (no Node needed for lists, deploys, rollback, logs and costs); `0` turns it off |
 | `DEPLOYS_VERCEL_TEAM` | the Vercel team id, if the token sees several teams |
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
+| `DEPLOYS_AMPLIFY_REGIONS` | AWS regions to look in for Amplify apps, like `eu-central-1,us-east-1` (else `deploys amplify regions`, else the one region of `AWS_REGION` or the profile) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare deploys switch push-builds on for the start ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: the Coolify token may go to a plain `http://` instance that is not this machine |
 | `DEPLOYS_COOLIFY_CACERT` | the CA file of a Coolify instance with its own certificate authority (else what `coolify set-url --cacert` kept; [ENTERPRISE.md](ENTERPRISE.md#own-ca-and-proxy)) |
