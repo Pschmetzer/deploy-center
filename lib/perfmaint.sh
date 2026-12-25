@@ -74,13 +74,14 @@ perf_maint_claude_old() {
 # there none is named.
 perf_maint_pulled() {  # perf_maint_pulled <docker> <days>
   local d="$1" used ids cut
-  ! perl -e 'alarm 20; exec @ARGV' "$d" info --format '{{json .DriverStatus}}' 2>/dev/null | grep -q 'containerd\.snapshotter' || return 0
-  used="$(perl -e 'alarm 60; exec @ARGV' "$d" ps -aq 2>/dev/null)" || return 1
-  [ -z "$used" ] || used="$(xargs perl -e 'alarm 60; exec @ARGV' "$d" inspect --format '{{.Image}}' <<<"$used" 2>/dev/null)" || return 1
-  ids="$(perl -e 'alarm 60; exec @ARGV' "$d" image ls -q --no-trunc --filter dangling=false 2>/dev/null | sort -u)" || return 1
+  ! perfdocker_to 20 "$d" info --format '{{json .DriverStatus}}' 2>/dev/null | grep -q 'containerd\.snapshotter' || return 0
+  used="$(perfdocker_to 60 "$d" ps -aq 2>/dev/null)" || return 1
+  [ -z "$used" ] || used="$(perfdocker_to 60 "$d" inspect --format '{{.Image}}' $used 2>/dev/null)" || return 1
+  ids="$(perfdocker_to 60 "$d" image ls -q --no-trunc --filter dangling=false 2>/dev/null | sort -u)" || return 1
   [ -n "$ids" ] || return 0
   cut="$(date -u -v-"$2"d '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%dT%H:%M:%S')"
-  xargs perl -e 'alarm 120; exec @ARGV' "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' <<<"$ids" 2>/dev/null |
+  # ids are one word each
+  perfdocker_to 120 "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' $ids 2>/dev/null |
     USED="$used" awk -F'|' -v cut="$cut" 'BEGIN { n = split(ENVIRON["USED"], u, "\n"); for (i = 1; i <= n; i++) x[u[i]] = 1 }
       $3 > 0 && substr($2, 1, 19) < cut && !($1 in x) { print ($4 == "" ? $1 : $4) }'
 }
@@ -114,13 +115,13 @@ perf_maint_step() {  # perf_maint_step <id>
     logs) while IFS= read -r f; do mv -f "$f" "$f.1" || rc=1; done < <(perf_maint_logs) ;;
     docker)
       c="$(perf_maint_conf)"; d="${DEPLOYS_DOCKER_BIN:-docker}"
-      perl -e 'alarm 20; exec @ARGV' "$d" info >/dev/null 2>&1 || { echo "the engine does not answer: left alone"; return 0; }
-      echo "context: $(perl -e 'alarm 10; exec @ARGV' "$d" context show 2>/dev/null || echo default)"
-      perl -e 'alarm 600; exec @ARGV' "$d" builder prune -f --filter until=168h 2>&1 | tail -n 1 || rc=1
-      perl -e 'alarm 600; exec @ARGV' "$d" image prune -f 2>&1 | tail -n 1 || rc=1
+      perfdocker_to 20 "$d" info >/dev/null 2>&1 || { echo "the engine does not answer: left alone"; return 0; }
+      echo "context: $(perfdocker_to 10 "$d" context show 2>/dev/null || echo default)"
+      perfdocker_to 600 "$d" builder prune -f --filter until=168h 2>&1 | tail -n 1 || rc=1
+      perfdocker_to 600 "$d" image prune -f 2>&1 | tail -n 1 || rc=1
       l="$(perf_maint_pulled "$d" "$(jq -r .dockerImageDays <<<"$c")")" || rc=1
       while read -r -a refs; do
-        [ "${#refs[@]}" = 0 ] || perl -e 'alarm 600; exec @ARGV' "$d" rmi "${refs[@]}" >/dev/null 2>&1 || echo "kept: ${refs[*]}"
+        [ "${#refs[@]}" = 0 ] || perfdocker_to 600 "$d" rmi "${refs[@]}" >/dev/null 2>&1 || echo "kept: ${refs[*]}"
       done <<<"$l" ;;
     xcode)
       if { declare -F disk_xcode_busy >/dev/null && disk_xcode_busy; } || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then

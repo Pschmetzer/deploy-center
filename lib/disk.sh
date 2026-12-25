@@ -719,7 +719,7 @@ disk_clear_run() {
   case "$1" in
     docker)
       local d="${DEPLOYS_DOCKER_BIN:-docker}"
-      disk_docker_up || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
+      disk_docker_up || { echo "Docker does not run: start Docker (Docker Desktop, OrbStack, Colima) first." >&2; return 1; }
       "$d" image prune -a -f && "$d" builder prune -a -f ;;
     caches) disk_caches_list | disk_rm_list "$HOME/Library/Caches" ;;
     worktrees-merged)

@@ -262,6 +262,12 @@ expect "wake: the db first" "$(cat "$tmp/docker.calls")" "start aaaaaaaaaaaa
 start bbbbbbbbbbbb"
 expect "woken stacks are forgotten" "$(jq -r 'length' "$DEPLOYS_CONFIG/perf/docker-stopped.json")" "0"
 expect "no rm, no volume command ever" "$(grep -cE '(^| )(rm|volume|down|prune)( |$)' "$tmp/docker.calls")" "0"
+cp "$tmp/bin/docker" "$tmp/docker.fake"; printf '#!/bin/bash\n[ "$1" = inspect ] && exit 1\n' > "$tmp/bin/docker"
+echo '{"gonestack":{"ids":"cccccccccccc","dbIds":""}}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"
+rc=0; o="$(perf wake gonestack 2>&1)" || rc=$?
+expect "wake of removed containers fails and says how" "$rc $(grep -c 'docker compose up' <<<"$o")" "1 1"
+expect "it stays remembered" "$(jq -r 'has("gonestack")' "$DEPLOYS_CONFIG/perf/docker-stopped.json")" "true"
+cp "$tmp/docker.fake" "$tmp/bin/docker"; echo '{}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"
 : > "$tmp/docker.calls"
 echo '{"docker":{"autoStop":true,"always":["notes-pg"]}}' > "$DEPLOYS_CONFIG/perf.json"
 setsys 1 61 3.10 1024.00M

@@ -327,9 +327,11 @@ dsess_tails() {  # stdin: cli session ids, one per line
 
 # The whole picture as JSON. Pure jq over the inputs, so the tests can feed it directly.
 dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> [tails] [activeAccount]
-  jq -nc --argjson files "$1" --argjson live "$2" --argjson agents "$3" --arg org "$4" --argjson conf "$5" --argjson now "$6" \
-    --argjson tails "${7:-null}" --arg acct "${8:-}" '
-    ($files | map(.account) | unique) as $ids
+  # slurpfile, not --argjson: many sessions are more than one argument may hold ("Argument list too long")
+  jq -nc --slurpfile f <(printf '%s' "$1") --slurpfile l <(printf '%s' "$2") --slurpfile g <(printf '%s' "$3") --arg org "$4" --argjson conf "$5" --argjson now "$6" \
+    --slurpfile t <(printf '%s' "${7:-null}") --arg acct "${8:-}" '
+    $f[0] as $files | $l[0] as $live | $g[0] as $agents | $t[0] as $tails
+    | ($files | map(.account) | unique) as $ids
     | ($agents | map({key: .sessionId, value: .status}) | from_entries) as $ag
     | [ $files[] | . as $s
         | ([$live[] | select(.host == $s.id or (.sessionId as $x | $s.cli | index([$x]) != null))]) as $procs
@@ -424,8 +426,8 @@ dsess_accounts() {  # dsess_accounts <snapshot>: the snapshot with .claudeAccoun
   local snap="$1" conf acct now mem
   conf="$(dsess_desktop_conf)"; acct="$(dsess_desktop_account)"; now="$(dsess_now)"
   mem="$(cat "$DSESS_ACCTS" 2>/dev/null || echo '{}')"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$mem" || mem='{}'
-  mem="$(jq -c --argjson c "$conf" --argjson s "$snap" --arg a "$acct" --argjson now "$now" '
-    (([$s.accounts[]?.id] + ([$c.preferences // {} | to_entries[] | select(.key | endswith("ByAccount")) | .value | objects | keys[]]))
+  mem="$(jq -c --argjson c "$conf" --slurpfile S <(printf '%s' "$snap") --arg a "$acct" --argjson now "$now" '
+    $S[0] as $s | (([$s.accounts[]?.id] + ([$c.preferences // {} | to_entries[] | select(.key | endswith("ByAccount")) | .value | objects | keys[]]))
       | map(select(type == "string" and test("^[0-9a-fA-F-]{8,}$"))) | unique) as $ids
     | (.accounts // {}) as $old
     | {accounts: (reduce $ids[] as $i ($old; .[$i] = ((.[$i] // {firstSeen: $now}) + {lastSeen: $now})))}

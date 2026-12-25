@@ -83,6 +83,7 @@ perfdocker_act() {
   if [ "$what" = stop ]; then
     { [ "${#rest[@]}" = 0 ] || perfdocker_to 120 docker stop "${rest[@]}" >/dev/null; } && { [ "${#dbs[@]}" = 0 ] || perfdocker_to 120 docker stop "${dbs[@]}" >/dev/null; }
   else
+    [ "${#there[@]}" -gt 0 ] || return 3  # nothing left to start: the caller looks the stack up again
     { [ "${#dbs[@]}" = 0 ] || { perfdocker_to 120 docker start "${dbs[@]}" >/dev/null && sleep "${DEPLOYS_PERF_DB_WAIT:-3}"; }; } && { [ "${#rest[@]}" = 0 ] || perfdocker_to 120 docker start "${rest[@]}" >/dev/null; }
   fi
 }
@@ -204,7 +205,10 @@ perfdocker_main() {
       [ -n "$name" ] || { echo "Usage: deploys perf wake <docker stack>" >&2; return 2; }
       local s; s="$(jq -c --arg k "$name" '.[$k] // empty' "$PERF_DIR/docker-stopped.json" 2>/dev/null)"
       [ -n "$s" ] || s="$(perfdocker_find "$name")" || return 1
-      perfdocker_act start "$s" && perfdocker_log "woke $name" && echo "Started $name." || return 1
+      local rc=0; perfdocker_act start "$s" || rc=$?
+      if [ "$rc" = 3 ]; then rc=0; { s="$(perfdocker_find "$name")" && perfdocker_act start "$s"; } || rc=$?; fi
+      [ "$rc" = 0 ] || { echo "perf: $name did not start. If its containers were removed, run docker compose up in its folder." >&2; return 1; }
+      perfdocker_log "woke $name"; echo "Started $name."
       [ ! -f "$PERF_DIR/docker-stopped.json" ] || { jq -c --arg k "$name" 'del(.[$k])' "$PERF_DIR/docker-stopped.json" > "$PERF_DIR/docker-stopped.json.$$" && mv -f "$PERF_DIR/docker-stopped.json.$$" "$PERF_DIR/docker-stopped.json"; } ;;
   esac
 }
