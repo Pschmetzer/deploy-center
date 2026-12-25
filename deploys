@@ -726,10 +726,7 @@ while [ $# -gt 0 ]; do
     # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
     # --retries <n> and --http-timeout <seconds>: the shared HTTP client (lib/http.sh), as DEPLOYS_RETRIES and DEPLOYS_HTTP_TIMEOUT.
-    --retries|--retries=*) if [ "$1" = --retries ]; then v="${2:-}"; [ $# -lt 2 ] || shift; else v="${1#*=}"; fi
-      case "$v" in ''|*[!0-9]*) die_usage "--retries takes a number from 0 to 10" ;; esac; export DEPLOYS_RETRIES="$v" ;;
-    --http-timeout|--http-timeout=*) if [ "$1" = --http-timeout ]; then v="${2:-}"; [ $# -lt 2 ] || shift; else v="${1#*=}"; fi
-      case "$v" in ''|*[!0-9]*|0) die_usage "--http-timeout takes seconds, 1 or more" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$v" ;;
+    --retries|--http-timeout) http_flag "$1" "${2:-}"; [ $# -lt 2 ] || shift ;; --retries=*|--http-timeout=*) http_flag "${1%%=*}" "${1#*=}" ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1; exec 7>&2 ;;
     --force=*) forced=1; force_reason="${1#--force=}" ;; --ticket) [ -n "${2:-}" ] || die_usage "--ticket takes a ticket, like OPS-123"; export DEPLOYS_TICKET="$2"; shift ;;   # lib/x-change.sh
     # Options with a value: that value is never a flag (VALUE_FLAGS, one list for this loop and for args_has).
@@ -3240,9 +3237,7 @@ if args_has "--help -h" "${@:2}"; then
   if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR"/x-*.sh 2>/dev/null | head -n 1)"; fi
   [ -n "$h" ] || die_usage "No help for \"$1\". All commands: deploys --help"
   echo "$h"
-  # The options of the command, from the tables Tab completion reads (lib/completion.sh): one source.
-  o=""; case "$1" in *[!a-z0-9-]*) ;; *) o="$(sed -nE "s/^([[:space:]]*(flags|subs)_table=\")?$1:(--[^\"]*)\"?$/\3/p" "$LIB_DIR/completion.sh" 2>/dev/null | tr ' ' '\n' | awk 'NF && !seen[$0]++' | paste -sd' ' -)" ;; esac
-  [ -z "$o" ] || printf '\nOptions: %s\nMore: man deploys, https://deploycenter.app/docs/cli/\n' "$o"
+  ! declare -F completion_options >/dev/null || completion_options "$1"
   exit 0
 fi
 [ ! -f "$LIB_DIR/words.sh" ] || { . "$LIB_DIR/words.sh"; words_guard "$@"; }   # a typo or a leftover word changes nothing
@@ -3743,15 +3738,7 @@ case "${1:-} ${2:-}" in
         rm -f "$TEAM_CACHE/$(cache_name "$r").json"*
         ! declare -F rule_trace >/dev/null || rule_trace "team remove" "$r listed" "$r not listed"
         echo "$r removed" ;;
-      pin)
-        r="${3:-}"; [ -n "$r" ] || die_usage "Usage: deploys team pin <owner/repo> [<commit> | --remove]"
-        case "$r" in */*/*|*[!A-Za-z0-9._/-]*) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
-        # As with "team remove": an older commit must not shed the list that makes this Mac an observer.
-        if declare -F team_observer_from >/dev/null && [ "$(team_observer_from)" = "observers in $r" ]; then
-          die "Observer mode (observers in $r): \"deploys team pin\" could change that list, and is refused."
-        fi
-        case "${4:-}" in -*) [ "$4" = --remove ] || die_usage "Unknown option $4. Usage: deploys team pin <owner/repo> [<commit> | --remove]" ;; esac
-        team_pin "$r" "${4:-}" ;;
+      pin) team_pin_cmd "${3:-}" "${4:-}" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'
             else team_repo_list | while IFS= read -r r; do pin="$(team_pin_of "$CONFIG_DIR" "$r")"; echo "$r${pin:+ (pinned to ${pin:0:12})}"; done; fi ;;
       refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(.error // if .config then .path + (if .pinned then " (pinned to \(.pinned[0:12]))" else "" end) else .note // "no file" end)"' ;;

@@ -225,7 +225,9 @@ hooks_test() {  # hooks_test <name> [options]
   [ -f "$CONFIG_DIR/hooks.d/$name" ] || die "No $name in $CONFIG_DIR/hooks.d."
   echo "hook: $name ($kind), project $proj, platform $plat, sha ${sha:0:7}, target $tgt"
   if [ -z "$yes" ]; then echo "Not run. Add --yes to run it once with this environment (it may do what it does on a real start, except the start itself)."; return 0; fi
-  HOOK_ONLY="$name" DEPLOY_TARGET="$tgt" hook_run "$kind" "$plat" "$proj" "$sha" "$(case "$kind" in on-failure) echo failed ;; post-deploy) echo READY ;; on-rollback) echo rolled_back ;; on-freeze) echo add ;; esac)" "example-deploy-id" || rc=$?
+  local st=""
+  case "$kind" in on-failure) st=failed ;; post-deploy) st=READY ;; on-rollback) st=rolled_back ;; on-freeze) st=add ;; esac
+  HOOK_ONLY="$name" DEPLOY_TARGET="$tgt" hook_run "$kind" "$plat" "$proj" "$sha" "$st" "example-deploy-id" || rc=$?
   if [ "$rc" != 0 ]; then echo "result: exit non-zero: this pre-deploy hook would stop a start."; return 1; fi
   echo "result: ok (ran without a refusal)"
 }

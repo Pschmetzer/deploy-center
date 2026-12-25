@@ -133,6 +133,15 @@ http_error_code() {  # http_error_code <status> [<rate limited: 1>]
   printf 'E-%s-%s' "$f" "$1"
 }
 
+# http_flag <--retries|--http-timeout> <value>: the two global options, checked, as the settings they stand for.
+http_flag() {
+  if [ "$1" = --retries ]; then
+    case "$2" in ''|*[!0-9]*) die_usage "--retries takes a number from 0 to 10" ;; esac; export DEPLOYS_RETRIES="$2"
+  else
+    case "$2" in ''|*[!0-9]*|0) die_usage "--http-timeout takes seconds, 1 or more" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$2"
+  fi
+}
+
 http_call() {
   local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.

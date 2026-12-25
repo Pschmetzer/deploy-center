@@ -101,6 +101,14 @@ completion_values() {
   return 0
 }
 
+# completion_options <command>: the "Options:" lines under `deploys <command> --help`, from the two tables below.
+completion_options() {
+  local o=""
+  case "$1" in *[!a-z0-9-]*) return 0 ;; esac
+  o="$(sed -nE "s/^([[:space:]]*(flags|subs)_table=\")?$1:(--[^\"]*)\"?$/\\3/p" "${BASH_SOURCE[0]}" 2>/dev/null | tr ' ' '\n' | awk 'NF && !seen[$0]++' | paste -sd' ' -)"
+  [ -z "$o" ] || printf '\nOptions: %s\nMore: man deploys, https://deploycenter.app/docs/cli/\n' "$o"
+}
+
 completion_gen() {
     if [ "${2:-}" = values ]; then completion_values "${3:-}" "${4:-}"; return; fi
     if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi

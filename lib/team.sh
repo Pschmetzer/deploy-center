@@ -9,8 +9,6 @@
 # window.json, overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local number counts
 # only when it is higher) and `observers` (all lists are joined). --force is the way past a missing approval, and it is
 # journaled.
-# `deploys team pin` holds one repo's file at a commit (team-pins, "owner/repo <sha>"): a push to the default branch then
-# changes no rule on this Mac until the pin is moved.
 
 TEAM_CACHE="$CONFIG_DIR/team-cache"
 TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
@@ -93,34 +91,9 @@ team_fetch_one() {
 }
 par_fn team_fetch_one team_keep_good team_get team_pin_of cache_name cache_name_v
 
-# The commit this Mac pinned <owner/repo> to, or nothing.
-team_pin_of() {  # team_pin_of <config dir> <owner/repo>
-  [ -f "$1/team-pins" ] || return 0
-  awk -v r="$2" '$1 == r && $2 ~ /^[0-9a-f]+$/ && length($2) == 40 { s = $2 } END { print s }' "$1/team-pins" 2>/dev/null || true
-}
-
-# team_pin <owner/repo> <commit|""|--remove>: write or drop the pin, and drop the cached copy so the next read asks again.
-team_pin() {
-  local r="$1" c="${2:-}" sha="" lk="" kept="" grc=0
-  if [ "$c" != --remove ]; then
-    case "$c" in *[!0-9a-fA-F]*) die "A commit is given as its hash (7 to 40 hex digits), not a branch or tag name." ;; esac
-    [ -z "$c" ] || [ "${#c}" -ge 7 ] || die "A commit hash needs at least 7 characters."
-    sha="$(gh api "repos/$r/commits/${c:-HEAD}" --jq .sha 2>/dev/null)" || sha=""
-    case "$sha" in *[!0-9a-f]*) sha="" ;; esac
-    [ "${#sha}" = 40 ] || die "GitHub did not give the commit ${c:-at the head of the default branch} of $r (gh auth login? a typo?): nothing was pinned."
-  fi
-  config_lock "$CONFIG_DIR/team-pins"; lk=1
-  [ ! -f "$CONFIG_DIR/team-pins" ] || kept="$(awk -v r="$r" '$1 != r' "$CONFIG_DIR/team-pins")" || grc=$?
-  [ "$grc" = 0 ] || { file_unlock "$CONFIG_DIR/team-pins"; die "Could not read $CONFIG_DIR/team-pins; nothing was changed."; }
-  [ -z "$sha" ] || kept="${kept:+$kept
-}$r $sha"
-  { [ -z "$kept" ] || printf '%s\n' "$kept"; } | atomic_write "$CONFIG_DIR/team-pins" || die "Could not write $CONFIG_DIR/team-pins."
-  [ -z "$lk" ] || file_unlock "$CONFIG_DIR/team-pins"
-  rm -f "$TEAM_CACHE/$(cache_name "$r").json"*
-  team_eff_forget
-  if [ -n "$sha" ]; then echo "$r is pinned to ${sha:0:12}: its deploy-center.json is read from that commit. A newer one counts after: deploys team pin $r"
-  else echo "$r is not pinned: its deploy-center.json is read from the default branch."; fi
-}
+# team_pin_of and `deploys team pin`.
+# shellcheck source=lib/teampin.sh
+. "${BASH_SOURCE[0]%/*}/teampin.sh"
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).

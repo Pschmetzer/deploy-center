@@ -117,11 +117,10 @@ netlify_call() {
   # A full URL is a build hook: it needs no token, and only Netlify's own hook address is taken.
   # The URL comes from netlify-hooks.json; a changed file must not send the token, or a build
   # request, anywhere else.
-  # shellcheck disable=SC2034  # read by http_call
-  local HTTP_SECRET_URL=1 HTTP_SHOW="${path%%\?*}"
+  local shown="${path%%\?*}"
   case "$path" in
     http*) case "$path" in
-             https://api.netlify.com/build_hooks/*) url="$path"; HTTP_SHOW="(build hook)" ;;
+             https://api.netlify.com/build_hooks/*) url="$path"; shown="(build hook)" ;;
              *) echo "Netlify: refused to post to ${path%%\?*}: a build hook is https://api.netlify.com/build_hooks/<id> (check netlify-hooks.json)" >&2; return 1 ;;
            esac ;;
     *) key="$(netlify_key)" || return 1; url="$NETLIFY_API$path" ;;
@@ -129,7 +128,7 @@ netlify_call() {
   # The URL (a build hook URL is a secret) and the token go to curl on stdin; retries, time limits and temp files are
   # http_call's (lib/http.sh, PRV-130). The doctor asks for the headers (rate limit) with NETLIFY_HEADERS=<file>.
   # shellcheck disable=SC2034
-  local HTTP_AUTH="${key:+Authorization: Bearer $key}" HTTP_HEADERS="${NETLIFY_HEADERS:-}" HTTP_WAIT_FN=netlify_wait \
+  local HTTP_SECRET_URL=1 HTTP_SHOW="$shown" HTTP_AUTH="${key:+Authorization: Bearer $key}" HTTP_HEADERS="${NETLIFY_HEADERS:-}" HTTP_WAIT_FN=netlify_wait \
     HTTP_FIX="deploys netlify set-key" HTTP_HINT_FN=netlify_hint HTTP_MSG_JQ='.message // .error // empty'
   http_soft Netlify "$method" "$url" "$body"
 }
