@@ -7,3 +7,4 @@
 - Tab completion reads the project names again in the background when they are a day old, so a new project shows up (`DEPLOYS_COMPLETION_REFRESH`).
 - The calls of Render, Netlify, Cloudflare, Heroku, DigitalOcean and Coolify go through the shared HTTP client: the same retries, timeouts, `--retries`/`--http-timeout` and error codes everywhere.
 - `deploys doctor --fix --yes` runs the harmless fixes itself: `chmod go-w` in the settings folder and the pre-push check in the repo you are in.
+- `deploys <command> --help` also lists the options of that command.

@@ -3239,7 +3239,11 @@ if args_has "--help -h" "${@:2}"; then
   # An extra command without a line in the help above: the usage of its x-command comment (any lib/x-*.sh: x-gittune.sh is git-tune).
   if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR"/x-*.sh 2>/dev/null | head -n 1)"; fi
   [ -n "$h" ] || die_usage "No help for \"$1\". All commands: deploys --help"
-  echo "$h"; exit 0
+  echo "$h"
+  # The options of the command, from the tables Tab completion reads (lib/completion.sh): one source.
+  o=""; case "$1" in *[!a-z0-9-]*) ;; *) o="$(sed -nE "s/^([[:space:]]*(flags|subs)_table=\")?$1:(--[^\"]*)\"?$/\3/p" "$LIB_DIR/completion.sh" 2>/dev/null | tr ' ' '\n' | awk 'NF && !seen[$0]++' | paste -sd' ' -)" ;; esac
+  [ -z "$o" ] || printf '\nOptions: %s\nMore: man deploys, https://deploycenter.app/docs/cli/\n' "$o"
+  exit 0
 fi
 [ ! -f "$LIB_DIR/words.sh" ] || { . "$LIB_DIR/words.sh"; words_guard "$@"; }   # a typo or a leftover word changes nothing
 
