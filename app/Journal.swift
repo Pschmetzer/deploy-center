@@ -28,6 +28,9 @@ struct JournalEntry: Codable, Identifiable {
     var fromSha: String? = nil
     /// Where the start came from (`DEPLOYS_SOURCE`: mcp, vscode, raycast, action …); older entries have none.
     var source: String? = nil
+    /// What in the app started it (`DeployTrigger`: click, menubar, palette, shortcut); nil for the script's own
+    /// entries, which say it in `source`, and for older ones.
+    var trigger: String? = nil
     /// Started by Claude through the MCP server (source "mcp").
     var fromClaude: Bool { source == "mcp" }
     /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
@@ -83,7 +86,7 @@ enum Journal {
         guard m != e.detail || note != e.note else { return e }
         var out = JournalEntry(at: e.at, platform: e.platform, name: e.name, result: e.result, seconds: e.seconds, detail: m, sha: e.sha, deployId: e.deployId)
         out.note = note; out.prs = e.prs; out.repo = e.repo; out.fromSha = e.fromSha
-        out.by = e.by; out.source = e.source
+        out.by = e.by; out.source = e.source; out.trigger = e.trigger
         return out
     }
     /// Waits for entries still being written (tests, and before reading right after a write).
@@ -465,11 +468,11 @@ enum Journal {
             let n = String(format: "%.2f", p)
             return semicolon ? n.replacingOccurrences(of: ".", with: ",") : n
         }
-        let head = ["time", "platform", "project", "result", "seconds", "detail", "note", "sha", "deploy_id", "source", "usd_estimate"]
+        let head = ["time", "platform", "project", "result", "seconds", "detail", "note", "sha", "deploy_id", "source", "trigger", "usd_estimate"]
         return ([head.joined(separator: sep)] + list.map { e -> String in
             let cells: [String] = [e.at.formatted(.iso8601), e.platform, q(mask(e.name)), e.result, e.seconds.map { String(safeInt($0)) } ?? "",
                                    q(scrub(LogTools.maskSecrets(e.detail ?? ""))), q(scrub(LogTools.maskSecrets(e.note ?? ""))),
-                                   e.sha.map(q) ?? "", e.deployId.map(q) ?? "", e.source.map(q) ?? "", usd(e)]
+                                   e.sha.map(q) ?? "", e.deployId.map(q) ?? "", e.source.map(q) ?? "", e.trigger.map(q) ?? "", usd(e)]
             return cells.joined(separator: sep)
         }).joined(separator: "\n")
     }
@@ -873,6 +876,9 @@ struct JournalView: View {
                 }
                 if let sha = e.sha, !sha.isEmpty {
                     Text(String(sha.prefix(7))).font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+                if let t = e.trigger.flatMap(DeployTrigger.init(rawValue:)), t != .click {
+                    Text(t.title).font(.caption).foregroundStyle(.secondary)
                 }
                 if let f = failed["\(e.platform)/\(e.name)"], f.failed > 0 {
                     Text(L("\(f.failed) of last \(f.total) failed", "\(f.failed) der letzten \(f.total) fehlgeschlagen"))

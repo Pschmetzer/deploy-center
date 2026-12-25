@@ -24,7 +24,7 @@ deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 ```
 
-Die CSV hat die Spalten `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,usd_estimate`; wo der Mac Dezimalzahlen mit Komma schreibt, trennt die App die Zellen mit `;`, damit eine Tabellenkalkulation sie so öffnet. Text, den eine Tabellenkalkulation als Formel lesen könnte (beginnt mit `=`, `+`, `-` oder `@`), bekommt ein `'` davor; das Öffnen der Datei führt also nichts aus.
+Die CSV hat die Spalten `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,trigger,usd_estimate`; wo der Mac Dezimalzahlen mit Komma schreibt, trennt die App die Zellen mit `;`, damit eine Tabellenkalkulation sie so öffnet. Text, den eine Tabellenkalkulation als Formel lesen könnte (beginnt mit `=`, `+`, `-` oder `@`), bekommt ein `'` davor; das Öffnen der Datei führt also nichts aus. `trigger` sagt, was in der Mac-App den Deploy gestartet hat: `click`, `menubar`, `palette` oder `shortcut`; Einträge des Skripts nutzen dafür `source`.
 
 ## Sichern
 

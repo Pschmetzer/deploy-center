@@ -1579,6 +1579,7 @@ final class Store: ObservableObject {
         if case .failed(let m) = s, !byPerson, !unknown, let cause = ErrorPatterns.match(m, platform: p.cli) {
             FailureCauses.record(project: FailureCauses.key(platform: p.cli, name: name), cause: cause.id)
         }
+        let trigger = triggers.removeValue(forKey: rowKey)
         switch s {
         case .done:
             // Not live: a finished preview keeps its id, a rollback does not.
@@ -1587,7 +1588,7 @@ final class Store: ObservableObject {
             let back = r == "rollback" ? rollbackReasons.removeValue(forKey: rowKey) : nil
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: why == nil ? r : "forced", seconds: took,
                                         detail: why.map { L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ") + $0 } ?? back,
-                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: row.repo))
+                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: row.repo).started(by: trigger))
         case .failed(let m):
             // The reason for forcing it inside the deploy window stays in the entry, though the deploy failed.
             let why = forcedReasons.removeValue(forKey: rowKey)
@@ -1595,9 +1596,9 @@ final class Store: ObservableObject {
             if let back = rollbackReasons.removeValue(forKey: rowKey) { detail = L("Rollback (\(back)): ", "Rollback (\(back)): ") + detail }
             if unknown { detail = L("Status unknown: ", "Status unbekannt: ") + detail }
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : unknown ? "other" : "failed", seconds: took, detail: detail,
-                                        sha: triedSha(), deployId: entryId))
+                                        sha: triedSha(), deployId: entryId).started(by: trigger))
         case .skipped(let m): Journal.append(JournalEntry(platform: p.rawValue, name: name, result: "skipped", seconds: took, detail: m,
-                                                                            sha: triedSha(), deployId: entryId))
+                                                                            sha: triedSha(), deployId: entryId).started(by: trigger))
         default: break
         }
         // Settings → Notifications: a sound of its own per result (FEA-063), opt-in.
@@ -1824,7 +1825,13 @@ final class Store: ObservableObject {
         let item: Item; var preview = false; var sha: String? = nil; var clearCache = false; var readyAt = Date.distantPast
         /// Why it goes out inside a closed deploy window; the script writes it to the journal.
         var force: String? = nil
+        var trigger: DeployTrigger = .click
     }
+    /// The menu bar, the palette and shortcuts say so before they hand a project on (it may pass a sheet first).
+    private var armedTriggers: [String: (trigger: DeployTrigger, at: Date)] = [:]
+    func arm(_ item: Item, _ trigger: DeployTrigger) { armedTriggers[Self.key(item)] = (trigger, Date()) }
+    /// What started the running deploy of each row, for its journal line.
+    private var triggers: [String: String] = [:]
     /// What was last started for a row, so "try again" repeats that and not something else.
     enum Attempt { case deploy(Job), rollback }
     private(set) var lastAttempts: [String: Attempt] = [:]
@@ -1967,6 +1974,7 @@ final class Store: ObservableObject {
             dropRollback(Self.key(j.item))
             set(j.item.platform, j.item.id, .queued)
             var j = j; j.readyAt = Date().addingTimeInterval(Double(undoSeconds))   // each job counts from its own click
+            if let a = armedTriggers.removeValue(forKey: Self.key(j.item)), Date().timeIntervalSince(a.at) < DeployTrigger.armedFor { j.trigger = a.trigger }
             queue.append(j); batch.append((j.item.platform, j.item.id)); added += 1
             lastAttempts[Self.key(j.item)] = .deploy(j)
             queuedKeys.insert(Self.key(j.item))
@@ -2278,6 +2286,7 @@ final class Store: ObservableObject {
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
         queueBatch.insert(item.id)
         rollbackReasons[Self.key(item)] = nil
+        triggers[Self.key(item)] = job.trigger.rawValue
         set(p, item.id, .starting)
         cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings
