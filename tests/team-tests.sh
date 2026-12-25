@@ -302,6 +302,21 @@ fresh
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).
+  # The issues are asked by approval label, not all of them; the answer is the same. Labels not listed: every open issue.
+  (
+    all="$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one)"
+    lf="$tmp/label-fix"; cp -R "$FIX" "$lf"; FIX="$lf"; export FIX
+    echo '[{"name":"bug"},{"name":"deploy-approved-by:dev-two"},{"name":"deploy-approved-by:a,b"}]' > "$lf/api/repos_acme_shop_labels_per_page_100.json"
+    mv "$lf/api/repos_acme_shop_issues_state_open_per_page_100.json" "$lf/api/repos_acme_shop_issues_state_open_per_page_100_labels_deploy-approved-by%3Adev-two.json"
+    : > "$CALLS"
+    expect "approval labels: asked by label, the same answer" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one)" "$all"
+    expect "approval labels: the approval is in it" "$(jq -r '.have[0].via' <<< "$all")" "label on #20"
+    expect "approval labels: one question for issues, by label" "$(grep -c 'issues?state=open' "$CALLS"):$(grep -c 'labels=deploy-approved-by%3Adev-two$' "$CALLS")" "1:1"
+    echo '[{"name":"bug"}]' > "$lf/api/repos_acme_shop_labels_per_page_100.json"; : > "$CALLS"
+    expect "approval labels: a repo without any asks for no issues, and nobody approved" \
+      "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one | jq -c .have):$(grep -c 'issues?state=open' "$CALLS")" "[]:0"
+    exit "$fails"
+  ); fails=$?
   expect "290: a GitHub error is an error, not an empty list" "$(team_approvals acme/shop eeee555 dev-one | jq -r '.error')" "gh: Not Found (HTTP 404)"
   out="$(team_gate render api acme/shop main eeee555 2>&1)"; rc=$?
   expect "290: team_gate says GitHub could not be read" "$rc:$(echo "$out" | grep -c 'could not be read to check them'):$(echo "$out" | grep -c 'Found none')" "1:1:0"
