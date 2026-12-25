@@ -3,3 +3,4 @@
 - DORA figures are written in the app's language ("1,5 Std.", "2.3 days"), and German calls the lead time "Durchlaufzeit" on the Mac too.
 - Daily tasks grid: the block names on top and the repositories on the left stay in view while you scroll.
 - Green text (signed in, most left, done notes, added lines) is darker and readable in light mode, and blue with the colour-blind friendly setting.
+- Sessions: each row shows the dev-server ports of its folder (":3000", click opens localhost); a port two sessions want is orange and names a free one.

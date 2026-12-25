@@ -1246,6 +1246,23 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var facts: [String: SessionFacts] = [:]
     private var startBranches: [String: String] = [:]
     private var readingFacts = false
+    /// Dev servers by folder (SessionPorts.swift), read while the window is open, at most every 20 seconds (lsof).
+    @Published private(set) var ports: PortsReport?
+    @Published private(set) var portsFailed = false
+    private var portsReadAt: Date?
+    private var readingPorts = false
+    private func readPorts() {
+        guard windowOpen, !readingPorts, portsReadAt.map({ Date().timeIntervalSince($0) >= 20 }) ?? true else { return }
+        readingPorts = true
+        Task {
+            // A failed read shows no ports rather than old ones: a stale one could open another session's page.
+            let r = try? await Tool.json(["ports", "--json"], as: PortsReport.self, timeout: 60, background: true)
+            if r != ports { ports = r }
+            if portsFailed != (r == nil) { portsFailed = r == nil }
+            portsReadAt = Date()
+            readingPorts = false
+        }
+    }
     private func readFacts(_ live: [ControlSession]) {
         guard windowOpen, !readingFacts else { return }
         readingFacts = true
@@ -1396,6 +1413,7 @@ final class SessionControlStore: ObservableObject {
             guard mine == generation else { return }
             if s != sessions { sessions = s }
             readFacts(SessionControlText.live(s))
+            readPorts()
             failed = nil; loaded = true; loadedAt = Date()
             if lineOn {
                 tellEnded(s, muted: muted)
@@ -1962,6 +1980,10 @@ struct SessionControlView: View {
                     }
                 }
             }
+            if store.failed == nil && store.portsFailed {
+                Text(L("Dev-server ports could not be read. In the terminal: deploys ports", "Die Ports der Dev-Server ließen sich nicht lesen. Im Terminal: deploys ports"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if store.failed == nil, let m = SessionControlText.mutedNote(store.muted, live: store.live) {
                 HStack {
                     Label(m, systemImage: "bell.slash").font(.caption).foregroundStyle(.secondary)
@@ -2338,6 +2360,9 @@ struct SessionControlView: View {
                 if let f = SessionControlText.failedText(s) {
                     Text(f).font(.caption).foregroundStyle(.orange)
                         .help(L("Tool calls of this session that failed", "Fehlgeschlagene Werkzeugaufrufe dieser Sitzung"))
+                }
+                if let p = store.ports, s.live {
+                    SessionPortChips(chips: p.chips(cwd: s.cwd, all: store.live.map(\.cwd)))
                 }
                 if let o = SessionControlText.origin(s) {
                     Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
