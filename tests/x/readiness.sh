@@ -16,6 +16,10 @@ expect "what is missing first is the next step" "$(jq -c '[.projects[].next.id]'
 printf '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$DEPLOYS_CONFIG/window.json"; printf '{"projects":{"shop-web":{"monthlyUsd":10}}}' > "$DEPLOYS_CONFIG/project-budgets.json"
 expect "a window counts for all, a project's budget for that project" "$(cli readiness --json | jq -c '[.projects[] | [.name, .score, .next.id]]')" '[["shop-api",20,"check"],["shop-web",100,null]]'
 has "printed" "$(cli readiness shop-web)" "all five"
+printf '{"deny":[{"projects":["Shop-Web"],"days":["fri"],"from":"15:00"}]}' > "$DEPLOYS_CONFIG/window.json"
+expect "a window for one project counts for that one only" "$(cli readiness --json | jq -c '[.projects[] | [.name, .score]]')" '[["shop-api",0],["shop-web",100]]'
+jl 6 shop-try forced; jl 5 shop-try forced; expect "forced lines are no way back: they do not say it went live" "$(cli readiness shop-try --json | jq -c '[.projects[].checks[] | select(.id == "way-back") | .ok]')" '[false]'
+grep -v shop-try "$DEPLOYS_JOURNAL" > "$tmp/j" && mv "$tmp/j" "$DEPLOYS_JOURNAL"
 cli readiness shop-web --min-score 80 >/dev/null; expect "--min-score met" "$?" 0
 cli readiness --min-score 80 >/dev/null; expect "--min-score missed: exit 1" "$?" 1
 cli readiness nosuch >/dev/null 2>&1; expect "an unknown project: exit 1" "$?" 1

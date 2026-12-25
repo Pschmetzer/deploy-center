@@ -72,7 +72,7 @@ No key is ever printed.
   deploys waiting [\-\-out <file>] [\-\-json]   all that is merged but not live as one Markdown report (riskiest first; \-\-json: the rows of changed \-\-json in that order)
   deploys notes <project> [\-\-format slack|markdown|html] [\-\-since <commit or tag>] [\-\-json]   the same as release notes (Markdown; \-\-json: author as a field)
   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page, its repo or a team link
-  deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
+  deploys ignore <p> ["why"] [\-\-for 7d|\-\-until <date>] | <p> \-\-undo | \-\-list   leave a project out of changed and deploy\-changed
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
@@ -292,7 +292,8 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .fi
 .SH PROVIDER COMMANDS
 .nf
-  amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
+  amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
+  argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
@@ -308,6 +309,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
+  workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
 .SH AUDIT
 Who did what, from this Mac's journal, the team journal and imported iPhone audit logs (docs/AUDIT.md):
@@ -731,13 +733,16 @@ seconds the question before a live change waits for an answer on the terminal (d
 seconds one vercel call may take (default 60; falls back to DEPLOYS_CLI_TIMEOUT when that is set)
 .TP
 .B DEPLOYS_VERCEL_REST
-1 sends Vercel calls straight to api.vercel.com with the token (keychain or VERCEL_TOKEN) instead of through the vercel CLI: no Node start per call. Needs curl and a token; without them the CLI is used. Default off
+1 sends Vercel calls straight to api.vercel.com with the token (keychain or VERCEL_TOKEN) instead of through the vercel CLI: no Node start per call. Needs curl and a token; without them the CLI is used. Without the vercel CLI this is what happens anyway (no Node needed for lists, deploys, rollback, logs and costs); 0 turns it off
 .TP
 .B DEPLOYS_VERCEL_TEAM
 the Vercel team id, if the token sees several teams
 .TP
 .B DEPLOYS_AMPLIFY_PROFILE
 the aws CLI profile for Amplify
+.TP
+.B DEPLOYS_AMPLIFY_REGIONS
+AWS regions to look in for Amplify apps, like eu\-central\-1,us\-east\-1 (else deploys amplify regions, else the one region of AWS_REGION or the profile)
 .TP
 .B DEPLOYS_CLOUDFLARE_TOGGLE
 1: Cloudflare deploys switch push\-builds on for the start (providers/cloudflare.md)

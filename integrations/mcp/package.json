@@ -8,8 +8,14 @@
   "main": "server.mjs",
   "bin": { "deploys-mcp": "server.mjs" },
   "engines": { "node": ">=22" },
-  "scripts": { "test": "bash ../tests/run.sh" },
+  "scripts": {
+    "test": "bash ../tests/run.sh",
+    "bundle": "node bundle.mjs ../../build/mcp/dist"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
