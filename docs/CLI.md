@@ -233,6 +233,7 @@ deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
 deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
 deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
+deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
