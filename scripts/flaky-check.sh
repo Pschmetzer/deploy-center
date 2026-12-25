@@ -4,7 +4,8 @@
 # --history appends this run (date, flaky lines, lines compared, the flaky tests) to <file>, keeps the last 52 runs
 # and prints the last --weeks runs (8 by default) as a Markdown table: CI keeps the file in its cache between runs.
 # A test line is a line of a suite starting with `ok` or `FAIL`, compared with its suite (timing in the text is not compared: digits are
-# masked). Exit 0 when all runs agree, 1 when a line differs or a suite failed in one run only, 2 for a wrong call.
+# masked). Exit 0 when all runs agree, 1 when a line differs or a suite failed in one run only, 2 for a wrong call
+# or when no run had a single test line.
 # Runs tests/all.sh (FLAKY_ALL_SH=<script> instead, for tests), so no network and no real projects; nothing is changed in the repo.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -30,6 +31,11 @@ while [ "$i" -le "$runs" ]; do
     | awk '/^=== /{ s = substr($0, 5); print; next } { print "[" s "] " $0 }' | sed -E 's/[0-9]+/N/g' | sort > "$tmp/run$i"
   i=$((i + 1))
 done
+# Nothing ran (a mistyped --only, a crash before the first test): that is no "no flaky tests". "=== <suite>" is no test line.
+if ! cat "$tmp"/run* | grep -qv '^=== '; then
+  echo "flaky-check: no test line at all, nothing was compared (a mistyped --only? run tests/all.sh by itself to see why)" >&2
+  exit 2
+fi
 rc=0 i=2
 while [ "$i" -le "$runs" ]; do
   if ! diff "$tmp/run1" "$tmp/run$i" > "$tmp/diff$i"; then

@@ -229,6 +229,9 @@ expect "all.sh --changed: no change, no suite" "$(CHANGED_FILES='' bash tests/al
 expect "all.sh --changed refuses an unknown base" "$(CHANGED_BASE=no-such-ref bash tests/all.sh --changed --list >/dev/null 2>&1; echo $?)" "2"
 expect "flaky-check.sh: a wrong call exits 2" "$(bash scripts/flaky-check.sh --runs 1 >/dev/null 2>&1; echo $?)" "2"
 expect "flaky-check.sh: two runs of a small suite agree" "$(bash scripts/flaky-check.sh --only clean-tests >/dev/null 2>&1; echo $?)" "0"
+printf 'echo "=== tests/a.sh"\nexit 1\n' > "$tmp/fake-none.sh"
+expect "flaky-check.sh: no test line at all exits 2" "$(FLAKY_ALL_SH="$tmp/fake-none.sh" bash scripts/flaky-check.sh --history "$tmp/fk-none" >/dev/null 2>&1; echo $?)" "2"
+expect "flaky-check.sh: and records no calm run" "$([ -e "$tmp/fk-none" ] && echo written || echo none)" "none"
 # flaky-check --history: one line per run, the last --weeks as a table (a made-up all.sh whose second run differs)
 cat > "$tmp/fake-all.sh" <<'EOF2'
 n=$(($(cat "$FLAKY_COUNTER" 2>/dev/null || echo 0) + 1)); echo "$n" > "$FLAKY_COUNTER"
