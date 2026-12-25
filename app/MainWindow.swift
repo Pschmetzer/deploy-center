@@ -83,7 +83,7 @@ struct ContentView: View {
         nonmutating set { savedShowAll = newValue; showAllNow = nil }
     }
     @State var rollbackItem: Item?
-    @State private var rollbackLine = ""
+    @State private var rollbackShown = RollbackPreview.Shown()
     @FocusState private var searchFocused: Bool
     @State var unchangedItem: Item?
     @State var detailItem: Item?
@@ -671,7 +671,7 @@ struct ContentView: View {
         .onChange(of: store.pendingAskDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingAskDeploy else { return }
             store.pendingAskDeploy = nil
-            askDeployItem = i
+            retryJob = store.takeRetryJob(); askDeployItem = i
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in SeenHeads.mark(store.allItems) }
         .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
@@ -854,15 +854,15 @@ struct ContentView: View {
         .alert(L("Roll back production?", "Live zurückrollen?"),
                isPresented: Binding(get: { rollbackItem != nil }, set: { if !$0 { rollbackItem = nil } })) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
-            Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem { store.rollback(i) }; rollbackItem = nil }
+            Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem { store.rollback(i, to: rollbackShown.target(for: Store.key(i))) }; rollbackItem = nil }
         } message: {
             Text(Pins.rollbackMessage(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
                                         "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
-                + (rollbackLine.isEmpty ? "" : "\n\n" + rollbackLine))
+                + rollbackShown.paragraph(for: rollbackItem.map(Store.key) ?? ""))
         }
-        .task(id: rollbackItem?.name) {
-            rollbackLine = ""
-            if let i = rollbackItem { rollbackLine = await RollbackPreview.load(i) ?? "" }
+        .task(id: rollbackItem.map(Store.key)) {
+            rollbackShown = .init()
+            if let i = rollbackItem { rollbackShown = await RollbackPreview.load(i) }
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirmingOff) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}

@@ -65,6 +65,12 @@ enum CodexScanText {
         return s
     }
 
+    /// Without findings and errors: an all-clear only when a repo was read. "unchanged" or "no origin" were not.
+    static func nothingFound(_ r: CodexScanResult) -> String {
+        (r.repos ?? []).contains { $0.status == "scanned" } ? L("No bugs found.", "Keine Bugs gefunden.")
+            : L("No repo was read in this run.", "In diesem Lauf wurde kein Repo gelesen.")
+    }
+
     static func errors(_ r: CodexScanResult) -> [String] {
         (r.repos ?? []).filter { $0.status == "error" }.map { "\(Demo.mask($0.repo ?? "?")): \($0.error ?? "")" }
     }
@@ -200,7 +206,7 @@ struct CodexScanSettings: View {
         let title = L("Latest scan", "Letzte Prüfung") + (CodexScanText.when(r).map { " · \($0)" } ?? "") + " · " + CodexScanText.summary(r)
         return VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.callout.weight(.semibold))
-            if rows.isEmpty && errors.isEmpty { Text(L("No bugs found.", "Keine Bugs gefunden.")).font(.callout) }
+            if rows.isEmpty && errors.isEmpty { Text(CodexScanText.nothingFound(r)).font(.callout) }
             ForEach(rows, id: \.self) { row in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.headline).font(.callout).foregroundStyle(row.rank == 0 ? Color.red : Color.primary)

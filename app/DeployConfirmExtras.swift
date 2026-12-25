@@ -10,6 +10,11 @@ enum DeployLater {
     static func next(now: Date = Date(), calendar: Calendar = .current) -> (time: String, tomorrow: Bool) {
         (String(format: "%02d:00", hour), calendar.component(.hour, from: now) >= hour)
     }
+    /// `deploy-at`, held to the commit on screen: a branch that moved since is refused, not planned.
+    static func arguments(_ project: String, time: String, seen: String?) -> [String] {
+        let pin = seen.flatMap { $0.range(of: "^[0-9a-fA-F]{7,40}$", options: .regularExpression) == nil ? nil : ["--sha", $0] }
+        return ["deploy-at", project, time, "--yes"] + (pin ?? [])
+    }
 }
 
 extension Store {
@@ -23,12 +28,13 @@ extension Store {
         Task {
             // The sheet is closing: a typed-name question must not be lost behind it.
             try? await Task.sleep(nanoseconds: 500_000_000)
-            guard confirmLater(items) else { return }
+            // Planned deploys go live like started ones: the same owner check, then migrations and names.
+            guard await OwnerCheck.confirmLive(items.count, critical: items.contains(where: isCritical)), confirmLater(items) else { return }
             var planned: [String] = [], failed: [String] = []
             for (n, i) in items.enumerated() {
                 if items.count > 1 { show(Toast(text: L("Planning \(n + 1) of \(items.count) …", "Plane \(n + 1) von \(items.count) …"), ok: true)) }
                 guard Self.safeArg(i.name) else { failed.append(Demo.mask(i.name)); continue }
-                do { _ = try await Tool.run(["deploy-at", "\(i.platform.cli):\(i.name)", time, "--yes"], timeout: 120); planned.append(Demo.mask(i.name)) }
+                do { _ = try await Tool.run(DeployLater.arguments("\(i.platform.cli):\(i.name)", time: time, seen: i.headSha), timeout: 120); planned.append(Demo.mask(i.name)) }
                 catch { failed.append(Demo.mask(i.name) + ": " + Tool.shorten(error.localizedDescription)) }
             }
             if failed.isEmpty {

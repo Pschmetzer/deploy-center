@@ -944,7 +944,7 @@ private struct PaletteQuestions: ViewModifier {
     @Binding var noteText: String
     /// Deploy was clicked: handed to the window once the question is gone.
     @State private var confirmed: Item?
-    @State private var rollbackLine = ""
+    @State private var rollbackShown = RollbackPreview.Shown()
     @State private var lastGreen: Store.Job?
 
     private func shown(_ i: Item?) -> String { Demo.mask(i?.name ?? "") }
@@ -967,15 +967,15 @@ private struct PaletteQuestions: ViewModifier {
             }
             .alert(L("Roll back production?", "Live zurückrollen?"), isPresented: binding($rollbackItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
-                Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem, !store.observer { store.rollback(i) }; rollbackItem = nil }
+                Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem, !store.observer { store.rollback(i, to: rollbackShown.target(for: Store.key(i))) }; rollbackItem = nil }
             } message: {
                 Text(Pins.rollbackMessage(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
                                             "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
-                    + (rollbackLine.isEmpty ? "" : "\n\n" + rollbackLine))
+                    + rollbackShown.paragraph(for: rollbackItem.map(Store.key) ?? ""))
             }
-            .task(id: rollbackItem?.name) {
-                rollbackLine = ""
-                if let i = rollbackItem { rollbackLine = await RollbackPreview.load(i) ?? "" }
+            .task(id: rollbackItem.map(Store.key)) {
+                rollbackShown = .init()
+                if let i = rollbackItem { rollbackShown = await RollbackPreview.load(i) }
             }
             .alert(L("Note", "Notiz"), isPresented: binding($noteItem)) {
                 TextField(L("e.g. only after the release mail", "z. B. erst nach der Release-Mail"), text: $noteText)

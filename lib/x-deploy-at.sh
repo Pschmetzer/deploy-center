@@ -10,12 +10,12 @@
 #   - else runs `deploys deploy <project>`, which still keeps a closed deploy window, a freeze and the budget.
 # Every skip goes to the journal. Without --yes nothing is planned: the plan is shown. Plans are at most 7 days ahead.
 #
-#   deploys deploy-at <project> <time> [--grace 30m] [--any-commit] [--yes]
+#   deploys deploy-at <project> <time> [--grace 30m] [--any-commit] [--sha <commit>] [--yes]
 #   deploys deploy-at [list] [--json] | cancel <project> | tick
 #
 # Sourced by deploys; uses CONFIG_DIR, SELF, resolve, PLAT, PID, PNAME, duration_s, require_write, job_on, job_off,
 # journal_add, file_lock, file_unlock, atomic_write, die, die_usage, json.
-# x-command: deploy-at | one production deploy at a later time, agreed to now with --yes for the commit seen now | deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes] | list | cancel <project>
+# x-command: deploy-at | one production deploy at a later time, agreed to now with --yes for the commit seen now | deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--sha <commit>] [--yes] | list | cancel <project>
 
 DEPLOY_AT_LABEL="app.deploycenter.deploy-at"
 deployat_file() { echo "$CONFIG_DIR/deploy-at.json"; }
@@ -85,18 +85,20 @@ deployat_list() {
 }
 
 deployat_plan() {
-  local p="" when="" grace=1800 anyc=0 yes=0 now at row sha
+  local p="" when="" grace=1800 anyc=0 yes=0 now at row sha seen=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;;
       --any-commit) anyc=1 ;;
+      --sha) [[ "${2:-}" =~ ^[0-9a-fA-F]{7,40}$ ]] || die_usage "--sha takes a commit (7 to 40 hex digits)"; seen="$2"; shift ;;
       --grace) grace="$(duration_s "${2:-}")" || die_usage "--grace takes a time like 30m or 2h"; shift ;;
-      -*) die_usage "Unknown option $1. Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]" ;;
+      -*) die_usage "Unknown option $1. Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--sha <commit>] [--yes]" ;;
       *) if [ -z "$p" ]; then p="$1"; elif [ -z "$when" ]; then when="$1"; else die_usage "Usage: deploys deploy-at <project> <time> [--yes] (a date and a time go in quotes: \"2026-12-24 18:00\")"; fi ;;
     esac
     shift
   done
-  [ -n "$p" ] && [ -n "$when" ] || die_usage "Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]"
+  [ -n "$p" ] && [ -n "$when" ] || die_usage "Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--sha <commit>] [--yes]"
+  [ -z "$seen" ] || [ "$anyc" = 0 ] || die_usage "--sha names one commit, --any-commit any: give one of them"
   [ "$grace" -ge 300 ] && [ "$grace" -le 21600 ] || die_usage "--grace is 5m at least and 6h at most"
   # An observer is refused before anything is looked up or asked of a host (the preview without --yes stays open to look at).
   [ "$yes" = 0 ] || require_write "deploy-at $p"
@@ -108,6 +110,8 @@ deployat_plan() {
   sha="$(jq -r '.headSha // empty' <<<"$row")"
   [ "$anyc" = 0 ] || sha=""
   [ "$anyc" = 1 ] || [ -n "$sha" ] || die "The branch head of $p is not known, so there is no commit to agree to. With --any-commit whatever is the head then goes out."
+  # The caller saw a commit (the app's question): a head that moved since is not what was agreed to.
+  [ -z "$seen" ] || case "$sha" in "$seen"*) ;; *) die "The branch of $p moved: ${seen:0:7} was seen, the head is ${sha:0:7}. Nothing was planned; reload and plan again." ;; esac
   if [ "$yes" = 0 ]; then
     echo "Would deploy $(jq -r '"\(.platform):\(.name)"' <<<"$row") at $(deployat_fmt "$at") (until $((grace / 60)) min later), $(if [ -n "$sha" ]; then echo "only if the branch is still at ${sha:0:7}"; else echo "whatever commit is the head then"; fi)."
     echo "Nothing was planned. To agree: deploys deploy-at $p \"$(deployat_fmt "$at")\"$([ "$anyc" = 0 ] || echo " --any-commit") --yes"

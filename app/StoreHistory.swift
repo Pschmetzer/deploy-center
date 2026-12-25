@@ -10,6 +10,25 @@ extension Store {
         return why.map { $0 + " · " + back } ?? back
     }
 
+    /// The deploy the person saw in the question, as the argument of `rollback`. Nothing shown: the script picks.
+    nonisolated static func rollbackTarget(_ id: String?) -> [String] {
+        guard let id, !id.isEmpty, !id.hasPrefix("-") else { return [] }
+        return [id]
+    }
+
+    /// "Retry …" of a failure's notification repeats what failed, like the row's: a rollback goes to its own
+    /// question, a preview stays a preview, a deploy keeps its commit and cache setting.
+    func askRetry(_ i: Item) {
+        switch failedAttempt(i) {
+        case .rollback: pendingRollback = Self.key(i)
+        case .deploy(let job) where job.preview: retry([job])
+        case .deploy(let job): pendingRetryJob = job; pendingAskDeploy = i
+        case nil: pendingAskDeploy = i
+        }
+    }
+    /// The job `askRetry` wants repeated; taken once by the window.
+    func takeRetryJob() -> Job? { defer { pendingRetryJob = nil }; return pendingRetryJob }
+
     /// The two ends where following gave up: the deploy may be live, so the row says "status unknown", not "failed".
     nonisolated static var unknownEndNotAvailable: String { L("Status not available – check the dashboard", "Status nicht abrufbar – im Dashboard nachsehen") }
     nonisolated static var unknownEndTooLong: String { L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen") }

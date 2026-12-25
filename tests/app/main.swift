@@ -121,6 +121,7 @@ suite_ideen33_autopilot()
 
     suite_day_close()
     suite_rollback_preview()
+    suite_codex_nothing_found()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

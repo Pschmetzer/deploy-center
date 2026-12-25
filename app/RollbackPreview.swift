@@ -31,7 +31,24 @@ enum RollbackPreview {
         let d = Int(s / 86_400); return L("\(d) days old", "\(d) Tage alt")
     }
 
-    static func load(_ item: Item) async -> String? {
-        line(try? await Tool.run(["rollback", "\(item.platform.cli):\(item.name)", "--dry-run", "--json"], timeout: 20))
+    /// What the question shows for one project (`key`), and the deploy the rollback is then sent to:
+    /// without it the script picks again after the question, and may pick another one.
+    struct Shown: Equatable {
+        var key = "", line = ""
+        var target: String? = nil
+        /// The line as a paragraph of its own under the question; "" for another project or nothing shown.
+        func paragraph(for k: String) -> String { key == k && !line.isEmpty ? "\n\n" + line : "" }
+        func target(for k: String) -> String? { key == k ? target : nil }
+    }
+
+    /// Coolify rolls back to a commit; every other host to the deploy. Pure.
+    static func shown(_ data: Data?, platform: String, key: String) -> Shown {
+        guard let data, let l = line(data), let t = (try? JSONDecoder().decode(Answer.self, from: data))?.target else { return Shown() }
+        return Shown(key: key, line: l, target: platform == "coolify" ? t.sha : t.id)
+    }
+
+    static func load(_ item: Item) async -> Shown {
+        shown(try? await Tool.run(["rollback", "\(item.platform.cli):\(item.name)", "--dry-run", "--json"], timeout: 20),
+              platform: item.platform.cli, key: Store.key(item))
     }
 }
