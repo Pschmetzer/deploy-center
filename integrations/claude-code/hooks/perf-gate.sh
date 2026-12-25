@@ -16,13 +16,20 @@ printf '%s' "$one" | grep -Eq '^[[:space:]]*(env[[:space:]]+([A-Za-z_][A-Za-z0-9
   && ! printf '%s' "$one" | grep -Eq '[;&|]' && exit 0
 
 # Heavy only as a command of its own: at the start, or after && || ; | ( or a newline, past VAR=value, wrappers
-# (env, time, nohup, sudo, caffeinate, xargs, npx -y, bash -c) and cd … &&. `grep tsc file` or `echo vitest` is not heavy.
-wrap='((env|time|nohup|sudo|caffeinate|nice|xargs|exec|command|setsid|stdbuf|timeout)([[:space:]]+(-[A-Za-z-]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9]+[smh]?))*[[:space:]]+)*'
+# (env, time, nohup, sudo, caffeinate, xargs, corepack, npx -y, bash -c), shell words (then, do, !, {) and cd … &&.
+# `grep tsc file` or `echo vitest` is not heavy.
+wrap='((if|then|elif|else|while|until|do|!|[{])[[:space:]]+)*((env|time|nohup|sudo|caffeinate|nice|xargs|exec|command|setsid|stdbuf|timeout|corepack)([[:space:]]+(-[A-Za-z-]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9]+[smh]?))*[[:space:]]+)*'
 heavy='(^|[;&|(]|bash[[:space:]]+-[a-z]*c[[:space:]]+["'"'"']?|sh[[:space:]]+-[a-z]*c[[:space:]]+["'"'"']?)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'"$wrap"
+# A package manager's options before the script name: workspaces and folders (pnpm -r, --filter web, npm --prefix web -w
+# api, yarn workspace web), so a monorepo's runs are recognised too.
+pm='(npm|pnpm|yarn|bun)[[:space:]]+((workspace[[:space:]]+[^[:space:];&|]+|workspaces[[:space:]]+(foreach|run)|(--filter|--prefix|--workspace|--dir|--cwd|-C|-F|-w)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*|-[^[:space:];&|]+)[[:space:]]+)*'
+pm="$pm"'(run[[:space:]]+((--filter|--workspace|-F|-w)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]+[[:space:]]+)*)?'
+end='([[:space:]:;&|)}"'"'"']|$)'   # what may follow a script name
+heavy="$heavy"'((uv|poetry|pipenv|pdm|hatch|rye)[[:space:]]+run[[:space:]]+|bundle[[:space:]]+exec[[:space:]]+|xcrun[[:space:]]+)?'
 heavy="$heavy"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|pnpm[[:space:]]+dlx|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
-heavy="$heavy"'(tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint)|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker[[:space:]]+(build|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
-heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy)|go[[:space:]]+(build|test|vet)|pytest|make([[:space:]]|$)|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+ci([[:space:]]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:]]|$)'
-heavy="$heavy"'|(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+(-r[[:space:]]+)?)?(verify|test|build|typecheck|type-check|lint|e2e)([[:space:]:"'"'"']|$)|npm[[:space:]]+t([[:space:]]|$)'
+heavy="$heavy"'(tsc|tsgo|vue-tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint|typecheck|type-check)|(astro|nuxt|ng)[[:space:]]+build|nx[[:space:]]+run-many|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker-compose[[:space:]]+build|docker[[:space:]]+(build|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
+heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy|nextest)|deno[[:space:]]+test|dotnet[[:space:]]+(build|test|publish)|mix[[:space:]]+test|rspec|python[0-9.]*[[:space:]]+-m[[:space:]]+(pytest|unittest)|flutter[[:space:]]+(build|test)|go[[:space:]]+(build|test|vet)|pytest|make([[:space:]]|$)|\./mvnw|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+(ci|i|install)([[:space:];&|)}]|$)|pnpm[[:space:]]+i([[:space:];&|)}]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:];&|)}]|$)'
+heavy="$heavy|$pm"'(verify|test|build|typecheck|type-check|lint|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'
 # Shell suites: scripts/precheck.sh, scripts/ci-local.sh, tests/all.sh, tests/<name>-tests.sh (four at once filled 14 cores).
 heavy="$heavy"'|((ba|z)?sh[[:space:]]+)?([^[:space:];&|(]*/)?(scripts/(precheck|ci-local)|tests/(all|[A-Za-z0-9_-]+-tests))\.sh([[:space:]]|$)'
 # More of your own: DEPLOYS_PERF_HEAVY_EXTRA (an ERE, e.g. "terraform[[:space:]]+apply|bazel") and one ERE per line in ~/.config/deploys/heavy.txt.
@@ -65,7 +72,7 @@ fi
 
 # A full test run or a build starts a worker pool (about cores - 1 workers): perf wait --pool lets it start only when
 # it fits under the cap on top of what runs, so two of them do not start side by side and overload the Mac.
-if [ -z "$light" ] && printf '%s' "$match" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+(-r[[:space:]]+)?)?(verify|test|build|e2e)([[:space:]:"'"'"']|$)|npm[[:space:]]+t([[:space:]]|$)'; then
+if [ -z "$light" ] && printf '%s' "$match" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|'"$pm"'(verify|test|build|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'; then
   light="--pool"
 fi
 

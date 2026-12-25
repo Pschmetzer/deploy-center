@@ -408,6 +408,13 @@ expect "hook: the reason reaches Claude" "$(grep -c 'overloaded' "$tmp/hook.err"
 expect "hook: npx tsc is heavy" "$(hk 'npx tsc --noEmit')" "2"
 expect "hook: a shell suite is heavy" "$(hk 'cd /w && bash tests/all.sh --changed')" "2"
 expect "hook: the precheck is heavy" "$(hk 'scripts/precheck.sh')" "2"
+for c in 'pnpm -r test' 'pnpm --filter web build' 'npm --prefix web -w api run build' 'yarn workspace web build' 'uv run pytest' \
+         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test'; do
+  expect "hook: $c is heavy" "$(hk "$c")" "2"
+done
+for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"'; do
+  expect "hook: $c is not heavy" "$(hk "$c")" "0"
+done
 expect "hook: reading a suite is not" "$(hk 'cat tests/all.sh; grep -n x scripts/precheck.sh')" "0"
 eval "$(sed -n "/^PERF_AWK_FN='/,/^'/p" lib/perf.sh)"
 expect "a running suite counts as a check, its reader does not" "$(awk "$PERF_AWK_FN"'BEGIN { print ischeck("bash scripts/precheck.sh"), ischeck("/bin/bash ./tests/shop-tests.sh"), ischeck("cat tests/all.sh"), ischeck("bash ./deploys status") }')" "1 1 0 0"
@@ -430,6 +437,7 @@ hp() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | 
 expect "hook: npm test starts a worker pool" "$(hp 'cd app && npm test')" "1"
 expect "hook: a full vitest run starts a worker pool" "$(hp 'npx vitest run')" "1"
 expect "hook: npm run verify starts a worker pool" "$(hp 'npm run verify')" "1"
+expect "hook: a workspace build starts a worker pool" "$(hp 'pnpm --filter web build')" "1"
 expect "hook: tsc does not" "$(hp 'npx tsc --noEmit')" "0"
 expect "hook: one test file does not (light)" "$(hp 'npx vitest run src/a.test.ts')" "0"
 setsys 1 61 3.10 1024.00M
