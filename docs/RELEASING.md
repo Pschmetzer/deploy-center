@@ -19,7 +19,8 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
 
 1. **Everything green on `main`.** `scripts/ci-local.sh` (CI does not run on GitHub here).
 2. **Version.** `scripts/bump.sh patch` (or `minor`, `major`, `x.y.z`) sets `VERSION` and turns `## Unreleased` in
-   `CHANGELOG.md` into the new version. Add-ons (`integrations/mcp`, `integrations/vscode`, the Claude Code plugin)
+   `CHANGELOG.md` into the new version. For a minor or major release, first rewrite the "New in X.Y" pill in
+   `site/index.html` and `site/de/index.html`; the script stops while it names another version. Add-ons (`integrations/mcp`, `integrations/vscode`, the Claude Code plugin)
    have their own version: `./release.sh --check-addons` says which changed without a new one. Commit and merge.
 3. **Look first.** `./release.sh --publish --dry-run` runs the checks and prints what would be built, tagged and
    uploaded.
@@ -36,6 +37,7 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    commands for the pull request there. Nothing is pushed by itself.
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of
    [VERIFY.md](../integrations/VERIFY.md) on the downloaded zip.
+8. **Command list.** `git fetch --tags && python3 scripts/command-versions.py` adds the new release to docs/COMMAND-VERSIONS.md.
 
 ## Publishing the website without GitHub Actions
 

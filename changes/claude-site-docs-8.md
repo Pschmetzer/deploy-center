@@ -1,0 +1,4 @@
+- Website: guides on why Vercel builds a commit twice, on the Vercel deployment limit, on turning auto-deploy off for all Vercel projects with a script, on Turborepo's Remote Cache, on build limits at a glance, and on Lovable, v0 and Cursor, in English and German.
+- Website: comparisons of Deploy Center with your own Vercel CLI scripts, self-hosting with managed hosting, and GitHub Actions with the host's Git integration; a post on Netlify credits; the Spend Management page also covers the Ignored Build Step, and the Dokploy and Dokku guide covers CapRover.
+- `deploys guard schedule on --every 10|15|30|60` sets how often the guard looks; `guard status` shows it. Without the option a running guard keeps its interval. `guard status --json` says `lastDry: false` after a real run (it said null).
+- New: a dev container feature that installs `deploys` in Codespaces and other dev containers (`integrations/devcontainer`).

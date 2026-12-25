@@ -151,7 +151,7 @@ my $split = sub { my ($r) = @_; $r =~ m{^(?:(.*)/)?([^/]+)$}; (defined $1 ? $1 :
 for my $w (@weights) {
   my ($d, $b) = $split->($w->[0]); (my $stem = $b) =~ s/\.[^.]+$//;
   my ($r, $s);
-  if ($stem !~ /-of-\d+$/ && ($stem =~ /^(.*?)[-_.](?:step|steps|epoch|ep|checkpoint|ckpt|iter)[-_]?(\d+)$/i || $stem =~ /^(.*?)[-_.](\d{3,})$/ || $stem =~ /^()(?:step|epoch|checkpoint|ckpt|iter)[-_]?(\d+)$/i)) { ($r, $s) = ($1, $2) }
+  if ($stem !~ /-of-\d+$/ && ($stem =~ /^(.*?)[-_.](?:step|steps|epoch|ep|checkpoint|ckpt|iter)[-_]?(\d+)$/i || $stem =~ /^(.*?)[-_.](0\d{5,})$/ || $stem =~ /^()(?:step|epoch|checkpoint|ckpt|iter)[-_]?(\d+)$/i)) { ($r, $s) = ($1, $2) }
   my ($pd, $pb) = $d ne "" ? $split->($d) : ("", "");
   if (!defined $s && $pb =~ /^(?:checkpoint|step|ckpt|epoch)[-_]?(\d+)$/i) { $ckdir{$d} = [$pd, $1 + 0]; $w->[3] = "dir"; next }
   $s = undef if defined $s && $s =~ /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;   # a date, not a step
@@ -272,7 +272,8 @@ disk_idle_git() {  # disk_idle_git <folder>
     local st; st="$(git -C "$r" status --porcelain 2>/dev/null)" || { printf 'git-changes\t%s\t0\n' "$rel"; continue; }
     [ -z "$st" ] && ! git_hidden_changes "$r" || printf 'git-changes\t%s\t0\n' "$rel"   # lib/diskworktrees.sh
     ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || printf 'git-stash\t%s\t0\n' "$rel"
-    n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null || echo 0)"
+    # Commits git could not count may be on no remote.
+    n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null)" || { printf 'unchecked\tunpushed commits in %s\t0\n' "$rel"; continue; }
     [ "${n:-0}" = 0 ] || printf 'git-unpushed\t%s\t%s\n' "$rel" "$n"
   done
 }
@@ -334,10 +335,14 @@ disk_idle_measure() {  # disk_idle_measure <days>
   min=$(( ${DEPLOYS_IDLE_MIN_MB:-100} * 1024 ))
   t="$(mktemp -d "$(tmp_base)/deploys.XXXXXXXX")" || return 1
   trap_fn exit_rmrf "$t"
+  # Each search can take minutes: say which one runs (stderr, the JSON on stdout stays as it is).
+  echo "idle: looking for idle folders" >&2
   disk_idle_scan "$days" > "$t/scan"
   grep "$(printf '^unit\t')" "$t/scan" | cut -f2 | sort -u > "$t/units"
   sed 's#.*/##' "$t/units" | sort -u > "$t/names"
+  echo "idle: listing weight files for the duplicate check" >&2
   disk_idle_index > "$t/index"
+  echo "idle: searching active projects for the folder names" >&2
   disk_idle_refs "$t/scan" "$t/names" > "$t/refs"
   local i=0 total; total="$(grep -c . "$t/units" || true)"
   # the kept answers of the duplicate check: the newest 5000 (a file changed since has a new key anyway)

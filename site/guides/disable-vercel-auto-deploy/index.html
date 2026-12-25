@@ -259,6 +259,25 @@ deploys changed                        # what is waiting to go live
 deploys deploy-changed --yes           # ship the newest commit of each</code></pre>
 <p>The repositories are recorded in <code>~/.config/deploys/vercel-repos.json</code>, so you can reconnect any project later.</p>
 
+<h3 id="shell-loop">Without a tool: a shell loop over the Vercel API</h3>
+<p>The first part only reads. It writes the repository and production branch of each connected project into <code>vercel-links.json</code> and shows them. It needs <code>curl</code>, <code>jq</code> and a token from your Vercel account settings.</p>
+<pre tabindex="0" role="region" aria-label="Code example: List the connected projects"><code class="language-bash">read -rs VERCEL_TOKEN; export VERCEL_TOKEN   # typed or pasted, not shown
+Q="limit=100"                                # for a team: Q="limit=100&amp;teamId=team_…"
+api() { curl -sSf -K - "$@" &lt;&lt;&lt;"header = \"Authorization: Bearer $VERCEL_TOKEN\""; }
+
+# only reads: which project is connected to which repository
+next=
+while page="$(api "https://api.vercel.com/v9/projects?$Q${next:+&amp;until=$next}")"; do
+  jq '.projects[] | select(.link) | {id, name, link}' &lt;&lt;&lt;"$page"
+  next="$(jq -r '.pagination.next // empty' &lt;&lt;&lt;"$page")"; [ -n "$next" ] || break
+done | jq -s . &gt; vercel-links.json
+jq -r '.[] | "\(.name)  \(.link.org // "")/\(.link.repo // "")  \(.link.productionBranch // "")"' vercel-links.json</code></pre>
+<p>Look at the list. Take out of <code>vercel-links.json</code> what should keep building, then disconnect the rest:</p>
+<pre tabindex="0" role="region" aria-label="Code example: Disconnect the listed projects"><code class="language-bash">jq -r '.[] | [.id, .name] | @tsv' vercel-links.json | while IFS=$'\t' read -r id name; do
+  api -X DELETE "https://api.vercel.com/v9/projects/$id/link?$Q" &gt;/dev/null &amp;&amp; echo "$name: no longer deploys on push"
+done</code></pre>
+<p>Keep the file and do not run the first part again afterwards, it would write a new one: it is your list for reconnecting. For one project on another host, the <a href="/shutdown-script-generator/">shut-off script generator</a> writes the script and its undo.</p>
+
 <h2 id="undo">Turn auto-deploy back on</h2>
 <ul>
   <li><b>Disconnected:</b> Settings → Git → connect the same repository again and set the production branch.</li>
@@ -272,6 +291,8 @@ deploys autodeploy allowed                  # the running allowances
 deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does disconnecting Git delete my Vercel deployments?</summary><p>No. Existing deployments, domains and environment variables stay. Only new builds from Git pushes stop.</p></details>
