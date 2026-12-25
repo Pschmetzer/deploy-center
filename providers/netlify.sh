@@ -451,7 +451,7 @@ netlify_off_one() {
   base="$(echo "$info" | jq -r '.build_settings.base // empty')"
   [ -n "$repo" ] || { echo "Netlify: $site has no linked repo, so a push cannot deploy it (and a build hook cannot either)."; return 0; }
   [ "$(echo "$info" | jq '.build_settings.stop_builds == true')" = true ] \
-    && echo "Netlify: builds are stopped for $site (Site configuration > Build & deploy). That also stops our build hook: turn \"Stop builds\" off again."
+    && echo "Netlify: builds are stopped for $site (Project configuration > Developer settings > Continuous deployment). That also stops our build hook: turn \"Stop builds\" off again."
 
   hooks="$(netlify_call GET "/sites/$id/build_hooks")" || die "Netlify: could not read the build hooks of $site"
   hook="$(echo "$hooks" | jq -c --arg t "$NETLIFY_HOOK_TITLE" '[.[] | select(.title==$t)][0] // empty')"

@@ -188,7 +188,7 @@ No key is ever printed.
   deploys autodeploy allow <platform|all> <p>|\-\-all <hours|once|forever>   auto\-deploy on for a while (1\-168 h), for one build, or until revoked
   deploys autodeploy allowed [\-\-json] | revoke <platform|all> <p>|\-\-all
   deploys guard [\-\-dry\-run]                 auto\-deploy off wherever it is on without an allowance
-  deploys guard status [\-\-json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
+  deploys guard status [\-\-json] | schedule on [\-\-every 10|15|30|60]|off   (minutes, 30 by default; see docs/GUARD.md)
   deploys guard report [\-\-days N] [\-\-json]   how often the guard stepped in (default 7 days), per project and reason, from the history it keeps for 90 days
 
   deploys config [\-\-json] [\-\-refresh | \-\-diff]   the effective config and where each value came from; \-\-diff: only what this Mac changes
@@ -662,6 +662,12 @@ minutes a linked worktree must be unused before deploys repos sync removes it (d
 .TP
 .B DEPLOYS_REPOS_NO_GH, DEPLOYS_REPOS_NO_LSOF
 1: deploys repos asks no gh for merged pull requests / no lsof for processes inside a worktree
+.TP
+.B DEPLOYS_HTTP_TIMEOUT
+seconds one try of a platform call may take (default 60)
+.TP
+.B DEPLOYS_RETRIES
+how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again
 .TP
 .B HTTP_DEADLINE
 seconds one platform call may take in all, tries and waits included (default 120)
