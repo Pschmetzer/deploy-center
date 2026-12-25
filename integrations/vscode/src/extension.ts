@@ -765,26 +765,26 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     try { await this.rollbackOne(run, p); } finally { this.rolling.delete(key); }
   }
 
-  /** The line of the confirmation that names the target, from the CLI's dry run; "" when it does not say. */
-  private async rollbackTarget(run: Runner, p: Project): Promise<string> {
+  /** The target from the CLI's dry run: its id and the confirmation's line that names it; null when it does not say. */
+  private async rollbackTarget(run: Runner, p: Project): Promise<{ id: string; line: string } | null> {
     await this.loadCapsOnce();
-    if (!this.rollbackDry) return "";
+    if (!this.rollbackDry) return null;
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the deploys of {0}…", p.name) },
       () => run(rollbackDryArgs(p), Math.min(cfg().timeoutMs, 30_000)));
     const d = r.code === 0 ? parseRollbackDry(r.stdout) : null;
-    if (!d?.known || !d.id) return "";
+    if (!d?.known || !d.id) return null;
     const what = d.sha ? d.sha.slice(0, 7) : d.id;
-    return t("Goes back to: {0}", d.createdAt !== null ? `${what} · ${localTime(d.createdAt * 1000)}` : what);
+    return { id: d.id, line: t("Goes back to: {0}", d.createdAt !== null ? `${what} · ${localTime(d.createdAt * 1000)}` : what) };
   }
 
   private async rollbackOne(run: Runner, p: Project): Promise<void> {
     const target = await this.rollbackTarget(run, p);
     const go = t("Roll back");
     const ok = await vscode.window.showWarningMessage(t("Roll back {0} on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: [t("Production goes back to the deploy before the current one. The site changes at once."), target].filter(Boolean).join("\n") }, go);
+      { modal: true, detail: [t("Production goes back to the deploy before the current one. The site changes at once."), target?.line].filter(Boolean).join("\n") }, go);
     if (ok !== go) return;
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Rolling back {0}…", p.name) },
-      () => run(rollbackArgs(p), DEPLOY_TIMEOUT_MS));
+      () => run(rollbackArgs(p, target?.id), DEPLOY_TIMEOUT_MS));
     const d = parseDeploy(r.stdout);
     // Exit 0 without an answer it can read: it most likely rolled back. Saying "failed" would
     // invite a second rollback, which goes back one more deploy.

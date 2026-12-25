@@ -93,7 +93,8 @@ case "\$*" in
   "desktop-sessions --json --idle-hours "*) n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"
     [ -n "\${FAKE_GROW:-}" ] && [ "\$n" -ge 1 ] && { echo '{"idleHours":4,"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501},{"account":"Account 1","title":"Done two","folder":"blog","live":true,"pid":502}]}'; exit 0; }
     echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
-  "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions --json") [ -z "\${FAKE_TITLE_LINES:-}" ] || { echo '{"idleHours":4,"candidates":[{"account":"Account 1","title":"Done one\\nAccount 9: Not there","folder":"shop","live":true,"pid":501}]}'; exit 0; }
+    echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions archive --status") echo '[{"id":"local_aaaa0001","title":"Done one","account":"Account 1","accountId":"a1","queuedAt":1,"account_active":true,"state":"pending"}]' ;;
   "desktop-sessions archive "*) echo "Queued 1." ;;
   "desktop-sessions close "*) echo "Ended pid 501." ;;
@@ -196,8 +197,9 @@ case "\$*" in
     exit "\${FAKE_RC:-0}" ;;
   # FAKE_BUILDING=<name>: that one builds; FAKE_FAILED=<name>: its newest build failed.
   "status --json"|"status --json --no-github")
-    jq -s --arg b "\${FAKE_BUILDING:-}" --arg f "\${FAKE_FAILED:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
-      | map({platform, name, building:(.name == \$b), state:(if .name == \$f then "ERROR" else "READY" end), changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
+    jq -s --arg u "\${FAKE_UNREADABLE:-}" --arg b "\${FAKE_BUILDING:-}" --arg f "\${FAKE_FAILED:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
+      | map({platform, name, building:(.name == \$b), state:(if .name == \$f then "ERROR" else "READY" end), changed}
+      + (if .name == \$u then {fetchError:"the deploys could not be read"} else {} end))' "$tmp/vercel.json" "$tmp/render.json" ;;
   "digest --days "*" --json") echo '{"days":14,"deploys":7,"failures":1}' ;;
   "digest --days "*) [ -z "\${FAKE_DIGEST_FAIL:-}" ] || exit 1; echo "\$*" > "$tmp/digest.args"
     printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
@@ -1269,6 +1271,7 @@ sp --config "$tmp/sp-empty.json" --out "$tmp/spe" >/dev/null 2>&1; expect "statu
 [ -e "$tmp/spe" ] && fail "statuspage: nothing written without an allowlist" "written" || ok "statuspage: nothing written without an allowlist"
 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
 expect "statuspage: no journal, empty timeline" "$(jq '.timeline | length' "$tmp/spn/status.json")" 0
+expect "statuspage: an unread history claims no days without failures" "$(jq -c '[.projects[].history] | unique' "$tmp/spn/status.json")" '[null]'
 # A newer CLI: notes with the author as a field (a " – " in a message stays), history as JSON
 # when there is no journal.
 FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null

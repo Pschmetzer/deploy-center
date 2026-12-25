@@ -25,7 +25,7 @@ cat > "$tmp/bin/deploys" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/calls.log"
 case "\$*" in
-  "list --json") cat "$fx/list.json" ;;
+  "list --json") if [ -n "\${FAKE_UNREAD:-}" ]; then jq 'map(. + {lastAt:null, liveAt:null, lastState:null, phase:null, building:false, fetchError:"the deploys could not be read"})' "$fx/list.json"; else cat "$fx/list.json"; fi ;;
   "digest --days 7 --json") cat "$fx/digest-week.json" ;;
   "digest --days 7 --json --no-savings") jq 'del(.savings) | .savingsAsked = false' "$fx/digest-week.json" ;;
   "digest --days 14 --json --no-savings") cat "$fx/digest-two-weeks.json" ;;
@@ -50,6 +50,9 @@ chmod +x "$tmp/bin/curl"
 export DEPLOYS="$tmp/bin/deploys"
 
 # ============ status page: components, maintenance, feeds ============
+FAKE_UNREAD=1 PATH="$tmp/bin:$PATH" DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$fx/statuspage-ops.json" --out "$tmp/spu" --no-check --no-notes >/dev/null 2>&1
+expect "statuspage: a project whose deploys could not be read is unknown, not never deployed" "$(jq -c '[.projects[].state] | unique' "$tmp/spu/status.json")" '["unknown"]'
+
 now=1799582400   # 2027-01-10 12:00 UTC
 sp() { SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW="$1" STATUSPAGE_RETRY_WAIT=0 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$fx/statuspage-ops.json" --out "$2" --no-notes >/dev/null; }
 : > "$tmp/curl.log"

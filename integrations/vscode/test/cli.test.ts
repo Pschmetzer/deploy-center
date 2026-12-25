@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
+import { APP_CLI, rollbackArgs, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
 import { summarize } from "../src/model";
 import { scopeProjects } from "../src/repo";
 
@@ -209,6 +209,12 @@ test("caps: what the CLI said wins over the built-in list; an unknown platform c
   } finally { setCaps(null); }
   assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api"]);
   assert.ok(Object.keys(KNOWN_CAPS).length >= 10);
+});
+
+test("rollback names the deploy the confirmation showed", () => {
+  assert.deepEqual(rollbackArgs({ platform: "vercel", name: "web" }, "dpl_1"), ["vercel", "rollback", "web", "dpl_1"]);
+  assert.deepEqual(rollbackArgs({ platform: "vercel", name: "web" }, "--dry-run"), ["vercel", "rollback", "web"]);
+  assert.deepEqual(rollbackArgs({ platform: "vercel", name: "web" }, null), ["vercel", "rollback", "web"]);
 });
 
 test("rollback --dry-run is only for a CLI whose help names it", () => {

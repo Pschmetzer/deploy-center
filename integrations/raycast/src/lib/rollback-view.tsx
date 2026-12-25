@@ -36,6 +36,7 @@ export function Preview(props: { name: string; platform: string; projectRef: str
               { name: props.name, platform: props.platform, projectRef: props.projectRef },
               targetText,
               refresh,
+              named?.id,
             )
           }
         />

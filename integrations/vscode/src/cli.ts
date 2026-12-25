@@ -471,8 +471,9 @@ export function rollbackDryArgs(p: { ref: string }): string[] {
   return ["rollback", p.ref, "--dry-run", "--json"];
 }
 
-export function rollbackArgs(p: { platform: string; name: string }): string[] {
-  return [p.platform, "rollback", p.name];
+// `id`: the deploy the confirmation named, so a deploy in between cannot move the target.
+export function rollbackArgs(p: { platform: string; name: string }, id?: string | null): string[] {
+  return [p.platform, "rollback", p.name, ...(id && !id.startsWith("-") ? [id] : [])];
 }
 
 export function cancelArgs(p: { platform: string; name: string }): string[] {

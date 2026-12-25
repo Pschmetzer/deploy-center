@@ -26,6 +26,10 @@ PROV
 echo '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 d() { DEPLOYS_DIR="$tmp/fz" env -u DEPLOYS_LIB bash "$tmp/fz/deploys" "$@"; }
 
+expect "status --json: a read project has no fetchError" "$(d status --json --no-github 2>/dev/null | jq -c '.[0] | has("fetchError")')" false
+sed 's/"fetchError":null/"fetchError":"the deploys could not be read"/' "$tmp/fz/providers/fake.sh" > "$tmp/unread.sh"; cp "$tmp/fz/providers/fake.sh" "$tmp/read.sh"; cp "$tmp/unread.sh" "$tmp/fz/providers/fake.sh"
+expect "status --json: an unread project says so" "$(d status --json --no-github 2>/dev/null | jq -r '.[0].fetchError')" "the deploys could not be read"
+cp "$tmp/read.sh" "$tmp/fz/providers/fake.sh"
 expect "doctor: a provider whose own check fails does not end it" "$(d doctor --json 2>/dev/null | jq -r 'type' 2>/dev/null)" "object"
 expect "fake deploy shop --yes: started, --yes not passed on" "$(d fake deploy shop --yes 2>&1)" "Fake: deploy started"
 expect "fake rollback shop --yes: --yes is no target id" "$(d fake rollback shop --yes 2>&1)" "to []"
