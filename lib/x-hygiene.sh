@@ -25,7 +25,7 @@ hygiene_from() {
         {id:"branches", looked:($b != null),
          items:(if $b then [$b.repos[]? | select(.state == "unprotected") | "\(.repo): \(.branch // "default branch") not protected"] else [] end)},
         {id:"previews", looked:($v != null),
-         items:(if $v then [$v[]? | "\(.project): \(if .why == "merged" or .why == "closed" then "PR #\(.pr) \(.why)" else "untouched for 30 days" end)"] else [] end)} ]
+         items:(if $v then [$v[]? | select(.why != "unknown") | "\(.project): \(if .why == "merged" or .why == "closed" then "PR #\(.pr) \(.why)" else "untouched for 30 days" end)"] else [] end)} ]
     | map(. + {findings:(.items | length)}) as $s
     | ($s | map(select(.looked))) as $l
     | {score:(if ($l | length) == 0 then null else (($l | map(select(.findings == 0)) | length) * 100 / ($l | length) | floor) end), sections:$s}'

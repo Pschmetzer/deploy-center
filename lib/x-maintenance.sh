@@ -38,6 +38,10 @@ x_maintenance_main() {
   require_write "maintenance $to"
   on=false; [ "$to" != on ] || on=true
   confirm_live "Switch maintenance mode $to for $s? $([ "$on" = true ] && echo 'Visitors see the maintenance page instead of the site.')" "$yes" "deploys maintenance $s $to" || return 1
+  # Without --url the page set at Render goes along unchanged: an empty one could take it away.
+  if [ -z "$url" ]; then
+    url="$(render_call GET "/services/$id" | jq -er 'select(type == "object") | .serviceDetails.maintenanceMode.uri // ""')" || die "Could not read the service $s from Render; nothing was changed"
+  fi
   render_call PATCH "/services/$id" "$(jq -nc --argjson on "$on" --arg u "$url" '{serviceDetails:{maintenanceMode:{enabled:$on, uri:$u}}}')" >/dev/null || return 1
   echo "Maintenance mode of $s is $to."
 }

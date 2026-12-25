@@ -109,10 +109,12 @@ eta
 evening
 exit-codes
 explain
+explain-error
 export
 export-iac
 fail-cost
 failing
+findings
 fix-job
 flaky
 follow
