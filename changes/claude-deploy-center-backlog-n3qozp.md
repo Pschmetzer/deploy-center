@@ -1,3 +1,3 @@
-- `deploys disk clear git-share` also shares clones whose check installed packages (it skipped them all), and does not run while a `deploys prs` pass uses the clones.
-- The local PR check keeps the scan clone it borrows git objects from from dropping them in a later `git gc`.
 - `deploys repos rescue --yes` and the app say when the visibility of the repo could not be read.
+- A PR check clone that borrowed git objects before now protects them from the scan clone's `git gc` on its next use.
+- `deploys speed` does not end a running `disk clear git-share` to take the PR pass lock.

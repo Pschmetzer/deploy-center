@@ -90,9 +90,6 @@ prscheck_alt_ok() {  # <dir>
   return 0
 }
 
-# The lender's gc must not drop what a clone borrows (after a force push nothing there points at it any more).
-prscheck_lender_keeps() { git -C "$1" config gc.pruneExpire never; }  # <scan clone>
-
 # The kept clone of a repo, on the newest base: prints its folder, or nothing when it could not be made.
 prscheck_clone() {  # <repo> <base>
   local dir src ref=(); dir="$PRSCHECK_DIR/$(sc_slug "$1")"; mkdir -p "$PRSCHECK_DIR"
@@ -101,12 +98,12 @@ prscheck_clone() {  # <repo> <base>
   if [ ! -d "$dir/.git" ]; then
     rm -rf "$dir" "$dir.lock"
     # The scan keeps a full clone of the same repo: borrow its objects (git alternates), so history is stored once.
-    # A lender that cannot be told to keep its objects lends none.
-    src="$(prscheck_share_src "$1")" && prscheck_lender_keeps "$src" && ref=(--reference-if-able "$src")
+    # Only when its gc is told to keep them.
+    src="$(prscheck_share_src "$1")" && git -C "$src" config gc.pruneExpire never 2>/dev/null && ref=(--reference-if-able "$src")
     prs_git clone -q --no-tags ${ref[@]+"${ref[@]}"} "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
   fi
-  # A clone that borrowed before this was set.
-  if [ -s "$dir/.git/objects/info/alternates" ] && src="$(prscheck_share_src "$1")"; then prscheck_lender_keeps "$src" || true; fi
+  # A clone that borrowed before its lender was told to.
+  if [ -s "$dir/.git/objects/info/alternates" ] && src="$(prscheck_share_src "$1")"; then git -C "$src" config gc.pruneExpire never 2>/dev/null || true; fi
   if ! prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1; then
     # A clone that lost objects (the borrowed ones were collected) is made again, with objects of its own.
     git -C "$dir" fsck --connectivity-only >/dev/null 2>&1 && return 1
