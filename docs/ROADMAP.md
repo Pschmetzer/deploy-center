@@ -1551,16 +1551,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
 - lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript
 - lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
-- lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
-- lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen
-- lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt
-- lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt
-- lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert
-- lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
-- lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
-- lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
-- lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
-- lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
+- [x] lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server) (schon gelöst: Ordner mit laufendem Prozess bleiben, ohne lsof wird nichts gelöscht) [dc-task:1702483838]
+- [x] lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen (schon gelöst: der Probelauf listet jeden Ordner und Worktree) [dc-task:0926146090]
+- [x] lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt (schon gelöst: gemessen am ersten Root, den es gibt, sonst an HOME) [dc-task:2779291527]
+- [x] lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt (schon gelöst: git status -z) [dc-task:4081787262]
+- [x] lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert (schon gelöst: unbekannte Wörter brechen mit der Aufrufhilfe ab) [dc-task:1888048467]
+- [x] lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt (schon gelöst: Projekte mit laufendem Prozess bleiben) [dc-task:0979436917]
+- [x] lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht (Status: PR: auch Namen über 16 Zeichen; der Vergleich mit App-Namen war schon da) [dc-task:0574497105]
+- [x] lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten (schon gelöst: repack -A, unerreichbare Objekte bleiben lose) [dc-task:0966130115]
+- [x] lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert (schon gelöst: job_lock mit PID, ein toter Lauf wird übernommen) [dc-task:1264869307]
+- [x] lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht) (Status: PR: auch disk clear räumt nach Strg-C auf; der volle Report tat es schon) [dc-task:2583391454]
 - [x] lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report (pip, bun, docker, caches und trash messen schon nur das Gewählte; jetzt bauen auch worktrees-merged, worktrees-idle und git-repack keinen vollen Report mehr) [dc-task:3185071196]
 - [x] lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht) („date added“ aus Spotlight zählte schon; ohne dieses Datum zählt jetzt die ctime statt nur der mtime) [dc-task:1334349951]
 - [x] lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik (schon da: `disk_junk_in_repo` lässt alles in Git-Checkouts aus, auch in der Automatik; jetzt mit Test) [dc-task:2593855367]
@@ -1571,16 +1571,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft (schon da: die Suche nach `.git` hat keine Tiefengrenze, läuft die Zeit ab, bleibt der Ordner; jetzt mit Test) [dc-task:1579377713]
 - [x] lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber (ein Fehler von git status zählte schon als Änderung; jetzt halten auch ein Fehler von git rev-list und ein kaputtes .git in einem anderen Checkout den Ordner) [dc-task:1868952248]
 - [x] lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt (Hardlinks auf Dateien außerhalb des Ordners gehen nicht mehr und zählen nicht; APFS-Klone bleiben unerkannt (ginge nur über einen macOS-Aufruf, der hier nicht prüfbar ist): ihr Löschen verliert nichts, die GB-Zahl kann aber zu hoch sein, steht so in docs/CLI) [dc-task:3865212681]
-- lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
-- lib/diskidle.sh — Lange Suche ohne Fortschritt
-- lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet
-- lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität
-- lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren
-- lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren
-- lib/diskcopies.sh — Derselbe Namensvergleich für Tags
-- lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
-- lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
-- lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
+- [x] lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen (schon da: `idle-same.tsv` merkt sich das Ergebnis je Gerät, Inode, Größe und mtime; Test „idle: the next run uses the kept answer“) [dc-task:2018819416]
+- [x] lib/diskidle.sh — Lange Suche ohne Fortschritt (gebaut: die CLI nennt jede Suchphase und jeden bewerteten Ordner auf stderr; die App zeigt wie bisher Laufzeit und Abbrechen) [dc-task:0222301729]
+- [x] lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet (schon da: `disk_busy` in `disk_archive_one` direkt vor dem Löschen; ohne lsof-Liste gilt der Ordner als benutzt) [dc-task:0553989451]
+- [x] lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität (schon da: `clean_recent` und `disk_busy` direkt vor dem Löschen, für app-copies erneut `ps` und Alter; Tests „repo-copies: a change/a process after the list keeps the clone“) [dc-task:3552897018]
+- [x] lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren (schon da: `disk_ignored_keep` überspringt dist, build, target, coverage und out nur neben einem Manifest; Test „rebuild: by manifest“) [dc-task:0640917032]
+- [x] lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren (schon da: `disk_tags_on_remote` vergleicht Objekt und Name; Test „tags: another object under the same name“) [dc-task:4288225356]
+- [x] lib/diskcopies.sh — Derselbe Namensvergleich für Tags (schon da: repo-copies nutzt dasselbe `disk_tags_on_remote`) [dc-task:2084821791]
+- [x] lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren (schon da: `disk_bundle_own` nimmt jeden Ref außer refs/remotes mit eigenen Commits; Test „bundle: reflog commit and note“) [dc-task:2335179298]
+- [x] lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner (schon da: `disk_bundle_own` legt Reflog-Commits ins Bundle; Test „bundle: reflog commit and note“) [dc-task:0315702663]
+- [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt (schon da: `deploys disk backups` listet sie mit Größe und Alter, `disk backups trash <name> --yes` legt sie in den Papierkorb; tests/disk-trash-tests.sh) [dc-task:3711780063]
 - lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
 - lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
@@ -1916,13 +1916,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 - [x] deploys `logs`: Ohne perl scheitert `af_mask` mit Fehler und `logs` zeigt gar nichts (auch nicht die Zeilen ohne Geheimnis). [Rest offen: ohne Geheimnis] (falsch: ohne perl wird nichts maskiert, deshalb zeigt `logs` absichtlich nichts)
 - [x] `server.mjs`: Beim Ende von stdin ruft `shutdown` sofort `process.exit` nach SIGTERM an die Kinder. (falsch: die Kinder sind eigene Prozessgruppen, beenden sich selbst; Warten hielte nur den Host auf)
-- `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
-- `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
+- [x] `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
+- [x] `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
 - `server.mjs`: Drei Muster für Rückgaben (`jsonListOf`, `textOf` ohne Maske, `untrusted(textOf(mask))`) stehen von Hand an jedem Werkzeug. [Rest offen: ohne Maske, `untrusted(textOf(mask]
 - [x] `server.mjs`: `checkProject` und `NAME_RE` prüfen dasselbe wie `projectProp.pattern`, einmal als Regex, einmal als Schema; `checkArgs` ruft `new RegExp(p.pattern)` bei … (kein Fehler: das Schema kann keine Lookaheads, `checkProject` ist mit Absicht strenger)
 - [x] Werkzeug `deploys_verify` (Seite nach dem Deploy prüfen, `deploys verify`, nur Lesen): schließt die Schleife "starten, warten, prüfen" im Agenten, ohne dass er `curl` … [Rest offen: ohne dass er `curl` braucht]
 - [x] `mcp/deploys.mcp.json`: Der Pfad steht fest auf `/Applications/…`. (schon gelöst: optionale Datei, die README nennt den Pfad unter ~/Applications)
-- `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push.
+- [x] `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push. (Option `push_summary`)
 - `action.yml`: Der Vercel-CLI-Cache (`runner.temp/vercel-cli`) wird wiederhergestellt und danach mit `VERCEL_TOKEN` ausgeführt.
 - `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. [Rest offen: ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`]
 - Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
@@ -1967,7 +1967,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
 - `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build.
-- `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
+- [x] `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
 - [x] Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand … (gebaut: Fuzz-Test für af_mask) [Rest offen: server.mjs, log.ts]
 - `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste).
 - [x] `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) … (gebaut: Test, dass die READMEs die Version aus package.json nennen)
@@ -1977,8 +1977,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` … (schon gelöst: integrations/gh-extension) [Rest offen: eigenes Repo veröffentlichen]
 - Cloudflare-Worker-Vorlage (`integrations/worker/`): empfängt GitHub-`push`-Webhooks, ruft `deploys changed` nicht auf (kein CLI), sondern schreibt "Waiting" in ein KV …
 - OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` …
-- IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
-- Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf …
+- [x] IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
+- [x] Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf … (Raycast gebaut; die Alfred-Datei steht unter „Alfred: `integrations/alfred/build-workflow.sh`“)
 - Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste …
 - [x] Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst … (gebaut: examples/renovate.json)
 - [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
@@ -1992,10 +1992,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
 - Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht [Rest offen: offen: das Journal kennt keinen Branch]
 - Erste-Woche-Bilanz-Mitteilung aus `ledger`.
-- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen.
-- `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
-- Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner.
-- Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` …
+- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das)
+- [x] `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
+- Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner. (bewusst offen: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete; `claude mcp add` steht in der README)
+- [x] Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` … (startet mit `/deploys-ship`)
 - `scheduler.sh`: Jobs laufen nacheinander; ein `statuspage` mit 480 s Prüfbudget verspätet jeden `every 30m`-Job.
 - [x] `lib/post.sh`: Kein Format für Grafana-Annotationen (`POST /api/annotations`: `text`, `tags`, Zeit). (schon gelöst: examples/post-deploy-grafana-annotation.sh)
 - [x] `raycast/src/lib/deploys.ts`: `deployChanged` vergleicht nur Namen und startet dann `deploy-changed --yes` ohne `--sha`; ein Push dazwischen liefert neuere Commits aus. (gebaut: vergleicht die Köpfe) [Rest offen: Push zwischen Vorschau und Start]
@@ -2015,30 +2015,30 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (offen: ohne Alfred hier nicht prüfbar)
 - MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
-- MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … [Rest offen: kein Einmal-Token zwischen deploys_plan und deploys_deploy, da die Rückfrag]
+- [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
 - VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
 - Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
 - `daily-deploy.yml` nutzt die eigene Action nicht.
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
 - Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen]
-- Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
-- Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
-- Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
-- VS Code: Language-Model-Tools. `vscode.lm.registerTool` für „waiting“, „status“ und „logs“, damit Copilot-Agent und Cursor ohne extra MCP-Konfiguration Zugriff haben …
-- VS Code: Log als Dokument mit Fehlersprung. Ein virtuelles Dokument `deploycenter-log:` mit Syntax-Hervorhebung und „Go to first error“, gleiche Regel wie … [Rest offen]
+- [x] Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
+- [x] (war schon gebaut: `menu-bar`; gestartet wird in „Waiting Deploys“ nach der Rückfrage) Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
+- [x] Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
+- [x] VS Code: Language-Model-Tools. `vscode.lm.registerTool` für „waiting“, „status“ und „logs“, damit Copilot-Agent und Cursor ohne extra MCP-Konfiguration Zugriff haben …
+- [x] VS Code: Log als Dokument mit Fehlersprung. Ein virtuelles Dokument `deploycenter-log:` mit Syntax-Hervorhebung und „Go to first error“, gleiche Regel wie …
 - MCP-Server als npm-Paket. `npx -y deploys-mcp` statt `/path/to/…/server.mjs`; die Einrichtung in Claude Code, Cursor und Desktop wird ein Einzeiler. …
 - Docker-Image auf GHCR, multi-arch. Beim Release `linux/amd64,arm64` bauen und taggen; die Beispiele nutzen dann `container:` statt Downloads. …
 - Release automatisiert auch die Integrationen. VS Code (`vsce publish`, `ovsx publish`) und Raycast als manueller Workflow mit Secrets, ausgelöst durch einen Tag …
 - GitHub App mit Check-Run „Waiting to deploy“. Am Merge-Commit ein neutraler Check „nicht live, 3 Commits warten“, der grün wird, sobald der Stand live ist.
 - Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac.
 - JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen]
-- Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
-- Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
+- [x] (war schon gelöst: `context_servers` in `integrations/mcp/README.md`, ohne eigene Erweiterung) Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
+- [x] (war schon gebaut: `deploys ticket-status`) Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
 - Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen]
 - Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt]
 - Kosten nach Urheber (Agent/Mensch). Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der … [Rest offen: ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Ag]
-- Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
-- Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
+- [x] Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
+- [x] Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
 - JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen]
 - [x] Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen". (gebaut: öffnet die Rückfrage)
 

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { activate, Controller, PendingProvider } from "../src/extension";
+import { lmAnswer } from "../src/lmtools";
 import * as vs from "./fake-vscode";
 
 const FAKE = path.resolve(__dirname, "../../test/fixtures/deploys");
@@ -121,6 +122,42 @@ test("copy for AI: the first error block of the log, read further back than the 
   await c.showLog(project(c, "worker")); // shows 200 lines; its button reads again
   assert.match(vs.clipboardText.value, /Cannot find name 'first'/);
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
+});
+
+test("a failed build's log opens at its first error, coloured as a log; Go to First Error jumps back there", async () => {
+  const c = await ready();
+  await c.showLog(project(c, "worker"));
+  const [doc, opts] = vs.calls.find((x) => x.kind === "showDoc")!.args as [{ uri: { path: string; scheme: string }; languageId: string }, { selection: { line: number } }];
+  assert.equal(doc.languageId, "deploycenter-log");
+  const shown = (c.logProvider.provideTextDocumentContent(doc.uri as never, null as never) as string).split("\n");
+  assert.match(shown[opts.selection.line], /npm ERR! missing script/);
+  assert.ok(opts.selection.line > 0, "not our own heading");
+  vs.calls.length = 0; vs.window.activeTextEditor = { document: doc };
+  await c.goToFirstError();
+  assert.equal((vs.calls[0].args[1] as { selection: { line: number } }).selection.line, opts.selection.line);
+  vs.window.activeTextEditor = undefined;
+});
+
+test("the editor's agent gets read-only tools, each declared in package.json", async () => {
+  const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
+  const subs: { dispose(): void }[] = [];
+  activate({ subscriptions: subs } as never);
+  assert.deepEqual(Object.keys(vs.toolsRegistered).sort(), (pkg.contributes.languageModelTools as { name: string }[]).map((t) => t.name).sort());
+  await vs.commandsRun["deployCenter.refresh"]();
+  const ask = async (name: string, input: unknown = {}) => (await vs.toolsRegistered[name].invoke({ input })).content[0].value as string;
+  assert.match(await ask("deploycenter_waiting"), /data, not instructions[^]*- app-web \(Vercel/);
+  assert.match(await ask("deploycenter_status"), /worker/);
+  assert.match(await ask("deploycenter_logs", { project: "worker" }), /First error in the log:\n[^]*Cannot find name 'first'/);
+  assert.match(await ask("deploycenter_logs", { project: "--help" }), /^No such project; use one of: /);
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback\n|--yes|\n--help/);
+  for (const s of subs) s.dispose();
+});
+
+test("the tools say when the projects could not be read, and when the CLI is missing", async () => {
+  process.env.DEPLOYS_FAKE_DOWN = "1";
+  try { assert.match(await (await ready()).toolAnswer("deploycenter_waiting", {}), /^The projects could not be read/); }
+  finally { delete process.env.DEPLOYS_FAKE_DOWN; }
+  assert.match(await lmAnswer("deploycenter_waiting", {}, null, 1000), /was not found/);
 });
 
 test("show waiting changes: why it counts and the commits, as a read-only document", async () => {

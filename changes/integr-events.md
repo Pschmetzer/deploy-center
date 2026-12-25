@@ -1,0 +1,3 @@
+- Webhooks have a `json` format (`DEPLOYS_NOTIFY_FORMAT=json`): one stable, documented shape for Zapier, Make, n8n, IFTTT or your own receiver, with a schema and an n8n workflow to import.
+- Status page: `maintenance.sh planned` announces the deploys you planned with `deploys deploy-at` as maintenance windows and takes them away again; `add`, `end` and `list` manage windows without editing JSON.
+- Digest approval: the `deploy-approved` label covers only the commits the digest listed. A project whose branch moved since is left out and named (copy the new `approve-deploy.yml`).
