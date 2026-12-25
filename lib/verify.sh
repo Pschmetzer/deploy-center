@@ -178,7 +178,7 @@ verify_shape() {
   local f="$CONFIG_DIR/verify-shape.json" b n was old
   command -v perl >/dev/null 2>&1 || return 0
   b="$(mktemp)" || return 0
-  curl -sSL -o "$b" --proto =http,https --proto-redir =https --max-redirs 5 --max-time 20 --max-filesize 10485760 -A "DeployCenter (verify)" "$2" >/dev/null 2>&1 </dev/null || { rm -f "$b"; return 0; }
+  curl -sSfL -o "$b" --proto =http,https --proto-redir =https --max-redirs 5 --max-time 20 --max-filesize 10485760 -A "DeployCenter (verify)" "$2" >/dev/null 2>&1 </dev/null || { rm -f "$b"; return 0; }
   n="$(perl -0777 -pe 's/<(script|style)\b.*?<\/\1\s*>//gis; s/<!--.*?-->//gs; s/<[^>]*>//g; s/\s+//g' "$b" 2>/dev/null | wc -c | tr -d ' ')" || n=""
   rm -f "$b"
   [ -n "$n" ] || return 0
