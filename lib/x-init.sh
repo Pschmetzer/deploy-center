@@ -23,7 +23,7 @@ Git auto-deploy is off on this project's hosts. A push does not go live; a perso
 - After a push run `deploys changed --json` and tell the user in one line what is waiting.
 - A failed build: run `deploys status --json`, then `deploys logs <project>`, and find the first error. Fix it if the cause is in
   the code. A missing env var, secret, quota or outage: change nothing, say what to set. Never paste secrets.
-- When the user says deploy: `deploys deploy <project> --wait`, one project, then report.
+- When the user says deploy: `deploys deploy <project> --wait --yes`, one project, then report.
 MD
 }
 
