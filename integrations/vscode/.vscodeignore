@@ -6,6 +6,7 @@
 !CHANGELOG.md
 !LICENSE
 !l10n/**
+!syntaxes/**
 !package.nls.json
 !package.nls.de.json
 !media/walkthrough/**
