@@ -154,7 +154,7 @@
 
 <h2 id="2-von-hand-deployen">2. Von Hand deployen</h2>
 <p>Öffne die Command Palette mit <code>CMD + K</code> und wähle <b>Deploy Latest Commit</b>. Das deployt den neuesten Commit des verbundenen Branches.</p>
-<p>Mit <a href="/de/">Deploy Center</a> und einem Railway-Token macht <code>deploys railway deploy &lt;service&gt; --yes</code> dasselbe im Terminal. Den Autodeploy von Railway kann Deploy Center nicht selbst abschalten; das machst du bei Railway.</p>
+<p>Mit <a href="/de/">Deploy Center</a> und einem Railway-Token macht <code>deploys railway deploy &lt;service&gt; --yes</code> dasselbe im Terminal, wenn <code>gh</code> das Repository lesen kann; sonst baut es denselben Quellstand neu und sagt das. Den Autodeploy von Railway kann Deploy Center nicht selbst abschalten; das machst du bei Railway.</p>
 
 <h2 id="3-oder-autodeploy-behalten-und-eingrenzen">3. Oder Autodeploy behalten und eingrenzen</h2>
 <p><a href="https://docs.railway.com/builds/build-configuration">Watch Paths</a> sind Muster im gitignore-Stil. Ein Push ohne passende Datei erzeugt kein Deployment:</p>
@@ -171,7 +171,7 @@
   <details><summary>Gibt es einen Mittelweg?</summary><p>Ja. Wait for CI wartet, bis die GitHub-Workflows des Commits fertig sind, und Watch Paths lassen unbeteiligte Änderungen aus.</p></details>
 
 <div class="ctabox">
-  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <h2>Sieh in einer App, was wartet.</h2>
   <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>

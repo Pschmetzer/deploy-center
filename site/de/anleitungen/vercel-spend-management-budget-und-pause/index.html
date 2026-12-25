@@ -91,7 +91,7 @@
     "name": "Setzt Deploy Center dieses Budget?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Setze es bei Vercel."
+     "text": "Nur den Betrag: deploys vercel-budget --set <Dollar> fragt vorher. Die Pause schaltet es nicht ein; das machst du bei Vercel."
     }
    },
    {
@@ -141,7 +141,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Ein Vercel-Budget setzen, und was beim Erreichen passiert</h1>
-<p class="answer">Ein Budget in Vercel Spend Management stoppt den Verbrauch nicht von selbst. Um Kosten zu stoppen, schalte beim Team- oder Projektbudget <b>Pause production deployments</b> ein; deine Seiten sind dann nicht erreichbar, bis du sie wieder aufnimmst.</p>
+<p class="answer">Ein Budget in Vercel Spend Management stoppt den Verbrauch nicht von selbst. Um weitere Build- und Produktionskosten zu stoppen, schalte beim Team- oder Projektbudget <b>Pause production deployments</b> ein; deine Seiten sind dann nicht erreichbar, bis du sie wieder aufnimmst. Speicher, AI Gateway und bestehende Previews <a href="https://vercel.com/docs/spend-management">können weiter Geld kosten</a>.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/vercel-spend-management-budget-and-pause/" hreflang="en" lang="en">English version</a></p>
 
@@ -160,14 +160,14 @@
 
 <h2 id="3-luft-fuer-die-verzoegerung-lassen">3. Luft für die Verzögerung lassen</h2>
 <p>Vercel prüft die Ausgaben alle paar Minuten, nicht laufend. Die Pause kann einige Minuten nach dem Erreichen kommen, setze den Betrag also unter das, was du wirklich zahlen willst.</p>
-<div class="note"><p><b>Nachteile.</b> Pausieren schützt die Rechnung und nimmt deine Seite offline. Eine Benachrichtigung allein hält die Seite online und den Zähler am Laufen.</p></div>
+<div class="note"><p><b>Nachteile.</b> Pausieren begrenzt die Rechnung und nimmt deine Seite offline. Eine Benachrichtigung allein hält die Seite online und den Zähler am Laufen.</p></div>
 
 <h2 id="undo">Wieder aufnehmen</h2>
 <p>Nimm jedes pausierte Projekt von Hand wieder auf, auf der Seite Spend Management oder im Dashboard. Ein höheres Budget nimmt Projekte nicht von selbst wieder auf.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Senkt ein Budget die Build-Kosten?</summary><p>Nein. Es beobachtet sie. Weniger Builds oder kleinere Maschinen senken sie.</p></details>
-  <details><summary>Setzt Deploy Center dieses Budget?</summary><p>Nein. Setze es bei Vercel.</p></details>
+  <details><summary>Setzt Deploy Center dieses Budget?</summary><p>Nur den Betrag: <code>deploys vercel-budget --set &lt;Dollar&gt;</code> fragt vorher. Die Pause schaltet es nicht ein; das machst du bei Vercel.</p></details>
   <details><summary>Zählt die Nutzung des AI Gateway?</summary><p>Bei Pro nicht zu diesen Budgets. Das AI Gateway hat eigene Budgets.</p></details>
 
 <div class="ctabox">

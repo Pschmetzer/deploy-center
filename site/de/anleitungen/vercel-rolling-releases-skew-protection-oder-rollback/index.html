@@ -147,7 +147,7 @@
 
 
 <h2 id="rolling-releases-merken-bevor-es-alle-merken">Rolling Releases: merken, bevor es alle merken</h2>
-<p>Du legst Stufen fest, jede schickt einen größeren Anteil des Verkehrs auf die neue Version; die letzte ist 100 %. Sehen die Zahlen schlecht aus, nutze <b>Abort</b> auf der Seite Rolling Releases oder <a href="https://vercel.com/docs/instant-rollback">Instant Rollback</a>.</p>
+<p>Rolling Releases gibt es für <a href="https://vercel.com/docs/rolling-releases">Pro (ein Projekt) und Enterprise</a>. Du legst Stufen fest, jede schickt einen größeren Anteil des Verkehrs auf die neue Version; die letzte ist 100 %. Sehen die Zahlen schlecht aus, nutze <b>Abort</b> auf der Seite Rolling Releases oder <a href="https://vercel.com/docs/instant-rollback">Instant Rollback</a>.</p>
 
 <h2 id="skew-protection-keine-gemischten-versionen">Skew Protection: keine gemischten Versionen</h2>
 <p>Nach einem Deploy läuft in offenen Tabs noch der alte Client-Code. <a href="https://vercel.com/docs/skew-protection">Skew Protection</a> hält Client und Server auf derselben Version, für Pro- und Enterprise-Teams, bis zu einem Höchstalter, das du setzt. Ein gelöschtes Deployment lässt sich so nicht mehr ausliefern.</p>
@@ -163,7 +163,7 @@
 <div class="note"><p><b>Nachteile.</b> Während eines Rolling Release laufen zwei Versionen nebeneinander, beide müssen mit denselben Daten zurechtkommen.</p></div>
 
 <h2 id="undo">Abschalten</h2>
-<p>Deaktiviere Rolling Releases in den Projekteinstellungen und schalte Skew Protection dort wieder aus, wo du sie eingeschaltet hast.</p>
+<p>Schließe ein laufendes Release erst ab oder brich es ab; <a href="https://vercel.com/docs/rolling-releases">Deaktivieren wirkt nur auf künftige Deployments</a>. Deaktiviere dann Rolling Releases in den Projekteinstellungen und schalte Skew Protection dort wieder aus, wo du sie eingeschaltet hast.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ersetzt ein Rolling Release das Testen?</summary><p>Nein. Es begrenzt nur, wie viele Besucher eine schlechte Version sehen.</p></details>

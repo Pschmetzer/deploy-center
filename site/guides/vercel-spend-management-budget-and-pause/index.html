@@ -91,7 +91,7 @@
     "name": "Does Deploy Center set this budget?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "No. Set it in Vercel."
+     "text": "Only the amount: deploys vercel-budget --set <dollars> asks first. It cannot turn on pausing; do that in Vercel."
     }
    },
    {
@@ -141,7 +141,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to set a Vercel budget, and what happens when it is reached</h1>
-<p class="answer">A budget in Vercel Spend Management does not stop usage on its own. To stop costs, turn on <b>Pause production deployments</b> on a team or project budget; your sites are then unavailable until you resume them.</p>
+<p class="answer">A budget in Vercel Spend Management does not stop usage on its own. To stop further build and production usage, turn on <b>Pause production deployments</b> on a team or project budget; your sites are then unavailable until you resume them. Storage, AI Gateway and existing previews <a href="https://vercel.com/docs/spend-management">can still cost money</a>.</p>
 <p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vercel-spend-management-budget-und-pause/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
@@ -160,14 +160,14 @@
 
 <h2 id="3-leave-room-for-the-delay">3. Leave room for the delay</h2>
 <p>Vercel checks spend every few minutes, not continuously. Pausing can happen some minutes after the amount is reached, so set it below what you are really willing to pay.</p>
-<div class="note"><p><b>Trade-offs.</b> Pausing protects the bill and takes your site down. A notification alone keeps the site up and the meter running.</p></div>
+<div class="note"><p><b>Trade-offs.</b> Pausing limits the bill and takes your site down. A notification alone keeps the site up and the meter running.</p></div>
 
 <h2 id="undo">Turn it back on</h2>
 <p>Resume each paused project by hand, on the Spend Management page or in the dashboard. Raising the budget does not resume projects by itself.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does a budget lower build costs?</summary><p>No. It watches them. Fewer builds or smaller machines lower them.</p></details>
-  <details><summary>Does Deploy Center set this budget?</summary><p>No. Set it in Vercel.</p></details>
+  <details><summary>Does Deploy Center set this budget?</summary><p>Only the amount: <code>deploys vercel-budget --set &lt;dollars&gt;</code> asks first. It cannot turn on pausing; do that in Vercel.</p></details>
   <details><summary>Does AI Gateway usage count?</summary><p>On Pro it does not count toward these budgets. AI Gateway has its own budgets.</p></details>
 
 <div class="ctabox">

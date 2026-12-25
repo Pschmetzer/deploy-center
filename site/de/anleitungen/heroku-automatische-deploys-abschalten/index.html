@@ -158,7 +158,7 @@
 <p>Wähle im Abschnitt Manual deploy desselben Reiters einen Branch und deploye ihn. Einen Deploy eines anderen Branches überschreibt der nächste automatische, falls du ihn wieder einschaltest.</p>
 
 <h2 id="3-review-apps-sind-getrennt">3. Review Apps sind getrennt</h2>
-<p><a href="https://devcenter.heroku.com/articles/github-integration-review-apps">Review Apps</a> legen für Pull Requests vorübergehende Apps an. Sie haben eigene Einstellungen in der Pipeline; die automatischen Deploys einer App abzuschalten entfernt sie nicht.</p>
+<p><a href="https://devcenter.heroku.com/articles/github-integration-review-apps">Review Apps</a> legen für Pull Requests vorübergehende Apps an. Sie haben eigene Einstellungen in der Pipeline; die automatischen Deploys einer App abzuschalten entfernt sie nicht. Zum Abschalten deaktivierst du Review Apps in der Pipeline; das löscht auch die vorhandenen.</p>
 <p>Mit <a href="/de/">Deploy Center</a> und einem Heroku-Key startet <code>deploys heroku deploy &lt;app&gt; --yes</code> die Dynos der laufenden Version neu. Neuen Code baut das nicht, und die GitHub-Einstellung kann es nicht ändern.</p>
 <div class="note"><p><b>Nachteile.</b> Ein gemergter Fix wartet, bis jemand deployt.</p></div>
 
@@ -171,7 +171,7 @@
   <details><summary>Laufen Datenbank-Migrationen beim Deploy?</summary><p>Standardmäßig nicht. Die Release Phase von Heroku kann sie ausführen.</p></details>
 
 <div class="ctabox">
-  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <h2>Sieh in einer App, was wartet.</h2>
   <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>

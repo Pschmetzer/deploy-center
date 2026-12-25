@@ -158,7 +158,7 @@
 
 <h2 id="3-deploy">3. Deploy</h2>
 <p>Click <b>Run workflow</b> on the Actions tab, or run <code>gh workflow run &lt;file&gt;</code>. The job then runs the upload step. The file has to be on the default branch.</p>
-<div class="note"><p><b>Trade-offs.</b> Pull requests get no preview environment any more. To keep previews, keep the <code>pull_request</code> trigger and its job and remove only <code>push</code>.</p></div>
+<div class="note"><p><b>Trade-offs.</b> Pull requests get no preview environment any more. To keep previews, keep the <code>pull_request</code> trigger and the close job, remove only <code>push</code>, and set the build job to <code>if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' &amp;&amp; github.event.action != 'closed')</code> (see <a href="https://learn.microsoft.com/en-us/azure/static-web-apps/build-configuration">build configuration</a>).</p></div>
 
 <h2 id="undo">Turn it back on</h2>
 <p>Restore the workflow file from Git.</p>
@@ -169,7 +169,7 @@
   <details><summary>Is the token affected?</summary><p>No. The workflow keeps using the same secret.</p></details>
 
 <div class="ctabox">
-  <h2>Do it for every project in one click.</h2>
+  <h2>See what waits, in one app.</h2>
   <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>

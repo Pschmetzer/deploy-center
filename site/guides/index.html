@@ -1070,7 +1070,7 @@
   <a href="/guides/bitbucket-pipelines-manual-deploy/"><b>Manual deploy in Bitbucket Pipelines</b><span>trigger: manual on the deploy step, so a push tests but does not ship.</span></a>
   <a href="/guides/azure-static-web-apps-deploy-only-by-hand/"><b>Azure Static Web Apps by hand</b><span>Change the trigger of the generated workflow, and its job condition with it.</span></a>
   <a href="/guides/turn-off-heroku-automatic-deploys/"><b>Turn off Heroku automatic deploys</b><span>The switch on the Deploy tab, manual deploys and what review apps still do.</span></a>
-  <a href="/guides/fly-io-deploy-only-by-hand/"><b>Fly.io deploys by hand</b><span>Change the trigger of the fly deploy workflow, or run the command yourself.</span></a>
+  <a href="/guides/fly-io-deploy-only-by-hand/"><b>Fly.io deploys by hand</b><span>Change the workflow trigger, turn off dashboard auto-deploy, or run fly deploy yourself.</span></a>
   <a href="/guides/turn-off-firebase-app-hosting-automatic-rollouts/"><b>Firebase App Hosting rollouts</b><span>Turn automatic rollouts off, or limit them to some paths, and roll out by hand.</span></a>
   <a href="/guides/turn-off-auto-deploy-dokploy-and-dokku/"><b>Auto-deploy in Dokploy and Dokku</b><span>Dokploy has a switch per service; with Dokku you decide by what pushes.</span></a>
 </div>
@@ -1088,7 +1088,7 @@
   <a href="/guides/mac-hangs-when-agents-build-together/"><b>A build gate for Claude Code agents that hang your Mac</b><span>A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.</span></a>
   <a href="/guides/free-disk-space-on-a-developer-mac/"><b>Free disk space on a developer Mac: what comes back</b><span>See where the space on your Mac goes (Docker, node_modules, Xcode, caches) with deploys disk, and free only what comes back by itself. Nothing is deleted without --yes.</span></a>
   <a href="/guides/dependabot-and-renovate-fewer-preview-builds/"><b>Fewer builds from update bots</b><span>Group updates, run the bot less often and merge the safe ones automatically.</span></a>
-  <a href="/guides/vercel-spend-management-budget-and-pause/"><b>Vercel budgets and pausing</b><span>A budget alone does not stop usage. The pause switch does, and takes production offline.</span></a>
+  <a href="/guides/vercel-spend-management-budget-and-pause/"><b>Vercel budgets and pausing</b><span>A budget alone does not stop usage. The pause switch stops builds and production; some charges go on.</span></a>
   <a href="/guides/vercel-build-machines-and-what-they-cost/"><b>Vercel build machines</b><span>vCPUs per machine type, billing per CPU minute and why a faster machine can cost more.</span></a>
   <a href="/guides/vercel-on-demand-concurrent-builds-or-queue/"><b>On-demand builds or the queue</b><span>What skipping the queue changes, the per-project setting and forcing one urgent build.</span></a>
 </div>
@@ -1214,7 +1214,7 @@
 <h2>More hosts</h2>
 <p>These hosts are opt-in in the CLI (<code>deploys providers enable &lt;host&gt;</code>). Each page says what Deploy Center does there, what it cannot do and how to undo it; the <a href="/docs/hosts/">table of all hosts</a> compares them.</p>
 <div class="cards">
-  <a href="/docs/fly-io/"><b>Fly.io</b><span>Fly.io builds only when you run fly deploy: what Deploy Center can do, restart machines, no push switch to flip.</span></a>
+  <a href="/docs/fly-io/"><b>Fly.io</b><span>What Deploy Center can do on Fly.io: restart machines. It cannot switch push deploys off.</span></a>
   <a href="/docs/railway/"><b>Railway</b><span>Redeploy, cancel and roll back a service; the push trigger is disconnected in Railway itself.</span></a>
   <a href="/docs/heroku/"><b>Heroku</b><span>Restart dynos, roll back a release, read the newest build log.</span></a>
   <a href="/docs/firebase-hosting/"><b>Firebase Hosting</b><span>Make a finished version live or go back to the one before.</span></a>

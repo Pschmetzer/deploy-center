@@ -158,7 +158,7 @@
 
 <h2 id="3-deployen">3. Deployen</h2>
 <p>Klicke im Reiter Actions auf <b>Run workflow</b> oder starte <code>gh workflow run &lt;datei&gt;</code>. Der Job führt dann den Upload-Schritt aus. Die Datei muss im Standard-Branch liegen.</p>
-<div class="note"><p><b>Nachteile.</b> Pull Requests bekommen keine Preview-Umgebung mehr. Willst du Previews behalten, lass den Auslöser <code>pull_request</code> und seinen Job und entferne nur <code>push</code>.</p></div>
+<div class="note"><p><b>Nachteile.</b> Pull Requests bekommen keine Preview-Umgebung mehr. Willst du Previews behalten, lass den Auslöser <code>pull_request</code> und den Close-Job, entferne nur <code>push</code> und setze beim Build-Job <code>if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' &amp;&amp; github.event.action != 'closed')</code> (siehe <a href="https://learn.microsoft.com/en-us/azure/static-web-apps/build-configuration">Build-Konfiguration</a>).</p></div>
 
 <h2 id="undo">Wieder einschalten</h2>
 <p>Stelle die Workflow-Datei aus Git wieder her.</p>
@@ -169,7 +169,7 @@
   <details><summary>Betrifft das den Token?</summary><p>Nein. Der Workflow nutzt weiter dasselbe Secret.</p></details>
 
 <div class="ctabox">
-  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <h2>Sieh in einer App, was wartet.</h2>
   <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>

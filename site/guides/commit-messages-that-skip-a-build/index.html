@@ -99,7 +99,7 @@
     "name": "Do the phrases work in a pull request title?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "On Render, preview phrases are read from the title. The deploy phrases above are read from the commit message."
+     "text": "On Render, preview phrases are read from the title. Netlify skips a Deploy Preview when the phrase is in the pull request title. The deploy phrases above are read from the commit message."
     }
    }
   ]
@@ -141,7 +141,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Commit messages that skip a build, host by host</h1>
-<p class="answer">Netlify reads <code>[skip ci]</code> or <code>[skip netlify]</code>, Render <code>[skip render]</code>, Cloudflare Pages <code>[CI Skip]</code> as a prefix, GitHub Actions <code>[skip ci]</code>. Vercel has no phrase of its own in its settings; use the Ignored Build Step.</p>
+<p class="answer">Netlify reads <code>[skip ci]</code> or <code>[skip netlify]</code>, Render <code>[skip render]</code>, Cloudflare Pages <code>[CI Skip]</code> as a prefix, GitHub Actions <code>[skip ci]</code>. On Vercel, read the message in the <a href="https://vercel.com/docs/project-configuration/project-settings#ignored-build-step">Ignored Build Step</a>.</p>
 <p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/commit-nachrichten-die-builds-auslassen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
@@ -170,7 +170,7 @@
 <h2 id="faq">Questions</h2>
   <details><summary>Does the phrase change the host's settings?</summary><p>No. It only counts for that commit or push.</p></details>
   <details><summary>Does a skipped commit reach production later?</summary><p>Yes, with the next build of that branch, because it builds the current code.</p></details>
-  <details><summary>Do the phrases work in a pull request title?</summary><p>On Render, preview phrases are read from the title. The deploy phrases above are read from the commit message.</p></details>
+  <details><summary>Do the phrases work in a pull request title?</summary><p>On Render, preview phrases are read from the title. Netlify <a href="https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/">skips a Deploy Preview</a> when the phrase is in the pull request title. The deploy phrases above are read from the commit message.</p></details>
 
 <div class="ctabox">
   <h2>Do it for every project in one click.</h2>

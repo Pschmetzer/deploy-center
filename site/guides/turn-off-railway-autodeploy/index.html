@@ -154,7 +154,7 @@
 
 <h2 id="2-deploy-by-hand">2. Deploy by hand</h2>
 <p>Open the Command Palette with <code>CMD + K</code> and select <b>Deploy Latest Commit</b>. It deploys the newest commit of the connected branch.</p>
-<p>With <a href="/">Deploy Center</a> and a Railway token, <code>deploys railway deploy &lt;service&gt; --yes</code> does the same from the terminal. Deploy Center cannot turn Railway's autodeploy off itself; do that in Railway.</p>
+<p>With <a href="/">Deploy Center</a> and a Railway token, <code>deploys railway deploy &lt;service&gt; --yes</code> does the same from the terminal if <code>gh</code> can read the repository; otherwise it rebuilds the same source and says so. Deploy Center cannot turn Railway's autodeploy off itself; do that in Railway.</p>
 
 <h2 id="3-or-keep-autodeploy-and-narrow-it">3. Or keep autodeploy and narrow it</h2>
 <p><a href="https://docs.railway.com/builds/build-configuration">Watch paths</a> are gitignore-style patterns. A push that changes no matching file creates no deployment:</p>
@@ -171,7 +171,7 @@
   <details><summary>Is there a middle way?</summary><p>Yes. Wait for CI holds the deployment until the GitHub workflows of the commit finished, and watch paths skip unrelated changes.</p></details>
 
 <div class="ctabox">
-  <h2>Do it for every project in one click.</h2>
+  <h2>See what waits, in one app.</h2>
   <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>

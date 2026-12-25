@@ -158,7 +158,7 @@
 <p>In the manual deploy section of the same tab, choose a branch and deploy it. A manual deploy of another branch is overwritten by the next automatic deploy, if you turn that on again.</p>
 
 <h2 id="3-review-apps-are-separate">3. Review apps are separate</h2>
-<p><a href="https://devcenter.heroku.com/articles/github-integration-review-apps">Review apps</a> create temporary apps for pull requests. They have their own settings in the pipeline; turning off automatic deploys of one app does not remove them.</p>
+<p><a href="https://devcenter.heroku.com/articles/github-integration-review-apps">Review apps</a> create temporary apps for pull requests. They have their own settings in the pipeline; turning off automatic deploys of one app does not remove them. To stop them, disable review apps in the pipeline; this also deletes the existing ones.</p>
 <p>With <a href="/">Deploy Center</a> and a Heroku key, <code>deploys heroku deploy &lt;app&gt; --yes</code> restarts the dynos of the live release. It does not build new code, and it cannot change the GitHub setting.</p>
 <div class="note"><p><b>Trade-offs.</b> A merged fix waits until someone deploys it.</p></div>
 
@@ -171,7 +171,7 @@
   <details><summary>Do database migrations run on deploy?</summary><p>Not by default. Heroku's release phase can run them.</p></details>
 
 <div class="ctabox">
-  <h2>Do it for every project in one click.</h2>
+  <h2>See what waits, in one app.</h2>
   <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>

@@ -99,7 +99,7 @@
     "name": "Wirken die Wörter auch im Titel eines Pull Requests?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Bei Render werden die Preview-Wörter aus dem Titel gelesen. Die Deploy-Wörter oben stehen in der Commit-Nachricht."
+     "text": "Bei Render werden die Preview-Wörter aus dem Titel gelesen. Netlify lässt die Deploy Preview aus, wenn das Wort im Titel des Pull Requests steht. Die Deploy-Wörter oben stehen in der Commit-Nachricht."
     }
    }
   ]
@@ -141,7 +141,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Commit-Nachrichten, die Builds auslassen, je Host</h1>
-<p class="answer">Netlify liest <code>[skip ci]</code> oder <code>[skip netlify]</code>, Render <code>[skip render]</code>, Cloudflare Pages <code>[CI Skip]</code> am Anfang, GitHub Actions <code>[skip ci]</code>. Vercel hat kein eigenes Wort in den Einstellungen; nimm den Ignored Build Step.</p>
+<p class="answer">Netlify liest <code>[skip ci]</code> oder <code>[skip netlify]</code>, Render <code>[skip render]</code>, Cloudflare Pages <code>[CI Skip]</code> am Anfang, GitHub Actions <code>[skip ci]</code>. Bei Vercel liest du die Nachricht im <a href="https://vercel.com/docs/project-configuration/project-settings#ignored-build-step">Ignored Build Step</a>.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/commit-messages-that-skip-a-build/" hreflang="en" lang="en">English version</a></p>
 
@@ -170,7 +170,7 @@
 <h2 id="faq">Fragen</h2>
   <details><summary>Ändert das Wort die Einstellungen beim Host?</summary><p>Nein. Es gilt nur für diesen Commit oder Push.</p></details>
   <details><summary>Kommt ein ausgelassener Commit später live?</summary><p>Ja, mit dem nächsten Build des Branches, denn der baut den aktuellen Code.</p></details>
-  <details><summary>Wirken die Wörter auch im Titel eines Pull Requests?</summary><p>Bei Render werden die Preview-Wörter aus dem Titel gelesen. Die Deploy-Wörter oben stehen in der Commit-Nachricht.</p></details>
+  <details><summary>Wirken die Wörter auch im Titel eines Pull Requests?</summary><p>Bei Render werden die Preview-Wörter aus dem Titel gelesen. Netlify <a href="https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/">lässt die Deploy Preview aus</a>, wenn das Wort im Titel des Pull Requests steht. Die Deploy-Wörter oben stehen in der Commit-Nachricht.</p></details>
 
 <div class="ctabox">
   <h2>Mach es für jedes Projekt mit einem Klick.</h2>

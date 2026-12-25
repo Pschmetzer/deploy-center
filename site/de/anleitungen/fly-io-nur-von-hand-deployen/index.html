@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fly.io: nur auf dein Kommando deployen</title>
-<meta name="description" content="Fly.io deployt bei einem Push nur, wenn ein Workflow fly deploy ausführt. Ändere seinen Auslöser auf workflow_dispatch oder starte fly deploy selbst.">
+<meta name="description" content="Ein Push deployt zu Fly.io über einen Workflow oder die GitHub-Anbindung im Dashboard. Stelle beides auf von Hand oder starte fly deploy selbst.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="color-scheme" content="dark light">
@@ -22,7 +22,7 @@
 <meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-12-25">
 <meta property="og:title" content="Fly.io: nur auf dein Kommando deployen">
-<meta property="og:description" content="Fly.io deployt bei einem Push nur, wenn ein Workflow fly deploy ausführt. Ändere seinen Auslöser auf workflow_dispatch oder starte fly deploy selbst.">
+<meta property="og:description" content="Ein Push deployt zu Fly.io über einen Workflow oder die GitHub-Anbindung im Dashboard. Stelle beides auf von Hand oder starte fly deploy selbst.">
 <meta property="og:url" content="https://deploycenter.app/de/anleitungen/fly-io-nur-von-hand-deployen/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
 <meta property="og:image:type" content="image/png">
@@ -31,7 +31,7 @@
 <meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Fly.io: nur auf dein Kommando deployen">
-<meta name="twitter:description" content="Fly.io deployt bei einem Push nur, wenn ein Workflow fly deploy ausführt. Ändere seinen Auslöser auf workflow_dispatch oder starte fly deploy selbst.">
+<meta name="twitter:description" content="Ein Push deployt zu Fly.io über einen Workflow oder die GitHub-Anbindung im Dashboard. Stelle beides auf von Hand oder starte fly deploy selbst.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
@@ -47,7 +47,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "fly deploy nicht mehr bei jedem Push laufen lassen",
-  "description": "Fly.io deployt bei einem Push nur, wenn ein Workflow fly deploy ausführt. Ändere seinen Auslöser auf workflow_dispatch oder starte fly deploy selbst.",
+  "description": "Ein Push deployt zu Fly.io über einen Workflow oder die GitHub-Anbindung im Dashboard. Stelle beides auf von Hand oder starte fly deploy selbst.",
   "url": "https://deploycenter.app/de/anleitungen/fly-io-nur-von-hand-deployen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/fly-io-nur-von-hand-deployen/",
   "datePublished": "2026-12-25",
@@ -83,7 +83,7 @@
     "name": "Gibt es bei Fly.io einen Auto-Deploy-Schalter?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Deploys kommen von dem, was fly deploy ausführt. Ist das nur dein Workflow, reicht es, seinen Auslöser zu ändern."
+     "text": "Ja, wenn die App im Dashboard mit GitHub verbunden ist: Schalte Auto-Deploy in den Deployment-Einstellungen der App im Dashboard aus. Bei einem Workflow änderst du den Auslöser."
     }
    },
    {
@@ -141,7 +141,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>fly deploy nicht mehr bei jedem Push laufen lassen</h1>
-<p class="answer">Fly.io selbst deployt nicht bei einem Push; das tut ein Workflow in deinem Repository. Ersetze seinen Auslöser <code>push</code> durch <code>workflow_dispatch</code>, oder lösche ihn und starte <code>fly deploy</code> selbst.</p>
+<p class="answer">Bei einem Push deployt ein Workflow in deinem Repository oder Flys <a href="https://fly.io/changelog/experimental-deployments-api/">GitHub-Anbindung</a> im Dashboard. Ersetze den Auslöser <code>push</code> des Workflows durch <code>workflow_dispatch</code> und schalte <a href="https://community.fly.io/t/auto-deploy-on-push-to-github/22306">Auto-Deploy</a> in den Deployment-Einstellungen der App im Dashboard aus.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/fly-io-deploy-only-by-hand/" hreflang="en" lang="en">English version</a></p>
 
@@ -159,15 +159,15 @@
 <div class="note"><p><b>Nachteile.</b> Eine gemergte Änderung ist erst live, wenn jemand deployt. Ein Deploy vom Laptop liefert aus, was gerade in dem Ordner liegt.</p></div>
 
 <h2 id="undo">Wieder einschalten</h2>
-<p>Trage den Auslöser <code>push</code> wieder in den Workflow ein.</p>
+<p>Trage den Auslöser <code>push</code> wieder in den Workflow ein oder schalte Auto-Deploy im Dashboard wieder ein.</p>
 
 <h2 id="faq">Fragen</h2>
-  <details><summary>Gibt es bei Fly.io einen Auto-Deploy-Schalter?</summary><p>Deploys kommen von dem, was <code>fly deploy</code> ausführt. Ist das nur dein Workflow, reicht es, seinen Auslöser zu ändern.</p></details>
+  <details><summary>Gibt es bei Fly.io einen Auto-Deploy-Schalter?</summary><p>Ja, wenn die App im Dashboard mit GitHub verbunden ist: Schalte Auto-Deploy in den Deployment-Einstellungen der App im Dashboard aus. Bei einem Workflow änderst du den Auslöser.</p></details>
   <details><summary>Soll ich den Deploy-Token löschen?</summary><p>Dafür nicht. Ein Lauf von Hand braucht ihn weiterhin.</p></details>
   <details><summary>Welchen Code deployt ein Lauf von Hand?</summary><p>Den Commit des Branches, den du beim Start wählst.</p></details>
 
 <div class="ctabox">
-  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <h2>Sieh in einer App, was wartet.</h2>
   <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>

@@ -147,7 +147,7 @@
 
 
 <h2 id="rolling-releases-find-out-before-everyone-does">Rolling releases: find out before everyone does</h2>
-<p>You configure stages, each sending a larger share of traffic to the new release; the last one is 100%. If the numbers look bad, <b>Abort</b> on the Rolling Releases page, or use <a href="https://vercel.com/docs/instant-rollback">Instant Rollback</a>.</p>
+<p>Rolling releases are for <a href="https://vercel.com/docs/rolling-releases">Pro (one project) and Enterprise teams</a>. You configure stages, each sending a larger share of traffic to the new release; the last one is 100%. If the numbers look bad, <b>Abort</b> on the Rolling Releases page, or use <a href="https://vercel.com/docs/instant-rollback">Instant Rollback</a>.</p>
 
 <h2 id="skew-protection-no-mixed-versions">Skew protection: no mixed versions</h2>
 <p>After a deploy, open tabs still run the old client code. <a href="https://vercel.com/docs/skew-protection">Skew protection</a> keeps client and server on the same version, for Pro and Enterprise teams, up to a maximum age you set. A deleted deployment cannot be served this way.</p>
@@ -163,7 +163,7 @@
 <div class="note"><p><b>Trade-offs.</b> During a rolling release two versions run side by side, so both must work with the same data.</p></div>
 
 <h2 id="undo">Turn it off</h2>
-<p>Disable rolling releases in the project settings, and switch skew protection off in the same place you turned it on.</p>
+<p>Finish or abort a running release first; <a href="https://vercel.com/docs/rolling-releases">disabling only affects future deployments</a>. Then disable rolling releases in the project settings, and switch skew protection off in the same place you turned it on.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does a rolling release replace testing?</summary><p>No. It only limits how many visitors see a bad release.</p></details>
