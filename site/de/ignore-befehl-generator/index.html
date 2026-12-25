@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ignoreCommand-Generator für Vercel und Netlify</title>
+<meta name="description" content="Wähle, was nicht gebaut werden soll (andere Ordner, Bot-Branches, Previews), und kopiere ein getestetes Skript für ignoreCommand bei Vercel oder Netlify.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/ignore-befehl-generator/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/ignore-command-generator/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/ignore-befehl-generator/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/ignore-command-generator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="ignoreCommand-Generator für Vercel und Netlify">
+<meta property="og:description" content="Wähle, was nicht gebaut werden soll (andere Ordner, Bot-Branches, Previews), und kopiere ein getestetes Skript für ignoreCommand bei Vercel oder Netlify.">
+<meta property="og:url" content="https://deploycenter.app/de/ignore-befehl-generator/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ignoreCommand-Generator für Vercel und Netlify">
+<meta name="twitter:description" content="Wähle, was nicht gebaut werden soll (andere Ordner, Bot-Branches, Previews), und kopiere ein getestetes Skript für ignoreCommand bei Vercel oder Netlify.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.de.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "headline": "Ignore-Befehl-Generator",
+  "description": "Wähle, was nicht gebaut werden soll (andere Ordner, Bot-Branches, Previews), und kopiere ein getestetes Skript für ignoreCommand bei Vercel oder Netlify.",
+  "url": "https://deploycenter.app/de/ignore-befehl-generator/",
+  "mainEntityOfPage": "https://deploycenter.app/de/ignore-befehl-generator/",
+  "datePublished": "2026-12-24",
+  "dateModified": "2026-12-24",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Ist ein übersprungener Build kostenlos?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Bei Vercel nicht ganz: Der Build-Befehl läuft nicht, aber das abgebrochene Deployment zählt weiter auf dein Deployment-Kontingent. Soll gar keines entstehen, schalte Auto-Deploy aus."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum eine Skriptdatei und nicht eine Zeile?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Eine Datei ist leichter zu lesen und zu testen, und mehrere Regeln passen schlecht in eine Zeile JSON."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann ich die Regeln kombinieren?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. Ein Build wird übersprungen, sobald eine von ihnen es sagt."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Ignore-Befehl-Generator",
+    "item": "https://deploycenter.app/de/ignore-befehl-generator/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Ignore-Befehl-Generator",
+  "url": "https://deploycenter.app/de/ignore-befehl-generator/",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any (web browser)",
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "USD"
+  },
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  }
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
+<h1>Ignore-Befehl-Generator</h1>
+<p class="answer">Sag, welche Ordner zählen und welche Branches nie einen Build brauchen. Du bekommst ein Skript und die Zeile, die es einschaltet: <code>ignoreCommand</code> in <code>vercel.json</code> oder <code>ignore</code> in <code>netlify.toml</code>. Alles läuft in deinem Browser; deine Eingaben werden nicht gesendet.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-24">24. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta"><a href="/ignore-command-generator/" hreflang="en" lang="en">English version</a></p>
+
+<div class="card">
+  <div class="field"><div class="fh"><label for="ig-host">Host</label></div><select id="ig-host" class="gen-sel"><option value="vercel">Vercel</option><option value="netlify">Netlify</option></select></div>
+  <div class="field"><div class="fh"><label for="ig-folders">Nur bauen, wenn sich einer dieser Ordner geändert hat</label></div><input id="ig-folders" class="gen-in" type="text" autocomplete="off" spellcheck="false" value=". ../../packages/ui" aria-describedby="ig-h1"><p class="hint" id="ig-h1">Vom Stammordner des Projekts aus: <code>.</code> ist das Projekt selbst. Mit Leerzeichen trennen; leer lassen, wenn du die Regel nicht brauchst.</p></div>
+  <div class="field"><div class="fh"><label for="ig-branches">Diese Branches nie bauen</label></div><input id="ig-branches" class="gen-in" type="text" autocomplete="off" spellcheck="false" value="dependabot/* renovate/*"></div>
+  <div class="field"><div class="fh"><label for="ig-mark">Überspringen, wenn die Commit-Nachricht diesen Text enthält</label></div><input id="ig-mark" class="gen-in" type="text" autocomplete="off" spellcheck="false" placeholder="[skip deploy]"></div>
+  <div class="field"><label><input id="ig-prod" type="checkbox"> Nur Production bauen, keine Previews</label></div>
+  <p class="hint" id="ig-msg" role="status" aria-live="polite"></p>
+</div>
+
+<div id="ig-out" hidden>
+<h2 id="script">1. scripts/ignore-build.sh</h2>
+<div class="gen-bar"><button class="btn" id="ig-copy-script" type="button">Skript kopieren</button></div>
+<pre tabindex="0" role="region" aria-label="scripts/ignore-build.sh"><code id="ig-script"></code></pre>
+<h2 id="config">2. <span id="ig-file">vercel.json</span></h2>
+<div class="gen-bar"><button class="btn" id="ig-copy-config" type="button">Einstellung kopieren</button></div>
+<pre tabindex="0" role="region" aria-label="Einstellung"><code id="ig-config"></code></pre>
+<p class="hint">Beide Dateien gehören in den Stammordner des Projekts, also den Ordner, aus dem der Host baut.</p>
+</div>
+<noscript><p>Der Generator braucht JavaScript.</p></noscript>
+
+<h2 id="test">Vor dem Push ausprobieren</h2>
+<pre tabindex="0" role="region" aria-label="Test im Terminal"><code>VERCEL_GIT_COMMIT_REF=dependabot/npm/x VERCEL_GIT_PREVIOUS_SHA=$(git rev-parse HEAD~1) \
+  bash scripts/ignore-build.sh; echo $?</code></pre>
+<p><b>0 überspringt den Build, 1 baut.</b> Das ist umgekehrt wie bei den meisten Werkzeugen. Bei Netlify heißen die Variablen <code>HEAD</code>, <code>CACHED_COMMIT_REF</code> und <code>COMMIT_REF</code>.</p>
+
+<h2 id="good">Worauf das Skript achtet</h2>
+<ul>
+  <li><b>Mehrere Commits in einem Push.</b> Es vergleicht mit dem letzten Build, nicht mit dem Commit davor.</li>
+  <li><b>Flache Klone.</b> Fehlt der alte Commit, holt es ihn nach.</li>
+  <li><b>Zweifel.</b> Beim ersten Deployment, oder wenn der alte Commit nicht zu finden ist, wird gebaut.</li>
+</ul>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Ist ein übersprungener Build kostenlos?</summary><p>Bei Vercel nicht ganz: Der Build-Befehl läuft nicht, aber das abgebrochene Deployment zählt weiter auf dein Deployment-Kontingent. Soll gar keines entstehen, schalte Auto-Deploy aus.</p></details>
+  <details><summary>Warum eine Skriptdatei und nicht eine Zeile?</summary><p>Eine Datei ist leichter zu lesen und zu testen, und mehrere Regeln passen schlecht in eine Zeile JSON.</p></details>
+  <details><summary>Kann ich die Regeln kombinieren?</summary><p>Ja. Ein Build wird übersprungen, sobald eine von ihnen es sagt.</p></details>
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/werkzeuge/">Alle Werkzeuge</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step: Beispiele und Fallen</a></li>
+  <li><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Monorepo: unnötige Builds überspringen</a></li>
+  <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/ignore-command.js" defer></script>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
