@@ -295,7 +295,7 @@ priority (`taskpolicy -b`, else `nice 19`). Only what comes back by itself:
   containerd image store, which cannot tell them apart, no unused image goes). Never containers or volumes.
 - Xcode DerivedData unchanged for 7 days and `xcrun simctl delete unavailable`, not while Xcode, a build or the
   Simulator runs.
-- `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `brew cleanup --prune=30`.
+- `pnpm store prune`, `npm cache verify` (garbage collection; the cache stays), `uv cache prune`, `brew cleanup --prune=30`.
 - Git: a repository whose git objects are over `gitTuneMB` (200) MB gets `core.untrackedCache=true` and
   `index.version=4` in its own config (only values not set yet, not with `feature.manyFiles`; `deploys git-tune` does
   the same by hand).
