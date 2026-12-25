@@ -205,6 +205,7 @@ No key is ever printed.
                                             (a guard against slips, not access control: docs/TEAM.md)
 
   deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still\-failed build is deployed at the fix commit
+  deploys autofix merge <platform> <project> [\-\-pr <n>] [\-\-dry\-run] [\-\-yes]   merge its fix PR when it is green and small (asks first)
   deploys autofix dismiss <platform> <project>   no more automatic hand\-overs until it is green
   deploys autofix groups [\-\-json]   the failed builds that fail the same way (same error line without paths, hashes, numbers), several projects in one group = one cause; reads only
   deploys autofix never add|remove <platform> <project> | list [\-\-json]   a project that is never handed over automatically (stays after green; `\-\-only` still works)

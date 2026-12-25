@@ -14,6 +14,8 @@ struct AutofixSettings: View {
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
     @State private var confirmRun = false
+    /// The hand-over whose fix PR is about to be merged.
+    @State private var mergeAsk: AutofixReport.Fire?
     @State private var status: AutofixReport?
     /// A failed read keeps the last good status on screen, with this under it.
     @State private var readError: String?
@@ -143,6 +145,9 @@ struct AutofixSettings: View {
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
                             }
+                            if let args = Self.mergeArgs(f), !Demo.on {
+                                MergeFixButton(args: args, busy: busy) { mergeAsk = f }
+                            }
                             if let s = f.session, let url = URL(string: s), !Demo.on {
                                 Button(L("Session", "Sitzung")) { SafeLink.open(url) }.buttonStyle(.link)
                             }
@@ -173,6 +178,22 @@ struct AutofixSettings: View {
                    "Die Logs fehlgeschlagener Builds gehen an die Cloud-Routine, die einen Pull Request öffnen kann. Gemergt oder deployt wird dadurch nichts. Mit Testen siehst du, welche Projekte gesendet würden.")
                  + Self.failedLine(items.filter(\.failed).map { Demo.mask($0.name) }))
         }
+        .confirmationDialog(L("Merge fix PR #\(mergeAsk?.prNumber ?? 0)?", "Fix-PR #\(mergeAsk?.prNumber ?? 0) mergen?"),
+                            isPresented: Binding(get: { mergeAsk != nil }, set: { if !$0 { mergeAsk = nil } }), titleVisibility: .visible, presenting: mergeAsk) { f in
+            Button(L("Merge", "Mergen")) { Task {
+                guard let args = Self.mergeArgs(f), await OwnerCheck.confirm(L("merge a fix pull request", "einen Fix-Pull-Request mergen")) else { return }
+                await run(args + ["--yes"], show: true) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { f in
+            Text(L("Its checks are green and it is small. If the build of \(f.project) is still failed after the merge, autofix deploys it.",
+                   "Die Checks sind grün und die Änderung ist klein. Schlägt der Build von \(f.project) nach dem Merge noch fehl, deployt Autofix ihn."))
+        }
+    }
+
+    /// `autofix merge` for a hand-over whose fix PR is open; the script checks green and small. Pure.
+    static func mergeArgs(_ f: AutofixReport.Fire) -> [String]? {
+        guard f.prState == "open", let n = f.prNumber, let p = f.platform else { return nil }
+        return ["autofix", "merge", p, f.project, "--pr", String(n)]
     }
 
     private func check(_ ok: Bool) -> some View {
@@ -275,5 +296,21 @@ struct AutofixSettings: View {
             // The rows show the new hand-over now, not at the next refresh (a dry run changes nothing).
             if !args.contains("--dry-run") { await store.loadAgentStatus() }
         }
+    }
+}
+
+/// "Merge", shown only once the script's dry run says this PR is green and small.
+private struct MergeFixButton: View {
+    let args: [String]
+    let busy: Bool
+    let ask: () -> Void
+    @State private var ready = false
+
+    var body: some View {
+        Group {
+            if ready { Button(L("Merge", "Mergen"), action: ask).buttonStyle(.link).disabled(busy) }
+            else { Color.clear.frame(width: 0, height: 0) }
+        }
+        .task(id: args) { ready = (try? await Tool.run(args + ["--dry-run"], timeout: 60)) != nil }
     }
 }

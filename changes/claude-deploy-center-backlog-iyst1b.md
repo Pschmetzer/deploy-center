@@ -1,1 +1,2 @@
 - A failed check after a deploy (the app or `deploys verify`) is now listed in live errors; with `deploys live-errors fix on` Claude opens a fix pull request for it too.
+- `deploys autofix merge` (and **Merge** in the autofix hand-overs of the app) merges a fix pull request after asking, only when its checks are green and it is small.

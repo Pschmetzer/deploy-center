@@ -739,7 +739,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] „Vorschau, was Claude sieht“: Vor der ersten Übergabe den maskierten Log-Auszug und die Repo-Liste anzeigen (heute nur der Prompt-Text, Autofix.swift).
 - [x] Autofix-Limit pro Tag/Woche (z. B. höchstens 5 Übergaben/Tag) und eine Mitteilung, wenn es erreicht ist; `ratelimited` taucht nur als Status auf (Autofix.swift).
 - [x] Autofix für Laufzeit-Fehler: Schlägt der Check nach dem Livegang fehl (`SiteLog` „broken“), kann derselbe Weg einen Fix-PR anstoßen, nicht nur ein fehlgeschlagener Build. (Status: PR: die fehlgeschlagene Prüfung wird ein Eintrag in `live-errors`, `live-errors fix on` öffnet dafür den PR) [dc-task:1171714351]
-- „Mergen, wenn grün“ im Autofix-Verlauf: Ist der Fix-PR grün und ändert nur wenige Zeilen, ein Knopf „Mergen“ (mit Owner-Check), nicht nur Link zum PR.
+- [x] „Mergen, wenn grün“ im Autofix-Verlauf: Ist der Fix-PR grün und ändert nur wenige Zeilen, ein Knopf „Mergen“ (mit Owner-Check), nicht nur Link zum PR. (Status: PR, `deploys autofix merge` und Knopf „Mergen“; grün und höchstens 50 Zeilen in 5 Dateien) [dc-task:2563726651]
 - Postmortem mit Claude: `JournalStats.postmortem` (JournalStats.swift) liefert eine leere Vorlage; ein Knopf „Entwurf mit Claude“ füllt „Was passiert / Auswirkung / …
 - [x] Wochen-Rückblick in Klartext: die Zahlen aus `JournalStats.periods` plus Kosten als drei Sätze für Kunden oder Team („Diese Woche 14 Deploys, 2 Fehler, beide am Mittwoch … (Status: PR, `deploys digest --format sentences`, [dc-task:0278219790])
 - [x] Modell je Frage: „Fehler erklären“ mit dem kleinen Modell, „Kann das live gehen?“ mit dem großen. (Status: PR, [dc-task:2592468911])
