@@ -781,7 +781,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `ClaudeLink.majorVersion` (0 Treffer): „v20.11.1“, „20“, leer, „v18.0“; `ClaudeAI.modelName` mit alten Namen („claude-3-5-sonnet-20241022“) und unbekannten.
 - [x] `ClaudeConfig.merge` mit zusätzlichem `env`-Schlüssel im vorhandenen Eintrag (nach Fix 28): bleibt erhalten; mit `args` mit zwei Elementen.
 - [x] `RulesConfig` Roundtrip mit unbekanntem `then` und Dezimalwerten (Bugs 13/14); `DeployWindowConfig` Roundtrip mit Regel-Schlüsseln, die die App nicht kennt (Bug 17).
-- `JournalStats.postmortem`, `monthReport`, `grid` (Zeitzone, Sommerzeitwechsel, `firstWeekday`) haben keine Tests; `heat` rechnet Blöcke aus Stunden, hier ist ein …
+- [x] `JournalStats.postmortem`, `monthReport`, `grid` (Zeitzone, Sommerzeitwechsel, `firstWeekday`) haben keine Tests; `heat` rechnet Blöcke aus Stunden, hier ist ein … (Status: PR, [dc-task:3037908716])
 - [x] `JournalStats.dora` mit Sequenz `failed → rollback → live` (Bug 22) und mit gleichzeitigen Fehlern mehrerer Projekte; `cause()` mit „ES2022“, „node20“, UUIDs.
 - `Journal.withNote` bei doppelten IDs (Bug 23) und bei Zeilen mit unbekannten Schlüsseln (Byte-genaue Erhaltung); `csv` mit Formelzeichen am Anfang, Zeilenumbruch …
 - `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen.
