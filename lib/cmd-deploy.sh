@@ -80,7 +80,7 @@ cmd_deploy() {
       DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"; park_note "$plat" "${p#*:}" "$sha" "$pv" >&2   # a parked commit (lib/x-park.sh)
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
-        dm="$(meta_str "$plat" deployMeans)"
+        dm="$(meta_str "$plat" deployMeans)" || dm=""  # optional: a provider of your own need not say
         dj="$(jq -nc --arg m "$dm" --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
           '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl} + (if $m == "" then {} else {deployMeans:$m} end)')"
         if [ "$json" = 1 ]; then
