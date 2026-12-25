@@ -640,6 +640,21 @@ expect "notify: a Feishu refusal in a 200 fails" "$rc" 1
 contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
 FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
 FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
+
+# WeCom, Mattermost, Zulip, LINE.
+expect "notify: WeCom by host" "$(webhook_format 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc')" wecom
+expect "notify: LINE by host" "$(webhook_format 'https://api.line.me/v2/bot/message/broadcast')" line
+expect "notify: Zulip by its Slack hook" "$(webhook_format 'https://org.example.test/api/v1/external/slack_incoming?api_key=abc')" zulip
+webhook_body wecom "hi"; expect "post: WeCom text message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msgtype":"text","text":{"content":"hi"}}'
+webhook_body mattermost "@channel [x](y)" "https://example.test/x" "Open"
+expect "post: Mattermost attachment, nobody pinged" "$(jq -r '.attachments[0] | [(.text | test("@channel") | tostring), (.text | test("\\[") | tostring), .title_link] | join(" ")' <<<"$WEBHOOK_BODY")" "false false https://example.test/x"
+webhook_body zulip "@**all** done" "https://example.test/x" "Open"
+expect "post: Zulip text, nobody pinged" "$(jq -r '[(.text | test("@\\*") | tostring), (.text | split("\n")[1])] | join(" ")' <<<"$WEBHOOK_BODY")" "false Open: https://example.test/x"
+webhook_body line "hi"; expect "post: LINE message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"messages":[{"type":"text","text":"hi"}]}'
+FAKE_CURL_RESP='{"errcode":93000,"errmsg":"invalid webhook url"}' DEPLOYS_NOTIFY_URL='https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a WeCom refusal in a 200 fails" "$?" 1
+out="$(DEPLOYS_NOTIFY_URL='https://api.line.me/v2/bot/message/broadcast' notify/notify.sh 2>&1)"; expect "notify: LINE without a token fails" "$?" 1
+contains "notify: and says which setting" "$out" "DEPLOYS_NOTIFY_TOKEN"
+out="$(DEPLOYS_NOTIFY_TOKEN=abc DEPLOYS_NOTIFY_URL='https://api.line.me/v2/bot/message/push' notify/notify.sh 2>&1)"; expect "notify: LINE push without a receiver fails" "$?" 1
 expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
 # Signal (signal-cli-rest-api) and Bark: guessed, bodies, numbers only at send time, priority as Bark's level.
 expect "notify: Signal by its /v2/send path" "$(webhook_format 'https://signal.example.test/v2/send')" signal

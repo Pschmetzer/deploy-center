@@ -1505,7 +1505,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/http.sh und render.sh: Bis zu sechs bis acht parallele Jobs (xargs -P 8, `rules_facts` 6) laufen bei 429 jeder für sich in den Backoff; ohne gemeinsame Sperre … (gemeinsame Abkühlzeit je Host nach 429) Status: PR [dc-task:2694312410]
 - [x] Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [Rest offen] (tests/x/journal-hooks-edges.sh, tests/providers/http.sh) Status: PR [dc-task:0155729948]
 - [x] deploys (4598 Zeilen in einer Datei, `case`-Zweige mit 100 bis 300 Zeilen: `deploy-changed` 160, `doctor`, `details` 60): Die großen Zweige nach lib/commands/<name>.sh … [Rest offen] (doctor und details liegen in lib/cmd-doctor.sh und lib/cmd-details.sh, weitere Zweige folgen demselben Muster; flach in lib/, weil build.sh und die Prüfungen lib/*.sh lesen) Status: PR [dc-task:2208591950]
-- `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem … [Rest offen]
+- [x] `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem … [Rest offen] (mattermost, zulip, wecom, line; die übrigen gab es schon) Status: PR [dc-task:2175755816]
 - `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich.
 - Guide „Auto-Deploy für alle Vercel-Projekte per Shell-Schleife ausschalten“.
 - Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich.
