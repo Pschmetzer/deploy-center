@@ -128,6 +128,10 @@ refused tasks remove t1 --dryrun
 refused tasks forget-token --dry-run
 run freeze remove --match "fri 15:00"; [ "$rc" = 0 ] && ok "goes: freeze remove --match (deploys incident uses it)" || fail "freeze remove --match" "rc=$rc $(head -n 1 "$tmp/err")"
 run unlock shop; [ "$rc" = 0 ] && ok "goes: unlock shop" || fail "unlock shop" "rc=$rc $(head -n 1 "$tmp/err")"
+refused prs schedule off --dryrun
+refused prs schedule on --dry-run
+refused clean schedule off --dryrun
+refused clean schedule worktrees off --dryrun
 refused autofix forget-token --dry-run
 refused ai forget-key --dry-run
 refused rollback vercel:shop dpl_1 dpl_2

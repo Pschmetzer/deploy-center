@@ -210,7 +210,8 @@ struct SettingsView: View {
         if t == .general {
             NSApp.setActivationPolicy(.regular)
             SoftwareUpdate.shared.setAutomatic(true)
-            _ = PaletteHotKey.update()
+            _ = GlobalHotKey.palette.update()
+            _ = GlobalHotKey.nextWaiting.update()
         }
     }
 
@@ -672,7 +673,7 @@ struct SettingsView: View {
         ]
         // Never the group's id: it holds the team id.
         let widgets = DeploySnapshot.appGroup == nil ? "no app group" : DeploySnapshot.groupURL == nil ? "no container" : "ok"
-        return base + "\n" + (extra + ["widgets: " + widgets]).joined(separator: "\n")
+        return base + "\n" + (extra + ["widgets: " + widgets, BuildStamp.current]).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     // MARK: Help
@@ -1010,7 +1011,7 @@ struct DeployCenterApp: App {
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
                                             health: perfIndicator && (perf.shown != nil || perf.tried) ? perf.health : nil,
                                             number: perfNumber ? PerfPillText.menuNumber(perf.health, perf.shown) : nil))
-                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start() }
+                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start(); GlobalHotKey.nextWaiting.update() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue((active ? L("deploying", "deployt gerade")

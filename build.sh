@@ -320,6 +320,9 @@ if [ -n "${DEVELOPER_ID:-}" ] && [ -s "$PROFILE" ]; then
   GROUP_KEY="$GROUP_KEY<key>DCKeychainGroup</key><string>${LINK_GROUP}</string>"
 fi
 
+# Which commit and compiler built this app ("Copy diagnostics" shows both). Empty outside a checkout.
+DC_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
+DC_COMPILER="$(swiftc -version 2>/dev/null | sed -n '1s/[<>&]//g;1p' || true)"
 cat > "$BUILD/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -334,6 +337,8 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>DCCommit</key><string>${DC_COMMIT}</string>
+  <key>DCCompiler</key><string>${DC_COMPILER}</string>
   <key>LSMinimumSystemVersion</key><string>${MIN_OS}</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHumanReadableCopyright</key><string>© ${YEAR} Deploy Center contributors. MIT License.</string>

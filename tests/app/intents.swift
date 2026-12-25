@@ -56,4 +56,9 @@ import Foundation
     expect("intents: demo searches the shown name", IntentText.matching(shown, in: rows).map(\.name).first ?? "-", "Shop")
     UserDefaults.standard.set(demoWas, forKey: "demoMode")
     expect("intents: empty lists all, sorted", IntentText.matching("", in: rows).map(\.name), ["café", "docs", "Shop", "shop-admin"])
+
+    expect("intents: one Codex finding is singular", IntentText.codexFindings(open: 1, high: 1),
+           L("1 open finding, 1 high.", "1 offener Fund, davon 1 hoch."))
+    expect("intents: several Codex findings", IntentText.codexFindings(open: 3, high: 1),
+           L("3 open findings, 1 high.", "3 offene Funde, davon 1 hoch."))
 }

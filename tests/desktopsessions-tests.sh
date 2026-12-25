@@ -363,5 +363,12 @@ printf '#!/bin/sh\nexit 1\n' > "$tmp/ghbin/gh"
 cloud refresh >/dev/null 2>&1
 expect "cloud: the sessions of an unreadable repo are named" "$(cloud --json 2>/dev/null | jq -c '.unreadable')" '["session_Done1"]'
 expect "cloud: an unreadable repo keeps done, marked stale" "$(cloud --json 2>/dev/null | jq -r '.sessions[0] | [.state, .stale] | join(" ")')" "done true"
+expect "cloud: and says which sessions and repos it could not check" "$(cloud --json 2>/dev/null | jq -c '[.unchecked, .unreadable]')" '[["session_Done1"],["cloudrepo"]]'
+expect "cloud: the text says it too" "$(cloud 2>/dev/null | grep -c 'could not be checked in 1 repo')" "1"
+rm "$tmp/cloudcfg/cloud-sessions.json"; cloud refresh >/dev/null 2>&1
+expect "cloud: a session never read is named too" "$(cloud --json 2>/dev/null | jq -c '[(.sessions | length), .unchecked]')" '[0,["session_Done1"]]'
+printf '#!/bin/sh\necho "[]"\n' > "$tmp/ghbin/gh"
+cloud refresh >/dev/null 2>&1
+expect "cloud: a readable repo leaves nothing unchecked" "$(cloud --json 2>/dev/null | jq -c '[.unchecked, .unreadable]')" '[[],[]]'
 
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }

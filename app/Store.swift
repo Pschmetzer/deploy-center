@@ -151,7 +151,7 @@ final class Store: ObservableObject {
             } else { note("costs", r) }
         }
         if let r = await t { if case .success(let v) = r { triggers = v }; note("triggers", r) }
-        if let r = await b { if case .success(let v) = r { githubBudget = v; SavingsModel.shared.lastBudget = v; reloadWhenBudgetResets(v) }; note("github-budget", r) }
+        if let r = await b { if case .success(let v) = r { GitHubUse.note(remaining: v.remaining, limit: v.limit, reset: v.reset); githubBudget = v;SavingsModel.shared.lastBudget = v; reloadWhenBudgetResets(v) }; note("github-budget", r) }
         // A part that failed is asked again after ten minutes, not only with the next full round.
         if !extrasFailedAt.isEmpty { lastExtras = Date().addingTimeInterval(min(0, 600 - Timing.extrasEvery)) }
     }
