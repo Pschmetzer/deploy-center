@@ -28,4 +28,5 @@ No successor and no second person with these accesses is named here.
 - The code is [MIT licensed](LICENSE): anyone may fork it and go on. `./build.sh` builds the app; a fork that
   ships updates needs its own Developer ID, update feed and update key (`build.sh`, `app/Updater.swift`).
   Installed copies do not trust another key, so people would install the fork by hand.
-- Your settings stay with you: the config folder on your machine and `deploy-center.json` in your repos.
+- Your settings and keys stay with you: for example the config folder, the app's settings and the keychain on
+  your machine, and `deploy-center.json` in your repos.

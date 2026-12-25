@@ -29,5 +29,5 @@ Ein Nachfolger oder eine zweite Person mit diesen Zugängen ist hier nicht benan
   App; ein Fork, der Updates ausliefert, braucht eine eigene Developer ID, einen eigenen Update-Feed und einen
   eigenen Update-Schlüssel (`build.sh`, `app/Updater.swift`). Installierte Kopien vertrauen keinem anderen
   Schlüssel, man installiert den Fork also von Hand.
-- Deine Einstellungen bleiben bei dir: der Konfigurationsordner auf deinem Rechner und `deploy-center.json`
-  in deinen Repos.
+- Deine Einstellungen und Schlüssel bleiben bei dir: zum Beispiel der Konfigurationsordner, die Einstellungen
+  der App und der Schlüsselbund auf deinem Rechner sowie `deploy-center.json` in deinen Repos.
