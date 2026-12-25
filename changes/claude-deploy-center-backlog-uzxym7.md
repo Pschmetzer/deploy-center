@@ -1,0 +1,1 @@
+- The CLI reference now lists the basic `deploys logins` commands (list, check, open, mark, watch, schedule), in English and German.
