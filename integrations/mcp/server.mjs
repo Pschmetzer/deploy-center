@@ -1121,7 +1121,7 @@ const tools = [
     name: "deploys_stuck_checks",
     description:
       "Test, type-check and browser runs (vitest, jest, tsc, eslint, playwright) of the human's Claude sessions that have run longer than the limit (deploys stuck-checks --json): " +
-      "pid, tool, minutes, CPU seconds, memory, process count. Read-only: it lists, it does not end anything. Ending them is `deploys stuck-checks --yes`, which only the human runs. " +
+      "pid, tool, minutes, CPU seconds, memory, process count, and watch (a --watch, --ui or report server that stays on purpose: not stuck). Read-only: it lists, it does not end anything. Ending them is `deploys stuck-checks --yes`, which only the human runs. " +
       "Returns {limitMin, stuck: [...]}.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Stuck checks", ...READ },
