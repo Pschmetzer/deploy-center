@@ -1,0 +1,1 @@
+- A failed check after a deploy (the app or `deploys verify`) is now listed in live errors; with `deploys live-errors fix on` Claude opens a fix pull request for it too.

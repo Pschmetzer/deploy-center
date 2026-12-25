@@ -192,6 +192,18 @@ watch_main() {
 # watch_prefix <name>: each line of stdin as "[<name>] <line>", as it arrives. Plain bash: not every system has perl.
 watch_prefix() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%s] %s\n' "$1" "$l"; done; }
 
+# verify_live_errors: each check of verify_main (vtargets, vd, vn, badlimit, plat, p) into `live-errors check`.
+verify_live_errors() {
+  local i t path code cbad c
+  for ((i = 1; i <= vn; i++)); do
+    t="${vtargets[i]}"; path="${t#*://}"; case "$path" in */*) path="/${path#*/}" ;; *) path=/ ;; esac
+    cbad="$(cat "$vd/$i.bad" 2>/dev/null)"; code=""
+    if [ "${cbad:-$tries}" -lt "$badlimit" ]; then [ ! -s "$CONFIG_DIR/live-errors.json" ] || code=ok
+    else for c in $(cat "$vd/$i.codes" 2>/dev/null); do [ "$c" = 000 ] || code="$c"; done; fi
+    [ -z "$code" ] || "$SELF" live-errors check "$plat:$p" "$path" "$code" </dev/null >/dev/null 2>&1 || true
+  done
+}
+
 verify_main() {
     # verify <project> [--path /health] [--rollback-after 10] [--no-rollback] [--url <address>]
     # Once the newest deploy is ready: ask the site three times, 5 s apart. When every answer is
@@ -284,6 +296,7 @@ verify_main() {
       *) nothing_checked not-live "The newest deploy of $p is not live; nothing to check" ;;
     esac
     # A failed lookup is "no address known", with the hint below, not a silent stop.
+    local urlgiven="$url"
     [ -n "$url" ] || url="$(site_url_of "$vid" "$plat")" || url=""
     [ -n "$url" ] || nothing_checked no-address "No address known for $p (give one with --url)"
     # FEA-033: without --path, the project's `checks` in deploy-center.json (["/health",
@@ -411,6 +424,10 @@ verify_main() {
         jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" \
           '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end)'
       fi
+      # What the live site answered goes to `deploys live-errors`: a failed check can then become a fix pull request the
+      # same way an error in the log does. Only the project's own address (not --url), and only real answers: no answer
+      # at all may be this Mac's network. At the end, so a rollback never waits for it.
+      [ -n "$urlgiven" ] || verify_live_errors
       exit "$4"
     }
     # New Sentry issues since the live deploy (lib/x-sentry.sh): asked before any rollback, decides nothing.
