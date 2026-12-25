@@ -39,6 +39,9 @@ import Foundation
     expect("live: a used platform that is logged out is not read", st.liveDoubt() ?? "-", L("Render not read", "Render nicht gelesen"))
     expect("live: nothing read at all is not live", Store().liveDoubt() == nil, false)
 
+    st.lastLoadError[.vercel] = Store.LoadFailure(message: "boom", at: Date())
+    expect("shortcut: a failed read is not \"nothing waits\"", IntentText.nothingToDeploy(doubt: st.liveDoubt(dated: false)).contains("Vercel"), true)
+
     // The widgets' snapshot: a list that was not read is unknown, old rows do not count as fresh.
     st.loadedAt[.render] = nil
     st.lastLoadError[.vercel] = Store.LoadFailure(message: "boom", at: Date())
