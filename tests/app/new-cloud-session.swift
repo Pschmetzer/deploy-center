@@ -28,6 +28,9 @@ import Foundation
     expect("bridge: nothing done for lack of a check is not ok", ClaudeBridge.cleanupAnswer([], problem: "gh")["ok"] as? Bool ?? true, false)
     expect("bridge: done in part is ok, with a warning", ClaudeBridge.cleanupAnswer([["session": "s"]], problem: "gh")["warning"] as? String ?? "", "gh")
     expect("bridge: nothing to do is ok", ClaudeBridge.cleanupAnswer([], problem: nil)["ok"] as? Bool ?? false, true)
+    var signedIn = true, archived: [Int] = []
+    for n in CloudCleaner.whileOn([1, 2, 3], { signedIn }) { archived.append(n); signedIn = false }
+    expect("sign out stops the loop", archived, [1])
     expect("new session account, unused first", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5]) ?? "nil", "b")
     expect("new session account, oldest", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5, "b": 9]) ?? "nil", "a")
 }

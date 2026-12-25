@@ -158,13 +158,28 @@ final class AgentsStore: ObservableObject {
     var viewing: UUID?
     private var file: URL { QuitApps.configDir.appendingPathComponent("agent-chats.json") }
 
-    init() {
-        if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode([AgentThread].self, from: d) { threads = t }
+    /// False: the file could not be read and not be moved aside either, so it is not written over.
+    private var writable = true
+
+    init() { (threads, writable) = Self.load(file) }
+
+    /// The saved chats. A file that is there but cannot be read is moved aside, so that the next save keeps it.
+    static func load(_ file: URL) -> (threads: [AgentThread], writable: Bool) {
+        if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode([AgentThread].self, from: d) { return (t, true) }
+        guard FileManager.default.fileExists(atPath: file.path) else { return ([], true) }
+        let aside = file.deletingLastPathComponent().appendingPathComponent("agent-chats-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        do { try FileManager.default.moveItem(at: file, to: aside) } catch {
+            Log.write("agent-chats.json unreadable and not movable: \(error.localizedDescription)")
+            return ([], false)
+        }
+        Log.write("agent-chats.json unreadable, moved to \(aside.lastPathComponent)")
+        return ([], true)
     }
 
     func loadAgents() async { if agents.isEmpty { agents = await AgentCatalog.load() } }
 
     private func save() {
+        guard writable else { return }
         try? FileManager.default.createDirectory(at: QuitApps.configDir, withIntermediateDirectories: true)
         if let d = try? JSONEncoder().encode(threads) { try? d.write(to: file, options: [.atomic]) }
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)

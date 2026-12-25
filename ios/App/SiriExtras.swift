@@ -15,13 +15,15 @@ struct SiriCard: View {
     var at: Date?
     /// "and 4 more" under the rows.
     var more: String?
+    /// Hosts without rows that were not read: then the card never says that everything is live.
+    var unread: Set<ProviderKind> = []
     @Environment(\.textScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if rows.isEmpty && !all.isEmpty || rows.isEmpty && hideNames {
+            if rows.isEmpty && (!all.isEmpty || hideNames || !unread.isEmpty) {
                 let failed = all.filter(\.failed).count, waiting = all.waitingOnly.count
-                if failed + waiting == 0, let note = all.unreadNote() {
+                if failed + waiting == 0, let note = all.unreadNote(unread) {
                     Label(note, systemImage: "questionmark.circle").font(.subheadline.weight(.semibold))
                 } else if failed + waiting == 0 {
                     Label(L("Everything is live", "Alles live"), systemImage: "checkmark.circle.fill")
@@ -96,19 +98,20 @@ struct RefreshAndAskIntent: AppIntent {
             // The read replaces the saved list, so what is new since then is noted here, as in the background check.
             if fresh, let before { await store.notifyChanges(from: before) }
         }
-        let state = fresh ? (projects: store.projects, at: Date()) : Spoken.last()
+        let state = fresh ? (projects: store.projects, at: Date(), unread: store.stale.subtracting(store.projects.map(\.provider))) : Spoken.last()
         if state == nil && closed {
             throw IntentRejected(text: L("Strict protection of the keys is on: open Deploy Center to read your projects.", "Der strenge Schutz der Schlüssel ist an: Öffne Deploy Center, um deine Projekte zu lesen."))
         }
         guard let state else { throw IntentRejected(text: L("Could not read your projects just now. Check the connection and try again.", "Die Projekte ließen sich gerade nicht lesen. Prüfe die Verbindung und versuch es noch einmal.")) }
         let hide = PhoneStore.hideNames
-        var text = Spoken.waiting(state.projects, at: state.at, hideNames: hide)
+        var text = Spoken.waiting(state.projects, at: state.at, hideNames: hide, unread: state.unread)
         if closed {
             text += L(" Strict protection is on, so nothing was read now.", " Der strenge Schutz ist an, daher wurde jetzt nichts gelesen.")
         } else if !store.demo && (!fresh || !store.stale.isEmpty) {
             // Which host did not answer helps to place it; without one (the time ran out) the general sentence.
-            let slow = ProviderKind.allCases.filter { store.stale.contains($0) }.map(\.rawValue)
-            text += slow.isEmpty ? L(" Could not read everything just now.", " Gerade ließ sich nicht alles lesen.")
+            // A host already named as "could not be read" is not named twice.
+            let slow = ProviderKind.allCases.filter { store.stale.contains($0) && !state.unread.contains($0) }.map(\.rawValue)
+            text += slow.isEmpty ? (state.unread.isEmpty ? L(" Could not read everything just now.", " Gerade ließ sich nicht alles lesen.") : "")
                 : slow.count == 1 ? L(" \(slow[0]) did not answer.", " \(slow[0]) hat nicht geantwortet.")
                 : L(" \(PhoneProject.nameList(slow)) did not answer.", " \(PhoneProject.nameList(slow)) haben nicht geantwortet.")
         }
@@ -116,7 +119,7 @@ struct RefreshAndAskIntent: AppIntent {
         text += Spoken.feedNotes(store.ignoreLink ? nil : store.feed, hideNames: hide)
         return .result(value: state.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: text),
                        view: SiriCard(rows: Spoken.cardRows(state.projects, hideNames: hide), all: state.projects, hideNames: hide, at: state.at,
-                                      more: Spoken.cardOverflowText(state.projects, hideNames: hide)))
+                                      more: Spoken.cardOverflowText(state.projects, hideNames: hide), unread: state.unread))
     }
 
     /// False when the time ran out or a provider did not answer.

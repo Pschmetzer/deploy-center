@@ -15,11 +15,11 @@ enum Spoken {
         }.joined(separator: " ")
     }
     /// One answer for "what waits": PRs and projects waiting, failures by name, and how old the state is.
-    static func waiting(_ projects: [PhoneProject], at: Date?, now: Date = Date(), hideNames: Bool = false) -> String {
+    static func waiting(_ projects: [PhoneProject], at: Date?, now: Date = Date(), hideNames: Bool = false, unread: Set<ProviderKind> = []) -> String {
         // The same rule and count as the app and the widgets (PhoneStore.waitingPRs).
         let waiting = projects.waitingOnly, failed = projects.filter(\.failed)
         let prs = projects.waitingPRCount
-        let note = projects.unreadNote()
+        let note = projects.unreadNote(unread)
         var out = waiting.isEmpty ? note ?? L("Nothing waits.", "Nichts wartet.")
             : L("\(plural(prs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten"))).",
                 "\(plural(prs, ("PR", "PR"), ("PRs", "PRs"))) \(prs == 1 ? "wartet" : "warten") in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten"))).")
@@ -28,7 +28,9 @@ enum Spoken {
         return out + age(at, now: now)
     }
     /// With "Lock the app" on, Siri and Shortcuts say numbers only: the names are behind the app lock.
-    static func failures(_ failed: [PhoneProject], hideNames: Bool = false) -> String {
+    static func failures(_ failed: [PhoneProject], hideNames: Bool = false, unread: Set<ProviderKind> = []) -> String {
+        // A host without rows: what was found there is unknown, never "nothing failed".
+        if !unread.isEmpty, let note = failed.unreadNote(unread) { return failed.isEmpty ? note : failures(failed, hideNames: hideNames) + " " + note }
         if hideNames, !failed.isEmpty {
             return L("\(plural(failed.count, ("project", "Projekt"), ("projects", "Projekte"))) failed. Open the app for the names.",
                      "\(plural(failed.count, ("project", "Projekt"), ("projects", "Projekte"))) \(failed.count == 1 ? "ist" : "sind") fehlgeschlagen. Die Namen zeigt die App.")
@@ -36,6 +38,11 @@ enum Spoken {
         let names = failed.prefix(5).map(\.name).joined(separator: ", ") + (failed.count > 5 ? L(" and \(failed.count - 5) more", " und \(failed.count - 5) weitere") : "")
         return failed.isEmpty ? L("Nothing failed.", "Nichts ist fehlgeschlagen.")
             : L("Failed: \(names).", "Fehlgeschlagen: \(names).")
+    }
+    /// The hosts that the written widget snapshot says were not read and have no rows (PhoneStore.makeSnapshot).
+    static func unreadHosts(_ s: DeploySnapshot?) -> Set<ProviderKind> {
+        guard let s, !s.demo else { return [] }
+        return Set((s.unread ?? []).compactMap(ProviderKind.init(rawValue:)))
     }
     /// " Deploys are closed: <reason>. On call: <name>." from the Mac's phone feed (IDEEN-73 146), to follow an answer.
     /// Empty when there is no feed, it is older than a day, or it says neither; the on-call name stays out when names are hidden.

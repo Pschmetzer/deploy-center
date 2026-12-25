@@ -279,6 +279,17 @@ import AppKit
     let docFlat = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"vercelLoggedIn":true,"renderKey":true}"#.utf8))
     expect("doctor: flat (older script) still read", (docFlat?.vercelLoggedIn ?? false) && (docFlat?.renderKey ?? false), true)
 
+    // Presets imported on a Mac that never saved its own must not replace the built-in ones.
+    do {
+        let suite = testSuite("dc-test-import-presets")
+        let d = UserDefaults(suiteName: suite)!; d.removePersistentDomain(forName: suite)
+        SettingsTransfer.apply(Data(#"{"deployCenterSettings":1,"taskPresets":[{"id":"mine","name":"Mine","blocks":["a"],"model":"sonnet","at":"02:00"}]}"#.utf8), to: d)
+        let blocks = [TaskBlock(id: "a", name: "A", text: "x")]
+        expect("import: the built-in presets stay", PresetRules.shown(stored: nil, imported: SettingsTransfer.savedPresets(d), blocks: blocks).map(\.id), ["block-a", "mine"])
+        expect("import: nothing counts as saved by hand", d.data(forKey: SettingsTransfer.presetsKey) == nil, true)
+        d.removePersistentDomain(forName: suite)
+    }
+
     // LOG-108: the iPhone's GitHub token. A link made before the switch existed keeps getting it;
     // a new one does not; a choice once made stays.
     do {

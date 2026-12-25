@@ -257,7 +257,7 @@ struct DeployAllChangedIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let s = try await IntentStore.ready()
         if s.observer { throw IntentMessage(text: L("This Mac only watches: deploys are off here.", "Dieser Mac sieht nur zu: Deploys sind hier aus.")) }
-        guard s.waiting.projects > 0 else { return .result(dialog: IntentDialog(stringLiteral: L("Nothing is waiting to deploy.", "Nichts wartet auf einen Deploy."))) }
+        guard s.waiting.projects > 0 else { return .result(dialog: IntentDialog(stringLiteral: IntentText.nothingToDeploy(doubt: s.liveDoubt(dated: false)))) }
         IntentStore.showWindow(s)
         await IntentStore.windowOpen()
         s.pendingDeployAll = true

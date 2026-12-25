@@ -37,7 +37,7 @@ extension Store {
         // Load and temperature only when they moved: else every reading would reload the widgets.
         let mac = MacLoadHistory.calmed(snap.today?.mac, last: Self.lastSnapshot?.today?.mac)
         snap.today?.mac = mac
-        snap.validUntil = Date().addingTimeInterval(Self.validity)
+        snap.validUntil = Self.vouched(copyFrom: snapshotReads().copyFrom)
         AutopilotPhone.push(snap.autopilot)
         PhoneFeedPhone.pushIfDue()
         if Self.validTimer == nil {
@@ -48,7 +48,7 @@ extension Store {
         // Nothing new: the file is written again only to move "valid until" on; the widgets reload, so their timelines know the new time.
         var extendOnly = false
         if let last = Self.lastSnapshot, last.sameContent(as: snap) {
-            guard (last.validUntil ?? .distantPast).timeIntervalSinceNow < Self.validity / 2 else { return }
+            guard Self.writesAgain(last: last.validUntil, new: snap.validUntil) else { return }
             extendOnly = true
         }
         // Only the "Today" part changed (a session, the free memory): reload only that widget.
@@ -135,8 +135,19 @@ extension Store {
                               nextScheduled: Self.nextScheduled(german: isGerman),
                               today: makeToday(failed: rows.filter { $0.status == .failed }),
                               autopilot: makeAutopilot(), freezeUntil: DeployWindowConfig.load().closedUntil(), total: rows.count)
-        snap.unknownOn = all.filter { $0.headUnknown && !isHidden($0) }.map(\.platform.rawValue)
+        // A list that was not read is unknown, never "nothing waits" (the same two fields as the iPhone's snapshot).
+        let reads = snapshotReads()
+        snap.unread = reads.unread.isEmpty ? nil : reads.unread
+        snap.unknownOn = all.filter { $0.headUnknown && !isHidden($0) }.map(\.platform.rawValue) + reads.unread
         return snap
+    }
+
+    /// Until when a snapshot counts: from now, or from the time of the oldest old list it still shows.
+    nonisolated static func vouched(copyFrom: Date?, now: Date = Date()) -> Date { (copyFrom ?? now).addingTimeInterval(validity) }
+    /// The same picture is written again only when the last one runs out soon and the new time is later.
+    nonisolated static func writesAgain(last: Date?, new: Date?, now: Date = Date()) -> Bool {
+        let last = last ?? .distantPast
+        return last.timeIntervalSince(now) < validity / 2 && (new ?? .distantPast) > last
     }
 
     /// The ten rows the widgets get, in the list's order. Failures have a place first: ten running builds

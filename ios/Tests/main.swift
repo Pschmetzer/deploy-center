@@ -464,6 +464,9 @@ var fCut = fWithSplit; fCut.projects.removeLast()   // "d" waits but is not list
 check(fCut.filtered(platform: nil, onlyFailed: false).matching("d").notListed
       && !fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz").notListed, "filtered: a cut list does not claim a project is not there")
 check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notListed, "filtered: a platform listed in full can say a name is not there")
+var fUnknown = fWithSplit; fUnknown.unknownOn = ["Vercel"]
+check(fUnknown.filtered(platform: "Render", onlyFailed: false).unknownCount == 0 && fUnknown.filtered(platform: "Vercel", onlyFailed: false).unknownCount == 1,
+      "filtered: unknown projects count for their own platform only")
 // The "only failed" widget counts failures; it never says "0 PRs waiting" or "Nothing waits".
 let fFailed = fWithSplit.filtered(platform: nil, onlyFailed: true)
 check(fFailed.onlyFailed == true && fSnap.filtered(platform: nil, onlyFailed: false).onlyFailed == nil, "filtered: only failed is marked for its own view")
@@ -967,6 +970,14 @@ check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == n
 check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
       && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
 check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+let renderNote = [PhoneProject]().unreadNote([.render])!
+check(Spoken.waiting([up], at: nil, unread: [.render]) == renderNote && Spoken.failures([], unread: [.render]) == renderNote
+      && Spoken.failures([broken], unread: [.render]).hasSuffix(renderNote), "unread: Siri does not claim nothing for a host without rows")
+var demoRows = DeploySnapshot(at: t0, demo: true, waitingProjects: 0, waitingCommits: 0, waitingPRs: 0, building: 0, failed: 0, saving: nil, projects: [])
+demoRows.unread = ["Render"]
+var noRows = DeploySnapshot(at: t0, demo: false, waitingProjects: 0, waitingCommits: 0, waitingPRs: 0, building: 0, failed: 0, saving: nil, projects: [])
+noRows.unread = ["Render"]
+check(Spoken.unreadHosts(noRows) == [.render] && Spoken.unreadHosts(demoRows).isEmpty && Spoken.unreadHosts(nil).isEmpty, "unread: the hosts come from the written snapshot")
 var domains = DeploySnapshot.sample
 domains.projects[1].hasDomain = true
 check(domains.onlyWithDomain().projects.count == 1 && domains.onlyWithDomain().failed == 1 && domains.onlyWithDomain().waitingProjects == 0, "widgets: only projects with a domain, counted from those rows")

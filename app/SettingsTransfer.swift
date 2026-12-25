@@ -84,8 +84,10 @@ enum SettingsTransfer {
     }
     /// The presets of the Daily Tasks window (UserDefaults, JSON).
     static let presetsKey = "taskPresets"
+    /// Presets imported on a Mac that never saved its own: kept apart, so the built-in ones stay (PresetRules.shown).
+    static let importedPresetsKey = "taskPresetsImported"
     static func savedPresets(_ d: UserDefaults = .standard) -> [TaskPreset] {
-        d.data(forKey: presetsKey).flatMap { try? JSONDecoder().decode([TaskPreset].self, from: $0) } ?? []
+        (d.data(forKey: presetsKey) ?? d.data(forKey: importedPresetsKey)).flatMap { try? JSONDecoder().decode([TaskPreset].self, from: $0) } ?? []
     }
     /// The presets of a file that have every field, an id, a name and a time of day; at most 100.
     static func presets(_ data: Data) -> [TaskPreset] {
@@ -144,7 +146,8 @@ enum SettingsTransfer {
         let tasks = presets(data)
         if !tasks.isEmpty {
             let ids = Set(tasks.map(\.id))
-            if let enc = try? JSONEncoder().encode(savedPresets(d).filter { !ids.contains($0.id) } + tasks) { d.set(enc, forKey: presetsKey) }
+            let key = d.data(forKey: presetsKey) == nil ? importedPresetsKey : presetsKey
+            if let enc = try? JSONEncoder().encode(savedPresets(d).filter { !ids.contains($0.id) } + tasks) { d.set(enc, forKey: key) }
         }
         return set.count
     }

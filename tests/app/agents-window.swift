@@ -82,6 +82,17 @@ import Security
     let merged = ChatMail.merged(chat, box: ChatMail.Box(waiting: inbox, delivered: later), left: left)
     expect("agents: sent messages sit in the chat by time", merged.map { "\($0.text):\($0.mail?.rawValue ?? "-")" },
            ["Build X:-", "read this:delivered", "Done.:-", "never mind:withdrawn", "next one:delivered", "later:waiting"])
+
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-chats-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let file = dir.appendingPathComponent("agent-chats.json")
+    try? Data("{not json".utf8).write(to: file)
+    let read = AgentsStore.load(file)
+    let kept = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+    expect("agents: unreadable chats are moved aside, not written over",
+           [read.writable, read.threads.isEmpty, !FileManager.default.fileExists(atPath: file.path), kept.contains { $0.contains("unreadable") }], [true, true, true, true])
+    expect("agents: no file yet is no problem", AgentsStore.load(file).writable, true)
 }
 
 /// The screen sharing identity (app/RemoteScreen.swift) lives for one session: nothing of it may reach the keychain.

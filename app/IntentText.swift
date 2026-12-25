@@ -21,6 +21,9 @@ import Foundation
     /// How many names a spoken answer lists before "and 3 more".
     static let maxNames = 5
 
+    /// Why "deploy everything" has nothing to do; with a doubt, that instead.
+    static func nothingToDeploy(doubt: String?) -> String { doubt.map { $0 + "." } ?? L("Nothing is waiting to deploy.", "Nichts wartet auf einen Deploy.") }
+
     /// "3 projects wait to go live: shop (2 commits waiting), docs, api." or "Everything merged is live."
     /// `rows` are the waiting rows already (Store.isWaiting), in the order to name them.
     static func waiting(_ rows: [Item], doubt: String? = nil) -> String {
