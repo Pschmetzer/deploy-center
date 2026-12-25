@@ -1806,7 +1806,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh). (bewusst offen: das CLI ist bash und läuft unter macOS und Linux; `completion install` gibt es für zsh, bash und fish)
 - [x] Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions"). (zsh und fish)
 - [x] `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
-- `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel. (offen: braucht ein echtes Konto zum Prüfen)
+- [rejected: das offizielle SDK `cloudflare` 7.5.0 kennt für Pages-Deployments keine Abbrechen-Anfrage, nur create, list, get, delete, retry und rollback] `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel. (geprüft) [dc-task:2698436449]
 - `providers/koyeb.sh`: Alle `caps` sind `false`. (offen: braucht ein echtes Konto zum Prüfen)
 - `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst). (offen: braucht ein echtes Konto zum Prüfen)
 - `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen). (offen: braucht ein echtes Konto zum Prüfen)
