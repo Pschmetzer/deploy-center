@@ -61,4 +61,20 @@ has "…and says so" "$out" "is not owner/name"
 : > "$DEPLOYS_CONFIG/team-file-repo"
 out="$(gate)"; rc=$?
 has "an empty team-file-repo refuses, it is not 'no rules'" "$rc:$out" "1:"
+# --- the table the iPhone's rules are checked with too (ios/Tests/team-central-tests.swift) ---
+cases=ios/Tests/fixtures/team/central-cases.json
+unset DEPLOYS_TEAM_FILE_REPO; rm -f "$DEPLOYS_CONFIG/team-file-repo" "$DEPLOYS_CONFIG/team-repos"
+jq .files.central "$cases" > "$FILES/acme/rules/deploy-center.json"
+jq .files.repo "$cases" > "$FILES/acme/shop/deploy-center.json"
+jq '[.cases[].project] | unique | map({key:., value:{org:"acme", repo:"shop", ref:"main"}}) | from_entries' "$cases" > "$DEPLOYS_CONFIG/vercel-repos.json"
+export DEPLOYS_TEAM_REFRESH=1
+n="$(jq '.cases | length' "$cases")"; i=0
+while [ "$i" -lt "$n" ]; do
+  c="$(jq -c ".cases[$i]" "$cases")"; i=$((i+1))
+  repo=""; [ "$(jq -r .central <<<"$c")" != true ] || repo=acme/rules
+  got="$(DEPLOYS_TEAM_FILE_REPO="$repo" cli config --json 2>/dev/null | jq -cS --arg p "$(jq -r .project <<<"$c")" '.projects[$p] as $x
+    | {approvals:$x.approvals.value, dismissStale:($x.dismissStale.value // false), ignored:$x.ignored.value,
+       freezes:([($x.freeze.value // [])[].reason] | sort), observers:(.observers.value | sort)}')"
+  expect "fixture: $(jq -r .name <<<"$c")" "$got" "$(jq -cS 'del(.name, .central, .project)' <<<"$c")"
+done
 exit "$fails"

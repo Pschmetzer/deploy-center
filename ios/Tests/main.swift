@@ -1555,6 +1555,7 @@ do {
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
+runTeamCentralTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
 runOrgHygieneTests(fixtures: fixture("").path)

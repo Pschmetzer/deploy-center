@@ -14,6 +14,13 @@ enum TeamRules {
     static let maxBytes = 256 * 1024
     static let fileNames = ["deploy-center.json", ".deploy-center.json"]
 
+    /// Where the team file of a project is read: the central repo (managed teamFileRepo, as `deploys` reads
+    /// DEPLOYS_TEAM_FILE_REPO) at its root for every project, else the project's repository and folder; nil: nowhere.
+    static func place(central: String?, repo: String?, rootDirectory: String?) -> (repo: String, folder: String?)? {
+        if let central { return (central, nil) }
+        return repo.map { ($0, rootDirectory) }
+    }
+
     struct Freeze: Equatable {
         var from: String
         var to: String

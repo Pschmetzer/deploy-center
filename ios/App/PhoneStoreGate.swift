@@ -33,10 +33,13 @@ extension PhoneStore {
     }
 
     /// Where the team file is read from: the managed configuration's teamFileRepo, else the project's GitHub repository.
-    private func teamRepo(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo ?? (p.foreignRepo ? nil : p.repo) }
+    private func teamPlace(_ p: PhoneProject) -> (repo: String, folder: String?)? {
+        TeamRules.place(central: ManagedConfig.current.teamFileRepo, repo: p.foreignRepo ? nil : p.repo, rootDirectory: p.rootDir)
+    }
+    private func teamRepo(_ p: PhoneProject) -> String? { teamPlace(p)?.repo }
 
     /// The project's folder in that repository. A central teamFileRepo has no such folder: only its root is read.
-    private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
+    private func teamFolder(_ p: PhoneProject) -> String? { teamPlace(p)?.folder }
 
     /// The team's freeze times of the file as last read for this project: no request, nothing written; empty when unread.
     func cachedTeamFreezes(_ p: PhoneProject) -> [TeamRules.Freeze] {
