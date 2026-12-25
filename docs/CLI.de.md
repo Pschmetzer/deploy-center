@@ -215,7 +215,7 @@ deploys settings export [--out <file>] | import <file> [--yes] | list   # die Ei
 deploys settings backup [--keep 14] [--dir <folder>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30]|off` einmal am Tag
 deploys settings diff <file> [--json]   # Feld für Feld, was ein Import eines Exports oder einer Sicherung hier ändern würde: ~ geändert, + kommt, - geht (ein Import ersetzt eine ganze Datei); Dateien, die der Export nicht hat, bleiben
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # die letzten --days Tage gegen dieselbe Zahl davor: Deploys, Fehlerquote, typische Erholung, offene Fehler (aus dem Journal; nur lesend)
-deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
+deploys export [--format csv|json|ndjson|sqlite] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # Speicherplatz in alten Git-Worktrees freigeben: ignorierte Build-Ausgaben, mit --worktrees gemergte Worktrees ohne Änderungen, mit --docker Dockers alter Build-Cache und hängende Images (ohne --yes nur ein Bericht)
 deploys startup [--json]                            # Launch-Agents und -Daemons: was von selbst startet
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable und zurück; Daemons: zeigt den sudo-Befehl
@@ -892,6 +892,8 @@ Eine Anleitung: [Deploys und Vercel-Kosten in einer Tabelle](https://deploycente
 - `costs`: `day`, `total_usd`, `build_usd` (Vercel-Abrechnung, bis zu 90 Tage; ohne Vercel sind die Zeilen leer, und das JSON sagt warum).
 
 JSON ist `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[...],"reason":null}}`, nur mit den Teilen, nach denen `--what` fragt (der Standard, `journal`, hat kein `costs`). Mit `--out` wird die Datei mit Modus 0600 geschrieben; `--what all --format csv` schreibt `journal.csv` und `costs.csv` in den angegebenen Ordner.
+
+`--format sqlite --out <Datei>` schreibt dieselben Spalten in die Tabellen `journal` und `costs` (je nach `--what`), für Datasette oder eigenes SQL; dafür braucht es `sqlite3`.
 
 ## Exit-Codes
 
