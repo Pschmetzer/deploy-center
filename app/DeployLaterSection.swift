@@ -62,7 +62,13 @@ struct DeployLaterSection: View {
             .task(id: "\(item.id) \(open)") { await reload() }
             .confirmationDialog(L("Plan a deploy of \(Demo.mask(item.name))?", "Deploy von \(Demo.mask(item.name)) planen?"),
                                 isPresented: $confirming, titleVisibility: .visible) {
-                Button(L("Plan", "Planen")) { store.planDeploy([item], time: PlannedDeploy.argument(when)) { Task { await reload() } } }
+                Button(L("Plan", "Planen")) {
+                    // A planned deploy goes live by itself later: it is asked for now.
+                    Task {
+                        guard await OwnerCheck.confirmLive(1, critical: store.isCritical(item)) else { return }
+                        store.planDeploy([item], time: PlannedDeploy.argument(when)) { Task { await reload() } }
+                    }
+                }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: {
                 Text(L("Goes live at \(uiTimeOrDay(when)) with the commit seen now.",
