@@ -1899,7 +1899,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
 - Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion.
 - Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
-- Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon.
+- [x] Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (`providers/dokploy.sh`, Status: PR, [dc-task:3854181437])
 - Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro …
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
 - Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]

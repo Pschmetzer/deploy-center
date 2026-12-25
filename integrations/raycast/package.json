@@ -24,6 +24,7 @@
     "firebase-hosting",
     "github-pages",
     "koyeb",
+    "dokploy",
     "northflank",
     "deno-deploy",
     "auto-deploy"

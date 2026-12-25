@@ -1,0 +1,2 @@
+[{"deploymentId":"dep-alpha-2","title":"add search","description":"Hash: 1111111111111111111111111111111111111111","status":"done","createdAt":"2026-12-20T10:00:00.000Z","finishedAt":"2026-12-20T10:02:00.000Z","rollbackId":"rb-2"},{"deploymentId":"dep-alpha-1","title":"Manual deployment","description":"","status":"done","createdAt":"2026-12-19T10:00:00.000Z","finishedAt":"2026-12-19T10:03:00.000Z","rollbackId":"rb-1"}]
+200

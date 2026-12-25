@@ -1,0 +1,2 @@
+{"applicationId":"app-beta","name":"beta","autoDeploy":false,"sourceType":"gitlab","gitlabPathNamespace":"example/beta","gitlabBranch":"main","gitlab":{"gitlabUrl":"https://gitlab.com"},"domains":[]}
+200

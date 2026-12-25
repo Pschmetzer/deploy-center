@@ -296,6 +296,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
+  dokploy      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url
   firebase     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor previews
   fly          list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   ghpages      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove
@@ -536,6 +537,9 @@ how often ghpages deploy looks for its run (default 6, 3 s apart)
 .TP
 .B DEPLOYS_RAILWAY_POLLS
 how often railway deploy looks for the new deployment (default 5)
+.TP
+.B DOKPLOY_URL, DEPLOYS_DOKPLOY_POLLS
+the Dokploy instance (else what dokploy set\-url kept), and how often dokploy deploy looks for the new deployment (default 5)
 .TP
 .B RAILWAY_ENVIRONMENT
 the Railway environment a service stands for (default production, else the project's first)

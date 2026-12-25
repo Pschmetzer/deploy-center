@@ -15,7 +15,7 @@
     "macApp": "macOS 15 or later",
     "cli": "bash on macOS, Linux, WSL and in CI"
   },
-  "hostCount": 16,
+  "hostCount": 17,
   "hosts": [
     {
       "id": "render",
@@ -50,6 +50,11 @@
     {
       "id": "digitalocean",
       "name": "DigitalOcean App Platform",
+      "onByDefault": false
+    },
+    {
+      "id": "dokploy",
+      "name": "Dokploy",
       "onByDefault": false
     },
     {
