@@ -11,6 +11,7 @@ struct VulnsReport: Decodable, Equatable {
         let open: Int
         let counts: Counts
         let worst: String
+        let exploited: Int?
         let oldestDays: Int?
     }
     let min: String
@@ -43,6 +44,12 @@ struct VulnsReport: Decodable, Equatable {
         return parts.joined(separator: ", ")
     }
 
+    /// The counts, with the alerts that are being exploited (CISA's catalog) in front. Pure.
+    static func line(_ r: Repo) -> String {
+        guard let n = r.exploited, n > 0 else { return counts(r.counts) }
+        return L("\(n) being exploited", "\(n) wird ausgenutzt") + " · " + counts(r.counts)
+    }
+
     /// The repo's Dependabot page. Pure.
     static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/security/dependabot") : nil }
 }
@@ -69,8 +76,8 @@ struct VulnsCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Demo.mask(r.repo)).font(.callout)
-                        Text(VulnsReport.counts(r.counts)).font(.caption)
-                            .foregroundStyle(r.counts.critical + r.counts.high > 0 ? Color.warningText : Color.secondary)
+                        Text(VulnsReport.line(r)).font(.caption)
+                            .foregroundStyle(r.counts.critical + r.counts.high > 0 || (r.exploited ?? 0) > 0 ? Color.warningText : Color.secondary)
                     }
                     Spacer()
                     if let u = VulnsReport.url(r.repo), !Demo.on { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
