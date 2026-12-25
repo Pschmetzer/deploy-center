@@ -91,7 +91,8 @@ struct ShipVerdictView: View {
         }
         .alwaysThere()
         // Closing the sheet ends this task and with it the call.
-        .task(id: attempt) {
+        // A new head or another project while the question is open: the old verdict is not about it.
+        .task(id: "\(item.id)|\(item.headSha ?? "")|\(attempt)") {
             hasKey = await ClaudeAI.hasKey()
             guard ClaudeAI.enabled, hasKey else { return }
             answer = nil; error = nil

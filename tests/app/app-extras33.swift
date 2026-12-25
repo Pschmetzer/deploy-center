@@ -86,6 +86,12 @@ import Foundation
     expect("plan: unknown head, no pin", DeployLater.arguments("vercel:shop", time: "18:00", seen: nil), ["deploy-at", "vercel:shop", "18:00", "--yes"])
 }
 
+@MainActor func suite_codex_nothing_found() {
+    func result(_ status: String) -> CodexScanResult { try! JSONDecoder().decode(CodexScanResult.self, from: Data(#"{"repos":[{"status":"\#(status)"}]}"#.utf8)) }
+    expect("codex: a read repo without findings is clean", CodexScanText.nothingFound(result("scanned")).contains("bugs") || CodexScanText.nothingFound(result("scanned")).contains("Bugs"), true)
+    expect("codex: nothing read is no all-clear", CodexScanText.nothingFound(result("unchanged")) != CodexScanText.nothingFound(result("scanned")), true)
+}
+
 @MainActor func suite_window_reminder() {
     expect("50 reminder: closed to open with a waiting project", WindowReminder.opened(wasDenied: true, nowDenied: false, waitingProjects: 2), true)
     expect("50 reminder: first look says nothing", WindowReminder.opened(wasDenied: nil, nowDenied: false, waitingProjects: 2), false)
