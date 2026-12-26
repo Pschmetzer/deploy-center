@@ -119,9 +119,19 @@ control_calls() {
       print "]" }'
 }
 
+# control_stuck_min: DEPLOYS_CONTROL_STUCK_MIN as whole minutes, else 20. A value such as "20m" would fail jq and leave
+# the list empty, so it is named on stderr and not used.
+control_stuck_min() {
+  local v="${DEPLOYS_CONTROL_STUCK_MIN:-20}"
+  case "$v" in
+    *[!0-9]*) echo "DEPLOYS_CONTROL_STUCK_MIN=\"$v\" is no number of minutes: using 20." >&2; v=20 ;;
+  esac
+  printf '%s\n' "$((10#$v))"
+}
+
 # control_rows [<stuck minutes>]: JSON of all heartbeats, newest first, with alive, ageS, bashS, calls, stuck, reason.
 control_rows() {
-  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid out="" limits running
+  local min="${1:-$(control_stuck_min)}" now rows f pid out="" limits running
   now="$(date +%s)"
   limits="$(control_limits)"
   [ -d "$CONTROL_DIR/sessions" ] || { echo '[]'; return 0; }
@@ -775,7 +785,7 @@ x_control_main() {
     limit|limits)
       if [ "$#" -eq 0 ]; then
         if [ "${json:-0}" = 1 ]; then control_limits; return 0; fi
-        echo "A Bash call counts as stuck after ${DEPLOYS_CONTROL_STUCK_MIN:-20} min, or after these when its command contains the word:"
+        echo "A Bash call counts as stuck after $(control_stuck_min) min, or after these when its command contains the word:"
         control_limits | jq -r --argjson b "$CONTROL_STUCK_BUILTIN" 'to_entries | sort_by(.key)[]
           | "  \(.key)\(" " * ([24 - (.key | length), 1] | max))\(.value) min\(if ($b[.key] // null) == .value then "  (built in)" else "" end)"'
         return 0
@@ -794,7 +804,7 @@ x_control_main() {
       esac
       printf '%s\n' "$row" > "$CONTROL_DIR/stuck.json.$$" && mv -f "$CONTROL_DIR/stuck.json.$$" "$CONTROL_DIR/stuck.json" || die "Cannot write $CONTROL_DIR/stuck.json"
       if [ "${json:-0}" = 1 ]; then control_limits
-      elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "${DEPLOYS_CONTROL_STUCK_MIN:-20}" '.[$k] // ($d | tonumber)') min."
+      elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "$(control_stuck_min)" '.[$k] // ($d | tonumber)') min."
       else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
       ;;
     nudge)

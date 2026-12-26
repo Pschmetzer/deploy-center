@@ -1,0 +1,1 @@
+- `deploys control list` no longer looks empty when `DEPLOYS_CONTROL_STUCK_MIN` is not a number (such as `20m`): it names the value and uses 20 minutes.

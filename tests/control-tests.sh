@@ -68,6 +68,8 @@ case "$(jq -r '.[0].reason' <<<"$j")" in *"its limit is 0"*) ok "the reason name
 expect "the hung call is found" "$(jq -r '.[0].calls | length' <<<"$j")" "1"
 expect "--stuck: only the stuck ones, exit 1 while one hangs" "$("$D" control list --json --stuck --stuck-min 0 | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
 expect "--stuck: none, exit 0" "$("$D" control list --stuck; echo "rc=$?")" "$(printf 'No stuck session.\nrc=0')"
+expect "a bad DEPLOYS_CONTROL_STUCK_MIN keeps the list" "$(DEPLOYS_CONTROL_STUCK_MIN=20m "$D" control list --json 2>/dev/null | jq -r '.[0] | "\(.folder) \(.stuckAfterMin)"')" "shop 20"
+expect "a bad DEPLOYS_CONTROL_STUCK_MIN is named" "$(DEPLOYS_CONTROL_STUCK_MIN=20m "$D" control list 2>&1 >/dev/null)" 'DEPLOYS_CONTROL_STUCK_MIN="20m" is no number of minutes: using 20.'
 expect "--folder: one folder" "$("$D" control list --json --folder shop | jq -r '.[0].session')" "$sid"
 expect "--folder: a path is read by its last part" "$("$D" control list --json --folder /x/shop | jq length)" "1"
 expect "--folder: another folder" "$("$D" control list --folder other)" "No session in other."
