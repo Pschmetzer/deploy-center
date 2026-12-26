@@ -1885,7 +1885,7 @@ printf '%s' '[{"platform":"vercel","name":"app-web","building":false,"failed":tr
 ( DEPLOYS="$tmp/bin/deploys" FAKE_STATUS_FILE="$tmp/bw.json" DEPLOYS_BUILD_WATCH_EVERY=1 DEPLOYS_BUILD_WATCH_IDLE=5 claude-code/scripts/build-watch.sh > "$tmp/bw.out"; echo "exit=$?" >> "$tmp/bw.out" ) & bw=$!
 bwstep() { printf '%s' "$1" > "$tmp/bw.new"; mv "$tmp/bw.new" "$tmp/bw.json"; }
 bwsees() { local i; for i in $(seq 1 100); do grep -q "$1" "$tmp/bw.out" && return 0; sleep 0.1; done; return 1; }
-sleep 1.5; bwstep '[{"platform":"vercel","name":"app-web","building":true}]'; bwsees building
+sleep 1.5; bwstep '[{"platform":"vercel","name":"app-web","building":true},{"platform":"render","name":"api"}]'; bwsees building
 bwstep 'cut off'; sleep 1.2; bwstep '[{"platform":"vercel","name":"app-web","building":false,"failed":true},{"platform":"render","name":"api","failed":true}]'; wait "$bw"
 expect "claude-code monitor: a start, a failure and one that failed between two looks, then it ends" "$(cat "$tmp/bw.out")" \
   $'Deploy Center: vercel:app-web is building\nDeploy Center: the build of vercel:app-web failed. Read-only analysis: /deploy-center:deploys-diagnose vercel:app-web\nDeploy Center: the build of render:api failed. Read-only analysis: /deploy-center:deploys-diagnose render:api\nexit=0'
