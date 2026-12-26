@@ -129,7 +129,7 @@ x_agenda_main() {
       # A damaged file is no plan (as deployat_load), not a silent end of the whole agenda.
       jq -r --argjson now "$now" --argjson end "$((now + days * 86400))" 'if type == "array" then .[] else empty end
         | select(type == "object" and (.at | type) == "number" and .at > $now and .at <= $end)
-        | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if (.sha | type) == "string" then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t\(.platform):\(.name)"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null || true
+        | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if .after then " once \(.after | join(", ")) merged (at the latest)" elif (.sha | type) == "string" then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t\(.platform):\(.name)"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null || true
     fi
   )"
   # Read once in this shell: team_window_denied runs in $(…), where a cache would be lost.
