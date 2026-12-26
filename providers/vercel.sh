@@ -655,6 +655,15 @@ vercel_rollback_target() {
   echo "$t"
 }
 
+# vercel_rollback_live <project> <deployment>: does production serve it? 0 yes, 1 not yet, 2 could not ask.
+# For `deploys rollback --wait`: the old deployment itself reads READY whether or not production moved back.
+vercel_rollback_live() {
+  local now
+  now="$(vercel_call "/v9/projects/${1:?project}" 2>/dev/null | jq -r '.targets.production.id // empty' 2>/dev/null)" || now=""
+  [ -n "$now" ] || return 2
+  [ "$now" = "${2:?deployment}" ]
+}
+
 vercel_rollback() {
   local p="${1:?project}" t prev pid err lock=""
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"

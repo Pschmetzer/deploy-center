@@ -41,7 +41,7 @@ No key is ever printed.
   deploys deploy <p>|<group> [\-\-preview | \-\-env <name>] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-verify] [\-\-dry\-run] [\-\-force "reason"] [\-\-on\-success|\-\-on\-failure '<cmd>'] [\-\-yes]
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
-  deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing; else it asks, \-\-yes in a script)
+  deploys rollback <p> [<id>] [\-\-dry\-run] [\-\-wait [\-\-timeout 30m]]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing; else it asks, \-\-yes in a script)
   deploys pin <p> <sha>|\-\-live ["note"] | <p> \-\-remove | restore <p> [\-\-yes] | [list]   a known\-good commit per project; rollback \-\-dry\-run names it; restore goes back to it (only with \-\-yes)
   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on (asks; \-\-yes in a script)
   deploys journal verify [\-\-expect <hash>] [\-\-json]   check the chain of the journal (each line holds the hash of the one before)

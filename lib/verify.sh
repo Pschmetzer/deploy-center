@@ -181,8 +181,8 @@ watch_main() {
       case "$ph" in
         # Built but held back (Vercel's deployment checks): a warning, and no "Live:".
         ready) case "$st" in *"not live"*) echo "Warning: $p: $st" >&2; watch_json ready "$p" "$id" "$st"; exit 0 ;; esac
-               ! declare -F sentry_live >/dev/null || sentry_live "$plat" "$PNAME" "${pv:-}" || true
-               ! declare -F ticket_status_live >/dev/null || ticket_status_live "$plat" "$PNAME" "${pv:-}" || true
+               [ -n "${DEPLOYS_NO_LIVE_HOOKS:-}" ] || ! declare -F sentry_live >/dev/null || sentry_live "$plat" "$PNAME" "${pv:-}" || true
+               [ -n "${DEPLOYS_NO_LIVE_HOOKS:-}" ] || ! declare -F ticket_status_live >/dev/null || ticket_status_live "$plat" "$PNAME" "${pv:-}" || true
                u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
                watch_json ready "$p" "$id" "$st" "$u"; exit 0 ;;
         failed|canceled) watch_json "$ph" "$p" "$id" "$st"; exit 1 ;;
@@ -319,7 +319,9 @@ verify_main() {
       [ -n "$btok" ] || die "--bypass needs a token: set DEPLOYS_BYPASS_TOKEN or store one in the keychain (service deploy-center-bypass-$p)"
       case "$btok" in *[!A-Za-z0-9._~-]*) die "The bypass token has characters a header cannot carry" ;; esac
     fi
-    wrc=0; "$SELF" watch "$plat:$p" --timeout "$wto" >&2 || wrc=$?
+    # `rollback --wait` has followed its own deploy, and the newest one is the version it left (it may even have
+    # failed): the site is asked as it is.
+    wrc=0; [ -n "${DEPLOYS_VERIFY_NOW:-}" ] || "$SELF" watch "$plat:$p" --timeout "$wto" >&2 || wrc=$?
     case "$wrc" in
       0) ;;
       4) nothing_checked watch-timeout "The newest deploy of $p did not finish within $wto (--watch-timeout); nothing was checked" ;;
@@ -527,6 +529,45 @@ verify_main() {
     report false false false 2
 }
 
+# rollback_wait <platform> <provider id> <name> <--timeout or ""> <words and flags of the provider run>...:
+# `deploys rollback <p> --wait`, already confirmed. Rolls back, follows the deploy the host names (watch) and then
+# checks the site (verify --no-rollback). Exit 0 live and healthy, 1 rollback, deploy or check failed, 3 cannot be
+# followed or checked, 4 --timeout. With --json stdout is the rollback's answer; watch and verify talk on stderr.
+rollback_wait() {
+  local plat="$1" pid="$2" name="$3" max="" out did t0 left lrc misses=0 rc=0 o=1; shift 3
+  [ -z "$1" ] || max="$(duration_s "$1")"; shift
+  [ "$json" != 1 ] || o=2
+  # --json inside: the deploy id is read from the answer.
+  out="$(DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" rollback "$pid" "$@" --yes --json)" || { rc=$?; [ "$json" != 1 ] || printf '%s\n' "$out"; exit "$rc"; }
+  if [ "$json" = 1 ]; then printf '%s\n' "$out"; else cli_say rollback "$plat" "$pid" "$out"; fi
+  did="$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" || did=""
+  [ -n "$did" ] || { echo "${ERED}Error:${EPLAIN} could not follow $name: the platform named no deploy id. Look later: deploys verify $name --no-rollback" >&2; exit 3; }
+  t0=$SECONDS
+  # A host whose rollback only moves production to an old deploy (Vercel): that deploy reads "ready" at once,
+  # so first wait until production really points at it.
+  if declare -F "${plat}_rollback_live" >/dev/null; then
+    while :; do
+      lrc=0; "${plat}_rollback_live" "$pid" "$did" || lrc=$?
+      [ "$lrc" != 0 ] || break
+      if [ "$lrc" = 1 ]; then misses=0; else
+        misses=$((misses + 1))
+        [ "$misses" -lt 5 ] || { echo "${ERED}Error:${EPLAIN} could not ask $plat whether $name serves $did; the rollback itself may be fine" >&2; exit 3; }
+      fi
+      if [ -n "$max" ] && [ $((SECONDS - t0)) -ge "$max" ]; then
+        echo "${ERED}Error:${EPLAIN} $name is not back yet (--timeout): production does not serve $did" >&2; exit 4
+      fi
+      [ -n "${DEPLOYS_QUIET:-}" ] || [ "$json" = 1 ] || printf '%s  waiting for production to serve %s\n' "$(date +%H:%M:%S)" "$did"
+      sleep 6
+    done
+  fi
+  left=""; [ -z "$max" ] || { left=$((max - (SECONDS - t0))); [ "$left" -ge 1 ] || left=1; }
+  # The old version going live again is no new release: no Sentry report, no ticket status.
+  DEPLOYS_NO_LIVE_HOOKS=1 "$SELF" watch "$name" "$did" ${left:+--timeout "${left}s"} >&"$o" || follow_stopped "$?" "$name" ""
+  DEPLOYS_VERIFY_NOW=1 "$SELF" verify "$name" --no-rollback >&"$o" || rc=$?
+  [ "$rc" != 2 ] || rc=1   # verify's "failed, not rolled back", as `deploy --verify` reports it
+  exit "$rc"
+}
+
 # rollback_pin <project>: its known-good pin (lib/x-pin.sh) as JSON, or null.
 rollback_pin() { local v=""; ! declare -F pin_get >/dev/null || v="$(pin_get "$1" 2>/dev/null)"; printf '%s\n' "${v:-null}"; }
 
@@ -546,17 +587,21 @@ group_stop() {  # group_stop <project> <members in the group>
 # --yes (nothing to confirm here; taken for scripts), --dry-run for rollback. Anything else starting with -
 # would reach the host as a deploy id (`deploys rollback web --yes` posted /rollback/--yes): refused.
 rollback_args() {
-  local verb="$1" use; shift; RB_ARGS=()
-  use="Usage: deploys $verb <project> [<deploy>]"; [ "$verb" != rollback ] || use="$use [--dry-run]"
+  local verb="$1" use; shift; RB_ARGS=(); RB_WAIT=""; RB_TIMEOUT=""
+  use="Usage: deploys $verb <project> [<deploy>]"; [ "$verb" != rollback ] || use="$use [--dry-run] [--wait [--timeout 30m]]"
   while [ $# -gt 0 ]; do
     case "$1" in
       --yes) ;;
+      --wait) [ "$verb" = rollback ] || die_usage "Unknown option --wait. $use"; RB_WAIT=1 ;;
+      --timeout) [ "$verb" = rollback ] || die_usage "Unknown option --timeout. $use"
+        duration_s "${2:-}" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h. $use"; RB_TIMEOUT="$2"; shift ;;
       --to) [ -n "${2:-}" ] || die_usage "--to takes a deploy id. $use"; RB_ARGS+=("$2"); shift ;;
       --dry-run) [ "$verb" = rollback ] || die_usage "Unknown option --dry-run. $use"; RB_ARGS+=("$1") ;;
       -*) die_usage "Unknown option $1. $use" ;;
       *) RB_ARGS+=("$1") ;;
     esac; shift
   done
+  [ -z "$RB_WAIT" ] || case " ${RB_ARGS[*]-} " in *" --dry-run "*) die_usage "--wait does not go with --dry-run, which starts nothing. $use" ;; esac
   local w n=0; for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do [ "$w" = --dry-run ] || n=$((n + 1)); done
   [ "$n" -le 1 ] || die_usage "One deploy at a time. $use"
 }
@@ -566,6 +611,7 @@ rollback_args() {
 provider_rb_words() {
   local verb="$1" plat="$2" pid="$3" name="$4" w want=""; shift 4
   rollback_args "$verb" "$@"
+  [ -z "$RB_WAIT$RB_TIMEOUT" ] || die_usage "--wait goes with: deploys rollback $name"
   for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do case "$w" in --dry-run) ;; *) [ -n "$want" ] || want="$w" ;; esac; done
   case " ${RB_ARGS[*]-} " in *" --dry-run "*) rollback_dry "$plat" "$pid" "$name" "$want"; exit $? ;; esac
 }

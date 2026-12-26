@@ -245,7 +245,7 @@ audit:--from --to --project --days --since --until --by --action --source --json
 logs:--id --runtime --follow --grep --errors --component --json
 env:--target --out --force --yes --json
 prune:--older-than --keep --max --yes --json
-rollback:--yes --dry-run --to --json
+rollback:--yes --dry-run --to --wait --timeout --json
 promote:--yes --dry-run
 unpause:--yes
 cancel:--yes --json
