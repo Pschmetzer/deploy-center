@@ -11,7 +11,7 @@ extension PhoneStore {
         let present = Bundle.main.bundleIdentifier.flatMap { d.persistentDomain(forName: $0) }.map { Array($0.keys) } ?? []
         let plan = Wipe.plan(accounts: [], present: present)
         removeAllKeys()
-        let failed = plan.keychain.filter { !Keychain.set($0, "") }.count
+        let failed = Wipe.deleteKeys(plan) { Keychain.set($0, "") }
         RemoteIdentity.forget()
         let auditKept = !AuditTrail.clear()
         for k in plan.defaults { d.removeObject(forKey: k) }

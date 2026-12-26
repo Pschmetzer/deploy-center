@@ -10,6 +10,12 @@ func runRolesTests() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     typealias A = Roles.Action
 
+    // RoleWatch: what is noted and when the person is told.
+    check({ let c = Roles.change(seen: nil, now: .admin); return c.save == true && c.from == nil }(), "role watch: the first start notes the role and says nothing")
+    check({ let c = Roles.change(seen: "admin", now: .admin); return c.save == false && c.from == nil }(), "role watch: no change, nothing written")
+    check({ let c = Roles.change(seen: "admin", now: .viewer); return c.save == true && c.from == .admin }(), "role watch: a change is noted and told")
+    check({ let c = Roles.change(seen: "gone-role", now: .viewer); return c.save == true && c.from == nil }(), "role watch: an unknown old role is replaced without a note")
+
     // B82, B83, B84: one place decides, every action listed
     check(A.allCases.count == 9 && A.allCases.allSatisfy { !Roles.may(.viewer, $0) }, "roles: an observer may do none of the actions")
     check(A.allCases.filter { Roles.may(.deployer, $0) } == A.allCases.filter { $0 != .changePolicy }, "roles: a deployer may do everything but change the policy")

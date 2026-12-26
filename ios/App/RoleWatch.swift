@@ -10,11 +10,11 @@ enum RoleWatch {
 
     static func check(_ store: PhoneStore, defaults: UserDefaults = .standard) {
         let now = Roles.current().role
-        let old = defaults.string(forKey: key).flatMap(Roles.Role.init(rawValue:))
+        let change = Roles.change(seen: defaults.string(forKey: key), now: now)
         // Written only on a change: a write posts the defaults notification that calls this again.
-        guard old != now else { return }
+        guard change.save else { return }
         defaults.set(now.rawValue, forKey: key)
-        guard let old else { return }
+        guard let old = change.from else { return }
         AuditTrail.record(.init(at: Date(), event: .roleChanged, platform: "iPhone", name: "", detail: "role \(old.rawValue) → \(now.rawValue)"))
         store.say(L("Your role changed: you are now \(now.name).", "Deine Rolle hat sich geändert: Du bist jetzt \(now.name)."))
     }

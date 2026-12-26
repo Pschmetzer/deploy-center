@@ -168,6 +168,13 @@ func runAccountsTests() {
           && report.contains("audit log stays"), "wipe: the report counts what went and names what stayed")
     check(Wipe.report(wiped, auditKept: false, keysFailed: 0).contains("audit log is deleted"), "wipe: the audit log goes without a lock")
 
+    // "Hand the device back": every key is emptied, also after one that the keychain refuses.
+    var emptied: [String] = []
+    let stayed = Wipe.deleteKeys(wiped) { emptied.append($0); return $0 != "vercel" }
+    check(emptied == wiped.keychain && stayed == 1, "wipe: every key is tried, the refused one is counted")
+    check(["vercel", "vercelTeam", "render", "github", "adminPin"].allSatisfy(wiped.keychain.contains), "wipe: the phone's keys and the admin PIN are in the plan")
+    check(!wiped.defaults.contains("com.apple.configuration.managed"), "wipe: the MDM's settings are not the app's to delete")
+
     // A1, A33, A40, A9, A10, A36: what the clients read
     let teams = Vercel.teamInfos(["teams": [["id": "team_n", "name": "North", "membership": ["role": "VIEWER"], "billing": ["plan": "pro"]],
                                             ["id": "team_s", "slug": "south", "membership": ["role": "OWNER"], "billing": ["plan": "hobby"]], ["name": "no id"]]])
