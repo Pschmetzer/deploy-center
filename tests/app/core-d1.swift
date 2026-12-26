@@ -38,6 +38,18 @@ import Foundation
     expect("d1 clean folder name", CleanBackup.folderName(a), "shop-a_b")
     // Why deleting failed survives the new look, which starts with no error.
     expect("d1 clean: the failed delete stays on screen", DiskCleanView.errorToShow(deleting: "no answer", looking: nil) ?? "nil", "no answer")
+    // Exit 1 after a partly done delete: the report on stdout still counts.
+    let half = Data("""
+    {
+      "deleted": true, "freeGB": 12, "freedKB": 2048, "failed": 1,
+      "items": [{"kind":"build","kb":5,"repo":"/x/shop","path":"/x/a } \\\" {","what":"dist"}]
+    }
+    {"error":"Exit code 1","exit":1}
+    """.utf8)
+    let report = PartialReport.first(CleanReport.self, in: half)
+    expect("d1 partial: the report is read", [report?.freedKB ?? -1, report?.failed ?? -1], [2048, 1])
+    expect("d1 partial: an error alone is no report", PartialReport.first(CleanReport.self, in: Data(#"{"error":"no"}"#.utf8)) == nil, true)
+    expect("d1 partial: idle apply", PartialReport.first(DiskIdleApplied.self, in: Data(#"{"moved":true,"count":2,"failed":1,"movedKB":7}"#.utf8))?.failed ?? -1, 1)
     expect("d1 clean: else what the look said", DiskCleanView.errorToShow(deleting: nil, looking: "offline") ?? "nil", "offline")
 }
 
