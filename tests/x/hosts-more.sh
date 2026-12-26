@@ -18,14 +18,14 @@ V
 printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/"*
 echo '{"enabled":["vercel"]}' > "$DEPLOYS_CONFIG/providers.json"; echo '{"web":{"org":"acme","repo":"web","ref":"main"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
 
-cli deploy vercel:web --env staging >/dev/null 2>"$tmp/err"
+cli deploy vercel:web --env staging --yes >/dev/null 2>"$tmp/err"
 expect "--env: the custom environment is named, no production target" "$(sed 's/^POST //' "$CALLS" | jq -c '[.customEnvironmentSlugOrId, .target]')" '["env_1",null]'
-no_start() { : > "$CALLS"; rm -rf "$DEPLOYS_CONFIG/locks"; cli deploy "$@" >"$tmp/out" 2>"$tmp/err"; echo "$?,$(wc -l < "$CALLS" | tr -d ' ')"; }
+no_start() { : > "$CALLS"; rm -rf "$DEPLOYS_CONFIG/locks"; cli deploy "$@" --yes >"$tmp/out" 2>"$tmp/err"; echo "$?,$(wc -l < "$CALLS" | tr -d ' ')"; }
 expect "--env production starts nothing" "$(no_start vercel:web --env production)" "2,0"
 expect "an environment of type production starts nothing" "$(no_start vercel:web --env live)" "1,0"
 expect "an unknown one starts nothing and names those there" "$(no_start vercel:web --env nope),$(grep -c 'staging' "$tmp/err")" "1,0,1"
 expect "--env --dry-run starts nothing" "$(no_start vercel:web --env staging --dry-run),$(cat "$tmp/out")" "0,0,Would deploy Vercel: web (staging). Nothing was started."
-rm -rf "$DEPLOYS_CONFIG/locks"; : > "$CALLS"; DEPLOYS_VERCEL_ENV=staging cli deploy vercel:web --preview >/dev/null 2>&1
+rm -rf "$DEPLOYS_CONFIG/locks"; : > "$CALLS"; DEPLOYS_VERCEL_ENV=staging cli deploy vercel:web --preview --yes >/dev/null 2>&1
 expect "the variable alone changes nothing" "$(sed 's/^POST //' "$CALLS" | jq -c 'has("customEnvironmentSlugOrId")')" "false"
 
 # --- a made-up host ---

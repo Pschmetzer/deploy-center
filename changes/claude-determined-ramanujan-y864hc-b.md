@@ -1,1 +1,2 @@
 - With `DEPLOYS_PROFILE`, keychain names end in `@<profile>` once, not twice (a key saved as `…@work@work` must be saved again), and `DEPLOYS_PROFILE=default` means the main config.
+- `deploys deploy <project> --env <name>` works again for Vercel's custom environments: it was listed in the help but answered "Unknown option".
