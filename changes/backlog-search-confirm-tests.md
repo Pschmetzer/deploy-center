@@ -1,1 +1,0 @@
-- Tests: edge cases of the search operators and the deploy dialog's notes with demo mode and more than 12 projects.

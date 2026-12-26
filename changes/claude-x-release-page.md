@@ -1,1 +1,0 @@
-- New: `deploys release-page <project>` builds a static "what is new" page from the pull requests the project's deploys took live (titles only, escaped). It only prints or writes a file; you decide where it goes.

@@ -1,2 +1,0 @@
-- New: All Sessions → Hand out tasks. Pick a project, write one task per line: Deploy Center starts the cloud sessions and shares them out over all saved Claude accounts by the quota each has left. What finds no room waits and starts by itself. No routine needed (`deploys dispatch start`).
-- The backlog hand-out uses every saved account too, and skips one whose week is used up; `cloudMax` goes up to 99.

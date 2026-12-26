@@ -209,6 +209,8 @@ enum HubText {
     /// The sessions `deploys control list` knows: only they can be sent a message while they run. Nil until read.
     @Published private(set) var reporting: Set<String>?
     @Published private(set) var profiles: [String] = ["default"]
+    /// The weekly quota of every saved account, for the foot of the sidebar.
+    @Published private(set) var quota: [StarterAccount] = []
     @Published private(set) var loaded = false
     @Published private(set) var busy = false
     /// The line under a text field, per field as in `HubDrafts`: what happened to one session is not said under another.
@@ -326,6 +328,7 @@ enum HubText {
     /// Weekly quota, running cloud sessions and the limit of every saved account. Running ones are counted in the
     /// session list of claude.ai, for accounts signed in in the Claude browser.
     func refreshAccounts() async {
+        if let q = try? await Tool.json(["dispatch", "accounts", "--json"], as: [StarterAccount].self, timeout: 60), q != quota { quota = q }
         let best = try? await Tool.json(["best-account", "--json"], as: HubText.Best.self, timeout: 60)
         let free = Dictionary((best?.accounts ?? []).map { ($0.name, $0.freePct) }, uniquingKeysWith: { a, _ in a })
         let refusals = NewCloudSession.refusals((try? String(contentsOf: NewCloudSession.fullLog, encoding: .utf8)) ?? "")
@@ -635,8 +638,9 @@ struct SessionsHubView: View {
                 Text(L("The cloud list could not be read: \(e)", "Die Cloud-Liste ließ sich nicht lesen: \(e)"))
                     .font(.caption).foregroundStyle(.orange).lineLimit(3).help(e)
             }
+            if !hub.quota.isEmpty { Divider().padding(.vertical, 2); HubQuota(accounts: hub.quota) }
         }
-        .padding(8)
+        .padding(10).background(ChatLook.sidebar)
     }
 
     /// The sessions of the lists and the kept ones the cloud list no longer has.
@@ -805,18 +809,29 @@ struct HubInput: View {
     var accessory: AnyView? = nil
     /// While set, the button stops the running answer instead of sending.
     var stop: (() -> Void)? = nil
+    /// What ⌘V reads; a test brings its own, so it never touches what the person copied.
+    var board = NSPasteboard.general
     var send: () -> Void
     @ObservedObject private var hub = SessionsHub.shared
     @StateObject private var voice = Dictation()
     @FocusState private var focused: Bool
     @State private var dropping = false
+    @State private var pasteKey: Any?
 
     private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 12) {
-                TextField(prompt, text: $text, axis: .vertical).textFieldStyle(.plain).font(.system(size: 15)).lineLimit(1...12)
+                let images = ChatImages.split(text).paths
+                if !images.isEmpty {
+                    ChatThumbs(paths: images) { p in
+                        let now = ChatImages.split(text)
+                        text = ChatImages.join(now.paths.filter { $0 != p }, now.text); ChatImages.drop(p)
+                    }
+                }
+                TextField(prompt, text: Binding(get: { ChatImages.split(text).text }, set: { text = ChatImages.join(ChatImages.split(text).paths, $0) }), axis: .vertical)
+                    .textFieldStyle(.plain).font(.system(size: 15)).lineLimit(1...12)
                     .focused($focused).padding(.horizontal, 4)
                     .onSubmit { submit() }
                     .onKeyPress(keys: [.return], phases: .down) { k in
@@ -848,8 +863,15 @@ struct HubInput: View {
             if let n = voice.note ?? hub.notes[key] { Text(n).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         }
         // Taking the focus marks all of the text: the next key would replace a kept draft.
-        .onAppear { focused = text.isEmpty }
-        .onDisappear { voice.cancel() }
+        .onAppear {
+            focused = text.isEmpty
+            // A text field takes only text and leaves ⌘V dead while a picture is copied.
+            pasteKey = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+                guard focused, e.charactersIgnoringModifiers == "v", e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command else { return e }
+                return add(ChatImages.pasted(board)) ? nil : e
+            }
+        }
+        .onDisappear { voice.cancel(); if let pasteKey { NSEvent.removeMonitor(pasteKey) }; pasteKey = nil }
     }
 
     private func submit() {
@@ -873,7 +895,9 @@ struct HubInput: View {
     }
     private func add(_ files: [URL]) -> Bool {
         guard !files.isEmpty else { return false }
-        text += (text.isEmpty ? "" : "\n") + files.map(\.path).joined(separator: "\n") + "\n"
+        let now = ChatImages.split(text), images = files.map(\.path).filter { ChatImages.isImage($0) && !now.paths.contains($0) }
+        let others = files.map(\.path).filter { !ChatImages.isImage($0) }
+        text = ChatImages.join(now.paths + images, now.text + (others.isEmpty ? "" : (now.text.isEmpty ? "" : "\n") + others.joined(separator: "\n") + "\n"))
         return true
     }
 }

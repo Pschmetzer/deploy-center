@@ -1,3 +1,0 @@
-- New: `deploys ignored-builds` shows how often the Ignored Build Step of a Vercel project skipped a build, and about how many build minutes that saved.
-- New: `deploys runtime-jump` names production deploys after which a Vercel project's billed invocations, bandwidth or runtime dollars jumped, one day before against one day after.
-- New: `deploys build-machines --compare` prices each project's measured builds on the other Vercel machine sizes, and says how much faster a size would have to be to cost less.

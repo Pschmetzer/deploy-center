@@ -1,4 +1,0 @@
-- iPhone: a switch (or the MDM key `typeToConfirm`) asks you to type the project name, or the number of projects, before a deploy.
-- iPhone: a deploy the team rules refuse shows the reasons as soon as you open the waiting project, and the approval list puts old and risky requests first.
-- iPhone: a new shortcut action "My approvals", a "For admins" card on managed devices, a link to report security problems, and audit log and team file lines in the diagnostics.
-- iPhone: a deploy question handed over from another device only opens the project when another commit waits by now.

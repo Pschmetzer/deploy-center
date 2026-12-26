@@ -1,1 +1,0 @@
-- `deploys command-failures --new` no longer repeats a command that had a secret in it.

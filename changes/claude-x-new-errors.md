@@ -1,1 +1,0 @@
-- `deploys new-errors <project>` shows only the runtime errors that never appeared before the live release.

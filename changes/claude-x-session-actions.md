@@ -1,1 +1,0 @@
-- `deploys session-actions` lists what sessions deleted, pushed, merged or deployed.

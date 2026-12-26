@@ -50,6 +50,8 @@ Some things no code change settles: a missing key, a database migration, a revie
 - **Your own**: type it in the window, or `deploys todo add "text" --project <p> --url <https…> --note "how"`. A Claude session can add points the same way.
 - **Ticked off**: a live error is resolved with it and comes back if it happens again. A review or sign-in stays away until it was settled and comes up again. Ticked-off points of your own are kept for 30 days.
 
+**Auto Claude** (the switch at the top of the window, or `deploys todo auto on`): Claude tries the open points itself, one project at a time, in a headless session on this Mac. What it solved and checked is ticked off; for the rest the point says what is missing. A point that needs you is tried again only when you turn the switch off and on. Expired sign-ins are left to you, and Claude is told never to touch passwords, spend money, send messages, delete data or approve pull requests. It merges, deploys or migrates only where your own `CLAUDE.md` allows it. It runs in Claude Code's auto permission mode, uses your Claude plan, and waits while the Mac is overloaded. Turned off, a running session still finishes. Log: `~/Library/Logs/DeployCenter-todo-auto.log`.
+
 The list is `~/.config/deploys/todo.json`, on this Mac only. Texts are masked; do not write a key into it.
 
 ## What it is not

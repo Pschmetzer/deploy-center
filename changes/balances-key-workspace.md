@@ -1,1 +1,0 @@
-- Fixed: A new Anthropic key for a project is checked with the workspace the project names (`ANTHROPIC_WORKSPACE_ID`); a key from another workspace is no longer saved, and the message says what to do.

@@ -128,6 +128,7 @@ cf_call() {
   local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${CLOUDFLARE_HEADERS:-}" HTTP_FIX="deploys cloudflare set-key; the token needs ${CF_NEEDS:-Pages: Edit}" HTTP_HINT_FN=cf_hint HTTP_SHOW="$path" \
     HTTP_MSG_JQ='[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")'
   local HTTP_ARGS=() body="${1:-}"
+  # shellcheck disable=SC2034  # read by http_call
   if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then HTTP_ARGS=("$@"); body=""; fi
   out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "$body" ) )" || exit 1
   if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then

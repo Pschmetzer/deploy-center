@@ -210,19 +210,6 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{event_action:"trigger",
                 payload:{summary:($t | split("\n")[0] | .[0:1024]), source:"deploy-center", severity:"info", custom_details:{text:$t}}}
                 + (if $u != "" then {links:[{href:$u, text:$l}]} else {} end)')" ;;
-    mattermost) WEBHOOK_TYPE="application/json"
-              # A zero-width space after every @ keeps @channel or a package name from pinging anyone; [x](url)
-              # in a commit text would be a link of its own, so the brackets go.
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '($t | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")")) as $s
-                | {attachments:[{fallback:$s, color:"#3b82f6", text:$s} + (if $u != "" then {title:$l, title_link:$u} else {} end)]}')" ;;
-    zulip)    WEBHOOK_TYPE="application/json"
-              # The same for Zulip (@**all**). The link is plain text: the hook shows no buttons.
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:(($t | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")")) + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
-    wecom)    WEBHOOK_TYPE="application/json"
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
-    line)     WEBHOOK_TYPE="application/json"
-              # "to" (DEPLOYS_LINE_TO) is added in webhook_send, so a dry run does not print the id.
-              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{messages:[{type:"text", text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}]}')" ;;
     custom)   WEBHOOK_TYPE="application/json"
               # Your own body for Opsgenie or a Lambda:
               # DEPLOYS_NOTIFY_TEMPLATE is a jq program. Its input is {text, url, label}; what it prints is the body.

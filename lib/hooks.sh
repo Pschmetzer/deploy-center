@@ -258,6 +258,7 @@ hooks_test() {  # hooks_test <name> [options]
   case "$tgt" in production|preview) ;; *) die_usage "--target is production or preview" ;; esac
   case "$sha" in *[!0-9a-fA-F]*|"") die_usage "--sha is a commit hash (hex)" ;; esac
   case "$proj$plat" in *[!A-Za-z0-9._:-]*|"") die_usage "--project and --platform take plain names" ;; esac
+  # shellcheck disable=SC2100  # words with a dash, no sum
   case "$name" in pre-deploy*) kind=pre-deploy ;; post-deploy*) kind=post-deploy ;; on-failure*) kind=on-failure ;; on-rollback*) kind=on-rollback ;; on-freeze*) kind=on-freeze ;; *) die "$name is no hook: a name starts with pre-deploy, post-deploy, on-failure, on-rollback or on-freeze." ;; esac
   [ -f "$CONFIG_DIR/hooks.d/$name" ] || die "No $name in $CONFIG_DIR/hooks.d."
   echo "hook: $name ($kind), project $proj, platform $plat, sha ${sha:0:7}, target $tgt"

@@ -1,1 +1,0 @@
-- New: `deploys incident start` fills the postmortem timeline with the project's journal of the last 24 hours (time, action, commit, who), and `incident end` adds end and duration. `deploys deploy`, `plan` and `changed` show the sticky note of `deploys memo` as a hint.

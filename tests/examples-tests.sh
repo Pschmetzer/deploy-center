@@ -260,6 +260,7 @@ done
 
 # 11b. pre-deploy-perf-budget: a stand-in lighthouse; under the budget or unmeasured stops the start
 mkdir -p "$tmp/lhbin"
+# shellcheck disable=SC2183  # the format is the text of a script
 printf '#!/bin/bash\n[ -z "${LH_FAIL:-}" ] || exit 1\nprintf %s "{\\"categories\\":{\\"performance\\":{\\"score\\":${LH_PERF:-0.9}},\\"accessibility\\":{\\"score\\":0.95}}}"\n' > "$tmp/lhbin/lighthouse"
 chmod +x "$tmp/lhbin/lighthouse"
 lh() { env -i PATH="$tmp/lhbin:$PATH" DEPLOYS_PROJECT=example-web PERF_URL=https://staging.example.test "$@" bash examples/pre-deploy-perf-budget.sh >/dev/null 2>&1; echo $?; }
@@ -373,6 +374,7 @@ expect "autofix workflow: the schedule without AUTOFIX_ON only shows" "$(step sc
 expect "autofix workflow: the schedule with AUTOFIX_ON=true runs" "$(step schedule true '')" "autofix"
 expect "autofix workflow: a manual dry run stays dry, AUTOFIX_ON or not" "$(step workflow_dispatch true true)" "autofix --dry-run"
 expect "autofix workflow: a manual run with dry run off runs" "$(step workflow_dispatch '' false)" "autofix"
+# shellcheck disable=SC1007  # an empty value on purpose
 expect "autofix workflow: preview builds of main are off, the routine is set" \
   "$(PATH="$tmp/afbin:$PATH" DEPLOYS_CONFIG="$tmp/afcfg" ROUTINE=trig_x EVENT=schedule ON= bash "$tmp/autofix-step.sh" | head -n 2 | tr '\n' ' ')" "autofix main off autofix routine trig_x "
 # The same two settings against the real CLI, in a throwaway config folder.

@@ -1,9 +1,0 @@
-- Deploy window times are picked from a list instead of typed.
-- Error help opens a section for missing modules, output directory, memory, disk, rate limits and 401/403.
-- Claude settings: read only, preview or production; a list of the tools; restore the last configuration backup.
-- Pick the Mac's voice and speed; Esc stops it. The quiet-hours note sums up repeats.
-- Guard: the last 30 days. Row menu: allow auto-deploy for one hour. Weekly limit note and history line.
-- Release notes: breaking changes, more groups, PR links, thanks. Project details: p95 response time.
-- Autofix: stats count deployed fixes, the daily limit is announced once, the test run shows what Claude would receive.
-- The iPhone token shows when it was saved; the Render key's age comes from the keychain.
-- Security: a key in a file list handed to Claude is masked before the line is cut, not after.
