@@ -25,6 +25,10 @@ func suite_session_logins() {
               "Regenerate", "Archive", "Suspend", "Restore", "Zurückrollen", "Wiederherstellen", "Deaktivieren", "Neu starten", "Neustart", "Archivieren"] {
         expect("asked each time: \(w)", SessionAccess.isSensitive(w), true)
     }
+    for w in ["Unpublish", "Unsubscribe", "Uninstall", "Unblock", "Approve", "Accept all", "Merge pull request", "Block user",
+              "Deinstallieren", "Abbestellen", "Freigeben", "Freigabe erteilen", "Genehmigen", "Akzeptieren", "Annehmen", "Zustimmen", "Ich stimme zu", "Zusammenführen", "Blockieren"] {
+        expect("asked each time: \(w)", SessionAccess.isSensitive(w), true)
+    }
     for w in ["Next", "Weiter", "Settings", "Einstellungen", "Open menu"] { expect("covered by the approval: \(w)", SessionAccess.isSensitive(w), false) }
 
     let good = ["url": "https://shop.example.com/hooks/", "to": "https://ads.example.com/settings?tab=a", "show": "Show key", "field": "Secret", "save": "Save"]
