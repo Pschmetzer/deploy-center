@@ -8,6 +8,7 @@
 #   deploys checkpoint restore <id> --to <new-folder> [<folder>]
 #   deploys checkpoint hook                            the UserPromptSubmit hook (reads the hook JSON on stdin)
 #
+# Untracked secret files (see ckp_add) are left out and named.
 # Opt-in: `checkpoint on` sets the flag, then the hook saves; without the flag the hook does nothing. A checkpoint is a commit
 # of the working tree (tracked and new files, not ignored ones) under refs/deploys/checkpoints/, made with a temporary index:
 # the real index, the branch and the files are never touched. Nothing is saved twice when nothing changed. The newest 50 are
@@ -26,6 +27,21 @@ ckp_top() {  # ckp_top <folder>: the git top level of the folder, or nothing
   git -C "${1:-.}" rev-parse --show-toplevel 2>/dev/null
 }
 
+# ckp_add <top> <index>: `git add -A .` into the temporary index, without secret files that git does not track and
+# .gitignore does not cover (.env*, *.pem, *.key; not the templates .env.example, .sample, .template). They are
+# named on stderr: a checkpoint must not put them into the git objects.
+ckp_add() {
+  local top="$1" idx="$2" p ex=() names=""
+  while IFS= read -r -d '' p; do
+    case "${p##*/}" in
+      .env*.example|.env*.sample|.env*.template) ;;
+      .env*|*.pem|*.key) ex+=(":(exclude,literal)$p"); names="$names${names:+, }$p" ;;
+    esac
+  done < <(git -C "$top" ls-files --others --exclude-standard -z 2>/dev/null)
+  GIT_INDEX_FILE="$idx" git -C "$top" add -A -- . ${ex[@]+"${ex[@]}"} >/dev/null 2>&1 || return 1
+  [ -z "$names" ] || printf 'Left out of the checkpoint (secret files that .gitignore does not cover): %s\n' "$(printf %s "$names" | tr -d '[:cntrl:]')" >&2
+}
+
 # ckp_save <folder> <label>: prints the new id, or "unchanged"; nothing in the real index or on the branch changes.
 ckp_save() {  # a wrapper so the temporary index is always removed
   local rc=0 idx; idx="$(mktemp "${TMPDIR:-/tmp}/deploys-ckp.XXXXXX")" || return 1; rm -f "$idx"
@@ -35,7 +51,7 @@ ckp_save() {  # a wrapper so the temporary index is always removed
 ckp_save_run() {
   local top="$1" label="${2:-}" idx="$CKP_IDX" tree parent last ts n id commit
   if parent="$(git -C "$top" rev-parse -q --verify HEAD 2>/dev/null)"; then GIT_INDEX_FILE="$idx" git -C "$top" read-tree "$parent" 2>/dev/null || return 1; fi
-  GIT_INDEX_FILE="$idx" git -C "$top" add -A . >/dev/null 2>&1 || return 1
+  ckp_add "$top" "$idx" || return 1
   tree="$(GIT_INDEX_FILE="$idx" git -C "$top" write-tree 2>/dev/null)" || return 1
   last="$(git -C "$top" for-each-ref --sort=-refname --count=1 --format='%(objectname)' "$(ckp_base "$top")/" 2>/dev/null)"
   if [ -n "$last" ] && [ "$(git -C "$top" rev-parse "$last^{tree}" 2>/dev/null)" = "$tree" ]; then echo unchanged; return 0; fi
@@ -61,7 +77,7 @@ ckp_save_run() {
 ckp_ids() { git -C "$1" for-each-ref --sort=refname --format='%(refname:strip=4)' "$(ckp_base "$1")/" 2>/dev/null; }
 
 x_checkpoint_main() {
-  local sub="${1:-status}" f top id dir to label="" next in prompt cwd
+  local sub="${1:-status}" f top id dir to label="" next in prompt cwd said
   f="$(ckp_flag)"
   [ "$#" -eq 0 ] || shift
   case "$sub" in
@@ -78,7 +94,9 @@ x_checkpoint_main() {
       [ -n "$cwd" ] && [ -d "$cwd" ] || return 0
       top="$(ckp_top "$cwd")" || return 0
       [ -n "$top" ] || return 0
-      ckp_save "$top" "$prompt" >/dev/null 2>&1 || true
+      # Left-out secret files are said to the person (systemMessage is shown, not given to the model).
+      said="$(ckp_save "$top" "$prompt" 2>&1)" || said=""
+      case "$said" in *unchanged*) ;; *"Left out"*) jq -nc --arg m "$(grep '^Left out' <<<"$said")" '{systemMessage: $m}' 2>/dev/null || true ;; esac
       return 0 ;;
     save|list|diff|restore) ;;
     *) die_usage "Usage: deploys checkpoint on|off|status | save | list | diff <id> | restore <id> --to <new-folder>" ;;
@@ -120,7 +138,7 @@ x_checkpoint_main() {
         else
           # the last checkpoint: against the working folder as it is now, through a temporary index; a failure is reported, not read as "no changes"
           local idx cur rc=0; idx="$(mktemp "${TMPDIR:-/tmp}/deploys-ckp.XXXXXX")"; rm -f "$idx"
-          if GIT_INDEX_FILE="$idx" git -C "$top" read-tree "$(ckp_base "$top")/$id" && GIT_INDEX_FILE="$idx" git -C "$top" add -A . >/dev/null &&
+          if GIT_INDEX_FILE="$idx" git -C "$top" read-tree "$(ckp_base "$top")/$id" && ckp_add "$top" "$idx" &&
              cur="$(GIT_INDEX_FILE="$idx" git -C "$top" write-tree)"; then
             git -C "$top" diff --stat -p "$(ckp_base "$top")/$id" "$cur" -- || rc=$?
           else rc=1; fi
