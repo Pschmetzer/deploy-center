@@ -17,10 +17,14 @@ printf '%s %s %s\\n' "$method" "$url" "$body" >> calls
 [ "$method" != GET ] || printf '%s' "$FAKE_GET"
 `);
 chmodSync(join(dir, 'curl'), 0o755);
+writeFileSync(join(dir, 'aws'), `#!/bin/bash
+case "$2" in get-branch) printf '%s\\n' "$FAKE_GET" ;; *) echo "aws $*" >> calls ;; esac
+`);
+chmodSync(join(dir, 'aws'), 0o755);
 // Runs one written script in dir; returns the exit code and the calls that change something.
 const run = (script, get) => {
   rmSync(join(dir, 'calls'), { force: true });
-  const env = { PATH: `${dir}:${process.env.PATH}`, FAKE_GET: JSON.stringify(get ?? {}), VERCEL_TOKEN: 't' };
+  const env = { PATH: `${dir}:${process.env.PATH}`, FAKE_GET: JSON.stringify(get ?? {}), VERCEL_TOKEN: 't', RENDER_API_KEY: 't', NETLIFY_AUTH_TOKEN: 't', COOLIFY_TOKEN: 't', CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'acc' };
   const r = spawnSync('bash', ['-c', script], { cwd: dir, env });
   const calls = existsSync(join(dir, 'calls')) ? readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n') : [];
   return [r.status, calls.filter(c => !c.startsWith('GET ')).map(c => c.trim())];
@@ -36,5 +40,22 @@ try {
   expect('vercel off again: the file stays', [run(HOSTS.vercel.off(v), { link: null }), existsSync(file)], [[0, []], true]);
   expect('vercel undo: connects the repo that was read', run(HOSTS.vercel.undo(v)), [0, [`POST ${url} {"type":"github","repo":"example-org/shop-web"}`]]);
   expect('vercel undo: the file is gone', existsSync(file), false);
+  // Every host: the undo script puts back what was there, "off" included, and without the note changes nothing.
+  const app = { name: 'app1', branch: 'feature/x', url: 'https://coolify.example.com' };
+  const hosts = {
+    render: [was => [{ service: { name: 'app1', id: 'srv1', autoDeployTrigger: was ? 'checksPass' : 'off' } }], was => `PATCH https://api.render.com/v1/services/srv1 {"autoDeployTrigger":"${was ? 'checksPass' : 'off'}"}`],
+    netlify: [was => ({ build_settings: { stop_builds: !was } }), was => `PATCH https://api.netlify.com/api/v1/sites/app1 {"build_settings":{"stop_builds":${!was}}}`],
+    coolify: [was => ({ settings: { is_auto_deploy_enabled: was } }), was => `PATCH https://coolify.example.com/api/v1/applications/app1 {"is_auto_deploy_enabled": ${was}}`],
+    amplify: [was => was, was => `aws amplify update-branch --app-id app1 --branch-name feature/x --${was ? '' : 'no-'}enable-auto-build`]
+  };
+  for (const [host, [state, call]] of Object.entries(hosts)) {
+    expect(`${host} undo: without the file nothing changes`, run(HOSTS[host].undo(app)), [1, []]);
+    for (const was of [true, false]) {
+      expect(`${host} off, was ${was ? 'on' : 'off'}: exit 0`, run(HOSTS[host].off(app), state(was))[0], 0);
+      run(HOSTS[host].off(app), state(false)); // a second run keeps the first note
+      expect(`${host} undo: back ${was ? 'on' : 'off'}`, run(HOSTS[host].undo(app), state(false)), [0, [call(was)]]);
+    }
+  }
+  expect('cloudflare undo: without the file nothing changes', run(HOSTS.cloudflare.undo(app)), [1, []]);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);
