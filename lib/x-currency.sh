@@ -6,6 +6,9 @@
 #   deploys currency 12.50            that many dollars in it
 #   deploys currency costs [days]     Vercel's charges per project (deploys costs, default 7) in both
 #
+# With a currency set, the cost commands (currency_wanted) add the converted amounts behind each line with a $ amount, for a
+# person only (on a terminal): pipes, --json, --csv, --md and --html stay as they are, in dollars.
+#
 # The rate is the ECB's reference rate of the last working day (eurofxref-daily.xml, no login). It is for orientation: your bank
 # or card charges its own. It is kept in currency.json for a day; when the ECB cannot be reached the kept one is used and its day
 # is shown. Nothing about you is sent. Sourced by deploys; uses CONFIG_DIR, SELF, atomic_write, table, die, die_usage, json.
@@ -36,6 +39,45 @@ currency_now() {
     echo "$new"
   elif jq -e --arg c "$code" '. != null and .code == $c' <<<"$old" >/dev/null; then echo "$old"
   else return 1; fi
+}
+
+# currency_wanted <command words...>: a currency is set, the command prints money and a person reads it.
+currency_wanted() {
+  [ -z "${DEPLOYS_FX:-}" ] && [ "${json:-0}" = 0 ] && [ -z "${PLAIN_OUT:-}" ] || return 1
+  case "${1:-}" in costs|budget|forecast|digest|morning|plan|ledger|saved|report|team-budget|project-budget|cost-centers|cost-per-pr|fail-cost|branch-cost|preview-cost|render-cost|rhythm|build-machines) ;; *) return 1 ;; esac
+  case " $* " in *" --csv "*|*" --md "*|*" --markdown "*|*" --html "*) return 1 ;; esac
+  [ -s "$(currency_file)" ] && { [ -n "${PAGED:-}" ] || page_tty; }
+}
+
+# currency_suffix <rate JSON>: stdin is a command's text; each line with $ amounts gets them converted at its end (so no
+# column moves), then the rate with its day. Unchanged when the text says its amounts are not dollars (deploys costs).
+currency_suffix() {
+  local code rate day
+  IFS=$'\t' read -r code rate day < <(jq -r '[.code, .rate, .day] | @tsv' <<<"$1")
+  LC_ALL=C awk -v code="$code" -v rate="$rate" -v day="$day" '
+    { line[NR] = $0 } /the \$ stands for that/ { other = 1 }
+    END {
+      for (i = 1; i <= NR; i++) {
+        rest = line[i]; add = ""
+        while (!other && match(rest, /\$[0-9]+(\.[0-9]+)?/)) {
+          add = add (add == "" ? "" : ", ") sprintf("%.2f %s", substr(rest, RSTART + 1, RLENGTH - 1) * rate, code)
+          rest = substr(rest, RSTART + RLENGTH); n++
+        }
+        print line[i] (add == "" ? "" : "  (≈ " add ")")
+      }
+      if (n) printf "≈ at $1 = %s %s (ECB, %s); your bank may use another rate.\n", rate, code, day
+    }'
+}
+
+# currency_run <command words...>: the command again, its text through currency_suffix; its own exit status. Without a
+# rate (the ECB cannot be reached and none is kept) the command runs as it is.
+currency_run() {
+  local r color=() rc=0
+  r="$(currency_now)" || r=""
+  [ -n "$r" ] || { DEPLOYS_FX=1 DEPLOYS_PAGED="${PAGED:-}" "$SELF" "$@"; return; }
+  [ -z "${RED:-}" ] || color=(--color=always)
+  DEPLOYS_FX=1 DEPLOYS_PAGED=1 "$SELF" "$@" ${color[@]+"${color[@]}"} | currency_suffix "$r" && rc="${PIPESTATUS[0]}" || rc="${PIPESTATUS[0]}"
+  return "$rc"
 }
 
 x_currency_main() {
