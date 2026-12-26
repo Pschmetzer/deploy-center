@@ -1,0 +1,1 @@
+- "Why is my Mac slow?" in one sentence: `deploys perf why`, on top of the performance window with a button that ends a session's hanging calls, and in Siri's "How busy is my Mac?".

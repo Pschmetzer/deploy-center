@@ -723,6 +723,7 @@ German, `--out -` prints it.
 deploys perf usage                    # today: sessions by title, projects, the biggest other apps, the share that is not Claude
 deploys perf commands --days 7        # per kind of command: median, P95, CPU, peak RAM, gate weight
 deploys perf causes --since 24h       # what caused the red minutes and load spikes
+deploys perf why                      # one sentence: what slows the Mac right now
 deploys perf at 14:32                 # what ran then
 deploys perf builds                   # deploys with the load of the Mac at their start
 ```

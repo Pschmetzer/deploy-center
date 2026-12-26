@@ -93,7 +93,7 @@ tests/nightqueue-tests.sh 27
 tests/nighttests-tests.sh 21
 tests/notify-tests.sh 21
 tests/perf-bench-tests.sh 35
-tests/perf-causes-tests.sh 27
+tests/perf-causes-tests.sh 32
 tests/perf-finished-tests.sh 11
 tests/perf-gate-tests.sh 43
 tests/perf-guard-tests.sh 119

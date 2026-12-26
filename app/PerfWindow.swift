@@ -1,6 +1,7 @@
 // Deploy Center — The performance window (⌥⌘P): the panel's charts in large, tiles and a timeline of today, the groups
 // over time, the week as a heat map, and a table of every line with a filter and an export as CSV or JSON. Everything
-// comes from the files the performance guard writes; read-only, nothing is stopped or changed from here.
+// comes from the files the performance guard writes; read-only, except the button of the one-sentence answer on top
+// (PerfWhy.swift), which ends a session's calls after a question.
 
 import AppKit
 import Charts
@@ -49,6 +50,7 @@ struct PerfWindowView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             PerfHeadline(perf: perf)
+            if perf.replay == nil { PerfWhyLine(tick: perf.shown?.time ?? 0) }
             PerfReplayBar()
             HStack {
                 PerfRangePicker(rangeRaw: $rangeRaw)

@@ -2,6 +2,7 @@
 # lib/x-perf-causes.sh — why the Mac was full, and what ran then.
 #
 #   deploys perf causes [--since 24h] [--json]     what caused the red minutes and load spikes, the most frequent first
+#   deploys perf why [--json]                      one sentence: what slows the Mac right now
 #   deploys perf at <HH:MM | YYYY-MM-DD HH:MM> [--json]   what ran at that time: level, check runs, causes, stops, journal
 #   deploys perf builds [--days 7] [--json]        deploys and builds of the journal with the load of the Mac at their start
 #
@@ -13,7 +14,7 @@
 # perfbuilds_tick keeps the load at the start of each deploy the journal gets, from the app and the terminal alike, in
 # perf/journal-load.jsonl: the journal's own lines are hash-chained and never changed, and the minute history ends after a day.
 # Sourced by deploys; uses PERF_DIR, perf_now, perf_stamp, perf_dur, perf_conf, perfuse_* and PERFUSE_JQ, journal_add, journal_file,
-# af_mask, perf_history_lines (lib/x-perf-report.sh). Bash 3.2.
+# af_mask, perf_history_lines (lib/x-perf-report.sh), control_rows (lib/x-control.sh). Bash 3.2.
 
 # perfcause_from <status JSON> <last history line> <sample lines> <live runs> <sessions> <redLoad> <maxLoad>: the cause as one JSON
 # object {t, key, what, n, dir, by, lpc, lvl}, or nothing when the minute was no spike. Pure.
@@ -73,6 +74,41 @@ perfcause_main() {
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   jq -r 'if .minutes == 0 then "No red minute and no load spike in this time." else "WHAT CAUSED THE SPIKES (\(.minutes) minutes red or over the red load)",
     (.causes[:12][] | "  \(.minutes | tostring | . + "      " | .[:6])\(.what)  (\(if .by == "cpu" then "load up to \(.peakLoad) per core" else "memory" end), last \(.last | strflocaltime("%a %H:%M")))") end' <<<"$out"
+}
+
+# --- what slows the Mac now ---
+
+# perfwhy_from <control list rows> <live runs> <latest cause | null> <now>: {kind: session|cause|none, ...}. A session that
+# keeps a core busy or more comes first (a hanging one before the others), else the cause of a spike of the last 3 min. Pure.
+perfwhy_from() {
+  jq -nc --argjson rows "$1" --argjson live "$2" --argjson cause "$3" --argjson now "$4" '
+    ([$rows[] | select(.alive == true and .state != "ended" and .state != "gone" and (.cpu // 0) >= 100)] | sort_by([.stuck, .cpu]) | last) as $s
+    | if $s then
+        ([$live[] | select(.sid == $s.session and ((.seen // 0) >= $now - 180))] | max_by(.cpu)) as $run
+        | [($s.calls // [])[] | select(.ageS >= 60)] as $calls
+        | {kind: "session", session: $s.session, folder: ($s.folder // ""), run: ($run.k // null), stuck: $s.stuck,
+           cores: ([(($s.cpu + 50) / 100 | floor), 1] | max),
+           minutes: (([$calls[].ageS] | max) // (if $run then $now - $run.s else null end) | if . then . / 60 | floor else null end),
+           calls: [$calls[] | {pid, ageS, command}]}
+      elif $cause and $now - $cause.t <= 180 then {kind: "cause", what: $cause.what, agoMin: (($now - $cause.t) / 60 | floor)}
+      else {kind: "none"} end'
+}
+
+perfwhy_main() {
+  local now rows live cause out
+  [ "$#" = 0 ] || { echo "Usage: deploys perf why [--json]" >&2; return 2; }
+  now="$(perf_now)"
+  rows="$(control_rows)"; [ -n "$rows" ] || rows='[]'
+  live="$(jq -c '[.[]? | {k, s, seen, cpu, sid}]' "$PERF_DIR/usage-live.json" 2>/dev/null)" || live=""; [ -n "$live" ] || live='[]'
+  cause="$(perfuse_lines causes.jsonl t $((now - 180)) | jq -c 'max_by(.t)')" || cause=""; [ -n "$cause" ] || cause=null
+  out="$(perfwhy_from "$rows" "$live" "$cause" "$now")" || return 1
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
+  jq -r 'if .kind == "session" then
+      (if .stuck then "A hanging \(.run // "command") from session \(.folder)" else "Session \(.folder)\(if .run then " (\(.run))" else "" end)" end)
+      + " is using \(.cores) core\(if .cores == 1 then "" else "s" end)" + (if .minutes then " for \(.minutes) min" else "" end) + "."
+      + (if (.calls | length) > 0 then "\nEnd its calls: deploys control abort \(.session[0:8])" else "" end)
+    elif .kind == "cause" then "Busy \(if .agoMin == 0 then "just now" else "\(.agoMin) min ago" end): \(.what)."
+    else "Nothing is slowing the Mac down right now." end' <<<"$out" | tr -d '\000-\010\013-\037\177'
 }
 
 # --- what ran at a time ---

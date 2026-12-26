@@ -775,6 +775,7 @@ deploys autodeploy allowed | revoke vercel my-project   # Auto-Deploy befristet 
 deploys guard [--dry-run] | status | schedule on|off   # Auto-Deploy aus, wo er ohne Freigabe an ist
 deploys guard report [--days N] [--json]   # wie oft der Wächter eingegriffen hat, aus dem Verlauf der 90 Tage (nur Zähler, keine Kosten)
 deploys perf status [--json]   # wie voll der Mac ist: grün, gelb, rot, und die größten Verbraucher (PERF.de.md)
+deploys perf why [--json]               # ein Satz: was den Mac gerade bremst (eine ausgelastete oder hängende Sitzung, sonst die letzte Lastspitze)
 deploys perf gate -- npm run verify   # einen schweren Befehl nur starten, wenn Platz ist (perf wait: ohne Befehl)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # schwere lokale Läufe warten aufs Nachtfenster (01:00-06:00) und laufen nacheinander mit voller Last (`schedule on`, `run --yes`); Ergebnisse ins Journal, ein Fehler wird zur Fix-Aufgabe (list, remove, clear, window, autofix; PERF.de.md)
 deploys perf brake pause 30m   # schwere Befehle für eine Weile sofort starten lassen (perf brake on: now)
