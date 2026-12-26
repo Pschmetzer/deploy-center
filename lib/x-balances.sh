@@ -151,6 +151,13 @@ balances_set() {  # <id> <option> <value> ...
   done
   balances_lock
   rows="$(balances_read)" || { balances_unlock; return 1; }
+  # A new account's service: named, or the first part of the id when that is a known one. Anything else ("my-anthropic")
+  # would be saved as a service scan and check never look for.
+  if ! jq -e --arg id "$id" --argjson p "$patch" --argjson svc "$BALANCES_SERVICES" 'any(.[]; .id == $id) or (($p.service // "") != "")
+      or any($svc[]; .id == ($id | split("-")[0]))' <<<"$rows" >/dev/null; then
+    balances_unlock
+    die_usage "Which service is '$id'? Say it with --service: $(jq -r 'map(.id) | join(", ")' <<<"$BALANCES_SERVICES"), or a name of your own for another one."
+  fi
   # A project spends from one account per service: named here, it leaves the others. An "-unassigned" row left without a project goes.
   # An amount read by the app ends a refusal only when it rose: the page is read every hour, and the same number is no top-up.
   jq -c --arg id "$id" --argjson p "$patch" --argjson svc "$BALANCES_SERVICES" '. as $all

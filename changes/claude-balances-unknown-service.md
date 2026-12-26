@@ -1,0 +1,1 @@
+- `deploys balances set` no longer guesses a wrong service from the id (`my-anthropic` became "my"): a new account whose id does not start with a known service needs `--service`.
