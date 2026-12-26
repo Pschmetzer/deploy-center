@@ -1,0 +1,1 @@
+- The Mac app reads the keychain, Chrome's profile list and the history once when a view appears, no longer on every redraw, so a locked or slow keychain does not make the window stutter.

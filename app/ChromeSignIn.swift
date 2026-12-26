@@ -69,6 +69,8 @@ struct ChromeSignInFile: Codable, Equatable {
     @Published var note: String?
     @Published private(set) var busy = false
     var file = ChromeSignInFile.load()
+    /// Chrome's profiles as read last from its "Local State": the menus are built from this, never from the file.
+    @Published private(set) var chromeProfiles: [ChromeProfile] = []
     private var task: Task<Void, Never>?
     private var told = Set<String>()
     private var forgotten = Set<String>()
@@ -104,6 +106,7 @@ struct ChromeSignInFile: Codable, Equatable {
         }
         if let k = await checkChatGPT() { found.append(Problem(id: Self.chatGPTID, name: "ChatGPT", kind: k)) }
         found.removeAll { forgotten.contains($0.id) }   // signed out while this round was asking
+        if !found.isEmpty { await loadProfiles() }   // the notices offer the profiles, also in the menu bar
         problems = found
         for p in found where told.insert(p.id + "\(p.kind)").inserted {
             Notify.remind(p.title, L("Button in the browser bar and the menu bar; the keychain asks first.", "Knopf in der Browser-Leiste und der Menüleiste; der Schlüsselbund fragt zuerst."))
@@ -160,9 +163,15 @@ struct ChromeSignInFile: Codable, Equatable {
 
     // MARK: take over again
 
+    /// Reads Chrome's profiles off the main thread.
+    func loadProfiles(_ read: @escaping @Sendable () -> [ChromeProfile] = { ChromeCookieImport.profiles() }) async {
+        let all = await Task.detached { read() }.value
+        if all != chromeProfiles { chromeProfiles = all }
+    }
+
     /// The Chrome profile for this account: the stored choice, else the one whose Chrome e-mail is the account's.
     func profile(for id: String) -> ChromeProfile? {
-        let all = ChromeCookieImport.profiles()
+        let all = chromeProfiles
         if let p = file.profiles[id], let hit = all.first(where: { $0.id == p }) { return hit }
         return Self.suggest(email: file.emails[id], label: id == Self.chatGPTID ? nil : CloudCleaner.shared.accounts.first { $0.id == id }?.label, in: all)
     }
@@ -192,6 +201,7 @@ struct ChromeSignInFile: Codable, Equatable {
     func renewAll() async {
         guard !busy else { return }
         busy = true; defer { busy = false }
+        await loadProfiles()
         let ids = CloudCleaner.shared.accounts.map(\.id) + [Self.chatGPTID]
         var done: [String] = [], skipped: [String] = [], failed: [String] = []
         await ChromeCookieImport.withKeyCache {
@@ -261,7 +271,7 @@ struct ChromeSignInTools: View {
                 .help(L("Copies the sign-in cookies of this site from the Chrome profile \(prof.title). The keychain asks first.", "Übernimmt die Anmelde-Cookies dieser Seite aus dem Chrome-Profil \(prof.title). Der Schlüsselbund fragt zuerst."))
             } else {
                 Menu {
-                    ForEach(ChromeCookieImport.profiles()) { prof in
+                    ForEach(s.chromeProfiles) { prof in
                         Button(prof.title) { Task { await s.renew(p.id, with: prof) } }
                     }
                 } label: {
@@ -287,7 +297,7 @@ struct ChromeAccountMapMenu: View {
         Menu {
             ForEach(cleaner.accounts.map(\.id) + [ChromeSignIn.chatGPTID], id: \.self) { id in
                 Menu(s.name(id) + (s.profile(for: id).map { " → " + $0.title } ?? "")) {
-                    ForEach(ChromeCookieImport.profiles()) { p in
+                    ForEach(s.chromeProfiles) { p in
                         Button((s.profile(for: id)?.id == p.id ? "✓ " : "") + p.title) { s.assign(id, p) }
                     }
                     Divider()
@@ -297,6 +307,7 @@ struct ChromeAccountMapMenu: View {
             Divider()
             Button(L("Take over all accounts from Chrome", "Alle Konten aus Chrome übernehmen")) { Task { await s.renewAll() } }
         } label: { Label(L("Chrome profiles", "Chrome-Profile"), systemImage: "person.2") }
+            .task { await s.loadProfiles() }
             .help(L("Which Chrome profile belongs to which account (matched by e-mail address, kept only on this Mac).", "Welches Chrome-Profil zu welchem Konto gehört (nach E-Mail-Adresse zugeordnet, nur auf diesem Mac gespeichert)."))
     }
 }

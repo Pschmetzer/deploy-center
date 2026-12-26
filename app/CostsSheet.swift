@@ -40,6 +40,8 @@ struct CostsSheet: View {
     @State private var machines: [String: BuildMachine] = [:]
     /// What the week's failed builds cost; the history is read off the main thread, not in the body.
     @State private var failedCost: (count: Int, usd: Double)?
+    /// The history, read once for the sheet; nil until it is there (no "no deploy that day" before it is read).
+    @State private var history: [JournalEntry]?
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
     @AppStorage(CostMoney.key) private var currency = CostMoney.base
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
@@ -137,6 +139,7 @@ struct CostsSheet: View {
         .padding(20)
         .task {
             let list = await Task.detached { Journal.load(limit: Journal.maxEntries) }.value
+            history = list
             failedCost = CostInsights.failedBuildCost(list, since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild)
         }
         // Scrolls on a small screen; "Done" stays at the bottom.
@@ -194,7 +197,7 @@ struct CostsSheet: View {
                 Text(L("Far above usual on \(s.day): \(what) \(money(s.cost)), usually \(money(s.usual))",
                        "Deutlich über dem Üblichen am \(s.day): \(what) \(money(s.cost)), sonst \(money(s.usual))"))
                     .font(.caption.weight(.medium)).foregroundStyle(Color.warningText)
-                if !Demo.on, let why = CostInsights.spikeWhy(Journal.load(limit: Journal.maxEntries), project: s.project, day: s.day) {
+                if !Demo.on, let list = history, let why = CostInsights.spikeWhy(list, project: s.project, day: s.day) {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
             }
