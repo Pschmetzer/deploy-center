@@ -120,7 +120,7 @@ cmd_deploy() {
         if [ "$json" = 1 ]; then "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} >&2 || wrc=$?
         else "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} || wrc=$?; fi
         # The journal says how a waited production deploy ended, with its time (journal_finish, lib/locking.sh).
-        [ -n "$pv" ] || journal_finish "$plat" "${p#*:}" "$wrc" "$((SECONDS - began))" "$did" "${msha:-$(printf '%s' "$ex" | jq -r '.sha // empty' 2>/dev/null)}" "$pid"
+        [ -n "$pv" ] || journal_finish "$plat" "${p#*:}" "$wrc" "$((SECONDS - began))" "$did" "${msha:-${sha:-$(printf '%s' "$ex" | jq -r '.sha // empty' 2>/dev/null)}}" "$pid"
         if [ "$wrc" != 0 ]; then
           group_json_out "$count"
           rest=""; [ "$i" -ge "$count" ] || rest="; the rest of the group was not started"
