@@ -153,6 +153,16 @@ pf_oncall() {
   jq -c 'if (.name | type) == "string" then {name: .name, since: .since, until: (.until // null), swap: (.swap // false)} else null end' <<<"${o:-null}" 2>/dev/null || echo null
 }
 
+# pf_todo: {open, list:[{id, kind, text, project, url}]} of "Your list" (deploys todo, at most 20, texts masked once more
+# as some come from logs), or null when the list cannot be read. The iPhone ticks one off with the remote command todo.tick.
+pf_todo() {
+  declare -F todo_state >/dev/null || { echo null; return 0; }
+  local o; o="$( (todo_state) 2>/dev/null | jq --argjson all false "$TODO_ROWS"' | {open: length, list: [.[0:20][]
+      | {id, kind, text: (.text // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160]), project: (.project // null),
+         url: (.url // null | if type == "string" and startswith("https://") then .[0:300] else null end)}]}' 2>/dev/null | af_mask)" || o=""
+  jq -ce 'select(.open | type == "number")' <<<"${o:-null}" 2>/dev/null || echo null
+}
+
 # pf_shape <part>: stdin is the command's JSON (several documents for domains); out the part as the feed carries it, or
 # nothing when it does not read. Pure.
 pf_shape() {
@@ -333,7 +343,8 @@ pf_build() {
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \
     --argjson ro "$(pf_readonly)" --argjson parts "$parts" --argjson slo "${slo:-null}" \
-    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro, slo: $slo} + $parts' <<<"$local_"
+    --argjson td "$(pf_todo)" \
+    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro, slo: $slo, todo: $td} + $parts' <<<"$local_"
 }
 
 pf_print() {

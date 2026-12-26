@@ -1,0 +1,1 @@
+- iPhone: "Your list" under the Mac commands shows what only you can do, with its page and a tick that goes to the Mac (`todo.tick`).

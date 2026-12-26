@@ -1844,6 +1844,7 @@ do {
 
 do {
     let f = PhoneFeed.read(try! Data(contentsOf: fixture("phonefeed-v1.json")))!
+    check(f.todo?.open == 2 && f.todo?.list?.first?.id == "1", "phone feed: your list comes with it")
     let now = f.atDate!.addingTimeInterval(60)
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
     let it = FeedNotes.items(f, hideNames: false, now: now, calendar: cal)

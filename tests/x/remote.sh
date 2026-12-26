@@ -288,4 +288,6 @@ expect "every verb has its words in the phone's list" "$missing" ""
 cli remote classes set live on >/dev/null
 expect "live with a file GitHub did not send" "$(mk id-sec003 $((now+9001)) deploy "$dep" "$pin" | FAKE_SECRETS=3 run | st)" "rejected:1 file(s) of the waiting changes of atlas were not checked for secrets (GitHub sent no patch): deploy from the Mac"
 expect "live when the check itself fails" "$(mk id-secdie $((now+9002)) deploy "$dep" "$pin" | FAKE_SECRETS=die run | st)" "rejected:the waiting lines of atlas could not be checked for secrets: gh is not logged in"
+: > "$calls"; expect "todo.tick ticks a point off" "$(mk id-000990 2000000000 todo.tick '{"id":"live-3"}' | run | st)" "done:"; expect "todo.tick argv" "$(cat "$calls")" "todo tick live-3"
+expect "todo.tick takes no option" "$(mk id-000991 2000000001 todo.tick '{"id":"--all"}' | run | st)" "rejected:argument id has no valid value"
 exit "$fails"

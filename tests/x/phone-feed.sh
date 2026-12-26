@@ -39,6 +39,11 @@ expect "DEPLOYS_READONLY=no stays off" "$(DEPLOYS_READONLY=no cli phone-feed --j
 has "text: a short summary" "$(cli phone-feed)" "Deploys today: 3 (1 failed)"
 has "text: how to read the unknown parts" "$(cli phone-feed)" "deploys phone-feed --refresh"
 
+# --- "Your list": open points only, masked, https links only; the golden file carries them ---
+printf '%s' '{"next":4,"items":[{"id":1,"text":"Approve the migration","project":"atlas","url":"https://example.com/migrate","at":1797600000,"done":null},{"id":2,"text":"use token=abcdefgh12345678","project":null,"url":"http://example.com","at":1797590000,"done":null},{"id":3,"text":"ticked","at":1797500000,"done":1797500001}],"auto":[],"hidden":{}}' > "$DEPLOYS_CONFIG/todo.json"
+expect "your list: open points, newest first, masked, https only" "$(cli phone-feed --json | jq -c '.todo | [.open, [.list[] | [.id, .text, .url]]]')" \
+  '[2,[["1","Approve the migration","https://example.com/migrate"],["2","use token=[masked]",null]]]'
+
 # --- a price per platform: priced, and complete only when every platform with minutes has one ---
 o="$(DEPLOYS_VERCEL_USD_PER_MIN=0.5 cli phone-feed --json)"
 expect "costs: Vercel priced, Render not" "$(jq -c '.costs | [.usd, .complete, .priced]' <<<"$o")" '[3,false,true]'
