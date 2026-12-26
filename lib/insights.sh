@@ -560,12 +560,12 @@ journal_head_main() {
 }
 # journal_has_line <hash> <journal file>: whether the journal, or an archive beside it, holds the line with that SHA-256.
 journal_has_line() {
-  local want="$1" hasher f l; hasher="$(journal_hasher)"
+  local want="$1" hasher f hashes; hasher="$(journal_hasher)"
   for f in "$2" "$(dirname "$2")"/journal-archive-*.jsonl; do
     [ -f "$f" ] || continue
-    while IFS= read -r l || [ -n "$l" ]; do
-      [ -z "$l" ] || [ "$(printf '%s\n' "$l" | $hasher | cut -d' ' -f1)" != "$want" ] || return 0
-    done < "$f"
+    # A file that could not be hashed must not read as "the line is not there".
+    hashes="$(journal_line_hashes "$f" "$hasher")" || die "The lines of $f could not be hashed (disk full?)."
+    ! grep -xF -e "$want" >/dev/null <<< "$hashes" || return 0
   done
   return 1
 }

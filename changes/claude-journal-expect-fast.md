@@ -1,0 +1,1 @@
+- `deploys journal verify --expect <hash>` is fast on a long history: the journal and its archives are hashed in blocks, not one process per line.
