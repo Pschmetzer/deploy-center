@@ -1,0 +1,1 @@
+- Login entries asked for or noted at the same time no longer overwrite each other: `logins.json` is now changed under the config lock.
