@@ -294,22 +294,3 @@ struct ChatGreeting: View {
         }.font(.system(size: 34, weight: .light, design: .serif))
     }
 }
-
-/// The way into the chat from the main window.
-struct ChatBadge: View {
-    @Environment(\.openWindow) private var openWindow
-    var body: some View {
-        Button { openWindow(id: "hub") } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "bubble.left.and.text.bubble.right").accessibilityHidden(true)
-                Text(L("Chat", "Chat")).font(.caption.weight(.semibold))
-            }
-            .lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 2)
-            .foregroundStyle(Color.secondary)
-            .overlay(Capsule().stroke(Color.secondary.opacity(0.4)))
-        }
-        .buttonStyle(.plain).fixedSize().layoutPriority(2)
-        .help(L("Write what should be done; the sessions start by themselves. Everything they write shows there too.",
-                "Schreib, was erledigt werden soll; die Sitzungen starten von selbst. Dort steht auch alles, was sie schreiben."))
-    }
-}

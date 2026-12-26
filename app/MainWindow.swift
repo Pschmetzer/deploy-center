@@ -901,8 +901,6 @@ struct ContentView: View {
             }
 
             MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
-            ChatBadge()    // the chat that hands out work (DeployChat.swift)
-            SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             CheckMenu { store.openSettings(.claude, anchor: $0) }   // Codex bug scan and nightly check (CodexScan.swift)
             // The built-in browser with Claude and ChatGPT (AppBrowser), one click from the home screen.
             // Can be switched off under the footer's More menu (it stays while the browser is docked).
@@ -920,9 +918,9 @@ struct ContentView: View {
             .help(L("Shows or hides the browser with Claude and ChatGPT as the right half. Hand a chat to Claude from there.", "Zeigt oder versteckt den Browser mit Claude und ChatGPT als rechte Hälfte. Von dort übergibst du einen Chat an Claude."))
             .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
             }
-            TodoButton(); LoginsButton(); VideoEditorButton()   // Todo.swift, the sign-in state of all apps (Logins.swift), VideoEditor.swift
-            TextField(L("Search", "Suchen"), text: $search,
-                      prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
+            HeaderWindows()   // chat, your list, sign-ins, video and speed mode in one menu (MainWindowParts.swift)
+            // A short prompt that fits a narrow field; the examples are in the help button beside it.
+            TextField(L("Search", "Suchen"), text: $search, prompt: Text(L("Search", "Suchen")))
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 110)
                 .layoutPriority(1)
