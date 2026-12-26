@@ -264,7 +264,8 @@ expect "world-writable inbox is dropped" "$(hook '{"session_id":"'"$sid"'","hook
 expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
-expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
+expect "a word with control characters is refused" "$("$D" control send $'a\tb' hi >/dev/null 2>&1; echo $?)" "2"
+expect "any other word is just unknown" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "1"
 
 # doctor: session control in its text lines
 dr="$("$D" doctor --text 2>/dev/null)"
@@ -325,6 +326,14 @@ expect "log: --last 0 is refused" "$("$D" control log "$sid" --last 0 >/dev/null
 mv "$DEPLOYS_CONFIG/control/delivered-$sid.log" "$tmp/dl"
 expect "log: none yet" "$("$D" control log "$sid")" "abcd1234: nothing handed over yet."
 mv "$tmp/dl" "$DEPLOYS_CONFIG/control/delivered-$sid.log"
+
+# Folder names with spaces and umlauts name their session.
+for n in 'Büro' 'Mein Projekt'; do
+  jq -cn --arg c "/w/$n" --arg s "id-${n// /-}" --argjson p "$fake" '{session: $s, pid: $p, cwd: $c, state: "waiting", lastAt: now | floor}' \
+    > "$DEPLOYS_CONFIG/control/sessions/id-${n// /-}.json"
+  expect "resolve by folder: $n" "$("$D" control send "$n" 'Hallo' --json | jq -r .session)" "id-${n// /-}"
+done
+rm -f "$DEPLOYS_CONFIG"/control/sessions/id-*.json "$DEPLOYS_CONFIG"/control/inbox/id-*.jsonl
 
 kill "$fake" 2>/dev/null; wait "$fake" 2>/dev/null; fake=""
 hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'

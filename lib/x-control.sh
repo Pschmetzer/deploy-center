@@ -204,7 +204,8 @@ control_counts() {
 control_resolve() {
   local w="$1" ids
   [ -n "$w" ] || die_usage "Name a session: its id, the start of it, or its folder. List: deploys control list"
-  case "$w" in *[!A-Za-z0-9._/-]*) die_usage "\"$w\" is no session id or folder name." ;; esac
+  # A folder name may hold spaces and umlauts; it only ever reaches jq as --arg.
+  case "$w" in *[[:cntrl:]]*) die_usage "A session id or folder name has no control characters." ;; esac
   ids="$( { if [ -n "${2:-}" ]; then printf '%s\n' "$2"; else control_rows; fi; } | jq -r --arg w "$w" '
     [ .[] | select(.session == $w) ] as $exact
     | if ($exact | length) > 0 then $exact

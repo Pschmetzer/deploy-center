@@ -1,0 +1,1 @@
+- `deploys control show`, `send` and the other commands that name a session accept folder names with spaces or umlauts.
