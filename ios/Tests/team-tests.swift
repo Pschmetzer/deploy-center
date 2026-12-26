@@ -159,10 +159,20 @@ func runTeamRuleTests(fixtures: String) {
     check(d.allowed && d.groups == ["dev", "ops"], "groups: one from each group goes through")
     d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: ga, login: "dev-one", approvals: .found([devs[0]]), now: monday)
     check(!d.allowed && d.codes == ["approvals.missing"] && d.reasons[0].contains("needs 2"), "groups: it needs as many approvals as groups")
-    let gbad = TeamRules.parse(Data(#"{"approverGroups":{"dev":["dev-two", "@acme/ops"]},"approvalsFromGroups":2}"#.utf8))
+    let gbad = TeamRules.parse(Data(#"{"approverGroups":{"dev":["dev-two", "@acme"]},"approvalsFromGroups":2}"#.utf8))
     let gr = TeamRules.rules(for: "shop-web", in: gbad)
     check(gr.problems.count == 2 && gr.problems.contains { $0.contains("not a GitHub login") } && gr.problems.contains { $0.contains("names 1 group(s)") },
           "groups: a team name and more groups than named are problems (fail closed) \(gr.problems)")
+    // GitHub teams in approverGroups and observers, as lib/team-approvals.sh and lib/team.sh count them.
+    let teams = ["dev": ["@Acme/Dev"], "ops": ["@acme/ops"]]
+    let both = [TeamRules.Approval(user: "Dev-Two", via: "review on PR #1", at: nil)]
+    check(TeamRules.groupsCovered(both, groups: teams, members: ["@acme/dev": ["dev-two"], "@acme/ops": ["dev-two"]]) == ["dev"],
+          "group teams: one person in both teams covers one group only")
+    check(TeamRules.groupsCovered(both, groups: teams, members: ["@acme/ops": ["dev-two"]]) == ["ops"], "group teams: a team not read counts nobody")
+    let watching = [TeamRules.Observer(login: "@Acme/Interns")]
+    check(TeamRules.isObserver("Dev-One", watching, now: Date(), members: ["@acme/interns": ["dev-one"]]), "observer team: a member")
+    check(!TeamRules.isObserver("dev-one", watching, now: Date(), members: ["@acme/interns": []]), "observer team: not a member")
+    check(TeamRules.isObserver("dev-one", watching, now: Date()), "observer team: not readable counts as observer")
     let twice = TeamRules.parse(Data(#"{"approverGroups":{"dev":["dev-two"],"ops":["Dev-Two","ops-one"]},"approvalsFromGroups":2}"#.utf8))
     check(twice.problems == ["approverGroups: dev-two is in dev and ops; a person belongs to one group"], "groups: one person in two groups is a problem \(twice.problems)")
 

@@ -5,7 +5,8 @@
 #   deploys mac open|front|quit <app>        start an app, bring it to the front, quit it (it may ask to save first)
 #   deploys mac volume|brightness <0-100>    the output volume; the display brightness (needs the `brightness` tool: brew install brightness)
 #   deploys mac dnd on|off                   Do Not Disturb, through the Shortcuts named "Deploy Center DND on" and "Deploy Center DND off"
-#   deploys mac awake on|off|status         keep the Mac awake (caffeinate, display may sleep) until switched off
+#   deploys mac awake on|off|status         keep the Mac awake (caffeinate, display may sleep) for up to 8 hours; status and off
+#                                            also cover keeping awake in the Deploy Center app (it ends within 30 seconds)
 #   deploys mac lock|sleep|restart|shutdown --yes   lock the screen (display off), sleep, restart, shut down
 #   deploys mac clip get|set                 the clipboard (set reads stdin); at most 2000 characters
 #   deploys mac folders add <label> <dir>|remove <label>|list   the folders the phone may read from and write to (none until you add one)
@@ -39,6 +40,8 @@ mac_awake_pid() {
   case "$(ps -o comm= -p "$p" 2>/dev/null)" in caffeinate|*/caffeinate) echo "$p" ;; *) return 1 ;; esac
 }
 mac_awake_off() { local p; if p="$(mac_awake_pid)"; then kill "$p" 2>/dev/null || true; fi; rm -f "$(mac_pid)"; }
+# The app keeps the Mac awake by itself (app/KeepAwake.swift); macOS lists it under this name.
+mac_app_awake() { case "$(pmset -g assertions 2>/dev/null)" in *'"Deploy Center keeps this Mac awake"'*) return 0 ;; esac; return 1; }
 
 mac_folders() { [ -f "$CONFIG_DIR/remote/folders" ] && cat "$CONFIG_DIR/remote/folders" || true; }
 mac_shortcuts() { [ -f "$CONFIG_DIR/remote/shortcuts" ] && cat "$CONFIG_DIR/remote/shortcuts" || true; }
@@ -95,8 +98,11 @@ x_mac_main() {
               nohup caffeinate -i -t 28800 >/dev/null 2>&1 &
               ( umask 077; echo $! > "$(mac_pid)" ); echo "Awake for up to 8 hours."
             fi ;;
-        off) mac_awake_off; echo "Awake mode is off." ;;
-        status) if mac_awake_pid >/dev/null; then echo on; else echo off; fi ;;
+        off) mac_awake_off
+             # The app reads this file every 30 seconds and ends its own session (app/KeepAwake.swift).
+             ( umask 077; mkdir -p "$CONFIG_DIR"; : > "$CONFIG_DIR/mac-awake-off" )
+             if mac_app_awake; then echo "Awake mode is off. The Deploy Center app ends its own within 30 seconds."; else echo "Awake mode is off."; fi ;;
+        status) if mac_awake_pid >/dev/null; then echo on; elif mac_app_awake; then echo "on (Deploy Center app)"; else echo off; fi ;;
         *) die_usage "$usage" ;;
       esac ;;
     lock) mac_run pmset displaysleepnow ;;

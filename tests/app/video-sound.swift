@@ -6,6 +6,9 @@ import AVFoundation
     var done = false
     Task { @MainActor in await videoSoundChecks(); done = true }
     while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+    done = false
+    Task { @MainActor in await videoMissingSoundChecks(); done = true }
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
 }
 
 /// A mono WAV whose loudness `level` gives for every moment.
@@ -116,4 +119,31 @@ private func tone(_ url: URL, seconds: Double, level: (Double) -> Float) {
 private extension VideoProject {
     /// Copies of the first clip.
     func add(clips n: Int) { edit { for _ in 0..<n { cuts.append(VideoCut(raw: cuts[0].raw)) } } }
+}
+
+/// A music or voice file that was moved is named, not left out without a word, and can be linked again.
+@MainActor private func videoMissingSoundChecks() async {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-video-gone-\(UUID().uuidString)")
+    let moved = dir.appendingPathComponent("moved")
+    try! FileManager.default.createDirectory(at: moved, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    tone(moved.appendingPathComponent("music.wav"), seconds: 2) { _ in 0.5 }
+    tone(moved.appendingPathComponent("voice.wav"), seconds: 1) { _ in 0.5 }
+    try! Data("not a sound".utf8).write(to: dir.appendingPathComponent("broken.wav"))
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    try! rep.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("a.png"))
+    let file = dir.appendingPathComponent("edit_decisions.json")
+    try! Data(#"{"version":"1.0","cuts":[{"id":"a","source":"a.png","in_seconds":0,"out_seconds":2}],"audio":{"narration":{"segments":[{"asset_id":"voice.wav","start_seconds":0,"end_seconds":1},{"asset_id":"broken.wav","start_seconds":1,"end_seconds":2}]},"music":{"asset_id":"music.wav"}}}"#.utf8).write(to: file)
+    let p = VideoProject(path: file.path), undo = UndoManager()
+    undo.groupsByEvent = false
+    p.undo = undo
+    await p.rebuild()
+    expectSame("sound: moved and unreadable files are named", p.missing, ["broken.wav", "music.wav", "voice.wav"])
+    undo.beginUndoGrouping()
+    let linked = p.relink(to: VideoProject.files(below: moved))
+    undo.endUndoGrouping()
+    await p.rebuild()
+    expectSame("sound: the moved files are linked again", linked, 2)
+    expectSame("sound: only the unreadable one is left", p.missing, ["broken.wav"])
+    expectSame("sound: music and voice are heard again", [p.sound.narration.count, p.sound.music == nil ? 0 : 1], [1, 1])
 }

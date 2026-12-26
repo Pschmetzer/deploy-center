@@ -40,6 +40,9 @@ extension Color {
 }
 
 struct ContentView: View {
+    /// The least width of the window's own half: its content asks for it and the split beside the docked browser promises
+    /// the same. A smaller promise lets the split squeeze the half and cut its content off on both sides.
+    static let chromeMinWidth: CGFloat = 680
     @ObservedObject var store: Store
     @ObservedObject private var browser = AppBrowser.shared   // docked as the right half (AppBrowser.swift)
     @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
@@ -58,7 +61,7 @@ struct ContentView: View {
     /// What the list filters by: `search` after a short pause, so typing does not re-filter every key.
     @State private var appliedSearch = ""
     @State private var searchDebounce: Task<Void, Never>?
-    @State private var confirming = false
+    @State var confirming = false
     @State private var confirmingOff = false
     /// The deploy window's rule while it is closed, the platforms waiting for "Deploy anyway…", and why.
     @State private var freezeReason: String?
@@ -426,14 +429,14 @@ struct ContentView: View {
 
     /// A tick; with Shift held, everything between the last tick and this one (as the list shows it).
     @State private var lastTicked: String?
-    private func tick(_ item: Item) {
+    func tick(_ item: Item) {
         let key = Store.key(item)
         let visible = shownRows
         if NSEvent.modifierFlags.contains(.shift), let last = lastTicked,
            let a = visible.firstIndex(where: { Store.key($0) == last }), let b = visible.firstIndex(where: { Store.key($0) == key }) {
             // Like a mail list: the whole range takes the state the clicked row gets.
             let on = !item.selected
-            for i in visible[min(a, b)...max(a, b)] where i.deployable && !i.state.isActive && i.selected != on {
+            for i in visible[min(a, b)...max(a, b)] where i.releasable && !i.state.isActive && i.selected != on {
                 store.toggle(i.platform, i.id)
             }
         } else {
@@ -505,7 +508,7 @@ struct ContentView: View {
             Divider()
             footer
         }
-        .frame(minWidth: 680, minHeight: 540)
+        .frame(minWidth: Self.chromeMinWidth, minHeight: 540)
         .overlay(alignment: .bottom) {
             if let t = store.toast ?? stickyError {
                 HStack(spacing: 10) {
@@ -611,7 +614,7 @@ struct ContentView: View {
     /// The sheets in two layers: one long chain was too much for the type checker on CI.
     private var withFirstSheets: some View {
         HSplitView {
-            chrome.frame(minWidth: 560)
+            chrome.frame(minWidth: Self.chromeMinWidth)
             if browser.docked { AppBrowserView(isDocked: true).frame(idealWidth: 700) }
         }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
@@ -1711,6 +1714,9 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             let found = SearchQuery(appliedSearch).text
             let failedLists = Set(store.lastLoadError.keys)
+            // Made once for all rows (RowMenu.swift).
+            let act: RowAct = { perform($0, $1) }
+            let pinnedOrder: () -> [String] = { pinnedKeys() }
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
             ScrollViewReader { proxy in
@@ -1721,13 +1727,13 @@ struct ContentView: View {
                         Section {
                             if !collapsedRepos.contains(repo) {
                                 let repeated = RepoGroup.repeated(g.items)
-                                ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, repeated: repeated.contains(Store.key(item))) }
+                                ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, act, pinnedOrder, repeated: repeated.contains(Store.key(item))) }
                             }
                     } header: {
                             repoHeader(repo, g.items)
                         }
                     } else {
-                        ForEach(g.items) { item in row(item, costRows, complete, found, failedLists) }
+                        ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, act, pinnedOrder) }
                     }
                 }
                 let parked = sortOrder == "waiting" && appliedSearch.isEmpty ? listable.filter { !store.isPinned($0) && ParkedRows.parks($0) }.count : 0
@@ -1736,7 +1742,7 @@ struct ContentView: View {
             .listStyle(.inset)
             // Right click shows the row's menu, a double click opens its details.
             .contextMenu(forSelectionType: String.self) { keys in
-                if let i = ListKeys.item(keys.first, in: visible) { rowMenu(i) }
+                if let i = ListKeys.item(keys.first, in: visible) { rowMenu(i, act) }
             } primaryAction: { keys in
                 if let i = ListKeys.item(keys.first, in: visible), ListKeys.canOpen(i) { detailItem = i }
             }
@@ -2088,7 +2094,7 @@ struct ContentView: View {
 
     /// The repo above its projects; its menu ticks all of them that can go live.
     private func repoHeader(_ repo: String, _ items: [Item]) -> some View {
-        let tickable = items.filter { $0.deployable && $0.hasNewCommits && !$0.state.isActive && !$0.selected }
+        let tickable = items.filter { $0.releasable && $0.hasNewCommits && !$0.state.isActive && !$0.selected }
         let failedTickable = tickable.filter { Row.keyFigure($0) == .failed }
         let collapsed = collapsedRepos.contains(repo)
         let favorite = RepoFavorites.isFavorite(repo, favoriteRepos)
@@ -2206,8 +2212,14 @@ struct ContentView: View {
         collapsedReposRaw = s.sorted().joined(separator: "\n")
     }
 
+    /// The pinned rows as they are on screen.
+    private func pinnedKeys() -> [String] { shownRows.filter { store.isPinned($0) }.map { Store.key($0) } }
+
     private func row(_ item: Item, _ costRows: [String: Costs.Project], _ complete: Bool, _ found: String,
-                     _ failedLists: Set<Platform>, repeated: Bool = false) -> some View {
+                     _ failedLists: Set<Platform>, _ act: @escaping RowAct, _ pinnedOrder: @escaping () -> [String],
+                     repeated: Bool = false) -> some View {
+        // A local: a closure that names `self.store` would hold a copy of the whole view.
+        let store = self.store
         let c = item.platform == .vercel ? costRows[item.name] : nil
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
@@ -2215,29 +2227,26 @@ struct ContentView: View {
             deployedBy: Row.teamDeployer(item.lastBy, among: store.items.values.flatMap { $0 }.map(\.lastBy)), cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
             pinned: store.isPinned(item), note: store.note(item),
-            showDetails: item.repo == nil ? nil : { detailItem = item },
+            showDetails: item.repo == nil ? nil : { act(.detail, item) },
             // No log button where the platform has no build logs (Netlify, say): it would only fail.
-            showLog: store.provider(item.platform)?.caps.logs == false ? nil : { logItem = item },
+            showLog: store.provider(item.platform)?.caps.logs == false ? nil : { act(.log, item) },
             onCancel: { store.cancel(item) },
-            onRetry: item.deployable && !store.observer ? { retryRow(item, ask: confirmSingle) } : nil,
+            onRetry: item.releasable && !store.observer ? { act(.retry, item) } : nil,
             readOnly: store.observer,
             usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), waitFix: store.waitFix(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
-            onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: found,
+            onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { act(.linkRepo(""), item) } : nil, search: found,
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
             onAutofix: store.canFixWithClaude(item) ? { Task { await store.fixWithClaude(item) } } : nil,
-            onDeployMerged: item.deployable && !store.observer && !item.state.isActive ? {
-                if !item.selected { store.toggle(item.platform, item.id) }
-                confirming = true
-            } : nil,
+            onDeployMerged: item.releasable && !store.observer && !item.state.isActive ? { act(.deployMerged, item) } : nil,
             onPromote: item.staged != nil && !store.observer && !item.state.isActive ? { store.promote(item) } : nil,
             onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil, onRedeploy: ListKeys.canDeploy(item, observer: store.observer) ? { store.pendingAskDeploy = item } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
             mainRedSince: item.platform == .vercel ? store.autofix?.mainRed[item.name] : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
-            slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
-            .accessibilityActions { spokenRowActions(item) }
+            slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { act(.tick, item) }
+            .accessibilityActions { Self.spokenRowActions(RowMenuModel(item: item, store: store, confirmSingle: confirmSingle, act: act)) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
@@ -2246,7 +2255,7 @@ struct ContentView: View {
             // Drag a row onto a group chip above the list to put it in that group (ProjectGroups).
             .draggable(RowDrag.make(item))
             // Pinned rows are sorted by dragging one onto another.
-            .modifier(PinDrop(key: Store.key(item), pinned: store.isPinned(item)) { shownRows.filter { store.isPinned($0) }.map(Store.key) })
+            .modifier(PinDrop(key: Store.key(item), pinned: store.isPinned(item), shown: pinnedOrder))
     }
 
     /// The saved copy may be hours old; tick from what is true now. If reading it again failed,
@@ -2300,6 +2309,7 @@ struct ContentView: View {
                 .help((count > 0 ? L("\(count) ticked", "\(count) angehakt") + "\n" : "")
                       + L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
             }
+            FixTickNote(items: selectedAll, untick: { store.toggle($0.platform, $0.id) })
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
@@ -2406,7 +2416,7 @@ struct ContentView: View {
                                      : L("Tick all changed (⌘A)", "Alle mit Änderungen anhaken (⌘A)")) { selectAllCommand() }
                 .disabled(changedHere == 0 || waitsForFreshList)
             // Ticks only; the deploy still needs its own click and confirmation.
-            let fixed = shownRows.filter { $0.deployable && $0.hasNewCommits && !$0.state.isActive && !$0.selected && isMerged(store.autofixState($0)) }
+            let fixed = shownRows.filter { $0.releasable && $0.hasNewCommits && !$0.state.isActive && !$0.selected && isMerged(store.autofixState($0)) }
             if !fixed.isEmpty && !store.observer {
                 Button(fixed.count == 1 ? L("Tick the merged fix", "Den gemergten Fix anhaken")
                        : L("Tick the \(fixed.count) merged fixes", "Die \(fixed.count) gemergten Fixes anhaken")) {
@@ -2414,7 +2424,7 @@ struct ContentView: View {
                 }
             }
             // Every failed row shown, over all repos. Ticks only.
-            let red = shownRows.filter { $0.deployable && !$0.state.isActive && !$0.selected && Row.keyFigure($0) == .failed }
+            let red = shownRows.filter { $0.releasable && !$0.state.isActive && !$0.selected && Row.keyFigure($0) == .failed }
             if !red.isEmpty && !store.observer {
                 Button(L("Tick the failed (\(red.count))", "Fehlgeschlagene anhaken (\(red.count))")) {
                     red.forEach { store.toggle($0.platform, $0.id) }

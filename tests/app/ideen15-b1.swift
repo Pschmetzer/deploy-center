@@ -56,6 +56,11 @@ import Foundation
     expect("b1 pid given out again", PerfMonitor.sameRun(run("tsc", 60), run("tsc", 5)), false)
     expect("b1 another process", PerfMonitor.sameRun(run("tsc", 60), run("vitest", 90)), false)
 
+    // The panel: a run in use is not offered like a left-over one.
+    let used = CheckRun(pid: 43, kind: "devserver", verdict: "ok", reason: "", key: "vite", ageS: 60, mb: 1, folder: nil)
+    expect("b1 in use: stop anyway", [used.stopTitle, String(used.inUse)], [L("Stop anyway", "Trotzdem beenden"), "true"])
+    expect("b1 hung: plain stop", [run("tsc", 60).stopTitle, String(run("tsc", 60).inUse)], [L("Stop", "Beenden"), "false"])
+
     // 139: private from the start, never over an existing file.
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-b1-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

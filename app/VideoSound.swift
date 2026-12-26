@@ -61,30 +61,34 @@ struct SoundPlan {
 
 extension VideoProject {
     /// Narration and music under the cut; `held` keeps their files open while they are inserted.
-    func laySound(_ comp: AVMutableComposition, clips: AVMutableCompositionTrack, total: CMTime, held: inout [AVURLAsset]) async -> (plan: SoundPlan, seconds: [String: Double]) {
-        var plan = SoundPlan(clips: clips, total: total.seconds), seconds: [String: Double] = [:]
+    /// `missing`: the files that are not there or cannot be read, so they are not left out without a word.
+    func laySound(_ comp: AVMutableComposition, clips: AVMutableCompositionTrack, total: CMTime, held: inout [AVURLAsset]) async -> (plan: SoundPlan, seconds: [String: Double], missing: [String]) {
+        var plan = SoundPlan(clips: clips, total: total.seconds), seconds: [String: Double] = [:], missing: [String] = []
         let audio = doc["audio"] as? [String: Any]
         for s in (audio?["narration"] as? [String: Any])?["segments"] as? [[String: Any]] ?? [] {
-            guard let id = s["asset_id"] as? String, let u = resolve(id) else { continue }
+            guard let id = s["asset_id"] as? String else { continue }
+            guard let u = resolve(id) else { missing.append(id); continue }
             let file = AVURLAsset(url: u); held.append(file)
             guard let a = try? await file.loadTracks(withMediaType: .audio).first, let d = try? await file.load(.duration),
-                  let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
+                  let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { missing.append(id); continue }
             seconds[id] = d.seconds
             let start = num(s["start_seconds"]) ?? 0
             let len = num(s["end_seconds"]).map { min(d, time($0 - start)) } ?? d
             try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: len), of: a, at: time(start))
             plan.narration.append(tr)
         }
-        if let id = music?["asset_id"] as? String, let u = resolve(id) {
-            let file = AVURLAsset(url: u); held.append(file)
-            if let a = try? await file.loadTracks(withMediaType: .audio).first, let d = try? await file.load(.duration),
-               let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                seconds[id] = d.seconds
-                try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: min(d, total)), of: a, at: .zero)
-                plan.music = tr
-            }
+        if let id = music?["asset_id"] as? String {
+            if let u = resolve(id) {
+                let file = AVURLAsset(url: u); held.append(file)
+                if let a = try? await file.loadTracks(withMediaType: .audio).first, let d = try? await file.load(.duration),
+                   let tr = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                    seconds[id] = d.seconds
+                    try? tr.insertTimeRange(CMTimeRange(start: .zero, duration: min(d, total)), of: a, at: .zero)
+                    plan.music = tr
+                } else { missing.append(id) }
+            } else { missing.append(id) }
         }
-        return (plan, seconds)
+        return (plan, seconds, missing)
     }
 
     var narrationVolume: Double {

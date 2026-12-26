@@ -28,7 +28,7 @@ fb_freezes() {
       || die "a freeze names an unknown time zone \"$z\""
     s="$(fb_epoch "${s% *}" "${s#* }" "$z")" && u="$(fb_epoch "${u% *}" "${u#* }" "$z")" || die "a freeze could not be read"
     out="$(jq -c --arg p "$p" --argjson s "$s" --argjson u "$u" --arg r "$r" '. + [{project:(if $p == "-" then null else $p end), start:$s, stop:$u, reason:$r}]' <<<"$out")"
-  done < <(jq -r '
+  done < <(jq -r --argjson year "$(jq -n --argjson now "$(fb_now)" '$now | gmtime | .[0]')" --argjson back "$((${days:-90} / 365 + 2))" "$TEAM_HOLIDAY_JQ"'
       def ends($x; $add): ($x | tostring | sub("T"; " ") | .[0:16]) as $v
         | if ($v | length) == 10 then ($v + "T12:00:00Z" | fromdateiso8601 + 86400 * $add | strftime("%Y-%m-%d")) + " 00:00"
           elif $add == 1 then ($v | .[0:10]) as $dd | ($v[11:16] | split(":") | (.[0] | tonumber) * 60 + (.[1] | tonumber) + 1) as $m
@@ -37,7 +37,7 @@ fb_freezes() {
           else $v end;
       def rows($p): if type == "array" then .[] else . end | select(type == "object")
         | [$p, ends(.from; 0), ends(.to; 1), (.tz // "UTC"), ((.reason // "") | tostring | gsub("[\\x00-\\x1f]"; " ") | .[0:80])] | @tsv;
-      (.freeze // [] | rows("-")), (.projects // {} | to_entries[] | .key as $k | .value.freeze // [] | rows($k))' <<<"$1")
+      holiday_file($year) | (.freeze // [] | rows("-")), (.projects // {} | to_entries[] | .key as $k | .value.freeze // [] | rows($k))' <<<"$1")
   echo "$out"
 }
 
