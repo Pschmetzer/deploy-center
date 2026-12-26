@@ -10,6 +10,7 @@ English: [EXTRAS.md](EXTRAS.md)
 ```bash
 deploys more                # alle Zusatzbefehle, je eine Zeile
 deploys more heatmap        # die Anwendung eines Befehls
+deploys more domain         # kein Name: sucht in Name, Kurztext und Aufruf
 deploys more --json         # für Skripte
 ```
 

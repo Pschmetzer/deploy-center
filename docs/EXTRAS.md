@@ -10,6 +10,7 @@ German: [EXTRAS.de.md](EXTRAS.de.md)
 ```bash
 deploys more                # every extra command, one line each
 deploys more heatmap        # the usage of one
+deploys more domain         # not a name: search name, summary and usage
 deploys more --json         # for scripts
 ```
 
