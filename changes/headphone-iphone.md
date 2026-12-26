@@ -1,0 +1,2 @@
+- iPhone app: talk to your Mac through your headphones, also with the phone locked in your pocket. Press play, speak, and the chat on the Mac answers aloud; updates about Claude sessions and deploys are read out. Settings → Mac remote → Talk.
+- Texts read out use the most natural voice installed, and the voice of the language they are written in.
