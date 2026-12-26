@@ -68,4 +68,20 @@ expect "a list read in part stays partial" "$(X_ALL_JSON="$tmp/shared" used "$tm
 expect "and marks the check" "$([ -e "$tmp/u.mark" ] && echo yes)" "yes"
 expect "without one the check asks" "$(used "$tmp/u2" | head -n 1)" '["asked"]'
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+# what is new and what is fixed since the last run
+last="$DEPLOYS_CONFIG/site-check-last.json"; rm -f "$last"
+expect "first run: nothing to compare" "$(run 1 --exit-zero | jq -c '[.since, .new, .fixed]')" '[null,[],[]]'
+expect "same again: nothing new, nothing fixed" "$(run 1 --exit-zero | jq -c '[(.since != null), .new, .fixed]')" '[true,[],[]]'
+has "text says so" "$(run 0 --exit-zero)" "  New:   nothing"
+jq '.bad["meta-check"] = [] | .bad["cookie-check"] = ["vercel:shop"]' "$last" > "$last.t" && mv "$last.t" "$last"
+o="$(run 0 --exit-zero)"
+has "a finding that was not there is new" "$o" "  New:   meta-check vercel:shop"
+has "one that is gone is fixed" "$o" "  Fixed: cookie-check vercel:shop"
+jq '.bad["redirect-check"] = ["example.com"]' "$last" > "$last.t" && mv "$last.t" "$last"
+expect "a check that did not run fixes nothing" "$(SC_FAIL=1 run 1 --exit-zero | jq -c .fixed)" '[]'
+expect "and keeps what was known" "$(jq -c '.bad["redirect-check"]' "$last")" '["example.com"]'
+echo '{broken' > "$last"
+o="$(run 0 --exit-zero 2>&1)"; has "a damaged file is named" "$o" "damaged JSON"
+expect "and left as it is" "$(cat "$last")" "{broken"
+rm -f "$last"
 exit "$fails"
