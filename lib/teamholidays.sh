@@ -5,7 +5,9 @@
 # needs HOLIDAYS_JQ (lib/x-holidays.sh) and now_parts (deploys).
 
 # The year of the clock the windows read (DEPLOYS_NOW in tests).
+TEAM_MONTH_YEAR=""   # set by calendar --month only; emptied here so that no variable of the shell's environment counts
 team_year() {
+  [ -z "$TEAM_MONTH_YEAR" ] || { echo "$TEAM_MONTH_YEAR"; return; }
   local d=""; ! declare -F now_parts >/dev/null || d="$(now_parts | awk '{print $NF}')"
   case "$d" in [0-9][0-9][0-9][0-9]-*) echo "${d%%-*}" ;; *) date -u +%Y ;; esac
 }
@@ -13,8 +15,8 @@ team_year() {
 # holiday_file($y): a team file with its holiday entries expanded. An entry that cannot be read keeps no from and to,
 # which closes for good (TEAM_FREEZE_RULE): never "no freeze". `deploys team validate` says what is wrong with it.
 TEAM_HOLIDAY_JQ="$HOLIDAYS_JQ"'
-  def holiday_ok: (keys - ["holidays","reason","tz"]) == [] and ((has("tz") | not) or (.tz | type == "string")) and (.holidays | type == "string"
-    and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$"; "i"));
+  def holiday_ok: (keys - ["holidays","reason","tz"]) == [] and ((has("tz") | not) or (.tz | type == "string")) and ((has("reason") | not) or (.reason | type == "string")) and (.holidays | type == "string"
+    and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)\\z"; "i"));
   def holiday_entry($y): . as $e
     | if (type != "object") or (has("holidays") | not) then .
       elif holiday_ok then ($e.holidays | ascii_upcase | split("-")) as $p

@@ -223,8 +223,9 @@ x_deploy_at_main() {
       new="$(jq -c --arg c "$c" '[.[] | select(.name != $c and "\(.platform):\(.name)" != $c)]' <<<"$cur")" || { file_unlock "$f"; die "Could not read $f"; }
       [ "$(jq length <<<"$cur")" != "$(jq length <<<"$new")" ] || { file_unlock "$f"; die "No deploy of \"$c\" is planned (deploys deploy-at list)"; }
       printf '%s\n' "$new" | atomic_write "$f" || { file_unlock "$f"; die "Could not write $f"; }
-      file_unlock "$f"
+      # Still under the lock: a plan added meanwhile must not lose its job.
       [ "$(jq length <<<"$new")" != 0 ] || job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true
+      file_unlock "$f"
       echo "Cancelled: $c is no longer planned." ;;
     *) deployat_plan "$@" ;;
   esac

@@ -811,7 +811,7 @@
       "properties": {
         "holidays": {
           "type": "string",
-          "pattern": "^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$",
+          "pattern": "^([Dd][Ee](-([Bb][WwYyEeBb]|[Hh][BbHhEe]|[Mm][Vv]|[Nn][IiWw]|[Rr][Pp]|[Ss][LlNnTtHh]|[Tt][Hh]))?|[Aa][Tt]|[Cc][Hh]|[Uu][Ss])$",
           "description": "DE (nationwide), DE-<Land> such as DE-BY, AT, CH or US."
         },
         "reason": { "type": "string", "description": "Shown in place of the holiday's name." },

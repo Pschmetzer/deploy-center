@@ -17,7 +17,7 @@ file "{\"freeze\":[{\"holidays\":\"de\"}],$web}"
 expect "DE: a regional day is open" "$(denied)" ""
 file "{\"projects\":{\"web\":{\"freeze\":{\"holidays\":\"DE-BY\",\"reason\":\"office closed\",\"tz\":\"Europe/Berlin\"}}}}"
 has "a project's entry, with its reason and zone" "$(denied)" 'freeze "office closed" (until 2027-05-27 Europe/Berlin'
-for bad in '{"holidays":"DE-XX"}' '{"holidays":"DE-BY","from":"2030-01-01","to":"2030-01-02"}' '{"holidays":true}'; do
+for bad in '{"holidays":"DE-XX"}' '{"holidays":"DE-BY","from":"2030-01-01","to":"2030-01-02"}' '{"holidays":true}' '{"holidays":"DE\\n"}' '{"holidays":"DE","reason":123}'; do
   file "{\"freeze\":$bad,$web}"
   has "cannot be read: closed, not open ($bad)" "$(DEPLOYS_NOW='fri 10:00 2027-05-28' denied)" "cannot be read"
 done
@@ -45,4 +45,13 @@ expect "overrides.json: …and only those" "$(DEPLOYS_NOW='fri 10:00 2027-05-28'
 rm "$DEPLOYS_CONFIG/overrides.json"
 printf '{"freeze":{"holidays":"DE","tz":[]}}' > "$tmp/tz.json"
 has "team validate: tz is text" "$(cli team validate "$tmp/tz.json")" "freeze.tz"
+printf '{"freeze":{"holidays":"DE\\n","reason":123}}' > "$tmp/nl.json"
+out="$(cli team validate "$tmp/nl.json")"
+has "team validate: no newline after the region" "$out" "freeze.holidays: DE, DE-<Land>"
+has "team validate: the reason is text" "$out" "freeze.reason: a text"
+file "{\"freeze\":{\"holidays\":\"DE\"},$web}"
+has "calendar --month: holidays of a later year" "$(cli calendar --month 2031-12 --json | jq -r '.days[24].freeze[].reason')" "Christmas"
+file '{"projects":{"web":{"window":{"days":["mon"]}}},"exceptions":[{"project":"web","rule":"window","until":"2027-05-10","reason":"launch"}]}'
+expect "calendar --month: a window exception opens its days, then ends" \
+  "$(cli calendar --month 2027-05 --json | jq -c '[.days[] | select(.date == "2027-05-07" or .date == "2027-05-11") | .noWindow]')" '[[],["web"]]'
 exit "$fails"

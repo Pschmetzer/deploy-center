@@ -34,6 +34,9 @@ enum FreezeBreach {
         var out: [Freeze] = []
         func add(_ project: String?, _ raw: Any?) -> Problem? {
             let list: [Any] = (raw as? [Any]) ?? (raw.map { [$0] } ?? [])
+            // A holiday entry takes only these keys, the reason as text.
+            if list.contains(where: { let f = $0 as? [String: Any] ?? [:]
+                return f["holidays"] != nil && (!Set(f.keys).isSubset(of: ["holidays", "reason", "tz"]) || !(f["reason"] == nil || f["reason"] is String)) }) { return .badFreeze }
             // A holiday entry is one span a day, as TeamRules reads it.
             if list.contains(where: { let f = $0 as? [String: Any]; return f?["tz"] != nil && !(f?["tz"] is String) }) { return .badFreeze }
             let spans: [[String: Any]] = list.compactMap { $0 as? [String: Any] }.flatMap { f -> [[String: Any]] in

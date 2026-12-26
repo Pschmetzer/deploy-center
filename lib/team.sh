@@ -223,8 +223,8 @@ def window($at): one_or_list | if type != "object" then "\($at): must be an obje
     (select(has("from")) | .from | time("\($at).from")), (select(has("to")) | .to | time("\($at).to")) end;
 def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" elif has("holidays") then
     unknown(["holidays","reason","tz"]; "\($at)."),
-    (if has("tz") and (.tz | type) != "string" then "\($at).tz: a time zone name" else empty end),
-    (.holidays | select((type == "string" and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$"; "i")) | not)
+    (("tz","reason") as $k | select(has($k) and (.[$k] | type) != "string") | "\($at).\($k): a text"),
+    (.holidays | select((type == "string" and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)\\z"; "i")) | not)
       | "\($at).holidays: DE, DE-<Land> such as DE-BY, AT, CH or US") else
     unknown(["from","to","reason","tz"]; "\($at)."),
     (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)

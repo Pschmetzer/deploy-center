@@ -133,7 +133,7 @@ calendar_month_json() {
             freeze:[$fz[] | select(mine(.projects) and ((.from // "0000-01-01") | tostring | .[0:10]) <= $date
                       and $date <= ((.to // "9999-12-31") | tostring | .[0:10]))],
             closed:[$deny[] | select(denies(.projects)) | shut($d)],
-            noWindow:[$wins[] | select(mine([.project]) and (open(.window; $d) | not)) | .project],
+            noWindow:[$wins[] | select(mine([.project]) and (.excepted // 0) <= $d * 86400 and (open(.window; $d) | not)) | .project],
             planned:[$plan[] | select((.at | strflocaltime("%Y-%m-%d")) == $date and ($p == "" or ((if .only then (.only | index($p)) != null
                         else .name == $p or .name == null end) and ((.exclude // []) | index($p)) == null)))
                       | {time:(.at | strflocaltime("%H:%M")), what}]}]}'
@@ -173,11 +173,13 @@ calendar_month() {
       || die "$f is not a JSON object: deploys freeze shows what is wrong"
   fi
   if declare -F team_effective >/dev/null; then
+    local TEAM_MONTH_YEAR="${ym%%-*}"   # holidays of the month asked for, not only of the years around today
     eff="$(DEPLOYS_NO_GITHUB=1 team_effective)" || die "Could not work out the team config (see above), so its freezes are unknown"
     fz="$(jq -c '[.projects // {} | to_entries[] | .key as $k | (.value.freeze.value // [])[] | {k:$k} + del(.source)]
       | group_by(del(.k)) | map((.[0] | del(.k)) + {projects:(map(.k) | unique)})' <<<"$eff")" || die "The shared freezes could not be read"
-    wins="$(jq -c '[.projects // {} | to_entries[] | .key as $k | .value.window.value // empty | select((type == "object" and has("deny")) | not)
-      | {project:$k, window:[if type == "array" then .[] else . end | select(type == "object")]}]' <<<"$eff")" || die "The shared windows could not be read"
+    wins="$(jq -c "${POLICY_EXTRAS_JQ-}"' . as $all | [.projects // {} | to_entries[] | .key as $k | .value.window.value // empty | select((type == "object" and has("deny")) | not)
+      | {project:$k, window:[if type == "array" then .[] else . end | select(type == "object")],
+         excepted:([{exceptions:($all.projects[$k].exceptions.value // [] | arrays)} | ext($k; 0).exceptions[] | select(.rule == "window") | .end // 0] | max // 0)}]' <<<"$eff")" || die "The shared windows could not be read"
   fi
   if declare -F deployat_load >/dev/null; then
     plan="$(deployat_load | jq -c '[.[] | {at, name, what:"deploy \(.platform):\(.name)"}]')" || die "The planned deploys could not be read"
