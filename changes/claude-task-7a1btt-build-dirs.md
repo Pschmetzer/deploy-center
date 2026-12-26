@@ -1,0 +1,1 @@
+- `deploys clean` and `deploys disk free` also free Nuxt's `.nuxt` and `.output`, `.svelte-kit`, `.angular` and `.parcel-cache` folders, when git ignores them. An idle worktree with a large one of these caches is no longer kept for it.

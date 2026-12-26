@@ -15,7 +15,8 @@
 # --days days (default 2: a session may still use it).
 #
 # Two kinds of cleanup, both regenerable or already on GitHub:
-#   build output   node_modules, .next, .turbo, dist, build, .build, target, .vercel/output in an old worktree,
+#   build output   node_modules, .next, .turbo, dist, build, .build, target, .vercel/output, .nuxt, .output,
+#                  .svelte-kit, .angular and .parcel-cache in an old worktree,
 #                  only when git ignores the folder and tracks no file in it. `npm install` brings it back.
 #   worktrees      (--worktrees) the whole worktree, when it has no uncommitted change and everything on it is
 #                  in origin/main already (merged, squash merges too), so it went out with the next deploy.
@@ -28,7 +29,7 @@
 # Sourced by deploys; uses die, journal_add and CONFIG_DIR.
 
 declare -F disk_find_limited >/dev/null || . "${BASH_SOURCE[0]%/*}/diskbound.sh"   # disk_found, disk_kb, disk_run_limited ...
-CLEAN_DIRS="node_modules .next .turbo dist build .build target .vercel/output"
+CLEAN_DIRS="node_modules .next .turbo dist build .build target .vercel/output .nuxt .output .svelte-kit .angular .parcel-cache"
 
 clean_cfg() {  # clean_cfg <jq path>: a value of clean.json, empty without one
   [ -f "$CONFIG_DIR/clean.json" ] || return 0

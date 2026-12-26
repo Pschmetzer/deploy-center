@@ -505,7 +505,7 @@ What can be switched on and off answers `{"on": true|false}` with `--json`: `sch
 | Local Time Machine snapshots (`tm-snapshots`, only by itself) | deleted one by one | made again by Time Machine |
 | `simulators`, `sim-runtimes` | deleted | made or downloaded again in Xcode |
 | `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | deleted | not possible (scratch folders: only unused ones, never with unpushed git work) |
-| `node_modules` and build output of idle projects (`deps`, also Rust `target` and SwiftPM `.build`) | deleted | `npm install`, next build |
+| `node_modules` and build output of idle projects (`deps`, also Rust `target`, SwiftPM `.build` and `.nuxt`, `.output`, `.svelte-kit`, `.angular`, `.parcel-cache`) | deleted | `npm install`, next build |
 | Claude Code transcripts (`transcripts`) | packed, then deleted | 7 days: the archive in `disk/backup/transcripts` |
 | Old, idle, merged or finished worktrees | removed; branches stay | changes: `refs/deploy-center/backup/<name>`; ignored files such as `.env`: `disk/backup/<name>` |
 | `archive-projects`, `repo-copies` | folder deleted | `deploys disk restore <name>` (remote, kept files, bundle of local commits) |
