@@ -49,6 +49,15 @@ struct StarterResult: Decodable, Equatable {
 }
 
 enum Starter {
+    /// A taken-back task goes into the field again, as one line. Nil: the field holds tasks for another project,
+    /// where it would start in the wrong repo. Pure.
+    static func takenBack(_ task: StarterTask, field: String, repo: String) -> (field: String, repo: String)? {
+        let line = task.text.split(whereSeparator: \.isNewline).joined(separator: " ")
+        if field.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (line, task.repo) }
+        guard repo == task.repo else { return nil }
+        return (field + (field.hasSuffix("\n") ? "" : "\n") + line, repo)
+    }
+
     /// The tasks go in over stdin: they are no arguments anyone can read in the process list.
     static func arguments(repo: String, sessions: Int) -> [String] {
         ["dispatch", "start", "--repo", repo] + (sessions > 0 ? ["--sessions", String(sessions)] : []) + ["--yes", "-", "--json"]
@@ -65,6 +74,8 @@ struct SessionStarterView: View {
     @State private var repos: [String] = []
     @State private var accounts: [StarterAccount]?
     @State private var waiting: [StarterTask] = []
+    /// Where the text of a taken-back task went.
+    @State private var takenNote: String?
     @State private var result: StarterResult?
     @State private var failure: String?
     @State private var busy = false
@@ -103,6 +114,7 @@ struct SessionStarterView: View {
                 }
                 if let failure { ErrorText(failure) }
                 if let result, !busy { started(result) }
+                if let takenNote { Text(takenNote).font(.callout).foregroundStyle(.secondary) }
                 if !waiting.isEmpty { waitingList }
                 Divider()
                 accountList
@@ -192,7 +204,19 @@ struct SessionStarterView: View {
     }
 
     private func drop(_ t: StarterTask) async {
-        do { _ = try await Tool.run(["dispatch", "drop", t.id], timeout: 30) } catch { failure = (error as? ToolError)?.message ?? error.localizedDescription }
+        do {
+            _ = try await Tool.run(["dispatch", "drop", t.id], timeout: 30)
+            // The field was emptied at the start: without this the text would be gone.
+            if let back = Starter.takenBack(t, field: drafts.texts[Self.draft] ?? "", repo: repo) {
+                drafts.text(Self.draft).wrappedValue = back.field
+                repo = back.repo
+                takenNote = L("Taken back: the text is in the task field again.", "Zurückgenommen: Der Text steht wieder im Aufgabenfeld.")
+            } else {
+                Pasteboard.copy(t.text)
+                takenNote = L("Taken back. The field holds tasks for another project, so the text is on the clipboard.",
+                              "Zurückgenommen. Im Feld stehen Aufgaben für ein anderes Projekt, deshalb liegt der Text in der Zwischenablage.")
+            }
+        } catch { failure = (error as? ToolError)?.message ?? error.localizedDescription }
         await load()
     }
 }

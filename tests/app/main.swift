@@ -26,6 +26,7 @@ MainActor.assumeIsolated {
     suite_wave2_tool_run()
     suite_settings_status()
     suite_ci_lane_contract()
+    suite_starter_takeback()
     suite_rounds_cost_quiet()
     suite_ux2()
     suite_ux()
