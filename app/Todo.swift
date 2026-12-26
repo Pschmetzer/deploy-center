@@ -11,6 +11,12 @@ struct TodoList: Decodable {
         let project: String?
         let url: String?
         let note: String?
+        /// The way there, one step each, and values to copy (`--step`, `--copy`; never a secret).
+        struct Copy: Decodable { let label: String; let value: String }
+        let steps: [String]?
+        let copy: [Copy]?
+        /// What waits for this point (`--blocks`); the CLI sorts the most blocking first.
+        let blocks: [String]?
         let at: Double
         let done: Double?
         /// What Auto Claude made of it: running, solved, needs_you, failed.
@@ -155,7 +161,21 @@ struct TodoView: View {
                 Text(verbatim: i.text).strikethrough(i.done != nil).foregroundStyle(i.done == nil ? .primary : .secondary).textSelection(.enabled)
                 let about = [Self.kind(i.kind), i.project].compactMap { $0 }.joined(separator: " · ")
                 if !about.isEmpty { Text(verbatim: about).font(.caption).foregroundStyle(.secondary) }
+                if let b = i.blocks, !b.isEmpty, i.done == nil {
+                    Label(b.count == 1 ? L("Holds up 1 task: \(b[0])", "Hält 1 Aufgabe auf: \(b[0])")
+                                       : L("Holds up \(b.count) tasks: \(b.joined(separator: ", "))", "Hält \(b.count) Aufgaben auf: \(b.joined(separator: ", "))"),
+                          systemImage: "hourglass").font(.caption).foregroundStyle(.orange)
+                }
                 if let n = i.note, i.done == nil { Text(verbatim: n).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                if i.done == nil {
+                    ForEach(Array((i.steps ?? []).enumerated()), id: \.offset) { n, step in
+                        Text(verbatim: "\(n + 1). \(step)").font(.callout).textSelection(.enabled)
+                    }
+                    ForEach(Array((i.copy ?? []).enumerated()), id: \.offset) { _, c in
+                        Button { Pasteboard.copy(c.value) } label: { Label(L("Copy \(c.label): \(c.value)", "\(c.label) kopieren: \(c.value)"), systemImage: "doc.on.doc").lineLimit(1) }
+                            .controlSize(.small)
+                    }
+                }
                 if let c = i.claude.flatMap({ Self.claude($0, running: todo.list?.auto?.running == true) }) {
                     Label { Text(verbatim: c).textSelection(.enabled) } icon: { Image(systemName: "sparkles") }.font(.caption).foregroundStyle(Color.accentColor)
                 }

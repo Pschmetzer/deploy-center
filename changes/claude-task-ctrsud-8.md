@@ -1,0 +1,1 @@
+- Your list: `deploys todo add … --blocks <task|project>` says what waits for a point; points that hold up the most come first ("holds up 3 tasks").
