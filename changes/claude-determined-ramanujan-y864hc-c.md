@@ -1,0 +1,2 @@
+- `deploys error-watch` on a project that cannot be resolved now says that its runtime log could not be read, instead of ending without a word.
+- `deploys mac fileput` writes the file also where `base64` has no `-D`.
