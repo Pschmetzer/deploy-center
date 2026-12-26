@@ -67,7 +67,7 @@ enum Policy {
              todoEn: "Sign the commit and push it again.", todoDe: "Den Commit signieren und neu pushen."),
         Code(code: "rollback.plan", stage: "projects", source: "team", en: "No successful production deploy in the history to roll back to (requireRollbackPlan).", de: "Kein erfolgreicher Produktions-Deploy im Verlauf, auf den man zurückrollen kann (requireRollbackPlan).",
              todoEn: "Deploy from a Mac with --force and a reason.", todoDe: "Vom Mac mit --force und Begründung deployen."),
-        Code(code: "rollback.off", stage: "projects", source: "team", en: "deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy).", de: "deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy).",
+        Code(code: "rollback.off", stage: "projects", source: "team", en: "deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy, iphone.allowRollback).", de: "deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy, iphone.allowRollback).",
              todoEn: "Roll back from a Mac.", todoDe: "Vom Mac zurückrollen."),
         Code(code: "bulk.max", stage: "projects", source: "team", en: "More projects at once than the team allows (bulkPolicy).", de: "Mehr Projekte auf einmal, als das Team erlaubt (bulkPolicy).",
              todoEn: "Pick fewer projects.", todoDe: "Weniger Projekte wählen."),
@@ -392,7 +392,8 @@ enum Policy {
         if let at = c.teamAt, c.now.timeIntervalSince(at) > teamMaxAge { f.teamStale = true }
         let x = c.extras
         f.previewNeed = x.previewApprovals; f.previewWindow = x.previewWindow
-        f.rollbackAllowed = x.rollbackAllow; f.rollbackNeed = x.rollbackApprovals
+        f.rollbackAllowed = x.rollbackAllow && c.rules?.phoneRollback != false   // "iphone": allowRollback
+        f.rollbackNeed = x.rollbackApprovals
         f.bulkMax = x.bulkMax; f.bulkNeed = x.bulkApprovals
         f.ticketRequired = x.requireTicket; f.ticketPresent = hasTicket(c.ticketText)
         f.excepted = excepted(x.exceptions, project: project, now: c.now)

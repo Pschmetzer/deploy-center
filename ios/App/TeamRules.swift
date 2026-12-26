@@ -637,116 +637,12 @@ enum TeamRules {
 
     static func ageText(_ hours: Int?) -> String { hours.map { "\($0) h" } ?? L("time not known", "Zeit unbekannt") }
 
-    // MARK: The decision
-
-    enum Action: Equatable { case deploy(production: Bool), rollback, cancel }
+    // MARK: The approvals' answer (the decision itself is Policy.decide, Policy.swift)
 
     /// What GitHub said about the approvals of the commit to deploy.
     enum ApprovalAnswer: Equatable {
         case found([Approval])
         /// GitHub could not be read (offline, rate limit, no token): not "no approvals".
         case unreadable(String)
-    }
-
-    struct Decision: Equatable {
-        var allowed: Bool
-        /// Stable codes for the audit log and support: observer, file, phone, phone.hours, phone.rollback, freeze, window, approvals.unreadable,
-        /// approvals.blocked, approvals.missing, approvals.groups, login.unknown.
-        var codes: [String]
-        var reasons: [String]
-        var need = 0
-        var have: [Approval] = []
-        var expired: [String] = []
-        /// approvalsFromGroups: the groups that approved it.
-        var groups: [String] = []
-    }
-
-    /// Whether <action> on <project> may go ahead under <rules>. <login> is the GitHub login of this phone's token (nil:
-    /// not known). Order as on the Mac: observer, then (production deploys only) the file's problems, the "iphone" rules
-    /// (which only this app reads), freeze, window and approvals. A rollback and a cancel are refused only for observers: they are how a bad deploy is undone.
-    static func decide(_ action: Action, project: String, rules: Rules, login: String?, approvals: ApprovalAnswer?, now: Date,
-                       local: TimeZone = .current, changesRequested: [Approval] = [], members: Members = [:]) -> Decision {
-        var d = Decision(allowed: true, codes: [], reasons: [])
-        func refuse(_ code: String, _ why: String) { d.allowed = false; d.codes.append(code); d.reasons.append(why) }
-        if let login, isObserver(login, rules.observers, now: now, members: members) {
-            refuse("observer", L("\(login) is an observer in deploy-center.json: observers can look, not deploy.",
-                                 "\(login) ist Beobachter in deploy-center.json: Beobachter können schauen, nicht deployen."))
-            return d
-        }
-        if login == nil, !rules.observers.isEmpty {
-            refuse("login.unknown", L("deploy-center.json lists observers, and this phone does not know its GitHub login: add a GitHub token.",
-                                      "deploy-center.json nennt Beobachter, und dieses iPhone kennt seinen GitHub-Login nicht: GitHub-Token hinzufügen."))
-            return d
-        }
-        if case .rollback = action, !rules.phoneRollback {
-            refuse("phone.rollback", L("deploy-center.json does not allow rollbacks of \(project) from the iPhone app (\"iphone\": allowRollback false). Roll back from a Mac.",
-                                       "deploy-center.json erlaubt keine Rollbacks von \(project) aus der iPhone-App (\"iphone\": allowRollback false). Vom Mac zurückrollen."))
-            return d
-        }
-        guard case .deploy(production: true) = action else { return d }
-        if !rules.problems.isEmpty {
-            refuse("file", L("deploy-center.json has errors (\(rules.problems.prefix(3).joined(separator: "; "))). Until it is fixed, \(project) is not deployed from here.",
-                             "deploy-center.json hat Fehler (\(rules.problems.prefix(3).joined(separator: "; "))). Bis das behoben ist, wird \(project) nicht von hier deployt."))
-            return d
-        }
-        if !rules.phoneDeploy {
-            refuse("phone", L("deploy-center.json does not allow production deploys of \(project) from the iPhone app (\"iphone\": allowDeploy false). Deploy from a Mac.",
-                              "deploy-center.json erlaubt keine Produktions-Deploys von \(project) aus der iPhone-App (\"iphone\": allowDeploy false). Vom Mac deployen."))
-            return d
-        }
-        if let h = rules.phoneHours, !h.isEmpty, !windowOpen(h, now: now, local: local) {
-            let says = h.map(says).joined(separator: "; ")
-            refuse("phone.hours", L("Production deploys from the iPhone app only \(says) (deploy-center.json).",
-                                    "Produktions-Deploys aus der iPhone-App nur \(says) (deploy-center.json)."))
-            return d
-        }
-        if let f = activeFreeze(rules.freeze, now: now) {
-            let why = f.reason.map { " „\($0.prefix(80))“" } ?? ""
-            refuse("freeze", L("Deploys are frozen\(why) until \(f.to)\(f.tz.map { " " + $0 } ?? "").",
-                               "Deploys sind eingefroren\(why) bis \(f.to)\(f.tz.map { " " + $0 } ?? "")."))
-            return d
-        }
-        if let w = rules.window, !w.isEmpty, !windowOpen(w, now: now, local: local) {
-            let says = w.map(says).joined(separator: "; ")
-            refuse("window", L("Outside the shared deploy window (\(says)).", "Außerhalb des gemeinsamen Deploy-Fensters (\(says))."))
-            return d
-        }
-        // approvalsFromGroups: each group needs one approval, so it needs at least that many.
-        let need = max(approvalsNeeded(rules, now: now, onPhone: true), rules.approvalsFromGroups)
-        d.need = need
-        guard need > 0 else { return d }
-        switch approvals {
-        case nil:
-            refuse("approvals.unreadable", L("\(project) needs \(need) approval(s); they have not been checked yet.",
-                                             "\(project) braucht \(need) Freigabe(n); sie sind noch nicht geprüft."))
-        case .unreadable(let why):
-            refuse("approvals.unreadable", L("\(project) needs \(need) approval(s), but GitHub could not be read to check them (\(why)). Nothing was started.",
-                                             "\(project) braucht \(need) Freigabe(n), aber GitHub war nicht lesbar (\(why)). Es wurde nichts gestartet."))
-        case .found(let all):
-            let e = expire(all, validHours: rules.approvalsValidHours, now: now)
-            d.have = e.have
-            if rules.blockOnChangesRequested, !changesRequested.isEmpty {
-                let who = changesRequested.map { "\($0.user) (\($0.via))" }.joined(separator: ", ")
-                refuse("approvals.blocked", L("Changes were requested on \(project) by \(who); it does not go live until that is resolved.",
-                                              "Für \(project) wurden Änderungen angefordert von \(who); es geht nicht live, bis das geklärt ist."))
-                return d
-            }
-            d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \(ageText($0.1)))" }
-            if rules.approvalsFromGroups > 0 { d.groups = groupsCovered(e.have, groups: rules.approverGroups, members: members) }
-            if e.have.count < need {
-                var why = L("\(project) needs \(need) approval(s) from someone other than you; found \(e.have.count).",
-                            "\(project) braucht \(need) Freigabe(n) von jemand anderem als dir; gefunden: \(e.have.count).")
-                if !d.expired.isEmpty, let h = rules.approvalsValidHours {
-                    why += " " + L("Expired (approvals count for \(h) h): \(d.expired.joined(separator: ", ")). Ask again.",
-                                   "Abgelaufen (Freigaben gelten \(h) h): \(d.expired.joined(separator: ", ")). Neu anfragen.")
-                }
-                refuse("approvals.missing", why)
-            } else if d.groups.count < rules.approvalsFromGroups {
-                let open = rules.approverGroups.keys.sorted().filter { !d.groups.contains($0) }.joined(separator: ", ")
-                refuse("approvals.groups", L("\(project) needs approvals from \(rules.approvalsFromGroups) different groups; found \(d.groups.count). Still open: \(open).",
-                                             "\(project) braucht Freigaben aus \(rules.approvalsFromGroups) verschiedenen Gruppen; gefunden: \(d.groups.count). Noch offen: \(open)."))
-            }
-        }
-        return d
     }
 }

@@ -130,8 +130,8 @@ func runRolesTests() {
     check(TeamRules.parse(Data(#"{"approvals": 1, "future": {"x": 1}, "projects": {"shop": {"approvals": 2}}}"#.utf8)).problems.isEmpty, "team file: unknown fields stay valid")
     let wrong = TeamRules.parse(Data(#"{"approvals": "two", "projects": {"shop": {"iphone": {"maxBulk": "3"}}}}"#.utf8))
     check(wrong.problems.contains { $0.hasPrefix("approvals:") } && wrong.problems.contains { $0.hasPrefix("projects.shop.iphone.maxBulk:") }, "team file: wrong types are named with their field")
-    let d = TeamRules.decide(.deploy(production: true), project: "shop", rules: TeamRules.rules(for: "shop", in: wrong), login: "dev-one", approvals: .found([]), now: now)
-    check(!d.allowed && d.codes == ["file"], "team file: a wrong type refuses (fail closed)")
+    let d = phoneGate(.deploy, Data(#"{"approvals": "two", "projects": {"shop": {"iphone": {"maxBulk": "3"}}}}"#.utf8), project: "shop", now: now).decision
+    check(d.codes.contains("team.file"), "team file: a wrong type refuses (fail closed)")
     let ph = TeamRules.rules(for: "shop", in: TeamRules.parse(Data(#"{"iphone": {"maxBulk": 5, "biometricsOnly": true, "breakGlassPerDay": 1}, "projects": {"shop": {"iphone": {"maxBulk": 2}}}}"#.utf8)))
     check(ph.phoneMaxBulk == 2 && ph.phoneBiometricsOnly && ph.phoneBreakGlassPerDay == 1 && ph.phoneRollback, "team file: the iphone fields, a project's replace the file's")
 
