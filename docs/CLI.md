@@ -869,7 +869,6 @@ deploys logins open <id>                 # opens the sign-in page in Chrome (mac
 deploys logins show <id>                 # brings the tab that waits for you to the front in Deploy Center, without loading it again
 deploys logins wait <id> [--timeout SEC] # until the site in Deploy Center is signed in (exit 0; 3 when the time is up, default 600 s)
 deploys logins mark <id>                 # you say "I am signed in there", for apps that cannot be asked; starts the clock
-deploys logins mark <id>                 # you say "I am signed in there", for apps that cannot be asked; starts the clock
 deploys logins watch                     # for a schedule: notification and exit 1 when a sign-in is about to run out or has run out
 deploys logins schedule on [hours]|off|status   # runs watch by itself (default every 4 hours)
 ```
