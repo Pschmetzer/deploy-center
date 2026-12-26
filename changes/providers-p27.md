@@ -1,1 +1,0 @@
-- Koyeb: the sha and message shown as live come from the service's active deployment, not from a failed newest one.

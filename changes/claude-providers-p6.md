@@ -1,1 +1,0 @@
-- Vercel rollback takes the deploy lock; a cut-off Render log says so; the Telegram bot confirms a command only after answering; Brewfile installs Python.

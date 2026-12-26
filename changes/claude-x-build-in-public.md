@@ -1,1 +1,0 @@
-- New: `deploys build-in-public` prints a draft post about the week's releases from the pull requests the journal says went live. Nothing is posted or sent.

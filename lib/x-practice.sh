@@ -56,7 +56,7 @@ MD
 practice_left() { [ -z "$1" ] || echo "Already there: $1. Delete it before you try again, or take another name." >&2; }
 
 x_practice_main() {
-  local name="" dir="" yes="" owner repo q body out err made=""
+  local name="" dir="" yes="" owner repo body out err made=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;;
@@ -95,7 +95,7 @@ x_practice_main() {
   case "$owner" in ''|*[!A-Za-z0-9-]*) die "Could not read your GitHub login. Run: gh auth status" ;; esac
   repo="$owner/$name"
   ! gh api "repos/$repo" >/dev/null 2>&1 || die "The repository $repo exists already: practice takes no repository that is there. Try another name."
-  q="$(team_q)" || exit 1   # not logged in to Vercel, or several teams: said before anything exists
+  team_q >/dev/null || exit 1   # not logged in to Vercel, or several teams: said before anything exists
 
   practice_files "$dir" "$name" || die "Could not write into $dir"
   made="the folder $dir"

@@ -47,6 +47,7 @@ x_redeploy_main() {
     return 0
   fi
   confirm_live "Build $PNAME ($label) at ${sha:0:7} again${nocache:+, without the build cache}?" "$yes" "deploys redeploy $name${nocache:+ --no-cache}" || return 1
+  # shellcheck disable=SC2154  # set by the caller (deploys)
   [ "${forced:-0}" != 1 ] || f=(--force "$force_reason")
   [ "${json:-0}" != 1 ] || f+=(--json)
   if [ -z "$nocache" ]; then

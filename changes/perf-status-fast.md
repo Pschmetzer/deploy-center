@@ -1,1 +1,0 @@
-- `deploys perf status --json`, which the load guard asks before every command of every Claude session, answers from its cache in a few milliseconds instead of loading the whole CLI, and only one caller at a time measures anew.

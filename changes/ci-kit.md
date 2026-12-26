@@ -1,5 +1,0 @@
-- GitHub Action: `github-deployments: true` writes a GitHub deployment for every started project, at the commit the host really built, with success or failure after `wait` (an unknown end stays in progress).
-- GitHub Action: a failed build no longer ends the `wait` step before its outputs are written.
-- Security: GitHub Action and Docker image install the Vercel CLI without running install scripts, and the Action's cache holds only npm's checked downloads.
-- Docker image with `WITH_VERCEL=0` is built on plain Debian, without Node.
-- `examples/daily-deploy-action.yml`: the daily deploy in one step.

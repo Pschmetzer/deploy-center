@@ -255,6 +255,7 @@ expect "roots: no build was started" "$(grep -c 'POST' "$shop/calls.log")" "0"
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
 # deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
 yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+# shellcheck disable=SC2046  # yes_for prints several words or none
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" $(yes_for "$@") 2>&1; }
 expect "a missing name is a usage line" "$(cli logs; echo "rc=$?")" $'Error: Usage: deploys logs <project> [lines] [--id <deploy>] [--follow] [--errors]\nrc=2'
 expect "--help lists history and exits 0" "$(cli --help | grep -c 'deploys history'; cli --help >/dev/null; echo $?)" $'1\n0'
@@ -385,6 +386,7 @@ run() {  # run <stdout file> <stderr file> deploys args... ; prints the exit cod
   # A suite started with & (or by a CI step that ignores SIGINT) hands SIGINT-ignored to its children, and a
   # signal ignored on entry cannot be trapped: perl resets it first, so the Ctrl-C test means the same everywhere.
   local reset=(); [ -x /usr/bin/perl ] && reset=(/usr/bin/perl -e '$SIG{INT}="DEFAULT"; exec @ARGV')
+  # shellcheck disable=SC2046  # yes_for prints several words or none
   env -u DEPLOYS_LIB PATH="$e2e/bin:/usr/bin:/bin" E2E="$e2e" DEPLOYS_CONFIG="$e2e/config" DEPLOYS_VERCEL_TEAM=team_test \
     HOME="$e2e" NO_COLOR=1 ${reset[@]+"${reset[@]}"} /bin/bash ./deploys "$@" $(yes_for "$@") > "$o" 2> "$e" </dev/null
   echo $?
@@ -1691,6 +1693,7 @@ expect "githost_of: Bitbucket is its own host, Gitea none" "$(githost_of https:/
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
 # GitHub Enterprise Server: one GitHub at a time, so github.com is not asked in its place.
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 expect "githost_of: the GitHub Enterprise Server, and github.com is then unknown" \
   "$(GITHUB_WEB_HOST=github.example.com; githost_of me/app; githost_of https://github.example.com/me/app; githost_of https://github.com/me/app)" $'github\ngithub\nunknown'
 ghes="$(mktemp -d)"

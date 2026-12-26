@@ -1,1 +1,0 @@
-- MCP: `deploys_approval_status` only looks: asking what a deploy still needs no longer writes to the team journal.

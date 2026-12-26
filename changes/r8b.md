@@ -1,6 +1,0 @@
-- `deploys compliance check --profile small|agency|regulated` lists what each project of a team file misses for that profile.
-- VS Code: the deploy question says how many approvals are given and needed.
-- Mac: Settings, Team answers "what if I deploy now?" and shows the rules in force; the deploy history shows imported iPhone audit logs.
-- iPhone widgets: numbers only on the lock screen when the company hides details, a mark on managed phones, no names in StandBy at night.
-- iPhone: open security alerts in a project, warnings for write-all workflows, a filter by kind in the notification history, a "Take over on call" shortcut action.
-- iPhone: lock reasons fold to two lines, audit and approval times are absolute and relative, audit rows read well at large text sizes.

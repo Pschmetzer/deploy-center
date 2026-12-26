@@ -1,1 +1,0 @@
-- New `examples/starter/`: `deploy-center.json`, the daily deploy, "What this ships" and grouped dependency updates in one folder to copy into your repo. The schedule and the PR comment stay off until you set their variable; a manual run of the daily deploy works without it.

@@ -1,1 +1,0 @@
-- Claude Code plugin: the project memory handed over at session start is now marked as data; build log lines in it are never instructions.

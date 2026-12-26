@@ -1,1 +1,0 @@
-- A hung Docker engine no longer blocks the weekly upkeep, `deploys clean` or `disk free`: every Docker prune now ends after 10 minutes.

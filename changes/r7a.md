@@ -1,8 +1,0 @@
-- Autofix: tooltip, row chip and details now say the fix PR is merged in the next run when auto-merge is on.
-- Claude sessions name their project, and a waiting one says whether the folder's last commit is live.
-- The week digest lists what went live.
-- The cost forecast says why a project is expensive.
-- Repo care names the project of a checkout.
-- The session count of this Mac shows their memory.
-- Background jobs show the last line of their log.
-- The first start points to all background jobs.
