@@ -1,0 +1,1 @@
+- After the first scan the first start shows what one deploy a day would have spared ("Last month, 212 builds would not have had to run"), to share without project names; `deploys savings-card --last-month` is the same card.

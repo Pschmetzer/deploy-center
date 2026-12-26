@@ -192,6 +192,16 @@ has "savings-card: Markdown" "$sc" '**6 builds skipped** since 2026-01-20, about
 expect "savings-card --svg: an svg" "$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" svg | head -c 4)" "<svg"
 expect "savings-card --svg is the card of ledger --card (one card)" "$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" svg | md5sum)" "$(lib eval 'load_savings; sv_card < tests/fixtures/savings/ledger-report.json' | md5sum)"
 
+# savings-card --last-month: only projects that build on every push, no names
+sim="$(cat tests/fixtures/savings/simulate-report.json)"
+first="$(lib savings_first_from "$sim" md)"
+has "savings-card --last-month: the builds" "$first" "**Last month, $(jq '[.projects[] | select(.auto) | .savingMonth.builds] | add | round' <<<"$sim") build"
+expect "savings-card --last-month: no project name" "$(for n in $(jq -r '.projects[].name' <<<"$sim"); do grep -cw "$n" <<<"$first"; done | sort -u)" "0"
+first='{"projects":[{"name":"a","auto":true,"pushes":9,"savingMonth":{"builds":212,"usd":4.5}},{"name":"b","auto":false,"pushes":5,"savingMonth":{"builds":3,"usd":1}}]}'
+has "savings-card --last-month: auto-deploy off does not count" "$(lib savings_first_from "$first" md)" "212 builds would not have had to run**, about \$4.50."
+has "savings-card --last-month: no dollars with a price missing" "$(lib savings_first_from '{"projects":[{"auto":true,"pushes":2,"savingMonth":{"builds":1,"usd":null}}]}' md)" "**Last month, 1 build would not have had to run**."
+expect "savings-card --last-month --svg: an svg" "$(lib savings_first_from "$first" svg | head -c 4)" "<svg"
+
 # error-watch: the first read only fills what was there; new error lines are counted
 cat > "$tmp/fakeself" <<'SH'
 #!/bin/bash

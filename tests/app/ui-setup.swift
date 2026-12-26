@@ -57,6 +57,10 @@ func suite_ui_setup() {
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
+    // The first saving after the first scan.
+    expect("first start: spared builds, rounded", "\(FirstStart.spared([200, 11.6]) ?? -1) \(FirstStart.spared([0, 0.2]) == nil) \(FirstStart.spared([]) == nil)", "212 true true")
+    expect("first start: the shared sentence says the number", FirstStart.shareText(212).contains("212"), true)
+
     // The first start's button per platform opens that platform, not always the first one.
     expect("setup target: the asked platform", Connection.setupTarget("connect-render", both, none)?.cli ?? "-", "render")
     expect("setup target: else the first not connected", Connection.setupTarget("connect", both, vercelOnly)?.cli ?? "-", "render")

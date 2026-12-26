@@ -9,6 +9,22 @@ enum FirstStart {
     /// Once, and only when there is something to turn off (a project that still builds on every push).
     /// Also with nothing connected yet: then the guide starts with "Connect platforms", autoOn or not.
     nonisolated static func due(done: Bool, autoOn: Int, nothingConnected: Bool = false) -> Bool { !done && (autoOn > 0 || nothingConnected) }
+
+    /// The builds of the last 30 days that one deploy a day would have spared, over the projects that build on every
+    /// push; nil when that is none. `savings` holds each such project's figure per month.
+    nonisolated static func spared(_ savings: [Double]) -> Int? {
+        let n = Int(savings.reduce(0, +).rounded())
+        return n > 0 ? n : nil
+    }
+    /// The card's sentence. No project, team or repo name is in it, so it can be shared as it is.
+    nonisolated static func sparedText(_ n: Int) -> String {
+        n == 1 ? L("Last month, 1 build would not have had to run.", "Letzten Monat hätte 1 Build nicht laufen müssen.")
+               : L("Last month, \(n) builds would not have had to run.", "Letzten Monat hätten \(n) Builds nicht laufen müssen.")
+    }
+    nonisolated static func shareText(_ n: Int) -> String {
+        sparedText(n) + " " + L("(Estimate by Deploy Center: one deploy a day instead of one per push.)",
+                                "(Schätzung von Deploy Center: ein Deploy am Tag statt einem je Push.)")
+    }
 }
 
 struct FirstStartView: View {
@@ -81,7 +97,7 @@ struct FirstStartView: View {
                         switch step {
                         case 0: connect
                         case 1: look
-                        case 2: SimulatorView()
+                        case 2: FirstSavingCard(); SimulatorView()
                         default: one
                         }
                     }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -211,5 +227,28 @@ struct FirstStartView: View {
     private func finish() {
         if !done { UserDefaults.standard.set(Date(), forKey: Tips.firstDayKey) }
         done = true; dismiss()
+    }
+}
+
+/// After the first scan (the simulator above all, 30 days): what one deploy a day would have spared, to copy or share.
+/// `deploys savings-card --last-month` is the same card in the terminal, also as a picture.
+private struct FirstSavingCard: View {
+    @ObservedObject private var model = SavingsModel.shared
+    @State private var copied = false
+
+    var body: some View {
+        if let s = model.simulation, Int(s.days) == 30, let n = FirstStart.spared(s.projects.filter(\.auto).compactMap(\.savingMonth.builds)) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(FirstStart.sparedText(n)).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(L("An estimate. The text to share holds no project names.", "Eine Schätzung. Der Text zum Teilen enthält keine Projektnamen."))
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button(copied ? L("Copied ✓", "Kopiert ✓") : L("Copy", "Kopieren")) { Pasteboard.copy(FirstStart.shareText(n)); copied = true }
+                    ShareLink(item: FirstStart.shareText(n)) { Text(L("Share …", "Teilen …")) }
+                }
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.successText.opacity(0.12)))
+        }
     }
 }
