@@ -2227,10 +2227,8 @@ struct ContentView: View {
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
             onAutofix: store.canFixWithClaude(item) ? { Task { await store.fixWithClaude(item) } } : nil,
-            onDeployMerged: item.deployable && !store.observer && !item.state.isActive ? {
-                if !item.selected { store.toggle(item.platform, item.id) }
-                confirming = true
-            } : nil,
+            // Asks about this project only, as "Deploy …" in its menu: the other ticked rows stay ticked and out of it.
+            onDeployMerged: item.deployable && !store.observer && !item.state.isActive ? { askDeployItem = item } : nil,
             onPromote: item.staged != nil && !store.observer && !item.state.isActive ? { store.promote(item) } : nil,
             onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil, onRedeploy: ListKeys.canDeploy(item, observer: store.observer) ? { store.pendingAskDeploy = item } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
