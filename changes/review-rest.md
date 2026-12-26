@@ -1,2 +1,0 @@
-- `deploys --ticket OPS-123 note web "--jq"` and `--one <project>` before a command: the text of a note stays text, also when it looks like an option.
-- On Linux, turning a schedule off while systemd is still stopping its timer says so and keeps the job file, so that you can try again.

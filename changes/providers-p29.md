@@ -1,1 +1,0 @@
-- The examples pin release 0.18.0 again, and the test lists name three suites that were missing.

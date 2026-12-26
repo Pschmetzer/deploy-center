@@ -175,6 +175,8 @@ struct TasksSettings: View {
     @State private var failed = false
     @State private var editTask: ScheduledTask?
     @State private var editBlock: TaskBlock?
+    /// Why the last "Save" of the open editor did not go through.
+    @State private var editorError: String?
     @State private var sendNow: ScheduledTask?
     @State private var deleting: ScheduledTask?
     @State private var deletingBlock: TaskBlock?
@@ -317,10 +319,9 @@ struct TasksSettings: View {
             // The clipboard watch ends with the setup sheet too.
             .onDisappear { tokenTask?.cancel() }
         }
-        .sheet(item: $editTask) { t in
-            TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? []) { saved, afterFail in
-                editTask = nil
-                if let saved { Task { await saveTask(saved, afterFail: afterFail) } }
+        .sheet(item: $editTask, onDismiss: { editorError = nil }) { t in
+            TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? [], saving: busy, error: editorError) { saved, afterFail in
+                if let saved { Task { await saveTask(saved, afterFail: afterFail) } } else { editTask = nil }
             }
             .task { if repos.isEmpty { repos = (try? await Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)) ?? [] } }
         }
@@ -330,10 +331,9 @@ struct TasksSettings: View {
                 if yes { Task { await save { s in (s.blocks + i.blocks, s.tasks + i.tasks) } } }
             }
         }
-        .sheet(item: $editBlock) { b in
-            TaskBlockEditor(block: b) { saved in
-                editBlock = nil
-                if let saved { Task { await saveBlock(saved) } }
+        .sheet(item: $editBlock, onDismiss: { editorError = nil }) { b in
+            TaskBlockEditor(block: b, saving: busy, error: editorError) { saved in
+                if let saved { Task { await saveBlock(saved) } } else { editBlock = nil }
             }
         }
         .confirmationDialog(L("Delete “\(deleting?.name ?? deleting?.id ?? "")”?", "„\(deleting?.name ?? deleting?.id ?? "")“ löschen?"),
@@ -665,25 +665,28 @@ struct TasksSettings: View {
 
     // MARK: - writing
 
+    /// What a write of the tasks file came to: `error` says why nothing was saved, else `said` is the CLI's answer.
+    typealias Written = (said: String, error: String?)
+
     /// The change is made to a fresh read, so what the daily tasks window or the CLI added since this page read stays.
-    /// False when the tasks could not be read or saved.
-    @discardableResult
-    private func save(_ change: (TasksStatus) -> (blocks: [TaskBlock], tasks: [ScheduledTask])) async -> Bool {
-        busy = true; defer { busy = false }
-        guard await reload(), let s = status else { return false }
-        let new = change(s)
-        let file = TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: new.blocks, tasks: new.tasks.map(\.saved))
-        guard let data = try? JSONEncoder().encode(file), let text = String(data: data, encoding: .utf8) else { return false }
-        await run(["tasks", "save"], stdin: text)
-        return !failed
+    static func write(_ change: (TasksStatus) -> (blocks: [TaskBlock], tasks: [ScheduledTask])) async -> Written {
+        do {
+            let s = try await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 20)
+            let new = change(s)
+            let data = try JSONEncoder().encode(TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: new.blocks, tasks: new.tasks.map(\.saved)))
+            let out = try await Tool.run(["tasks", "save"], stdin: String(decoding: data, as: UTF8.self), timeout: 60)
+            let said = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (LogTools.maskSecrets(said), nil)
+        } catch { return ("", LogTools.maskSecrets(error.localizedDescription)) }
     }
 
-    private func saveTask(_ t: ScheduledTask, afterFail: Bool) async {
+    /// "Save" in the task editor.
+    static func writeTask(_ t: ScheduledTask, afterFail: Bool) async -> Written {
         var t = t
-        let saved = await save { s in
+        let w = await write { s in
             var tasks = s.tasks
             if t.id.isEmpty {
-                let base = Self.slug(String(t.repo.split(separator: "/").last ?? ""), or: "task")
+                let base = slug(String(t.repo.split(separator: "/").last ?? ""), or: "task")
                 var id = base, k = 2
                 while tasks.contains(where: { $0.id == id }) { id = "\(base)-\(k)"; k += 1 }
                 t.id = id
@@ -693,21 +696,57 @@ struct TasksSettings: View {
             return (s.blocks, tasks)
         }
         // Only now: the id is final, and "Cancel" or a refused save changes nothing.
-        if saved { TaskTriggers.set(t.id, on: afterFail) }
+        if w.error == nil { TaskTriggers.set(t.id, on: afterFail) }
+        return w
     }
 
-    private func saveBlock(_ b: TaskBlock) async {
-        await save { s in
+    /// "Save" in the block editor. The draft it keeps goes only once the block is saved.
+    static func writeBlock(_ b: TaskBlock) async -> Written {
+        let w = await write { s in
             var b = b, blocks = s.blocks
             if b.id.isEmpty {
-                let base = Self.slug(b.name, or: "block")
+                let base = slug(b.name, or: "block")
                 var id = base, k = 2
                 while blocks.contains(where: { $0.id == id }) { id = "\(base)-\(k)"; k += 1 }
                 b.id = id
                 blocks.append(b)
             } else if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i] = b }
+            else { blocks.append(b) }
             return (blocks, s.tasks)
         }
+        if w.error == nil { TaskBlockEditor.drafts[b.id] = nil }
+        return w
+    }
+
+    private func show(_ w: Written) async {
+        message = w.error ?? (w.said.isEmpty ? nil : w.said); failed = w.error != nil
+        await reload()
+    }
+
+    /// False when the tasks could not be read or saved.
+    @discardableResult
+    private func save(_ change: (TasksStatus) -> (blocks: [TaskBlock], tasks: [ScheduledTask])) async -> Bool {
+        busy = true; defer { busy = false }
+        let w = await Self.write(change)
+        await show(w)
+        return w.error == nil
+    }
+
+    /// An editor closes only when its "Save" went through; else it stays open with the text and says why.
+    private func saveTask(_ t: ScheduledTask, afterFail: Bool) async {
+        busy = true; defer { busy = false }
+        editorError = nil
+        let w = await Self.writeTask(t, afterFail: afterFail)
+        await show(w)
+        if let e = w.error { editorError = e } else { editTask = nil }
+    }
+
+    private func saveBlock(_ b: TaskBlock) async {
+        busy = true; defer { busy = false }
+        editorError = nil
+        let w = await Self.writeBlock(b)
+        await show(w)
+        if let e = w.error { editorError = e } else { editBlock = nil }
     }
 
     private func addTemplate(_ t: TaskBlock) async {
@@ -817,13 +856,16 @@ struct TaskEditor: View {
     let blocks: [TaskBlock]
     let repos: [String]
     let accounts: [TaskAccount]
+    var saving = false
+    var error: String? = nil
     let done: (ScheduledTask?, Bool) -> Void
     @State private var afterFail: Bool
 
-    init(task: ScheduledTask, blocks: [TaskBlock], repos: [String], accounts: [TaskAccount], done: @escaping (ScheduledTask?, Bool) -> Void) {
+    init(task: ScheduledTask, blocks: [TaskBlock], repos: [String], accounts: [TaskAccount], saving: Bool = false, error: String? = nil,
+         done: @escaping (ScheduledTask?, Bool) -> Void) {
         _task = State(initialValue: task)
         _afterFail = State(initialValue: !task.id.isEmpty && TaskTriggers.enabled().contains(task.id))
-        self.blocks = blocks; self.repos = repos; self.accounts = accounts; self.done = done
+        self.blocks = blocks; self.repos = repos; self.accounts = accounts; self.saving = saving; self.error = error; self.done = done
     }
 
     private static let day: DateFormatter = {
@@ -984,11 +1026,12 @@ struct TaskEditor: View {
             }
             .formStyle(.grouped)
             Divider()
+            if let error { TaskSaveError(text: error).padding([.horizontal, .top]) }
             HStack {
                 if let m = missingText { Text(m).font(.caption).foregroundStyle(Color.warningText) }
                 Spacer()
-                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil, afterFail) }.keyboardShortcut(.cancelAction)
-                Button(L("Save", "Sichern")) { done(task, afterFail) }.keyboardShortcut(.defaultAction).disabled(missingText != nil)
+                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil, afterFail) }.keyboardShortcut(.cancelAction).disabled(saving)
+                Button(L("Save", "Sichern")) { done(task, afterFail) }.keyboardShortcut(.defaultAction).disabled(saving || missingText != nil)
             }
             .padding()
         }
@@ -1004,13 +1047,17 @@ struct TaskBlockEditor: View {
     @State private var block: TaskBlock
     @State private var restored: Bool
     let original: TaskBlock
+    var saving = false
+    var error: String? = nil
     let done: (TaskBlock?) -> Void
 
-    @MainActor init(block: TaskBlock, done: @escaping (TaskBlock?) -> Void) {
+    @MainActor init(block: TaskBlock, saving: Bool = false, error: String? = nil, done: @escaping (TaskBlock?) -> Void) {
         let draft = Self.drafts[block.id]
         _block = State(initialValue: draft ?? block)
         _restored = State(initialValue: draft != nil)
         original = block
+        self.saving = saving
+        self.error = error
         self.done = done
     }
 
@@ -1034,19 +1081,33 @@ struct TaskBlockEditor: View {
             TextField(L("Name", "Name"), text: $block.name).textFieldStyle(.roundedBorder)
             TextEditor(text: $block.text).font(.body).frame(minHeight: 220)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            if let error { TaskSaveError(text: error) }
             HStack {
                 if let m = missingText { Text(m).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {
                     Self.drafts[original.id] = block == original ? nil : block
                     done(nil)
-                }.keyboardShortcut(.cancelAction)
-                Button(L("Save", "Sichern")) { Self.drafts[original.id] = nil; done(block) }.keyboardShortcut(.defaultAction)
-                    .disabled(missingText != nil)
+                }.keyboardShortcut(.cancelAction).disabled(saving)
+                Button(L("Save", "Sichern")) {
+                    Self.drafts[original.id] = block == original ? nil : block   // `writeBlock` drops it once saved
+                    done(block)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(saving || missingText != nil)
             }
         }
         .padding()
         .frame(width: 560)
+    }
+}
+
+/// Why "Save" did not go through, in the editor that stays open.
+private struct TaskSaveError: View {
+    let text: String
+    var body: some View {
+        Text(L("Not saved: ", "Nicht gesichert: ") + text).font(.caption).foregroundStyle(Color.dangerText)
+            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
     }
 }
 

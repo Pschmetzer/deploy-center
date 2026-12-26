@@ -37,7 +37,7 @@ rt_departures() {
     s="$(rt_epoch "${s% *}" "${s#* }" "$ftz")" || die "a freeze could not be read"
     u="$(rt_epoch "${u% *}" "${u#* }" "$ftz")" || die "a freeze could not be read"
     fz="$(jq -c --argjson s "$s" --argjson u "$u" --arg r "$reason" '. + [{start:$s, stop:$u, reason:$r}]' <<<"$fz")"
-  done < <(jq -r '.freeze // [] | if type == "array" then .[] else . end | select(type == "object")
+  done < <(jq -r --argjson year "$(team_year)" "$TEAM_HOLIDAY_JQ"'holiday_file($year) | .freeze // [] | if type == "array" then .[] else . end | select(type == "object")
       | def ends($x; $add): ($x | tostring | sub("T"; " ") | .[0:16]) as $v
           | if ($v | length) == 10 then ($v + "T12:00:00Z" | fromdateiso8601 + 86400 * $add | strftime("%Y-%m-%d")) + " 00:00"
             elif $add == 1 then ($v | .[0:10]) as $dd | ($v[11:16] | split(":") | (.[0] | tonumber) * 60 + (.[1] | tonumber) + 1) as $m

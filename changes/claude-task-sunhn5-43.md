@@ -1,0 +1,1 @@
+- The main window header is less crowded: Chat, Your list, Logins, Video and Speed mode are in one "Windows" menu (the speed chip stays while the mode is on), and the search field has a short prompt.

@@ -1,1 +1,0 @@
-- German docs: SECURITY.de.md and CONTRIBUTING.de.md are complete, missing sections added to the docs index, performance, remote and repo pages, and new German versions of the code of conduct and the App Store checklist. check-docs now warns when an English and German page have a different number of headings.

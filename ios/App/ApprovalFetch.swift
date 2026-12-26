@@ -29,6 +29,8 @@ protocol ApprovalSource {
     func login() async -> GitHubAnswer
     /// GET /user/teams (needs read:org), for the team file's roles.
     func userTeams() async -> GitHubAnswer
+    /// GET /orgs/<org>/teams/<slug>/members (100 a page, page from 1; needs read:org)
+    func teamMembers(org: String, slug: String, page: Int) async -> GitHubAnswer
     /// GET /repos/<r>/contents/<name>
     func contents(repo: String, name: String) async -> GitHubAnswer
     /// GET /repos/<r>: whether the repository can be read at all.
@@ -223,6 +225,20 @@ enum ApprovalFetch {
     static func teams(_ s: ApprovalSource) async -> [String]? {
         guard case .ok(let any) = await s.userTeams(), let list = any as? [[String: Any]] else { return nil }
         return Roles.teams(fromGitHub: list)
+    }
+
+    /// The logins (lowercased) of "@org/slug", child teams included; nil: not readable, so the caller stays closed.
+    static func members(_ s: ApprovalSource, team: String) async -> [String]? {
+        guard TeamRules.isTeamName(team) else { return nil }
+        let parts = team.dropFirst().lowercased().split(separator: "/").map(String.init)
+        var out: [String] = []
+        for page in 1...10 {
+            guard case .ok(let any) = await s.teamMembers(org: parts[0], slug: parts[1], page: page),
+                  let list = any as? [[String: Any]] else { return nil }
+            out += list.compactMap { ($0["login"] as? String)?.lowercased() }
+            if list.count < 100 { return out }
+        }
+        return nil   // more than 1,000: not all of them known
     }
 
     /// Whether GitHub shows <sha> as verified; nil: not readable.

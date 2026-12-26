@@ -1,1 +1,0 @@
-- Render refuses `--sha` commits that are not on the service's branch; Railway keeps showing the live commit after a failed or running build.

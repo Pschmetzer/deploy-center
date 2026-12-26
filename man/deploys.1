@@ -1,4 +1,4 @@
-.TH DEPLOYS 1 "2026-12-20" "deploys 0.18.0" "Deploy Center"
+.TH DEPLOYS 1 "2026-12-26" "deploys 0.19.0" "Deploy Center"
 .SH NAME
 deploys \- turn off auto\-deploy on Vercel, Render and the other platforms in providers/ (deploys providers), then deploy by hand
 .SH SYNOPSIS
@@ -439,6 +439,9 @@ deploys digest \-\-by\-owner with fewer owners than this shows only the totals (
 .TP
 .B DEPLOYS_TEAM_TTL
 seconds a shared deploy\-center.json is cached (default 600)
+.TP
+.B DEPLOYS_TEAM_FILE_REPO
+owner/name: this repo's deploy\-center.json is the shared file of every project, no project repo's file is read (else the first line of team\-file\-repo in the config folder; TEAM.md)
 .TP
 .B DEPLOYS_LOCKS
 the file of deploys lock (default project\-locks.json in the config folder)

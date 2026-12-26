@@ -298,12 +298,18 @@ argocd_rollback_target() {
   [ -n "$out" ] || die "Argo CD: $1 has no earlier deployment to go back to"
   printf '%s\n' "$out"
 }
-argocd_rollback() {
-  local t app lock="" hid
+argocd_rollback() {  # argocd_rollback <application> [history id]
+  local t app lock="" hid want="${2:-}"
   app="$(argocd_app "${1:-}")" || exit 1
   [ "$(printf '%s' "$app" | jq -r "$ARGOCD_JQ"'ac_auto')" != true ] \
     || die "Argo CD: $1 syncs by itself and would undo the rollback at once. First: deploys argocd autodeploy-off $1"
-  t="$(argocd_rollback_target "$1")" || exit 1
+  if [ -n "$want" ]; then
+    t="$(printf '%s' "$app" | jq -c --arg w "$want" "$ARGOCD_JQ"'[ac_hist[] | select((.id | tostring) == $w)] | last // empty
+      | {id:(.id | tostring), sha:(.revision // (.revisions // [])[0])}')"
+    [ -n "$t" ] || die "Argo CD: the history of $1 has no entry \"$want\": give an id from its History in Argo CD, or none for the one before. Nothing was changed."
+  else
+    t="$(argocd_rollback_target "$1")" || exit 1
+  fi
   hid="$(printf '%s' "$t" | jq -r .id)"
   [[ "$hid" =~ ^[0-9]+$ ]] || die "Argo CD: the history of $1 is not usable"
   argocd_split "$1"
@@ -364,8 +370,8 @@ argocd_set_key() {
 argocd_doctor() {
   local src=missing ok=false err="" n=null e server=""
   server="$(argocd_base 2>/dev/null)" || server=""
-  if [ -n "${ARGOCD_AUTH_TOKEN:-}" ]; then src=env
-  elif [ -n "${ARGOCD_AUTH_TOKEN_CMD:-}" ]; then src=command
+  if [ -n "${ARGOCD_AUTH_TOKEN:-}" ]; then src="env"
+  elif [ -n "${ARGOCD_AUTH_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$ARGOCD_KEYCHAIN" >/dev/null 2>&1; then src=keychain; fi
   if [ "$src" != missing ] && [ -n "$server" ]; then
     e="$(mktemp)"

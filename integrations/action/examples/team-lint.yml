@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.19.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         with:
           deploy: setup
       - name: validate and show the change

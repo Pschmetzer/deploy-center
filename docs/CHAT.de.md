@@ -4,7 +4,7 @@ Schreib, was erledigt werden soll. Der Chat findet das Projekt und gibt die Arbe
 
 ## Wo du ihn findest
 
-Der Knopf **Chat** im Hauptfenster oder **Alle Sitzungen …** im Menü. In diesem Fenster wählst du links **Neuer Chat** oder einen früheren Chat.
+**Fenster → Chat** im Hauptfenster oder **Alle Sitzungen …** im Menü. In diesem Fenster wählst du links **Neuer Chat** oder einen früheren Chat.
 
 Der Chat braucht das Claude Code CLI und mindestens ein gespeichertes, angemeldetes Claude-Konto (`deploys prs claude add arbeit`, siehe [PRS.de.md](PRS.de.md)). Die eigene Anmeldung des CLI allein wird nicht benutzt.
 
@@ -30,6 +30,8 @@ Der Chat verteilt die Arbeit mit `deploys dispatch start`. Jede Sitzung geht an 
 Der Chat selbst hängt nicht an einem Konto: Ist sein Konto voll oder abgemeldet, macht das nächste mit dem neuesten Teil des Gesprächs weiter.
 
 Eine Aufgabe, die keinen Platz findet, wartet. **Aufgaben verteilen** zeigt sie, und dort kannst du sie zurücknehmen. Sie startet beim nächsten Lauf der Verteilung: wenn du weitere Aufgaben verteilst, mit `deploys dispatch tick --yes`, oder alle 10 Minuten nach `deploys dispatch schedule on`. Beide Befehle starten auch Sitzungen für die offenen Punkte deiner Backlog-Dateien.
+
+Regeln für jede Aufgabe gehören in `~/.config/deploys/dispatch-rules.md` (`deploys dispatch rules edit`), etwa „- Halte Pull Requests klein.“. Ihr Text wird an den Brief jeder Sitzung angehängt, auf jedem Konto. Schreib dort nie Geheimnisse hinein: So ein Text wird abgelehnt, und bis er weg ist, startet nichts.
 
 ## Cloud-Sitzungen ohne Anmeldung
 

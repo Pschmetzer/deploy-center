@@ -1,1 +1,0 @@
-- Docs: `DEPLOYS_DISK_FIND_SECS` and `DEPLOYS_PERF_CACHE_SECS` are documented.

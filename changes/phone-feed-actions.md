@@ -1,1 +1,0 @@
-- The iPhone feed carries an `actions` part: how many workflows have `permissions: write-all` and how many actions are not pinned to a commit (read daily from `deploys actions-audit`). [dc-task:4054768864] [dc-task:2362049232]

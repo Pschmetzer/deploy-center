@@ -1,1 +1,0 @@
-- New: `deploys api-shape <url>` remembers the field names and types of a JSON endpoint and reports fields that went missing after a deploy.

@@ -1,3 +1,0 @@
-- `deploys site-regress`: only what got worse on your sites since last time, broken links and lost security headers.
-- `deploys all-clear`: "No auto-deploy build found this week", with a notice once a week if you like; at once when something did build by itself.
-- `deploys costs` names the currency when Vercel does not bill in dollars.

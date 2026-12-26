@@ -1,1 +1,0 @@
-- The load brake now also holds `mypy` and `pyright`, and both count against the cap of heavy checks; `docker buildx ls` and `docker builder prune` are no longer held. A copy of the hook in `~/.claude/hooks` learns this when you copy it again.

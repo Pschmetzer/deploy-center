@@ -1,3 +1,0 @@
-- A deploy hook with a status address whose build failed now keeps waiting in `deploys changed` instead of counting as live; the same commit is not built again by itself.
-- The status page no longer follows a redirect to a name that resolves to a private address (unless the monitored page is itself inside).
-- New example: a Discord slash command (`/waiting`, `/failing`, `/status`) in `integrations/discord-command/`. It only reads.

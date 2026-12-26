@@ -1,0 +1,1 @@
+- Security: `deploys deploy` of a project or group now asks for team approvals, the read-only role and ticket rules on every host, not only on Vercel, Render, Argo CD and Workers.

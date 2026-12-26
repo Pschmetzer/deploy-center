@@ -1,1 +1,0 @@
-- The line "Last deploy … · N today" appears again; it never loaded its figures while it was empty.

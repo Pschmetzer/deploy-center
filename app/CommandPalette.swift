@@ -243,8 +243,8 @@ enum PaletteCommands {
             for v in PaletteVerb.allCases {
                 switch v {
                 case .preview:
-                    guard i.deployable && !i.state.isActive && !looksOnly && store.provider(i.platform)?.caps.preview == true else { continue }
-                case .deploy: guard i.deployable && !i.state.isActive && !looksOnly else { continue }
+                    guard i.releasable && !i.state.isActive && !looksOnly && store.provider(i.platform)?.caps.preview == true else { continue }
+                case .deploy: guard i.releasable && !i.state.isActive && !looksOnly else { continue }
                 case .rollback: guard (info?.caps.rollback ?? true) && i.deployable && !i.state.isActive && !looksOnly else { continue }
                 case .open: guard i.link.flatMap({ URL(string: $0) }) != nil else { continue }
                 case .dashboard: guard i.platform == .vercel || i.dashboardURL != nil else { continue }
@@ -882,7 +882,7 @@ struct CommandPaletteHost: ViewModifier {
             let i = store.items[item.platform]?.first { $0.id == item.id } ?? item
             switch v {
             case .deploy:
-                guard i.deployable && !i.state.isActive && !store.observer else { refuse(i); return }
+                guard i.releasable && !i.state.isActive && !store.observer else { refuse(i); return }
                 if i.hasNewCommits || i.headSha == nil { if confirmSingle { deployItem = i } else { store.arm(i, .palette); store.pendingDeploy = i } }
                 else { unchangedItem = i }
             case .rollback:
@@ -901,7 +901,7 @@ struct CommandPaletteHost: ViewModifier {
                 }
             case .notes: noteText = store.note(i) ?? ""; noteItem = i
             case .preview:
-                guard i.deployable && !i.state.isActive && !store.observer else { refuse(i); return }
+                guard i.releasable && !i.state.isActive && !store.observer else { refuse(i); return }
                 previewItem = i
             case .pin: store.togglePin(i)
             case .hide:

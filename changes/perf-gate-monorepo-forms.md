@@ -1,1 +1,0 @@
-- The load brake hook now also holds monorepo commands (`pnpm -r test`, `--filter`, `npm --prefix`, `yarn workspace`), `python -m pytest`, `uv run pytest`, `npm install` and commands after `then`/`do`; they started unchecked before. Copy the hook again if you installed it by hand.

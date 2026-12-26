@@ -4,7 +4,7 @@ Write what should be done. The chat finds the project and hands the work to Clau
 
 ## Where to find it
 
-The **Chat** button in the main window, or **All Sessions …** in the menu. In that window, pick **New chat** or an earlier chat in the list on the left.
+**Windows → Chat** in the main window, or **All Sessions …** in the menu. In that window, pick **New chat** or an earlier chat in the list on the left.
 
 The chat needs the Claude Code CLI and at least one saved Claude account that is signed in (`deploys prs claude add work`, see [PRS.md](PRS.md)). The CLI's own login alone is not used.
 
@@ -30,6 +30,8 @@ The chat hands work out with `deploys dispatch start`. Each session goes to the 
 The chat itself is not tied to one account: when its account is full or signed out, the next one goes on with the newest part of the conversation.
 
 A task that finds no room waits. **Hand out tasks** lists it, and you can take it back there. It goes out the next time the dispatcher runs: when you hand out more tasks, with `deploys dispatch tick --yes`, or every 10 minutes after `deploys dispatch schedule on`. Both commands also start sessions for the open items of your backlog files.
+
+Rules that hold for every task go into `~/.config/deploys/dispatch-rules.md` (`deploys dispatch rules edit`), for example "- Keep pull requests small.". Their text is added to the brief of every session, on every account. Never put secrets there: such a text is refused, and nothing starts until it is gone.
 
 ## Cloud sessions without a sign-in
 

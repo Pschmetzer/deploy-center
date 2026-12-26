@@ -56,6 +56,7 @@ for p in amplify cloudflare coolify digitalocean ghpages hook netlify; do "$D" p
 
 # deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
 yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+# shellcheck disable=SC2046  # yes_for prints several words or none
 run() { : > "$CALLS"; "$D" "$@" $(yes_for "$@") >"$tmp/out" 2>"$tmp/err"; rc=$?; }
 state() { local f; for f in "$DEPLOYS_CONFIG"/*.json; do echo "$f"; cat "$f"; done; }
 # refused <words...>: exit 2, a usage line, and no stand-in was called.

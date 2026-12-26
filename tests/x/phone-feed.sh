@@ -123,6 +123,9 @@ export DEPLOYS_PHONE_FEED_SELF="$fake"
 echo '{"projects":{"atlas":{"monthlyUsd":10},"api-demo":{"monthlyUsd":20}}}' > "$DEPLOYS_CONFIG/project-budgets.json"
 echo '{"teams":{"team_demo":{"monthlyUsd":30,"name":"Shop team"}}}' > "$DEPLOYS_CONFIG/team-budgets.json"
 expect "slo: null without a goal" "$(cli phone-feed --json | jq -c .slo)" "null"
+# A journal larger than the pipe's buffer: without a goal it is still read to the end (was exit 141)
+o="$( ( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e; set -o pipefail; head -c 1000000 /dev/zero | pf_slo 1773030600; echo "$?" ) 2>/dev/null | tr '\n' ' ')"
+expect "slo: a large journal without a goal" "$o" "null 0 "
 cli slo set 99.9 >/dev/null 2>&1
 o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --refresh --json)"
 expect "slo: the goal, and each project's deploys and failures of 30 days, the worst first" \

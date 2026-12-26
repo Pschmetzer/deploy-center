@@ -35,7 +35,7 @@ struct DeployLaterSection: View {
     @State private var error: String?
 
     var body: some View {
-        if item.deployable && !store.observer {
+        if item.releasable && !store.observer {
             DisclosureGroup(PlannedDeploy.title(planned), isExpanded: $open) {
                 VStack(alignment: .leading, spacing: 6) {
                     if let p = planned {

@@ -66,6 +66,7 @@ import Foundation
     static func deployRefusal(_ i: Item, observer: Bool) -> String? {
         if observer { return L("Observer mode is on: this Mac does not deploy.", "Der Beobachtermodus ist an: Dieser Mac deployt nicht.") }
         if !i.deployable { return L("\(Demo.mask(i.name)) cannot be deployed from Deploy Center.", "\(Demo.mask(i.name)) lässt sich nicht aus Deploy Center deployen.") }
+        if i.nothingNewer { return L("\(Demo.mask(i.name)) has nothing newer to put live.", "\(Demo.mask(i.name)) hat nichts Neueres, das live gehen kann.") }
         if i.state.isActive { return L("\(Demo.mask(i.name)) is deploying already.", "\(Demo.mask(i.name)) wird schon deployt.") }
         return nil
     }

@@ -27,10 +27,11 @@ enum DeployChat {
         + ["pr list", "pr view", "pr diff", "pr checks", "issue list", "issue view", "repo view"].map { "Bash(gh \($0):*)" }
 
     /// The message comes over the standard input, which stays open for the answers to what the CLI asks (ChatAsk.swift).
-    static func arguments(session: String?, model: String = "sonnet", rules: String, always: [String] = []) -> [String] {
+    /// `spoken`: nobody sees a card, so what is not allowed is refused at once.
+    static func arguments(session: String?, model: String = "sonnet", rules: String, always: [String] = [], spoken: Bool = false) -> [String] {
         ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--model", model, "--strict-mcp-config",
-         "--permission-mode", "manual", "--permission-prompt-tool", "stdio", "--tools", "Bash,Read,Grep,Glob",
-         "--settings", ChatRights.settings(allowed + always), "--append-system-prompt", rules]
+         "--permission-mode", spoken ? "dontAsk" : "manual", "--permission-prompt-tool", "stdio", "--tools", "Bash,Read,Grep,Glob",
+         "--settings", ChatRights.settings(allowed + always + (spoken ? Spoken.allowed : [])), "--append-system-prompt", rules]
             + (session.map { ["--resume", $0] } ?? [])
     }
 
@@ -143,7 +144,7 @@ final class DeployChatStore: ObservableObject {
     func stop(_ id: UUID) { runs[id]?.cancel() }
 
     /// Sends into a chat; nil starts a new one. The id of the chat, or nil when it still answers.
-    @discardableResult func send(_ text: String, to id: UUID?) -> UUID? {
+    @discardableResult func send(_ text: String, to id: UUID?, spoken: Bool = false) -> UUID? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         let i: Int
@@ -157,18 +158,18 @@ final class DeployChatStore: ObservableObject {
         let before = threads[i], run = Tool.Running()
         threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())); save()
         busy.insert(before.id); runs[before.id] = run; note[before.id] = nil
-        Task { await turn(before, text, run) }
+        Task { await turn(before, text, run, spoken: spoken) }
         return before.id
     }
 
-    private func turn(_ t: DeployChatThread, _ text: String, _ run: Tool.Running) async {
+    private func turn(_ t: DeployChatThread, _ text: String, _ run: Tool.Running, spoken: Bool) async {
         let dir = QuitApps.configDir.appendingPathComponent("chat")
         let model = DeployChat.model(UserDefaults.standard.string(forKey: DeployChat.modelKey))
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         async let list = try? Tool.json(["dispatch", "accounts", "--json"], as: [StarterAccount].self, timeout: 60)
         async let repos = try? Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)
         let own = (try? String(contentsOf: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/CLAUDE.md"), encoding: .utf8)) ?? ""
-        let rules = DeployChat.rules(repos: await repos ?? [], own: String(own.prefix(40_000)), model: model)
+        let rules = DeployChat.rules(repos: await repos ?? [], own: String(own.prefix(40_000)), model: model) + (spoken ? Spoken.rules : "")
         var last = DeployChat.Answer(text: L("No saved Claude account has room right now. Add one under Hand out tasks, or wait for the new quota.",
                                              "Gerade hat kein gespeichertes Claude-Konto Platz. Füge unter „Aufgaben verteilen“ eins hinzu oder warte auf das neue Kontingent."),
                                      session: nil, failed: true, next: false)
@@ -182,7 +183,7 @@ final class DeployChatStore: ObservableObject {
             let line = ChatLine()
             line.write(await Task.detached { ChatImages.message(parts.paths, text: words) }.value)
             open[t.id] = (stream, line)
-            let args = DeployChat.arguments(session: same ? t.session : nil, model: model, rules: rules, always: UserDefaults.standard.stringArray(forKey: ChatRights.key) ?? [])
+            let args = DeployChat.arguments(session: same ? t.session : nil, model: model, rules: rules, always: UserDefaults.standard.stringArray(forKey: ChatRights.key) ?? [], spoken: spoken)
             // Ten times a second is smooth; every word on its own would redraw the chat far more often.
             let watch = Task {
                 var worked = 0.0, seen = Date()
@@ -345,24 +346,5 @@ struct ChatGreeting: View {
             Image(systemName: "sparkle").foregroundStyle(ChatLook.accent).accessibilityHidden(true)
             Text(ChatLook.greeting())
         }.font(.system(size: 34, weight: .light, design: .serif))
-    }
-}
-
-/// The way into the chat from the main window.
-struct ChatBadge: View {
-    @Environment(\.openWindow) private var openWindow
-    var body: some View {
-        Button { openWindow(id: "hub") } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "bubble.left.and.text.bubble.right").accessibilityHidden(true)
-                Text(L("Chat", "Chat")).font(.caption.weight(.semibold))
-            }
-            .lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 2)
-            .foregroundStyle(Color.secondary)
-            .overlay(Capsule().stroke(Color.secondary.opacity(0.4)))
-        }
-        .buttonStyle(.plain).fixedSize().layoutPriority(2)
-        .help(L("Write what should be done; the sessions start by themselves. Everything they write shows there too.",
-                "Schreib, was erledigt werden soll; die Sitzungen starten von selbst. Dort steht auch alles, was sie schreiben."))
     }
 }

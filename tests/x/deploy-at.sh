@@ -15,7 +15,7 @@ printf '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 c() { bash "$inst/deploys" "$@" 2>&1; }
 export DEPLOYS_NO_GITHUB=1 TZ=UTC
 # a stand-in launchctl: the plan installs a job, and on the macOS runner that must not reach the real launchd
-mkdir -p "$tmp/lc"; printf '#!/bin/bash\necho "$*" >> "%s/lc/calls"; case "$1" in print) exit 1;; esac; exit 0\n' "$tmp" > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
+mkdir -p "$tmp/lc"; printf '#!/bin/bash\necho "$*" >> "%s/lc/calls"; case "$1" in print) exit 1;; bootout) [ ! -f "$DEPLOYS_CONFIG/deploy-at.json.lock" ] || echo locked >> "%s/lc/calls";; esac; exit 0\n' "$tmp" "$tmp" > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
 export PATH="$tmp/lc:$PATH"
 # 2027-01-04 10:00 UTC, a Monday
 export DEPLOYS_NOW=1799056800
@@ -100,7 +100,9 @@ expect "still no start" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"
 # cancel
 export DEPLOYS_NOW=1799056800
 c deploy-at shop 18:00 --yes >/dev/null
+: > "$tmp/lc/calls"
 has "cancel" "$(c deploy-at cancel shop)" "Cancelled"
+expect "cancel: the job goes off under the list's lock" "$(grep -c '^locked' "$tmp/lc/calls")" "1"
 c deploy-at cancel shop >/dev/null; expect "cancel of nothing: exit 1" "$?" "1"
 c deploy-at nosuch 18:00 --yes >/dev/null; expect "an unknown project: exit 1" "$?" "1"
 has "listed in more" "$(c more)" "deploy-at"

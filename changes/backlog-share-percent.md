@@ -1,1 +1,0 @@
-- Mac app: the saving card can hide amounts and show percent only, and "Copy text only" copies just the sentence for Slack or mail.

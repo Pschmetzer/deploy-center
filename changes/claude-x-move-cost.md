@@ -1,1 +1,0 @@
-- New `deploys move-cost`: prices a month of build minutes and traffic at another host from rates you give it; pure arithmetic.

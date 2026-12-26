@@ -41,6 +41,29 @@ final class PhoneLinkModel: ObservableObject {
     nonisolated static func sentLine(_ k: LinkedKeys) -> String {
         [("Vercel", k.vercel), ("Render", k.render), ("GitHub", k.github)].map { $0.0 + ($0.1.isEmpty ? " –" : " ✓") }.joined(separator: "  ")
     }
+    /// One key in "What does my iPhone have?": where it comes from, how old it is, where to revoke it.
+    struct KeyRow: Equatable, Identifiable {
+        let name: String
+        let state: String
+        let revoke: URL
+        var id: String { name }
+    }
+    /// Every provider is listed, also without a key here: a key taken over by QR code stays on the
+    /// phone after it was removed from this Mac. A nil date: none saved (Vercel, GitHub) or unknown. Pure.
+    nonisolated static func keyRows(hasVercel: Bool, vercel: Date?, render: Date?, github: GitHubSource, githubSaved: Date?) -> [KeyRow] {
+        func saved(_ d: Date?) -> String {
+            guard let d else { return L("Saved", "Gespeichert") }
+            let day = d.formatted(.dateTime.day().month().year().locale(uiLocale))
+            return L("Saved on \(day)", "Gesichert am \(day)")
+        }
+        let none = L("Not saved on this Mac", "Auf diesem Mac nicht gespeichert")
+        let gh = L("From the gh CLI", "Von der gh-CLI")
+        return [KeyRow(name: "Vercel", state: hasVercel ? saved(vercel) : none, revoke: URL(string: "https://vercel.com/account/tokens")!),
+                KeyRow(name: "Render", state: render.map { saved($0) } ?? none, revoke: URL(string: "https://dashboard.render.com/u/settings#api-keys")!),
+                KeyRow(name: "GitHub", state: github == .own ? saved(githubSaved) : github == .gh ? gh : none,
+                       // The gh CLI signs in as an app; a token made for the phone is in the list of personal tokens.
+                       revoke: URL(string: github == .gh ? "https://github.com/settings/applications" : "https://github.com/settings/personal-access-tokens")!)]
+    }
     var available: Bool { PhoneLink.group != nil }
 
     /// At launch and after each change in Settings.
@@ -238,6 +261,8 @@ struct PhoneLinkSettings: View {
     @AppStorage(PhoneLinkModel.githubKey) private var shareGitHub = false
     @State private var github = ""
     @State private var hasGitHub = false
+    @State private var githubSaved: Date?
+    @State private var renderSaved: Date?
     /// The keychain refused the last token: "saved" would be the old one (IDEEN-11 217).
     @State private var keychainFailed = false
     /// Switched back off by us (nothing to hand over): the change must not run "turn off" and clear the reason.
@@ -312,6 +337,7 @@ struct PhoneLinkSettings: View {
                     keychainFailed = !MacSecret.set(PhoneLinkModel.githubOwnKey, github)
                     if !keychainFailed { github = "" }
                     hasGitHub = MacSecret.get(PhoneLinkModel.githubOwnKey) != nil
+                    githubSaved = KeychainAge.saved(PhoneLinkModel.githubOwnKey)
                     Task { await link.pushIfOn() }
                 }.disabled(github.isEmpty)
                     .accessibilityLabel(L("Save GitHub token", "GitHub-Token sichern"))
@@ -325,6 +351,7 @@ struct PhoneLinkSettings: View {
                 Button(L("Remove", "Entfernen"), role: .destructive) {
                     keychainFailed = !MacSecret.set(PhoneLinkModel.githubOwnKey, "")
                     hasGitHub = MacSecret.get(PhoneLinkModel.githubOwnKey) != nil
+                    githubSaved = KeychainAge.saved(PhoneLinkModel.githubOwnKey)
                     Task { await link.pushIfOn() }
                 }
             } message: {
@@ -352,6 +379,18 @@ struct PhoneLinkSettings: View {
                     if link.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 }
             }
+            Text(L("What does my iPhone have?", "Was hat mein iPhone?")).font(.subheadline.weight(.semibold))
+            ForEach(PhoneLinkModel.keyRows(hasVercel: hasVercel, vercel: vercelSaved, render: renderSaved,
+                                           github: PhoneLinkModel.githubSource(own: hasGitHub ? "saved" : nil, shareGh: shareGitHub),
+                                           githubSaved: githubSaved)) { row in
+                HStack {
+                    Text(row.name)
+                    Text(row.state).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Link(L("Revoke at provider", "Beim Anbieter widerrufen"), destination: row.revoke)
+                        .accessibilityLabel(L("Revoke the \(row.name) key at the provider", "\(row.name)-Schlüssel beim Anbieter widerrufen"))
+                }
+            }
             if let p = link.problem { ErrorText(p) }
             else if on, let t = link.lastPush {
                 // A clock of its own: "5 minutes ago" ages while the pane stays open.
@@ -370,6 +409,8 @@ struct PhoneLinkSettings: View {
             hasVercel = MacSecret.get(PhoneLinkModel.vercelPhoneKey) != nil
             vercelSaved = KeychainAge.saved(PhoneLinkModel.vercelPhoneKey)
             hasGitHub = MacSecret.get(PhoneLinkModel.githubOwnKey) != nil
+            githubSaved = KeychainAge.saved(PhoneLinkModel.githubOwnKey)
+            renderSaved = PhoneLinkModel.renderServices.compactMap(KeychainAge.saved).first
         }
     }
 

@@ -42,4 +42,11 @@ func suite_billing_page() {
 
     let json = #"[{"id":"a","service":"openai","label":"OpenAI","url":"javascript:x","currency":"USD","projects":[],"hits":[],"state":"unknown"}]"#
     expect("only https billing pages", BalanceEntry.parse(Data(json.utf8))?.first.map { $0.billing == nil }, true)
+
+    let de = Locale(identifier: "de_DE"), en = Locale(identifier: "en_US")
+    func typed(_ s: String, _ l: Locale) -> String { BalanceEntry.amount(s, locale: l) ?? "nil" }
+    expect("typed de: grouping", ["1.234", "1.234,56", "1.234.567", "1 234,5"].map { typed($0, de) }, ["1234", "1234.56", "1234567", "1234.5"])
+    expect("typed de: decimals", ["177,53", "177.53", "1,234", "1234", " 5 "].map { typed($0, de) }, ["177.53", "177.53", "1.234", "1234", "5"])
+    expect("typed en", ["1,234", "1,234.56", "1.234", "177,53", "12.50"].map { typed($0, en) }, ["1234", "1234.56", "1.234", "177.53", "12.50"])
+    expect("typed: not beyond doubt", ["0.500", "1.23,4", "1.234.56", "-3", "12,", "12 $", "abc", ""].map { typed($0, de) }, Array(repeating: "nil", count: 8))
 }

@@ -1,1 +1,0 @@
-- `deploys perf wake` no longer says "Started" when the containers of a stack are gone, and it starts the ones `docker compose up` made again.

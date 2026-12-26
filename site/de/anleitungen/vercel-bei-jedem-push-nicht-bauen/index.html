@@ -220,7 +220,7 @@
 vercel ls my-project</code></pre>
 
 <h2 id="bot-branches">2. Vorschauen für Bot- und Agenten-Branches auslassen</h2>
-<p>Trage das als <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a> ein (Settings → Git, oder <code>ignoreCommand</code> in vercel.json). Exit 0 überspringt, Exit 1 baut.</p>
+<p>Trage das als <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a> ein (Settings → Build and Deployment, oder <code>ignoreCommand</code> in vercel.json). Exit 0 überspringt, Exit 1 baut.</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Vorschauen für Bot- und Agenten-Branches auslassen"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p>Passe die Branch-Präfixe an die deiner Werkzeuge an. Für diese Branches gibt es dann keine Vorschauen mehr; Pull Requests von Menschen bekommen weiter eine.</p>
 

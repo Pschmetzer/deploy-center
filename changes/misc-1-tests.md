@@ -1,1 +1,0 @@
-- The update feed script also counts releases whose version is only an attribute of the download (feeds written by older Sparkle tools): no doubled entry, and the oldest ones are dropped first.

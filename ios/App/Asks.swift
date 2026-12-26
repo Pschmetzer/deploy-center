@@ -171,13 +171,7 @@ struct DeployQuestions: ViewModifier {
                 if let p = asks.deploy { DeploySheet(store: store, p: p) { asks.deploy = nil } }
             }
             .sheet(isPresented: Binding(get: { asks.deployAll != nil }, set: { if !$0 { asks.deployAll = nil } })) {
-                AskSheet(title: L("Deploy \(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")))?", "\(plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen?"),
-                         target: plural(fresh.count, ("project", "Projekt"), ("projects", "Projekte")),
-                         lines: Self.allLines(fresh, skipped: skipped, store: store), names: fresh.map(\.shownName),
-                         confirm: L("Deploy \(fresh.count)", "\(fresh.count) deployen"), disabled: fresh.isEmpty,
-                         mustType: Self.typing(L("Type \(fresh.count) to confirm", "Zum Bestätigen \(fresh.count) eintippen")) { TeamDaily.confirms(typed: $0, count: fresh.count) }) {
-                    asks.deployAll = nil; Task { await store.deployMany(fresh) }
-                } cancel: { asks.deployAll = nil }
+                deployAllSheet(fresh, skipped: skipped)
             }
             .ask(L("Roll back \(asks.rollback?.project.shownName ?? "") on \(asks.rollback?.project.provider.rawValue ?? "")?", "\(asks.rollback?.project.shownName ?? "") auf \(asks.rollback?.project.provider.rawValue ?? "") zurückrollen?"),
                  isPresented: Binding(get: { asks.rollback != nil }, set: { if !$0 { asks.rollback = nil } }), presenting: asks.rollback) { r in
@@ -187,6 +181,18 @@ struct DeployQuestions: ViewModifier {
                 // Rolling back stays allowed in a freeze; the question says it first.
                 Text((DetailActionSection.freezeNote(store.feed).map { $0 + "\n" } ?? "") + Self.rollbackText(r.project, r.target))
             }
+    }
+
+    /// "Deploy all", in steps of its own: as one expression inside `body` the compiler gave up on it.
+    private func deployAllSheet(_ fresh: [PhoneProject], skipped: Int) -> some View {
+        let n = fresh.count
+        let count: String = plural(n, ("project", "Projekt"), ("projects", "Projekte"))
+        let typing = Self.typing(L("Type \(n) to confirm", "Zum Bestätigen \(n) eintippen")) { TeamDaily.confirms(typed: $0, count: n) }
+        return AskSheet(title: L("Deploy \(count)?", "\(count) deployen?"), target: count,
+                        lines: Self.allLines(fresh, skipped: skipped, store: store), names: fresh.map(\.shownName),
+                        confirm: L("Deploy \(n)", "\(n) deployen"), disabled: fresh.isEmpty, mustType: typing) {
+            asks.deployAll = nil; Task { await store.deployMany(fresh) }
+        } cancel: { asks.deployAll = nil }
     }
 
     /// What the sheet asks to type, when the switch in Settings or the MDM's typeToConfirm wants it; else nil.

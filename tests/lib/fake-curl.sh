@@ -27,6 +27,11 @@ answer() {
   else printf '%s' "$1"; fi
 }
 echo "curl $m $url" >> "${CALLS:-/dev/null}"
+# BODIES=<file>: what a call sends is collected there (--data-binary @file or inline).
+if [ -n "${BODIES:-}" ]; then
+  _p=""; for a in "$@"; do case "$_p" in -d|--data|--data-raw|--data-binary) case "$a" in @-) printf '%s\n' "$cfg" ;; @*) cat "${a#@}" ;; *) printf '%s\n' "$a" ;; esac ;; esac; _p="$a"; done >> "$BODIES"
+  printf '%s\n' "$cfg" | grep -E '^data' >> "$BODIES" || true
+fi
 # CURLFAIL_WRITES=502: every call that is not a GET gets that status (a start that fails without a clear "no").
 [ -z "${CURLFAIL_WRITES:-}" ] || [ "$m" = GET ] || { answer "$(printf '%s\n%s' '{"message":"bad gateway"}' "$CURLFAIL_WRITES")"; exit 0; }
 case "${CURLSTUB:-}" in

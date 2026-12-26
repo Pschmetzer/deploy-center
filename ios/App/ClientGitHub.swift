@@ -334,6 +334,9 @@ extension GitHub: ApprovalSource {
 
     /// The teams of the token's account (needs read:org), for the approvals list (ApprovalInbox.swift).
     func userTeams() async -> GitHubAnswer { await answer { try await http.get("/user/teams?per_page=100") } }
+    func teamMembers(org: String, slug: String, page: Int) async -> GitHubAnswer {
+        await answer { try await http.get("/orgs/\(Self.pathPart(org))/teams/\(Self.pathPart(slug))/members?per_page=100&page=\(page)") }
+    }
     func openPullRequests(repo: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls?state=open&per_page=100") } }
     func pullFiles(repo: String, number: Int) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls/\(number)/files?per_page=100") } }
     func login() async -> GitHubAnswer { await answer { try await http.get("/user") } }

@@ -153,7 +153,9 @@ perf_caches() {
   # One measurement at a time: the tick starts it in the background every minute. The lock names that background shell:
   # with the pid of the tick, which ends at once, it was free again while du still ran.
   if [ "${1:-}" = measure ] && [ -z "${2:-}" ] && declare -F job_lock >/dev/null; then
-    local JOB_LOCK_PID; JOB_LOCK_PID="$(exec sh -c 'echo "$PPID"')"
+    local JOB_LOCK_PID
+    # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
+    JOB_LOCK_PID="$(exec sh -c 'echo "$PPID"')"
     mkdir -p "$PERF_DIR"; job_lock "$PERF_DIR/caches.lock" || return 0
     perf_caches measure locked; job_unlock "$PERF_DIR/caches.lock"; return 0
   fi

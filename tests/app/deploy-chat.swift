@@ -44,6 +44,8 @@ func suite_deploy_chat() {
     expect("chat: going live is asked and keys are refused", may["ask"]?.contains("Bash(deploys deploy:*)") == true && may["deny"]?.contains("Read(//**/.env)") == true, true)
     let modes = C.arguments(session: nil, rules: "r")
     expect("chat: unknown commands are asked, never skipped", modes[modes.firstIndex(of: "--permission-mode")! + 1], "manual")
+    let spoken = C.arguments(session: nil, rules: "r", spoken: true)
+    expect("chat: spoken to, nothing waits for a card nobody sees", spoken[spoken.firstIndex(of: "--permission-mode")! + 1], "dontAsk")
     for c in ["deploys deploy shop --yes", "deploys rollback shop", "git push --force", "rm -rf x", "gh pr merge 3", "gh api -X DELETE x", "bash -c 'x'", "ls *", "ls\nls", "/bin/rm x"] {
         expect("chat: asked every time: " + c, ChatAsk.rule(command: c) == nil, true)
     }
