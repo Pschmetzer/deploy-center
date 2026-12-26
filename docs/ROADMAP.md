@@ -502,7 +502,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] [schon gelöst: gepuffert in 4-KB-Blöcken] Store.swift – `pageText` iteriert `bytes` byteweise (bis 512 000 asynchrone Schritte).
 - [x] [schon gelöst: Timer wird abgebrochen] Tool.swift – Pro `run` bleibt ein `asyncAfter`-Block bis zum Timeout im Speicher (60-300 s); bei Status-Polls alle 6 s sind das hunderte.
 - [x] [schon gelöst: Größe nur alle 64 KB geprüft] Tool.swift – `Log.append` ruft bei jeder Zeile `attributesOfItem` (stat) auf.
-- Row.swift – `moreText` und `spoken` werden pro Zeile bei jedem Body gebaut (String-Ketten, Formatter, `Demo.scrub`).
+- [rejected: der Formatter ist schon statisch, `Demo.scrub` kehrt außerhalb des Demo-Modus sofort zurück; übrig sind ein paar kurze Strings je sichtbarer Zeile, und `.help`/`.accessibilityLabel` brauchen sie beim Zeichnen] Row.swift – `moreText` und `spoken` werden pro Zeile bei jedem Body gebaut (String-Ketten, Formatter, `Demo.scrub`). [dc-task:3745405950]
 - Store.swift – `readCache()` dekodiert beide Listen synchron auf dem Main-Thread im ersten Frame; `Task.detached` und dann zuweisen.
 - Store.swift – Jeder Refresh startet bis zu vier bash-Prozesse (`scan status`, `autofix sync`, `autofix status`, `guard status`), auch wenn Claude/Autofix/Guard nie …
 - Store.swift – `readTeamObserver()` startet beim Start doppelt (`start()` und `loadExtras()`) und bei jedem stündlichen Extras-Lauf einen weiteren bash-Prozess.
