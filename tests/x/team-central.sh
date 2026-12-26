@@ -67,6 +67,22 @@ has "a central file never read refuses, without GitHub too" "$rc:$out" "1:"
 has "…and says so" "$out" "never read"
 out="$(DEPLOYS_TEAM_FILE_REPO=$'bad\nrepo' gate)"; rc=$?
 has "a central value with a line break refuses" "$rc:$out" "1:"
+# A copy kept under another spelling (what a case-insensitive disk hands out) is still the central one.
+mkdir -p "$DEPLOYS_CONFIG/team-cache"; chmod 700 "$DEPLOYS_CONFIG/team-cache"
+echo '{"repo":"acme/rules","path":"deploy-center.json","fetchedAt":4000000000}' > "$DEPLOYS_CONFIG/team-cache/acme_Rules.json"
+out="$(DEPLOYS_TEAM_FILE_REPO=acme/Rules DEPLOYS_NO_GITHUB=1 gate)"; rc=$?
+has "another spelling, no file kept: refuses" "$rc:$out" "1:"
+has "…as a missing file" "$out" "it has no deploy-center.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache"
+
+# A viewer of a project's file does not take its planned deploy back.
+echo '{"roles":{"dev-one":"viewer"},"projects":{"web":{}}}' > "$FILES/acme/shop/deploy-center.json"
+echo '{"roles":{"dev-one":"deployer"},"projects":{"docs":{}}}' > "$FILES/acme/rules/deploy-center.json"
+cli team add acme/rules >/dev/null 2>&1
+has "a viewer cannot cancel a planned deploy of that project" "$(cli deploy-at cancel web 2>&1)" "Observer mode (viewer"
+has "…but one of a project they may deploy" "$(cli deploy-at cancel docs 2>&1)" "No deploy of \"docs\" is planned"
+rm -f "$DEPLOYS_CONFIG/team-repos"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+
 # --- the table the iPhone's rules are checked with too (ios/Tests/team-central-tests.swift) ---
 cases=ios/Tests/fixtures/team/central-cases.json
 unset DEPLOYS_TEAM_FILE_REPO; rm -f "$DEPLOYS_CONFIG/team-file-repo" "$DEPLOYS_CONFIG/team-repos"
