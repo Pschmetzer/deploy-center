@@ -43,7 +43,8 @@ wt() { g "$r" worktree add -q -b "$1" "$W/$1" origin/main 2>/dev/null; }
 old() { local gd; gd="$(g "$1" rev-parse --absolute-git-dir)"; find "$1" "$gd" -exec touch -t 202001010000 {} + 2>/dev/null; }
 session() { jq -n --arg c "$1" --argjson a "$2" '{cwd: $c, isArchived: $a, title: "t", lastActivityAt: 1}' > "$desk/local_cccccccc-0000-4000-8000-00000000000$3.json"; }
 
-wt merged;    mkdir -p "$W/merged/node_modules/x"; echo big > "$W/merged/node_modules/x/i.js"; echo LOCAL=1 > "$W/merged/.env"
+wt merged;    g "$W/merged" commit -q --allow-empty -m finished; g "$r" merge -q --ff-only merged; g "$r" push -q origin main 2>/dev/null
+              mkdir -p "$W/merged/node_modules/x"; echo big > "$W/merged/node_modules/x/i.js"; echo LOCAL=1 > "$W/merged/.env"
 wt gone;      echo g > "$W/gone/g.txt"; g "$W/gone" add g.txt; g "$W/gone" commit -qm g; g "$W/gone" push -q -u origin gone 2>/dev/null
               git --git-dir="$tmp/origin.git" branch -D gone >/dev/null
 wt dirty;     echo change >> "$W/dirty/a.txt"
@@ -57,7 +58,11 @@ wt locked;    g "$r" worktree lock "$W/locked"
 g "$r" worktree add -q --detach "$W/detached" origin/main 2>/dev/null   # no branch: merged by its commit
 g "$r" worktree add -q --detach "$W/detlock" origin/main 2>/dev/null; g "$r" worktree lock "$W/detlock"
 for n in merged gone dirty unpushed live open unmerged locked detached detlock; do old "$W/$n"; done
-g "$r" branch -q --no-track b-merged origin/main; g "$r" branch -q --no-track b-own origin/main
+g "$r" checkout -q -b b-merged; g "$r" commit -q --allow-empty -m finished; g "$r" checkout -q main
+g "$r" merge -q --ff-only b-merged; g "$r" push -q origin main 2>/dev/null
+# made just now, nothing committed: a new branch and a new worktree, not finished work
+g "$r" branch -q --no-track b-new origin/main; wt fresh; old "$W/fresh"
+g "$r" branch -q --no-track b-own origin/main
 g "$r" checkout -q b-own; echo own > "$r/own.txt"; g "$r" add own.txt; g "$r" commit -qm own; g "$r" checkout -q main
 jq -n --arg c "$W/live" '[{pid: 1, cwd: $c, kind: "background", status: "busy"}]' > "$tmp/agents.json"
 sleep 1 & wait
@@ -76,6 +81,7 @@ expect "kept: open desktop session" "$(kept open)" "its desktop session is open 
 expect "kept: recent, no session" "$(kept recent)" "used within the last day"
 expect "kept: unmerged on origin" "$(kept unmerged)" "branch not merged: unmerged"
 expect "kept: locked" "$(kept locked)" "locked"
+expect "kept: new worktree without a commit" "$(kept fresh)" "new branch, no commit yet: fresh"
 expect "kept: locked, detached" "$(kept detlock)" "locked"
 expect "gone: reason" "$(jq -r '.worktrees[] | select(.branch == "gone") | .reason' <<<"$j")" "gone on origin, every commit pushed"
 expect "size counted" "$(jq -r '.summary.kb > 0' <<<"$j")" true
@@ -87,7 +93,7 @@ j="$(D repos clean --yes --json)"
 expect "removed" "$(list)" "$(printf '%s\n' "$before" | tr ' ' '\n' | grep -vxE 'archrec|detached|gone|merged' | tr '\n' ' ' | sed 's/ $//')"
 expect "an ignored .env is kept in the backup" "$(cat "$tmp"/config/disk/backup/*merged*/.env 2>/dev/null)" "LOCAL=1"
 expect "folders gone" "$([ -e "$W/merged" ] || [ -e "$W/gone" ] || [ -e "$W/archrec" ] || [ -e "$W/detached" ] && echo there || echo gone)" gone
-expect "merged branches deleted, gone and own kept" "$(g "$r" for-each-ref --format='%(refname:short)' refs/heads/ | sort | tr '\n' ' ')" "b-own dirty gone live locked main open recent unmerged unpushed "
+expect "merged branches deleted, gone and own kept" "$(g "$r" for-each-ref --format='%(refname:short)' refs/heads/ | sort | tr '\n' ' ')" "b-new b-own dirty fresh gone live locked main open recent unmerged unpushed "
 expect "dirty work untouched" "$(g "$W/dirty" status --porcelain)" " M a.txt"
 expect "journal: worktree" "$(grep -c 'worktree .*merged removed (merged)' "$tmp/journal.jsonl")" 1
 expect "journal: branches, one line" "$(grep -c '3 merged branches of app deleted' "$tmp/journal.jsonl")" 1

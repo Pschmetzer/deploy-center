@@ -495,7 +495,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
   def="$(repos_default "$repo" || true)"
   [ -n "$def" ] || { row kept "$repo" "" "no origin/main or origin/master"; rm -rf "$REPOS_PR_CACHE"; return 0; }
   base="origin/$def"
-  local gone_list="" keep_br=" $def "
+  local gone_list="" keep_br=" $def " over_br=" "
   # Fields split on \037, not a tab: a tab is whitespace to read, so an empty branch (detached) would shift the rest.
   while IFS=$'\037' read -r wt b lk; do
     [ -d "$wt" ] || continue
@@ -511,6 +511,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
       elif repos_dirty "$wt"; then why="uncommitted changes"
       elif up="$(git -C "$wt" rev-list --count HEAD --not --remotes 2>/dev/null || echo 1)" && [ "$up" != 0 ]; then why="$up commit$([ "$up" = 1 ] || echo s) on no remote"
       elif [ "$s" != archived ] && REPOS_IDLE_MIN=1440 repos_recent "$wt"; then why="used within the last day"
+      elif [ "$s" != archived ] && [ -n "$b" ] && repos_fresh_branch "$repo" "$b"; then why="new branch, no commit yet: $b"
       elif [ -n "$b" ] && repos_merged "$repo" "$base" "$b" "$h"; then :
       elif [ -z "$b" ] && repos_in_base "$repo" "$base" "$h"; then :
       elif [ -n "$b" ] && [ -n "$(git -C "$repo" config "branch.$b.merge" 2>/dev/null)" ] && repos_gone "$repo" "$(git -C "$repo" config "branch.$b.merge")"; then gone_list="$gone_list $b "
@@ -525,6 +526,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
       journal_add cli repos live "worktree $wt removed ($how), was at $h" 2>/dev/null || true
     fi
     row worktree "$wt" "$b" "$how" "$kb" "$h"
+    [ "$s" != archived ] || [ -z "$b" ] || over_br="$over_br$b "
     # A gone (unmerged) branch stays: its commits are on origin only as a stale ref.
     case "$gone_list" in *" $b "*) [ -z "$b" ] || keep_br="$keep_br$b " ;; esac
   done < <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
@@ -538,6 +540,8 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
   local nb=0 blog="$CONFIG_DIR/repos-clean-branches.log"
   while IFS=$'\t' read -r b h; do
     case "$keep_br" in *" $b "*) continue ;; esac
+    # Nothing committed on it yet: in the base by its commit, but new, not finished. An archived session's is over.
+    case "$over_br" in *" $b "*) ;; *) ! repos_fresh_branch "$repo" "$b" || continue ;; esac
     repos_merged "$repo" "$base" "$b" "$h" || continue
     if [ "$apply" = 1 ]; then
       # The restore line first: a branch deleted with no line left could not be brought back.
