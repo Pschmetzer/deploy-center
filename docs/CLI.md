@@ -253,7 +253,7 @@ deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
 deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
-deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
+deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
 deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
@@ -376,7 +376,7 @@ deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-a
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone and iPad backups with device and date; one at a time to the Trash
 deploys disk clear ai-models [--json]   # local AI models (Ollama, LM Studio, torch, Whisper, Hugging Face) with the command of each tool to remove one; shown only
 deploys disk clear media-caches [--yes] [--json]   # Render Files and Proxy Media in Final Cut Pro libraries, Previews and Smart Previews next to Lightroom catalogs, of those unchanged for 30 days (DEPLOYS_MEDIA_DAYS); never while the app runs; the app makes them again
-deploys disk clear dev-caches [--yes] [--json]   # Gradle caches, Cargo registry, Go module cache (go clean -modcache), Xcode documentation cache and SwiftUI preview simulators; a tool is skipped while it builds (a plan without --yes)
+deploys disk clear dev-caches [--yes] [--json]   # Gradle caches, Cargo registry, Go module and build caches (go clean -modcache, go clean -cache), Swift package download cache, Xcode documentation cache and SwiftUI preview simulators; a tool is skipped while it builds (a plan without --yes)
 deploys disk clear android-avds [--json] | --yes --only <folder>   # Android virtual devices with their app data; one at a time to the Trash, not while an emulator runs
 deploys disk clear derived-data [--json] | --yes [--only <folder>]   # Xcode DerivedData listed by project; --yes deletes the folders of projects that are gone, --only one folder; not while Xcode or a build runs
 deploys dev start <project> [<folder>] | list | stop      # runs "run" of your own ~/.config/deploys/test-logins-config.json ({"<project>": {"run": "npm run dev", "path": "~/Code/x"}}) in a worktree with a free port (PORT, {port}); stop ends only what it started
@@ -436,6 +436,7 @@ deploys deploy-changed                  # the daily deploy: shows the list; add 
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy-changed --yes --max-concurrent 2   # the next start waits while 2 builds of this run are still queued or building
 deploys deploy my-project               # one project to production, on whichever platform it is
+deploys deploy my-project --wait --verify   # once live, ask the site (as deploys verify --no-rollback): exit 1 when it fails, nothing is rolled back
 deploys redeploy my-project             # build the live commit once more, without a new push; --no-cache (Render, Coolify): without the build cache. Asks first (--yes without a terminal); the gates of deploy apply. Hosts that can only build the newest commit are refused
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
@@ -612,6 +613,7 @@ deploys team add|remove owner/repo | pin owner/repo [commit|--remove] | list | r
 deploys team ask <project> [--no-journal] [--json]   # what a deploy still needs in approvals, to send to who can give them; --no-journal only looks, nothing is written to the team journal
 deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
 deploys team validate owner/repo            # the same check for the file GitHub has on the default branch
+deploys team explain [approvals] [--json]   # what a key of the file means and takes (iphone.allowDeploy for a nested one); no key: all of them; offline
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
 deploys team ack <at|last> "rotated the key, PR 42"   # a follow-up note to a forced deploy (break-glass) in the team journal; <at> from team journal --json
@@ -841,6 +843,7 @@ deploys speed set loadguard on          # while `deploys perf` says RED or memor
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
 deploys autofix stats [--days N] [--json]   # the balance from autofix.json: hand-overs per project, how many ended in a merged fix, median time to the merge, how many fixes were deployed and after how long, and the same per kind of error (env, auth, quota, outage, dependency, code)
+deploys autofix merge <platform> <project> [--pr <n>] [--dry-run] [--yes]   # merge the fix PR when its checks are green and it is small (asks first; AUTOFIX.md)
 deploys autofix dismiss <platform> <project>         # no more automatic hand-overs of this project until its build is green
 deploys autofix never add|remove <platform> <project> | list [--json]   # a project that is never handed over automatically; it stays when the build is green, `--only` still works
 deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (on; costs build minutes, off stops them)
@@ -1072,6 +1075,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 |---|---|
 | every command | `0` done (also "nothing to deploy"); `2` a wrong call (`Usage: …`, a missing argument); `1` an error, something failed to start, or the state of some project could not be read (it is named and left out, never counted as current) |
 | `watch` | `0` live, `1` failed or canceled (`--json` tells which: `phase`), `3` the platform could not be asked (or its answer read) five times in a row, or it refused the key (401/403: no waiting), `4` `--timeout` passed first (it may still go live) |
+| `deploy --verify` | also `1` the site fails its check once live (nothing is rolled back), `3` it could not be checked |
 | `deploy --wait`, `deploy <group>` | as `watch` for the member that stopped: `1` it failed, `3` it could not be followed, also when the platform accepted the start but named no deploy id (a group stops there), `4` `--timeout` passed first (it may still go live) |
 | `verify` | `0` healthy, `1` failed and rolled back, `2` failed and not rolled back, `3` nothing was checked |
 | `ci` | `0` green (or no checks), `1` red, `2` still pending or GitHub not reachable; with `--json` always `0`, unless `--exit-code` is given |
@@ -1114,6 +1118,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_MCP_SERVER` | The `server.mjs` that `deploys mcp` runs, instead of the one of the app or the checkout |
 | `DEPLOYS_DISK_FIND_SECS` | seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | seconds the disk commands give one size (60) and the list of open files (30): a size not measured in time is shown as unknown (`?`; in JSON `"kb": 0` with `"sizeUnknown": true`), and without the list of open files nothing is deleted that needs it |
+| `DEPLOYS_DOCKER_PRUNE_SECS` | seconds one Docker prune of `clean`, `disk free` and `perf maint` may take (default 600); a hung engine is left after that |
 | `DEPLOYS_BG_MAX_SECS` | seconds a run in the background may take (default 21600, 6 hours; scheduled jobs and `codex fix-all` 43200): then it and everything it started is ended |
 | `DEPLOYS_GIT_NET_SECS` | seconds one `git fetch`, `push` or `ls-remote` may take in `prs`, `repos`, `scan`, `autofix` and the like (default 900; `0` no limit) |
 | `DEPLOYS_GIT_CLONE_SECS` | the same for a clone (default 14400, 4 hours) |

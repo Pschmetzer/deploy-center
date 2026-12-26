@@ -18,13 +18,14 @@ struct GroupSidebar: View {
         // Only projects that can be hidden are away, as in the list.
         let away = Set(projects.filter { hidden[$0.key] != nil && ($0.group == .waiting || $0.failed) }.map(\.key))
         let running = Set(store.running.keys)
+        let counts = SidebarGroup.counts(projects, pins: pins, running: running, away: away)
         func row(_ g: SidebarGroup, _ title: String, _ icon: String) -> some View {
             Label {
                 Text(title).lineLimit(typeSize.isAccessibilitySize ? nil : 1).truncationMode(.middle)
             } icon: {
                 Image(systemName: icon).accessibilityHidden(true)
             }
-            .badge(g.count(projects, pins: pins, running: running, away: away))
+            .badge(counts[g] ?? 0)
             .tag(g)
         }
         return List(selection: Binding<SidebarGroup?>(get: { group }, set: { group = $0 ?? .all })) {

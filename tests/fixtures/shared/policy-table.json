@@ -780,6 +780,26 @@
    "want": [
     "check.failed"
    ]
+  },
+  {
+   "case": "observer mode on the Mac refuses a deploy",
+   "facts": {
+    "kind": "deploy",
+    "macObserver": true
+   },
+   "want": [
+    "mac.observer"
+   ]
+  },
+  {
+   "case": "observer mode on the Mac refuses a rollback and a cancel too",
+   "facts": {
+    "kind": "cancel",
+    "macObserver": true
+   },
+   "want": [
+    "mac.observer"
+   ]
   }
  ]
 }

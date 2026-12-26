@@ -697,6 +697,9 @@ do {
     check(zip(S.allCases, S.allCases.dropFirst()).allSatisfy { AdaptiveLayout.summary($0) <= AdaptiveLayout.summary($1) },
           "layout: a larger text never gets the tighter summary")
     check(S.allCases.count == 12 && S.allCases.first == .xSmall && S.allCases.last == .accessibility5, "layout: twelve sizes, in order")
+    check(AdaptiveLayout.allColumns(width: 1194, scale: .large) && !AdaptiveLayout.allColumns(width: 834, scale: .large)
+          && !AdaptiveLayout.allColumns(width: 0, scale: .large), "layout: all three columns from 1100 pt, two below and before the width is known")
+    check(!AdaptiveLayout.allColumns(width: 1366, scale: .accessibility1), "layout: an accessibility size never starts with three columns")
     check(AdaptiveLayout.timeBesideName(.xxxLarge) && !AdaptiveLayout.timeBesideName(.accessibility1), "layout: the time goes under the name from the first accessibility size")
     check(AdaptiveLayout.titleLines(.large) == 1 && AdaptiveLayout.titleLines(.xxxLarge) == 2 && AdaptiveLayout.titleLines(.accessibility3) == nil,
           "layout: titles get more lines as the text grows, none cut at accessibility sizes")
@@ -918,6 +921,31 @@ FocusNotes.store(failuresOnly: false, muteAll: true, now: rulesT0, rules)
 check(FocusNotes.muteAll(now: rulesT0, rules) && !FocusNotes.muteAll(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: mute all runs out after a day")
 FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
 check(!FocusNotes.muteAll(now: rulesT0, rules), "focus: mute all off again")
+FocusNotes.store(failuresOnly: false, pinnedOnly: true, now: rulesT0, rules)
+check(FocusNotes.pinnedOnly(now: rulesT0, rules) && !FocusNotes.pinnedOnly(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: pinned only runs out after a day")
+FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
+check(!FocusNotes.pinnedOnly(now: rulesT0, rules), "focus: pinned only off again")
+let held: (String, Bool) -> Bool = { FocusNotes.holds(key: $0, projects: ["a", "b"], pins: ["a"], pinnedOnly: $1) }
+check(held("b", true) && !held("a", true) && !held("feed", true) && !held("b", false), "focus: pinned only holds the other projects, not the feed")
+
+let cmp = [DeployRecord(id: "3", state: "ready", at: nil, sha: "ccc"), DeployRecord(id: "2", state: "ready", at: nil, sha: "bbb", current: true),
+           DeployRecord(id: "1", state: "ready", at: nil, sha: "aaa")]
+check(DeployCompare.withLive(cmp[2], in: cmp).map { $0.base + $0.head } == "aaabbb" && DeployCompare.withLive(cmp[0], in: cmp).map { $0.base + $0.head } == "bbbccc",
+      "compare with live: the older commit is the base")
+check(DeployCompare.withLive(cmp[1], in: cmp) == nil && DeployCompare.withLive(cmp[0], in: [cmp[0]]) == nil, "compare with live: nothing for the live one or without one")
+
+let costFeed = PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","at":"2026-01-10T00:00:00Z","costs":{"currency":"USD","projects30":[{"name":"web","platform":"vercel","builds":3,"usd":1.2},{"name":"api","platform":"render","builds":1,"usd":null}]}}"#.utf8))!
+let costNow = ISO8601DateFormatter().date(from: "2026-01-10T01:00:00Z")!
+check(CostLogic.projectMonth(costFeed, platform: "vercel", name: "web", now: costNow)?.contains("3") == true, "project month cost: known project")
+check(CostLogic.projectMonth(costFeed, platform: "render", name: "api", now: costNow) == nil && CostLogic.projectMonth(costFeed, platform: "render", name: "web", now: costNow) == nil
+      && CostLogic.projectMonth(costFeed, platform: "vercel", name: "web", now: costNow.addingTimeInterval(48 * 3600)) == nil, "project month cost: no price, other host or old feed is unknown")
+
+IncidentStore.noteRollback(project: "p", text: "To abc1234", at: rulesT0, rules)
+check(IncidentStore.recentRollback(project: "p", now: rulesT0.addingTimeInterval(60), rules)?.text == "To abc1234"
+      && IncidentStore.recentRollback(project: "p", now: rulesT0.addingTimeInterval(8 * 24 * 3600), rules) == nil
+      && IncidentStore.recentRollback(project: "q", now: rulesT0, rules) == nil, "rollback: offered for a week, per project")
+let pm = Incident.postmortemAfterRollback(name: "web", platform: "vercel", at: rulesT0, noted: "To abc1234")
+check(pm.contains("To abc1234") && pm.contains("web") && !pm.contains("Duration") && !pm.contains("Dauer"), "rollback: the template, without a duration")
 check(FailureBurst.record(1, now: rulesT0, rules) == 1 && FailureBurst.record(2, now: rulesT0.addingTimeInterval(200), rules) == 3
       && FailureBurst.record(1, now: rulesT0.addingTimeInterval(400), rules) == 3, "burst: failures of the last five minutes")
 check(NoteDiagnosis.lines(allowed: false, banners: true, sound: true, lockScreen: true, summarized: false, timeSensitive: true).count == 1

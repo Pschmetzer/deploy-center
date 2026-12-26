@@ -26,6 +26,18 @@ disk_limit() {
   return "$rc"
 }
 
+# disk_docker_last <docker> <args...>: the last line of a docker prune, at most DEPLOYS_DOCKER_PRUNE_SECS (600) seconds; 124
+# when the engine did not answer in time. Through a file, not a pipe: a helper (buildx) that outlives the killed docker
+# would keep the pipe open and the caller waiting.
+disk_docker_last() {
+  local out rc=0
+  out="$(mktemp)" || return 1
+  disk_limit "$(disk_secs "${DEPLOYS_DOCKER_PRUNE_SECS:-}" 600)" "$@" > "$out" 2>&1 || rc=$?
+  if [ "$rc" = 124 ]; then echo "no answer in time: stopped"; else tail -n 1 "$out"; fi
+  rm -f "$out"
+  return "$rc"
+}
+
 # disk_find_limited <seconds> <find args...>: find's output; 124 when the time ran out (what was found until then is
 # printed). A cache folder with millions of files must not hold a run for hours.
 disk_find_limited() { local t="$1"; shift; disk_limit "$t" nice -n 19 find "$@" 2>/dev/null; }

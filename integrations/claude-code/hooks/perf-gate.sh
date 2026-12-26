@@ -1,6 +1,6 @@
 #!/bin/bash
 # perf-gate.sh — Claude Code PreToolUse hook (matcher "Bash"): holds heavy commands (tsc, vitest, eslint, next build,
-# playwright, npm run verify|test|build|typecheck|lint, xcodebuild, swift build, docker build, ./build.sh) until the Mac
+# playwright, npm run verify|test|build|typecheck|lint, mypy, pyright, xcodebuild, swift build, docker build, ./build.sh) until the Mac
 # has room, through `deploys perf wait` (lib/perf.sh). Light commands pass at once, without starting anything.
 # Exit 0 = run it. Exit 2 = not started: the Mac stayed overloaded (red) for the whole wait; the reason goes to Claude.
 # Any error of the guard itself is exit 0: it never blocks work on its own fault. DEPLOYS_PERF_GATE=0 turns it off.
@@ -28,8 +28,8 @@ end='([[:space:]:;&|)}"'"'"']|$)'   # what may follow a script name
 heavy="$heavy"'((uv|poetry|pipenv|pdm|hatch|rye)[[:space:]]+run[[:space:]]+|bundle[[:space:]]+exec[[:space:]]+|xcrun[[:space:]]+)?'
 heavy="$heavy"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|pnpm[[:space:]]+dlx|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
 pre="$heavy"
-heavy="$heavy"'(tsc|tsgo|vue-tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint|typecheck|type-check)|(astro|nuxt|ng)[[:space:]]+build|nx[[:space:]]+run-many|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker-compose[[:space:]]+build|docker[[:space:]]+(build|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
-heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy|nextest)|deno[[:space:]]+test|dotnet[[:space:]]+(build|test|publish)|mix[[:space:]]+test|rspec|python[0-9.]*[[:space:]]+-m[[:space:]]+(pytest|unittest)|flutter[[:space:]]+(build|test)|go[[:space:]]+(build|test|vet)|pytest|make([[:space:]]|$)|\./mvnw|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+(ci|i|install)([[:space:];&|)}]|$)|pnpm[[:space:]]+i([[:space:];&|)}]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:];&|)}]|$)'
+heavy="$heavy"'(tsc|tsgo|vue-tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint|typecheck|type-check)|(astro|nuxt|ng)[[:space:]]+build|nx[[:space:]]+run-many|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker-compose[[:space:]]+build|docker[[:space:]]+(build'"$end"'|(buildx|builder)([[:space:]]+-[^[:space:];&|]+([[:space:]]+[^-[:space:];&|][^[:space:];&|]*)?)*[[:space:]]+(build|bake|b)'"$end"'|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
+heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy|nextest)|deno[[:space:]]+test|dotnet[[:space:]]+(build|test|publish)|mix[[:space:]]+test|rspec|python[0-9.]*[[:space:]]+-m[[:space:]]+(pytest|unittest|mypy|pyright|basedpyright)|flutter[[:space:]]+(build|test)|go[[:space:]]+(build|test|vet)|pytest|(mypy|(based)?pyright)'"$end"'|make([[:space:]]|$)|\./mvnw|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+(ci|i|install)([[:space:];&|)}]|$)|pnpm[[:space:]]+i([[:space:];&|)}]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:];&|)}]|$)'
 heavy="$heavy|$pm"'(verify|test|build|typecheck|type-check|lint|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'
 # Shell suites: scripts/precheck.sh, scripts/ci-local.sh, tests/all.sh, tests/<name>-tests.sh (four at once filled 14 cores).
 heavy="$heavy"'|((ba|z)?sh[[:space:]]+)?([^[:space:];&|(]*/)?(scripts/(precheck|ci-local)|tests/(all|[A-Za-z0-9_-]+-tests))\.sh([[:space:]]|$)'

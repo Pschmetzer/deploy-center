@@ -252,7 +252,7 @@ deploys done-check [--hours 72] [--json] [--nudge --yes]   # Sitzungen, die „f
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # welche Deploys und Commits live gingen, bevor ein Fehler gemeldet wurde
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
 deploys new-errors <project> [--json]               # Laufzeitfehler, die vor dem Live-Release nie gesehen wurden (Exit 1); der erste Lauf zeichnet auf
-deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
+deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
 deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # jede Seite öffnen, alles anklicken, Kaputtes auflisten
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
@@ -357,7 +357,7 @@ deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-a
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone- und iPad-Sicherungen mit Gerät und Datum; eine nach der anderen in den Papierkorb
 deploys disk clear ai-models [--json]   # lokale KI-Modelle (Ollama, LM Studio, torch, Whisper, Hugging Face) mit dem Befehl jedes Werkzeugs, eines zu entfernen; nur angezeigt
 deploys disk clear media-caches [--yes] [--json]   # Render Files und Proxy Media in Final-Cut-Pro-Bibliotheken, Previews und Smart Previews neben Lightroom-Katalogen, von denen, die 30 Tage unverändert sind (DEPLOYS_MEDIA_DAYS); nie, solange die App läuft; die App erzeugt sie neu
-deploys disk clear dev-caches [--yes] [--json]   # Gradle-Caches, Cargo-Registry, Go-Modul-Cache (go clean -modcache), Xcodes Dokumentations-Cache und SwiftUI-Vorschau-Simulatoren; ein Werkzeug wird übersprungen, solange es baut (ohne --yes ein Plan)
+deploys disk clear dev-caches [--yes] [--json]   # Gradle-Caches, Cargo-Registry, Go-Modul- und Build-Cache (go clean -modcache, go clean -cache), Download-Cache der Swift-Pakete, Xcodes Dokumentations-Cache und SwiftUI-Vorschau-Simulatoren; ein Werkzeug wird übersprungen, solange es baut (ohne --yes ein Plan)
 deploys disk clear android-avds [--json] | --yes --only <folder>   # virtuelle Android-Geräte mit ihren App-Daten; einzeln in den Papierkorb, nicht solange ein Emulator läuft
 deploys disk clear derived-data [--json] | --yes [--only <folder>]   # Xcode DerivedData je Projekt aufgelistet; --yes löscht die Ordner gelöschter Projekte, --only einen Ordner; nicht solange Xcode oder ein Build läuft
 deploys dev start <projekt> [<ordner>] | list | stop      # startet "run" aus deiner eigenen ~/.config/deploys/test-logins-config.json ({"<projekt>": {"run": "npm run dev", "path": "~/Code/x"}}) in einem Worktree mit freiem Port (PORT, {port}); stop beendet nur, was es gestartet hat
@@ -417,6 +417,7 @@ deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste;
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
+deploys deploy my-project --wait --verify   # sobald live, die Seite fragen (wie deploys verify --no-rollback): Exit 1, wenn sie durchfällt, zurückgerollt wird nichts
 deploys redeploy my-project   # den Live-Commit noch einmal bauen, ohne neuen Push; --no-cache (Render, Coolify): ohne Build-Cache. Fragt vorher (ohne Terminal --yes); die Sperren von deploy gelten. Hoster, die nur den neuesten Commit bauen können, werden abgelehnt
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
@@ -804,6 +805,7 @@ deploys speed set loadguard on          # solange `deploys perf` ROT sagt oder d
 deploys autofix schedule on 30m   # den Autofix-Job alle 30 Minuten (5m bis 24h; standardmäßig 10 Minuten; in autofix-schedule.json gespeichert)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # die Autofix-Obergrenzen je 24 h, in autofix-limits.json geschrieben (0 = keine Obergrenze)
 deploys autofix stats [--days N] [--json]   # die Bilanz aus autofix.json: Übergaben je Projekt, wie viele in einem gemergten Fix endeten, mittlere Zeit bis zum Merge, wie viele Fixes deployt wurden und nach wie langer Zeit, und dasselbe je Fehlerart (env, auth, quota, outage, dependency, code)
+deploys autofix merge <platform> <project> [--pr <n>] [--dry-run] [--yes]   # den Fix-PR mergen, wenn seine Checks grün sind und er klein ist (fragt vorher; AUTOFIX.de.md)
 deploys autofix dismiss <platform> <project>         # keine automatischen Übergaben dieses Projekts mehr, bis sein Build grün ist
 deploys autofix never add|remove <platform> <project> | list [--json]   # ein Projekt, das nie automatisch übergeben wird; bleibt auch bei grünem Build, `--only` geht weiter
 deploys autofix main on | off | status [--json]   # Preview-Build von main nach Merges, ein roter geht an Autofix (an; kostet Build-Minuten, aus stoppt sie)
@@ -1077,6 +1079,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_MCP_SERVER` | Die `server.mjs`, die `deploys mcp` startet, statt der aus der App oder dem Klon |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | Sekunden, die die Disk-Befehle für eine Größe (60) und für die Liste der offenen Dateien (30) haben: eine nicht rechtzeitig gemessene Größe steht als unbekannt da (`?`; im JSON `"kb": 0` mit `"sizeUnknown": true`), und ohne die Liste der offenen Dateien wird nichts gelöscht, was sie braucht |
+| `DEPLOYS_DOCKER_PRUNE_SECS` | Sekunden, die ein Docker-Prune von `clean`, `disk free` und `perf maint` dauern darf (Standard 600); eine hängende Engine wird danach abgebrochen |
 | `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden; geplante Jobs und `codex fix-all` 43200): danach werden er und alles, was er gestartet hat, beendet |
 | `DEPLOYS_GIT_NET_SECS` | Sekunden, die ein `git fetch`, `push` oder `ls-remote` in `prs`, `repos`, `scan`, `autofix` und ähnlichen dauern darf (Standard 900; `0` kein Limit) |
 | `DEPLOYS_GIT_CLONE_SECS` | dasselbe für einen Clone (Standard 14400, 4 Stunden) |

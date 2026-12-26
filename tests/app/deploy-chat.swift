@@ -17,6 +17,20 @@ func suite_deploy_chat() {
     expect("cloud: markers and comments are not shown", CloudReport.readable("Fixed [dc-task:0123456789]\n<!-- x -->\n- one"), "Fixed\n\n- one")
     expect("chat: goes on with its session", args.firstIndex(of: "--resume").map { args[$0 + 1] }, "s1")
     expect("chat: nothing that deploys or merges is allowed", C.allowed.contains { $0.contains("deploy:") || $0.contains("merge") || $0.contains("rollback") || $0 == "Bash" }, false)
+    // What the CLI prints while it answers, cut in the middle of a line as a pipe does it.
+    let stream = ChatStream()
+    let printed = Data([#"{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"text","text":""}}}"#,
+                        #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Grü"}}}"#,
+                        #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"ße"}}}"#,
+                        #"{"type":"assistant","message":{"content":[{"type":"text","text":"Grüße"},{"type":"tool_use","input":{"command":"gh pr list"}}]}}"#, ""].joined(separator: "\n").utf8)
+    for byte in printed { stream.feed(Data([byte])) }
+    expect("chat: the answer shows word by word, each text once", stream.now.texts, ["Grüße"])
+    expect("chat: it says what it is doing", stream.now.step, ChatStream.step("gh pr list"))
+    let end = C.answer(printed + Data(#"{"type":"result","result":"done","is_error":false,"session_id":"s9"}"#.utf8))
+    expect("chat: the last line is the answer", [end.text, end.session ?? ""], ["done", "s9"])
+    let blocks: [ChatBlock] = [.heading(1, "T"), .text("hi\nyou"), .list([.init(indent: 0, marker: "1.", text: "a\nmore"), .init(indent: 1, marker: "•", text: "b")]),
+                               .quote("q"), .table([["x", "y"], ["1", "2"]]), .code("sh", "# no title\n\nls")]
+    expect("chat: Markdown in blocks", ChatBlock.parse("# T\nhi\nyou\n\n1. a\n   more\n  - b\n> q\n| x | y |\n|---|---|\n| 1 | 2 |\n```sh\n# no title\n\nls") == blocks, true)
     let m = [AgentMessage(role: "user", text: "old", at: Date()), AgentMessage(role: "agent", text: "⚠︎ failed", at: Date()), AgentMessage(role: "agent", text: "started", at: Date())]
     let h = C.handover(m, text: "new one")
     expect("chat: the next account gets the conversation, no errors", h.contains("Person: old") && h.contains("You: started") && !h.contains("failed") && h.hasSuffix("new one"), true)
