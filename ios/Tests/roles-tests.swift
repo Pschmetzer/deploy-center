@@ -163,6 +163,12 @@ func runRolesTests() {
         check(Roles.remoteProjects("prj_1", in: two).map(\.id) == ["prj_1"] && Roles.remoteProjects("render:Billing", in: two).map(\.id) == ["srv-2"]
               && Roles.remoteProjects("billing", in: two).count == 2 && Roles.remoteProjects("shop", in: two).isEmpty && Roles.remoteProjects(nil, in: two).isEmpty,
               "remote: an id or a host before the name is the listed project")
+        let vercelOnly = ManagedConfig.read(["allowedProviders": ["vercel"]])
+        check(Roles.remoteUnlisted("shop", listed: [], allowed: none.lists)?.contains("shop") == true
+              && Roles.remoteUnlisted("billing", listed: two, allowed: vercelOnly.lists) != nil
+              && Roles.remoteUnlisted("billing", listed: [two[0]], allowed: vercelOnly.lists) == nil
+              && Roles.remoteUnlisted("billing", listed: two, allowed: none.lists) == nil,
+              "remote: a project the phone does not list, or a host the company does not allow, is not sent")
     }
 }
 

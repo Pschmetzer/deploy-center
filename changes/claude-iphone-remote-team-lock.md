@@ -1,0 +1,1 @@
+- iPhone: a deploy or rollback through the Mac is sent only for a project the phone lists, so the company's allowed hosts and teams apply there too.
