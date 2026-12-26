@@ -19,8 +19,14 @@ expect "copy: a key is refused" "$( (x_todo_main add y --copy "Value=sk-ant-api0
 expect "copy: under a password label only a name" "$( (x_todo_main add y --copy "Password=hunter2") >/dev/null 2>&1; echo $?)" "2"
 expect "copy: nothing of the refused points is kept" "$(n '[.items[] | select(.text == "y")] | length')" "0"
 x_todo_main tick 3 >/dev/null
+x_todo_main add "Approve the migration" --blocks checkout >/dev/null
+x_todo_main add "Approve the migration" --blocks search --blocks checkout >/dev/null
+x_todo_main add "Newer, holds nothing" >/dev/null
+expect "blocks: the same point from another task adds to it" "$(n '.items[0] | [.text, .blocks]')" '["Approve the migration",["checkout","search"]]'
+has "list: says what it holds up" "$(x_todo_main list)" "holds up 2 tasks: checkout, search"
+x_todo_main tick 4 >/dev/null; x_todo_main tick 5 >/dev/null
 x_todo_main tick 2 >/dev/null; x_todo_main tick 1 >/dev/null
-expect "tick: off the list, kept under --all" "$(n .open):$(x_todo_main list --all --json | jq '.items | length')" "0:3"
+expect "tick: off the list, kept under --all" "$(n .open):$(x_todo_main list --all --json | jq '.items | length')" "0:5"
 x_todo_main undo 1 >/dev/null
 expect "undo: back again" "$(n .open)" "1"
 expect "tick: an unknown id is said" "$( (x_todo_main tick 99) >/dev/null 2>&1; echo $?)" "1"

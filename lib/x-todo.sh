@@ -4,6 +4,7 @@
 #   deploys todo [list] [--all] [--json]                               open points (--all: ticked off in the last 30 days too)
 #   deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"]   a point of your own, or of a Claude session
 #        [--step "do this"]… [--copy "Label=value"]…   the way there, one step each, and values to copy (a name, a domain; never a secret)
+#        [--blocks <task|project>]…             what waits for this point: the most blocking stand first ("holds up 3 tasks")
 #   deploys todo tick|undo <id>                                        tick it off, or bring it back
 #   deploys todo refresh                                               look again for what only you can do
 #   deploys todo auto on|off|status                                    Auto Claude: Claude tries every open point by itself
@@ -18,7 +19,7 @@
 # rest its answer says what is missing, and it is not tried again until you turn Auto Claude on anew. Sign-ins are left out.
 # Sourced by deploys; uses SELF, af_mask, af_notify, atomic_write, build_secret_env, cp_auto_on, cp_switch, dispatch_conf, job_*, journal_add, le_state,
 # le_set, lg_snapshot, limit_run, sc_claude_bin.
-# x-command: todo | what waits for a person, as one list to tick off: your own points, errors only you can settle, reviews, expired sign-ins | deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--step "…"]… [--copy "Label=value"]…|tick <id>|undo <id>|refresh|auto on|off|status|run --yes] [--json]
+# x-command: todo | what waits for a person, as one list to tick off: your own points, errors only you can settle, reviews, expired sign-ins | deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--step "…"]… [--copy "Label=value"]… [--blocks <task|project>]…|tick <id>|undo <id>|refresh|auto on|off|status|run --yes] [--json]
 
 TODO_FILE="$CONFIG_DIR/todo.json"   # {next, items:[{id, text, project, url, note, at, done}], auto:[{id, …}], hidden:{<auto id>: epoch}, refreshed, autoOn, claude:{<id>: {status, note, at}}}
 todo_state() { if [ -s "$TODO_FILE" ]; then jq -ce 'select(type == "object")' "$TODO_FILE" 2>/dev/null || die "$TODO_FILE is damaged; move it away to start over"; else echo '{"next":1,"items":[],"auto":[],"hidden":{}}'; fi; }
@@ -54,7 +55,7 @@ todo_refresh() {
     | ([(.items[], .auto[]) | "\(.id)"]) as $ids | .claude = ((.claude // {}) | with_entries(select(.key as $i | $ids | index($i))))'
 }
 # Open first, newest first: [{id, kind, text, project, url, note, at, done, claude}].
-TODO_ROWS='.hidden as $h | (.claude // {}) as $c | [((.items[] | . + {id:"\(.id)", kind:"own"}), (.auto[] | . + {done:($h[.id] // null)})) | . + {claude:($c[.id] // null)}] | map(select($all or .done == null)) | sort_by(.done != null, -.at)'
+TODO_ROWS='.hidden as $h | (.claude // {}) as $c | [((.items[] | . + {id:"\(.id)", kind:"own"}), (.auto[] | . + {done:($h[.id] // null)})) | . + {claude:($c[.id] // null)}] | map(select($all or .done == null)) | sort_by(.done != null, -((.blocks // []) | length), -.at)'
 
 TODO_LABEL="app.deploycenter.todo-auto"
 TODO_LOCK="$CONFIG_DIR/locks/todo-auto"
@@ -179,14 +180,14 @@ todo_copy() {
 }
 
 x_todo_main() {
-  local all=false a args=() text project="" url="" note="" steps='[]' copies='[]' v
-  local add_usage='Usage: deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"] [--step "do this"]… [--copy "Label=value"]…'
+  local all=false a args=() text project="" url="" note="" steps='[]' copies='[]' blocks='[]' v
+  local add_usage='Usage: deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"] [--step "do this"]… [--copy "Label=value"]… [--blocks <task|project>]…'
   for a in "$@"; do case "$a" in --json) json=1 ;; --all) all=true ;; *) args+=("$a") ;; esac; done
   set -- ${args[@]+"${args[@]}"}
   case "${1:-list}" in
     list)
       if [ "${json:-0}" = 1 ]; then todo_state | jq -c --argjson all "$all" --argjson auto "$(todo_auto_status)" "{refreshed:(.refreshed // null), auto:\$auto, open:($TODO_ROWS | map(select(.done == null)) | length), items:($TODO_ROWS)}"
-      else todo_state | jq -r --argjson all "$all" "$TODO_ROWS"' | if length == 0 then "Nothing waits for you." else .[] | "[\(if .done then "x" else " " end)] \(.id)\t\(if .kind == "review" then "review: " elif .kind == "login" then "sign in: " else "" end)\(.text)\(if .project then " (\(.project))" else "" end)\(if .url then "\n      " + .url else "" end)\(if .note then "\n      " + (.note | gsub("\n"; "\n      ")) else "" end)\([(.steps // []) | to_entries[] | "\n      \(.key + 1). \(.value)"] | join(""))\([(.copy // [])[] | "\n      \(.label): \(.value)"] | join(""))\(if .claude then "\n      Claude (\(.claude.status))\(if .claude.note then ": " + (.claude.note | gsub("\n"; "\n      ")) else "" end)" else "" end)" end'; fi ;;
+      else todo_state | jq -r --argjson all "$all" "$TODO_ROWS"' | if length == 0 then "Nothing waits for you." else .[] | "[\(if .done then "x" else " " end)] \(.id)\t\(if .kind == "review" then "review: " elif .kind == "login" then "sign in: " else "" end)\(.text)\(if .project then " (\(.project))" else "" end)\((.blocks // []) | if length == 0 then "" else " · holds up \(length) \(if length == 1 then "task" else "tasks" end): \(join(", "))" end)\(if .url then "\n      " + .url else "" end)\(if .note then "\n      " + (.note | gsub("\n"; "\n      ")) else "" end)\([(.steps // []) | to_entries[] | "\n      \(.key + 1). \(.value)"] | join(""))\([(.copy // [])[] | "\n      \(.label): \(.value)"] | join(""))\(if .claude then "\n      Claude (\(.claude.status))\(if .claude.note then ": " + (.claude.note | gsub("\n"; "\n      ")) else "" end)" else "" end)" end'; fi ;;
     add)
       shift; text="${1:-}"; [ -n "$text" ] && [ "${text#--}" = "$text" ] || die_usage "$add_usage"
       shift
@@ -200,15 +201,18 @@ x_todo_main() {
                   steps="$(jq -c --arg v "$v" '. + [$v[0:300]] | .[0:12]' <<<"$steps")" ;;
           --copy) v="$(todo_copy "$2")" || exit $?
                   copies="$(jq -c --argjson v "$v" '. + [$v] | .[0:6]' <<<"$copies")" ;;
+          --blocks) v="$(printf '%s' "$2" | af_mask)" || die "todo: the text could not be masked"
+                    blocks="$(jq -c --arg v "$v" '. + [$v[0:100]] | unique' <<<"$blocks")" ;;
           *) die_usage "$add_usage" ;;
         esac
         shift 2
       done
       text="$(printf '%s' "$text" | af_mask)" && note="$(printf '%s' "$note" | af_mask)" || die "todo: the text could not be masked"
       # The same open point twice is one point: a session that runs again adds nothing.
-      todo_edit --arg t "$text" --arg p "$project" --arg u "$url" --arg n "$note" --argjson s "$steps" --argjson c "$copies" --argjson now "$(date +%s)" 'def o: if . == "" then null else . end;
+      todo_edit --arg t "$text" --arg p "$project" --arg u "$url" --arg n "$note" --argjson s "$steps" --argjson c "$copies" --argjson b "$blocks" --argjson now "$(date +%s)" 'def o: if . == "" then null else . end;
         def same: .done == null and .text == ($t | .[0:300]) and .project == ($p | o);
-        def way: (if $s == [] then . else .steps = $s end) | (if $c == [] then . else .copy = $c end);
+        def way: (if $s == [] then . else .steps = $s end) | (if $c == [] then . else .copy = $c end)
+          | (if $b == [] then . else .blocks = ((.blocks // []) + $b | unique) end);
         if any(.items[]; same) then .items |= map(if same then way else . end)
         else .items += [{id:.next, text:($t | .[0:300]), project:($p | o), url:($u | o), note:($n | .[0:1000] | o), at:$now, done:null} | way] | .next += 1 end' || return 1
       echo "On your list: $text" ;;
@@ -223,6 +227,6 @@ x_todo_main() {
       if [ "$1" = tick ]; then echo "Ticked off."; else echo "Back on the list."; fi ;;
     auto) shift; todo_auto "$@" ;;
     refresh) todo_refresh; echo "Looked again: $(todo_state | jq -r --argjson all false "$TODO_ROWS | length") open." ;;
-    *) die_usage 'Usage: deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--step "…"]… [--copy "Label=value"]…|tick <id>|undo <id>|refresh|auto on|off|status|run --yes] [--json]' ;;
+    *) die_usage 'Usage: deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--step "…"]… [--copy "Label=value"]… [--blocks <task|project>]…|tick <id>|undo <id>|refresh|auto on|off|status|run --yes] [--json]' ;;
   esac
 }
