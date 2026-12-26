@@ -1,0 +1,1 @@
+- **iPhone upload:** Siri phrases and action descriptions no longer say "Mac" or "iPhone"; App Store Connect refused the build for that (90626). Say "How is my computer in Deploy Center" now. `scripts/check-strings.py` reports such words before an upload.
