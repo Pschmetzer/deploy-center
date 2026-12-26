@@ -11,4 +11,8 @@ func suite_conflicts() {
     expect("conflicts: none", ConflictPilot.summary([]), L("No two open pull requests change the same file.", "Keine zwei offenen Pull Requests ändern dieselbe Datei."))
     expect("conflicts: a broken answer is nil", ConflictPilot.parse(Data("{".utf8)) == nil, true)
     expect("conflicts: no answer is nil", ConflictPilot.parse(nil) == nil, true)
+    let hot = ConflictPilot.parseHot(Data(#"{"days":30,"total":5,"share":60,"files":[{"repo":"acme/web","file":"a","conflicts":2,"percent":40},{"repo":"acme/web","file":"b","conflicts":1,"percent":20}]}"#.utf8))
+    expect("conflicts: the files of the month", hot.flatMap(ConflictPilot.hotSummary),
+           L("These 2 files cause 60 % of the conflicts of the last 30 days.", "Diese 2 Dateien verursachen 60 % der Konflikte der letzten 30 Tage."))
+    expect("conflicts: nothing noted, no line", ConflictPilot.hotSummary(ConflictHot(days: 30, total: 0, share: 0, files: [])) == nil, true)
 }
