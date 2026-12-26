@@ -3231,7 +3231,9 @@ case "${1:-} ${2:-}" in
       r="$(gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null | jq -c "$RISK_DEF"' risk' 2>/dev/null)" && [ -n "$r" ] \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
     fi
-    r="$(echo "$r" | jq -c --arg p "$p" --arg pl "$plat" '{project:$p, platform:$pl} + .')"
+    # head: the branch head that was judged (the protection rule approves only that commit); null when not known.
+    r="$(echo "$r" | jq -c --arg p "$p" --arg pl "$plat" --arg h "$(echo "$j" | jq -r '.headSha // empty')" \
+      '{project:$p, platform:$pl} + . + {head:(if $h == "" then null else $h end)}')"
     if [ "$json" = 1 ]; then echo "$r" | jq .; exit 0; fi
     lv="$(echo "$r" | jq -r .level)"
     case "$lv" in red) c="$RED";; green) c="$GREEN";; *) c="$BOLD";; esac

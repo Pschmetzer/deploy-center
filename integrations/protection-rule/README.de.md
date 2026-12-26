@@ -10,14 +10,15 @@ antwortet dann.
 | Was er findet | Antwort |
 |---|---|
 | Fenster zu, Budget überschritten, eine `hold`-Regel oder ein fehlgeschlagener Check am Commit | abgelehnt |
-| Urteil `ok` oder `nothing-waits` und alle Checks bestanden | freigegeben |
+| Urteil `ok` oder `nothing-waits`, der Commit des Laufs ist der neueste des Projekt-Branchs, und alle Checks bestanden | freigegeben |
 | Checks laufen noch, rotes Risiko, keine Checks oder etwas war nicht lesbar | bleibt wartend, mit einem Kommentar zum Grund |
 
 **Ohne `--yes` kommentiert er nur**, was er tun würde. Eine Freigabe lässt einen Deploy los, deshalb gibt es sie nie
 ungefragt.
 
-Das Risiko ist das, was auf dem Produktions-Branch des Projekts gegenüber dem Live-Stand wartet; das ist nicht immer der
-Commit des Workflow-Laufs. Die Checks sind die des Commits des Laufs; der fragende Lauf selbst zählt nicht mit.
+Das Risiko ist das, was auf dem Produktions-Branch des Projekts gegenüber dem Live-Stand wartet. Deshalb wird nur ein
+Lauf für den neuesten Commit dieses Branchs freigegeben: jeder andere Commit (ein neu gestarteter alter Workflow, ein
+anderer Branch oder ein Tag) bleibt mit einem Kommentar wartend, für einen Menschen. Die Checks sind die des Commits des Laufs; der fragende Lauf selbst zählt nicht mit.
 
 ## Einrichten
 
@@ -54,6 +55,11 @@ Protection-Rules gibt es für öffentliche Repositories, für private mit GitHub
 | `--port`, `--host` | Standard `8787` auf `127.0.0.1` |
 | `DEPLOYS_BIN` | welches `deploys` läuft (Standard: aus dem `PATH`) |
 | `DEPLOYS_GATE_RECHECK_SECONDS`, `DEPLOYS_GATE_WAIT_MINUTES` | wie oft und wie lange er bei laufenden Checks nachsieht (60 und 30) |
+
+Hört er auf zu schauen (die Wartezeit ist um, oder ein Fehler), sagt er das in einem Kommentar und nennt **Redeliver**.
+Noch offene Anfragen stehen in `rules.json.pending.json` neben der Konfiguration (oder `DEPLOYS_GATE_STATE`; ohne
+Geheimnisse) und werden beim nächsten Start wieder aufgenommen. Ist GitHub gar nicht erreichbar (falscher Schlüssel,
+kein Netz), gibt es keinen Kommentar, und die Anfrage bleibt bis zu einem späteren Start in der Datei.
 
 Beantwortet wird nur eine Anfrage mit richtiger Signatur (sonst 401); ein Repository oder eine Umgebung, die nicht in
 `rules.json` steht, bekommt 404. Nochmal fragen geht mit **Redeliver** bei der Zustellung in den App-Einstellungen.
