@@ -70,6 +70,8 @@ printf 'p%s\nn*:3999\n' "$dummy" > "$fx/shedlisten"; : > "$fx/shedest"; printf '
 printf '%s\t%s\t%s\n' "$dummy" "$((now - 10800))" "$((now - 3600))" > "$DEPLOYS_CONFIG/perf/shed-seen.tsv"
 perf_shed_main --yes --quiet --snap '{"level":"yellow","memoryTight":false}'
 expect "yellow from load alone: nothing stopped" "$(pid_alive "$dummy" && echo alive)" "alive"
+out="$(perf_shed_main --yes --snap '{"level":"yellow","memoryTight":false}')"
+expect "--yes without memory pressure says there is nothing to do, not to add --yes" "$(grep -c 'nothing to do' <<<"$out") $(grep -c -- '--yes' <<<"$out")" "1 0"
 out="$(perf_shed_main --snap '{"level":"red","memoryTight":true}')"
 expect "a dry run under pressure only lists" "$(pid_alive "$dummy" && echo alive) $(grep -c "would stop  $dummy  rule S" <<<"$out")" "alive 1"
 echo '{"shed":{"enabled":true}}' > "$DEPLOYS_CONFIG/perf.json"

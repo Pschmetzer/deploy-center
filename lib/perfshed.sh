@@ -108,7 +108,7 @@ perf_shed_journal() {  # perf_shed_journal <name> <detail>
 # perf_shed_main [--dry-run|--yes] [--quiet] [--tsv] [--snap <status JSON>]: list (default) or stop. Stops only while
 # the status says memoryTight, at most shed.maxPerRun. --tsv prints `pid<TAB>why<TAB>age s<TAB>MB<TAB>args` lines.
 perf_shed_main() {
-  local doit=0 quiet=0 tsv=0 snap="" lvl tight rows max r pid why age mb pids dir args id ids="" n=0 freed=0 x
+  local asked=0 doit=0 quiet=0 tsv=0 snap="" lvl tight rows max r pid why age mb pids dir args id ids="" n=0 freed=0 x
   while [ "$#" -gt 0 ]; do
     case "$1" in --yes) doit=1 ;; --dry-run) doit=0 ;; --quiet) quiet=1 ;; --tsv) tsv=1 ;; --snap) snap="${2:-}"; shift ;;
       *) echo "Usage: deploys perf shed [--dry-run|--yes]" >&2; return 2 ;; esac
@@ -117,7 +117,7 @@ perf_shed_main() {
   [ -n "$snap" ] || snap="$(perf_snapshot 2>/dev/null || echo '{}')"
   lvl="$(jq -r '.level // "green"' <<<"$snap" 2>/dev/null || echo green)"
   tight="$(jq -r '.memoryTight // false' <<<"$snap" 2>/dev/null || echo false)"
-  [ "$tight" = true ] || doit=0
+  asked="$doit"; [ "$tight" = true ] || doit=0
   max="$(perf_shed_conf | jq -r '.maxPerRun | floor')"
   rows="$(perf_shed_list 2>/dev/null || true)"
   while IFS="$(printf '\t')" read -r pid why age mb pids _ dir args; do
@@ -154,8 +154,10 @@ perf_shed_main() {
     else perf_notify "Mac under memory pressure: stopped $n unused dev server$([ "$n" = 1 ] || echo s)" "About $r GB. Details: ~/.config/deploys/perf/clean.log"; fi
   elif [ "$quiet" = 0 ] && [ "$tsv" = 0 ] && [ -z "$rows" ]; then echo "perf shed: no unused dev servers."
   fi
-  [ "$doit" = 1 ] || [ "$quiet" = 1 ] || [ "$tsv" = 1 ] || [ -z "$rows" ] || \
-    echo "(dry run$( [ "$tight" = true ] || echo ", no memory pressure now"); stopped only under memory pressure, by the agent after deploys perf install --shed --yes, or deploys perf shed --yes.)"
+  if [ "$doit" = 1 ] || [ "$quiet" = 1 ] || [ "$tsv" = 1 ] || [ -z "$rows" ]; then :
+  # --yes was given already: advising it again would be a circle.
+  elif [ "$asked" = 1 ]; then echo "(no memory pressure now, so nothing to do: these are stopped only under memory pressure.)"
+  else echo "(dry run$( [ "$tight" = true ] || echo ", no memory pressure now"); stopped only under memory pressure, by the agent after deploys perf install --shed --yes, or deploys perf shed --yes.)"; fi
   return 0
 }
 

@@ -1,0 +1,1 @@
+- `deploys perf shed --yes` without memory pressure says there is nothing to do, instead of advising `--yes` again.
