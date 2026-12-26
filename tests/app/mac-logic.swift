@@ -227,6 +227,12 @@ import AppKit
     let loaded = DeployWindowConfig(deny: [.init(days: ["fri"], from: "9:00")])
     expect("window: saved file unchanged", DeployWindowConfig.changedOutside(Data(#"{"deny":[{"days":["fri"],"from":"09:00"}]}"#.utf8), since: loaded), false)
     expect("window: freeze added meanwhile", DeployWindowConfig.changedOutside(Data(#"{"deny":[{"days":["fri"],"from":"09:00"},{"dates":["2026-12-24"]}]}"#.utf8), since: loaded), true)
+    // The root "tz" counts for every rule, as `deploys window` reads it: 18-8 in New York, seen from a Mac in Berlin.
+    let zoned = DeployWindowConfig.parse(Data(#"{"tz":"America/New_York","deny":[{"from":"18:00","to":"08:00"}]}"#.utf8))
+    let berlin = TimeZone(identifier: "Europe/Berlin")!, iso = ISO8601DateFormatter()
+    expect("window: the file's zone sets the end of the freeze", zoned.closedUntil(now: iso.date(from: "2026-01-15T10:00:00Z")!, local: berlin), iso.date(from: "2026-01-15T13:00:00Z"))
+    expect("window: open there, open here", zoned.closed(at: iso.date(from: "2026-01-15T18:30:00Z")!, local: berlin), false)
+    expect("window: the zone alone is no change made outside", DeployWindowConfig.changedOutside(Data(#"{"tz":"Asia/Tokyo","deny":[{"from":"18:00","to":"08:00"}]}"#.utf8), since: zoned), false)
     let fol = Store.Followed(platform: "render", id: "srv-1", deployId: "dep-1", startedAt: 100, preview: false, rolledBack: true, sha: "abc")
     expect("followed deploy round trip", (try? JSONDecoder().decode(Store.Followed.self, from: JSONEncoder().encode(fol))) == fol, true)
 

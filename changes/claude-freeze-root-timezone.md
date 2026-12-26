@@ -1,0 +1,1 @@
+- Mac app: the deploy window's time zone from Settings also counts for the freeze sent to the iPhone, as `deploys window` already reads it.
