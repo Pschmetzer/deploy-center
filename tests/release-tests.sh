@@ -691,6 +691,10 @@ printf 'tests/a.sh 5\n' > "$fd/tests/ok-baseline.txt"
 out="$(python3 -I -c 'import runpy,sys; print("\n".join(runpy.run_path(sys.argv[1])["suites_without_floor"](sys.argv[2])))' "$repo/scripts/check-tests.py" "$fd")"
 contains "check-tests: a suite without a floor is named" "$out" "tests/b.sh: no line in tests/ok-baseline.txt"
 expect "check-tests: only that one" "$(grep -c . <<<"$out")" 1
+printf 'tests/a.sh x\ntests/b.sh x\ntests/c.sh x\n' > "$fd/tests/suites-map.txt"; : > "$fd/tests/new-tests.sh"
+out="$(python3 -I -c 'import runpy,sys; print("\n".join(runpy.run_path(sys.argv[1])["unlisted_suites"](sys.argv[2])))' "$repo/scripts/check-tests.py" "$fd")"
+contains "check-tests: a test file no list names is named" "$out" "tests/new-tests.sh: not in tests/suites.txt"
+contains "check-tests: a suite without a map row is named" "$out" "tests/d.sh: no row in tests/suites-map.txt"
 
 # build.sh --install: a second copy in /Applications is named, with both paths and which one is old.
 second_copy() {  # second_copy <version just installed> <version of the other copy, "" = none>
