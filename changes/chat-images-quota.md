@@ -1,0 +1,1 @@
+- The chat takes pictures: ⌘V adds a copied picture or file, shown small in the field and in the message, and the chat sees it. At the foot of the sidebar: the weekly quota left over all Claude accounts, and each one with a click.
