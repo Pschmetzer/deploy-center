@@ -131,7 +131,8 @@ final class Store: ObservableObject {
         lastExtras = Date()
         Task { await checkProviders() }
         // Being added to (or taken off) a repo's observers list must not wait for Settings > Team.
-        Task { await readTeamObserver() }
+        // Not right after the start read it: that was a second process for the same answer.
+        if Self.teamReadDue(last: teamReadAt) { Task { await readTeamObserver() } }
         // All three at once; each can take a minute (many API calls). A failure keeps the old values.
         let vercel = doctor?.vercelLoggedIn == true, github = doctor?.githubLoggedIn == true
         // Logged out of Vercel: the old costs would keep feeding the budget alarm. Only when the next round
@@ -172,8 +173,11 @@ final class Store: ObservableObject {
     }
     /// Only the observer flag of `config --json`, so a field the rest of Settings > Team needs cannot stop it.
     private struct ReadonlyFlag: Decodable { struct Flag: Decodable { let value: Bool }; let readonly: Flag? }
+    /// When the flag was last read fine.
+    private var teamReadAt = Date.distantPast
+    nonisolated static func teamReadDue(last: Date, now: Date = Date()) -> Bool { now.timeIntervalSince(last) > 600 }
     func readTeamObserver(retry: Bool = true) async {
-        if let d = await configData(), let f = (try? JSONDecoder().decode(ReadonlyFlag.self, from: d))?.readonly { teamObserver = f.value }
+        if let d = await configData(), let f = (try? JSONDecoder().decode(ReadonlyFlag.self, from: d))?.readonly { teamObserver = f.value; teamReadAt = Date() }
         else if retry, teamObserver == nil { Task { [weak self] in try? await Task.sleep(for: .seconds(30)); await self?.readTeamObserver(retry: false) } }
     }
     /// `config --json`, one read at a time: the launch asks for it from several places at once.

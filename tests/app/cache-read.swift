@@ -13,4 +13,8 @@ import Foundation
     expect("cache: a readable copy has its list and time", read.first?.list?.count == 0 && read.first?.at != nil, true)
     expect("cache: an unreadable copy is reported without a list", read.count == 2 && read[1].list == nil, true)
     expect("cache: a missing file has no entry", Store.decodeCache([(.vercel, dir.appendingPathComponent("none.json"))]).isEmpty, true)
+
+    let now = Date()
+    expect("team flag: not read again right after the start", Store.teamReadDue(last: now.addingTimeInterval(-30), now: now), false)
+    expect("team flag: the hourly round reads it", Store.teamReadDue(last: now.addingTimeInterval(-3600), now: now), true)
 }
