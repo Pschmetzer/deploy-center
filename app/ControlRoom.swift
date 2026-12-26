@@ -41,6 +41,7 @@ struct ControlRoom: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) { tiles(today) }
                 }
                 if !today.attention.isEmpty { inbox(today) }
+                OpenQuestionsView(readOnly: store.observer)   // OpenQuestions.swift
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
