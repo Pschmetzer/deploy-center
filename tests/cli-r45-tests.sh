@@ -62,11 +62,12 @@ printf '%s\n' "$*" > "${CURL_ARGS:?}"
 printf '{}\n200'
 SH
 chmod +x "$tmp/bin/curl"
-hc() { ( export PATH="$tmp/bin:$PATH" CURL_ARGS="$tmp/args"; DEPLOYS_LIB=1; . ./deploys; HTTP_AUTH=k http_call test GET "$1" >/dev/null 2>&1 ); cat "$tmp/args"; }
+hc() { ( export PATH="$tmp/bin:$PATH" CURL_ARGS="$tmp/args"; DEPLOYS_LIB=1; . ./deploys; HTTP_AUTH=k http_call "${2:-test}" GET "$1" >/dev/null 2>&1 ); cat "$tmp/args"; }
 has "http_call: a remote address is https only" "$(hc https://api.example.test/x)" "--proto =https "
 has "http_call: a plain http address is closed too" "$(hc http://api.example.test/x)" "--proto =https "
 has "http_call: http is open for 127.0.0.1" "$(hc http://127.0.0.1:8080/x)" "--proto =http,https"
-has "http_call: DEPLOYS_COOLIFY_ALLOW_HTTP keeps http open for a self-hosted instance" "$(DEPLOYS_COOLIFY_ALLOW_HTTP=1 hc http://coolify.lan/x)" "--proto =http,https"
+has "http_call: DEPLOYS_COOLIFY_ALLOW_HTTP keeps http open for a self-hosted instance" "$(DEPLOYS_COOLIFY_ALLOW_HTTP=1 hc http://coolify.lan/x Coolify)" "--proto =http,https"
+has "http_call: DEPLOYS_COOLIFY_ALLOW_HTTP does not open http for another host" "$(DEPLOYS_COOLIFY_ALLOW_HTTP=1 hc http://api.example.test/x Vercel)" "--proto =https "
 has "http_call: the time of one try is the budget that is left" "$( ( export PATH="$tmp/bin:$PATH" CURL_ARGS="$tmp/args"; DEPLOYS_LIB=1; . ./deploys; HTTP_DEADLINE=25 HTTP_AUTH=k http_call test GET https://api.example.test/x >/dev/null 2>&1 ); cat "$tmp/args")" "--max-time 25 "
 
 echo; [ "$fails" = 0 ] && echo "cli r45 tests: all ok" || { echo "cli r45 tests: $fails failed"; exit 1; }

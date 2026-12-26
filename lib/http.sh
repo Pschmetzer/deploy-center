@@ -237,7 +237,9 @@ http_call() {
   # send the key unencrypted.
   local proto="=https"; case "$url" in http://localhost[:/]*|http://127.0.0.1[:/]*|http://\[::1\][:/]*) proto="=http,https" ;; esac
   # A self-hosted instance on plain http that the user allowed on purpose (Coolify: DEPLOYS_COOLIFY_ALLOW_HTTP=1).
-  [ -z "${DEPLOYS_COOLIFY_ALLOW_HTTP:-}" ] && [ -z "${DEPLOYS_ALLOW_HTTP:-}" ] || proto="=http,https"
+  # The Coolify setting is for Coolify's calls only: it must not open plain http for another host's key.
+  [ "$label" != Coolify ] || [ -z "${DEPLOYS_COOLIFY_ALLOW_HTTP:-}" ] || proto="=http,https"
+  [ -z "${DEPLOYS_ALLOW_HTTP:-}" ] || proto="=http,https"
   local maxt="${HTTP_MAX_TIME:-${DEPLOYS_HTTP_TIMEOUT:-60}}" tries="${DEPLOYS_RETRIES:-2}"
   case "$maxt" in ''|0*|*[!0-9]*|?????*) maxt=60 ;; esac
   case "$tries" in [0-5]) tries=$((tries + 1)) ;; *) tries=3 ;; esac
