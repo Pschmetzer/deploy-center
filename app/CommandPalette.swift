@@ -90,7 +90,7 @@ enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
     case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, previewsList, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
-    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet, handover
+    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet, handover, shipRound
 }
 extension PaletteAction {
     /// Only shortcuts the menus and the window really have.
@@ -210,6 +210,7 @@ enum PaletteCommands {
         if !looksOnly { out += repoTargets(store) }
         add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
         add(.previewsList, "Show all previews …", "Alle Vorschauen anzeigen …", "list.bullet.rectangle")
+        add(.shipRound, "Ship round: the waiting projects one by one …", "Live-Runde: wartende Projekte nacheinander …", "rectangle.stack")
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
         add(.depsDrift, "Copy the dependency drift (Markdown)", "Abhängigkeits-Drift kopieren (Markdown)", "shippingbox")
@@ -839,6 +840,7 @@ struct CommandPaletteHost: ViewModifier {
             case .clearRecent: UserDefaults.standard.removeObject(forKey: PaletteCommands.recentKey)
             case .previewLinks: Task { await PreviewLinks.copy(store) }
             case .previewsList: PaletteCenter.shared.ask("previews")
+            case .shipRound: PaletteCenter.shared.ask("shipRound")
             case .reviewQueue: Task { await ReviewQueue.copy(store) }
             case .dora: Task { await DoraReport.copy(store) }
             case .depsDrift: Task { await DepsDrift.copy(store) }
