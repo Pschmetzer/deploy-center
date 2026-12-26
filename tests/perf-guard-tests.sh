@@ -453,6 +453,23 @@ DEPLOYS_PERF_NOW=$((t0 + 1000)) setsys 1 61 60.00 1024.00M
 DEPLOYS_PERF_NOW=$((t0 + 1000)) tk
 expect "pause: paused again before uninstall" "$(st "$r2")$(st "$r3")" "TT"
 expect "uninstall: continues paused runs and says how many" "$(./deploys perf uninstall 2>&1 | grep -c 'Continued [0-9]* paused check process')$(st "$r2")$(st "$r3")" "1SS"
+# A writer beside the rewrite keeps its row (both take the lock), and a row is in the file before its SIGSTOP.
+race="$tmp/race"; mkdir -p "$race"
+printf '111\t999999\tx\t1\ta\n222\t999998\tx\t1\tb\n' > "$race/checks-paused.tsv"
+( PERF_DIR="$race"; perf_log() { :; }; . lib/perfclean.sh
+  mv() {
+    ( job_lock_wait "$race/checks-paused.tsv.lock" 10; printf '333\t999997\tx\t1\tc\n' >> "$race/checks-paused.tsv"; job_unlock "$race/checks-paused.tsv.lock" ) &
+    sleep 0.5; command mv "$@"
+  }
+  perf_pause_cont 111 test >/dev/null; wait )
+expect "pause: a row added during a resume is kept" "$(cut -f1 "$race/checks-paused.tsv" | paste -sd, -)" "222,333"
+setsys 1 61 60.00 1024.00M; rm -f "$DEPLOYS_CONFIG/perf/checks-nopause.tsv" "$DEPLOYS_CONFIG/perf/checks-paused.tsv"
+( PERF_DIR="$DEPLOYS_CONFIG/perf"; perf_log() { :; }; . lib/perfclean.sh
+  perf_conf() { echo '{"pauseChecks":{"enabled":true},"redLoadPerCore":4,"maxLoadPerCore":1}'; }; perf_now() { date +%s; }
+  perf_check_trees() { printf '%s\t%s\tS\tvitest\n' "$r2" "$r2" "$r3" "$r3"; }; perf_pause_oldest() { echo "$r2"; }
+  kill() { [ "$1" != -STOP ] || grep -q "	$2	" "$PERF_DIR/checks-paused.tsv" 2>/dev/null || : > "$race/unrecorded"; command kill "$@"; }
+  perf_pause_checks '{"load":{"perCore":9}}' )
+expect "pause: the row is written before the SIGSTOP" "$(st "$r3")$([ -e "$race/unrecorded" ] && echo unrecorded)" "T"
 kill -CONT "$r2" "$w2" "$r3" 2>/dev/null; kill "$r1" "$r2" "$w2" "$r3" 2>/dev/null
 rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/checks-paused.tsv"; unset DEPLOYS_JOURNAL
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"; setsys 1 61 3.10 1024.00M
