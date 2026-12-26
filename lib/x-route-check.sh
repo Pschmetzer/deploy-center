@@ -1,16 +1,16 @@
 # shellcheck shell=bash
-# lib/x-route-check.sh — `deploys route-check <domain>`: the status codes of the main routes, before and after a deploy.
+# lib/x-route-check.sh — `deploys route-check <domain|project>`: the status codes of the main routes, before and after a deploy.
 #
-#   deploys route-check <domain> --save [--path /p]...     before the deploy
-#   deploys route-check <domain> [--json]                  after it: only what differs
+#   deploys route-check <domain|project> --save [--path /p]...     before the deploy
+#   deploys route-check <domain|project> [--json]                  after it: only what differs
 #
 # GET requests only, redirects are not followed. Without --path: the paths saved before, else /, /robots.txt and
 # /sitemap.xml. Kept in route-check.json. Exit 1 on a difference. Sourced by deploys; uses die, die_usage,
 # atomic_write, json, CONFIG_DIR.
-# x-command: route-check | the status codes of the main routes before and after a deploy, only what changed (exit 1) | deploys route-check <domain> [--save] [--path /p]... [--json]
+# x-command: route-check | the status codes of the main routes before and after a deploy, only what changed (exit 1) | deploys route-check <domain|project> [--save] [--path /p]... [--json]
 
 x_route_check_main() {
-  local usage="Usage: deploys route-check <domain> [--save] [--path /p]... [--json]" d="" save=0 paths=() p code rows="" f all now out
+  local usage="Usage: deploys route-check <domain|project> [--save] [--path /p]... [--json]" d="" save=0 paths=() p code rows="" f all now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -21,6 +21,7 @@ x_route_check_main() {
     esac
     shift
   done
+  [ -z "$d" ] || d="$(probe_domain "$d")" || return 1
   d="${d#https://}"; d="${d%/}"
   [[ "$d" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die_usage "$usage"
   f="$CONFIG_DIR/route-check.json"

@@ -259,7 +259,7 @@ deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
-deploys leak-check <domain> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
+deploys leak-check <domain|project> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
 deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green); at Render, point-in-time recovery is green
 deploys local-apps [status|run <app> --yes|tick --yes|schedule on|off]   # your own Mac apps, built, installed and restarted after a merge ([below](#local-mac-apps)). DEPLOYS_LOCALAPPS_WAIT: seconds it waits for an app to quit or start (tests)
 deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # the project's own database migration against production, commands from migrate.json ([below](#database-migrations)). DEPLOYS_MIGRATE_RETRY: seconds between the health tries (default 5)
@@ -304,11 +304,11 @@ deploys line-cost [--days 14] [--top 10] [--json]   # tokens per merged line of 
 deploys claude-md [<folder>] [--days 14] [--json]   # what your CLAUDE.md rules cost in tokens, lines written twice, possible contradictions, sections never used
 deploys ports [--json]   # which dev server of which session listens on which port; conflicts with .claude/launch.json and a free port
 deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
-deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
-deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
+deploys webhook-check <domain|project> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
+deploys route-check <domain|project> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
 deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed or is still running (exit 1: hold, 2: unknown); starts and stops nothing
 deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy just started can still be taken back, cancel while building or rollback within the window; prints the command, runs nothing (exit 1: closed, 2: unknown)
-deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
+deploys launch-check <domain|project> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
 deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain (of a name with a CNAME only the CNAME) against the saved copy, before and after; --save accepts a change (exit 1: changed)
 deploys release-name [<seed>] [--days 7] [--json]   # a short stable name (like "Calm Heron") for a deploy or any SHA, from the journal; the same seed always gives the same name
 deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--current-flat R] [--target-flat R] [--json]   # the same month priced at another host from your own rates, difference and percent (exit 1: target costs more); --current-flat/--target-flat add a flat fee per month to that side; no network

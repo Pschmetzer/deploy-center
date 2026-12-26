@@ -258,7 +258,7 @@ deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # jede Seite öffnen, alles anklicken, Kaputtes auflisten
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
-deploys leak-check <domain> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
+deploys leak-check <domain|project> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
 deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün); bei Render ist Point-in-Time-Recovery grün
 deploys local-apps [status|run <app> --yes|tick --yes|schedule on|off]   # eigene Mac-Apps, nach einem Merge gebaut, installiert und neu gestartet ([unten](#lokale-mac-apps)). DEPLOYS_LOCALAPPS_WAIT: Sekunden, die auf Beenden oder Start einer App gewartet wird (Tests)
 deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # die Datenbank-Migration des Projekts gegen die Produktion, Befehle aus migrate.json ([unten](#datenbank-migrationen)). DEPLOYS_MIGRATE_RETRY: Sekunden zwischen den Health-Versuchen (Standard 5)

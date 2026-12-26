@@ -39,6 +39,24 @@ probe_sites() {
       | [.platform, .name, ($u | sub("/+$"; "") | if $s == 1 then sub("^http://"; "https://") else . end)] | join("\u001f")' <<<"$all"
 }
 
+# probe_domain <argument>: for the checks that take a domain. A project name (or platform:name) becomes the host of its
+# production address; anything else comes back as it is. A domain (it has a dot), a URL and host:port are never looked up.
+probe_domain() {
+  local a="$1" all hosts rc=0
+  case "$a" in ''|*.*|*://*|localhost*) printf '%s\n' "$a"; return 0 ;; esac
+  [[ ! "$a" =~ :[0-9]+$ ]] || { printf '%s\n' "$a"; return 0; }
+  all="$(all_json 2>/dev/null)" || rc=1
+  jq -e 'type == "array"' <<<"${all:-x}" >/dev/null 2>&1 || { all='[]'; rc=1; }
+  hosts="$(probe_sites "$all" 1 "$a" | cut -d$'\x1f' -f3 | sed -E 's#^https://##; s#/.*$##' | sort -u)"
+  case "$hosts" in
+    *$'\n'*) die "Several projects are called $a: name it as platform:name, or give the domain." ;;
+    ?*) printf '%s\n' "$hosts"; return 0 ;;
+  esac
+  ! jq -e --arg a "$a" 'any(.[]; .name == $a or "\(.platform):\(.name)" == $a)' <<<"$all" >/dev/null || die "$a has no production address: give the domain."
+  [ "$rc" = 0 ] || die "Could not read the projects (deploys list), so \"$a\" was not looked up. Give the domain, or check: deploys doctor"
+  printf '%s\n' "$a"
+}
+
 # probe_path <path>: true for a --path the checks may ask.
 probe_path() { [[ "$1" =~ ^/[A-Za-z0-9._~/-]{0,200}$ ]]; }
 
