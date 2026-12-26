@@ -18,11 +18,20 @@ revive_file() {
        elif $e.type == "assistant" and ($e.message.content | any(.[]?; .type == "tool_use")) then "tool call without result"
        elif $e.type == "user" then "not answered" else null end) as $why
     | [$l[] | .message.content? | arrays | .[] | select(.type == "tool_use")] as $u
+    # TaskCreate / TaskUpdate (the newer tools): the number of a task is in the result of its TaskCreate.
+    | (reduce ($l[] | .message.content? | arrays | .[] | select(.type == "tool_result")) as $r ({}; .[$r.tool_use_id] = $r)) as $res
+    | (reduce $u[] as $c ({};
+        if $c.name == "TaskCreate" and $res[$c.id].is_error != true then
+          .[(($res[$c.id].content // "" | tostring | capture("Task #(?<n>[0-9]+)") | .n) // $c.id)] = {content: $c.input.subject, status: "pending"}
+        elif $c.name == "TaskUpdate" and $res[$c.id].is_error != true and has($c.input.taskId | tostring) then
+          .[$c.input.taskId | tostring] |= {content: ($c.input.subject // .content), status: ($c.input.status // .status)}
+        else . end) | [.[]]) as $tasks
     | {session: $s, project: ([$l[] | .cwd // empty] | last | project), folder: ([$l[] | .cwd // empty] | last),
        branch: ([$l[] | .gitBranch // empty] | last), at: ([$l[] | epoch // empty] | max // 0), stopped: $why,
        task: ($said[0] | .[0:1500]), later: ($said[1:] | map(.[0:300]) | .[-3:]),
        files: ([$u[] | select(.name | IN("Edit", "Write")) | .input.file_path // empty] | unique | .[-20:]),
-       todos: ([$u[] | select(.name == "TodoWrite") | .input.todos] | last // [] | map(select(.status != "completed") | .content)),
+       todos: (([$u[] | select(.name == "TodoWrite") | .input.todos] | last // []) + $tasks
+         | map(select(.status != "completed" and .status != "deleted") | .content)),
        lastWords: ([$l[] | wrote] | last // "" | .[-1200:])}' "$1"
 }
 

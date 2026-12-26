@@ -1,0 +1,1 @@
+- `deploys revive` lists the open tasks of sessions that used TaskCreate and TaskUpdate under "Still open", not only those of TodoWrite.

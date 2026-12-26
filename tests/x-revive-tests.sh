@@ -25,4 +25,14 @@ expect "only the stopped one" "$(run x_revive_main --json | jq -c '.sessions | m
 note="$(run x_revive_main aaa)"
 expect "note has task, todo and file" "$(grep -c -e '^Build the cart' -e '^- add tests' -e '^- /made/up/shop/a.js' <<<"$note")" 3
 expect "done todo left out" "$(grep -c '^- cart' <<<"$note")" 0
+# TaskCreate / TaskUpdate: what was not completed or deleted is still open; the number comes from the result
+{ user "Newer task"
+  tool t1 TaskCreate '{"subject":"write docs","description":"d"}'; result t1 'Task #1 created successfully: write docs'
+  tool t2 TaskCreate '{"subject":"ship it","description":"d"}'; result t2 'Task #2 created successfully: ship it'
+  tool t3 TaskCreate '{"subject":"dropped","description":"d"}'; result t3 'Task #3 created successfully: dropped'
+  tool t4 TaskCreate '{"subject":"refused","description":"d"}'; result t4 'bad input' true
+  tool u1 TaskUpdate '{"taskId":"1","status":"completed"}'; result u1 ok
+  tool u2 TaskUpdate '{"taskId":"2","status":"in_progress"}'; result u2 ok
+  tool u3 TaskUpdate '{"taskId":"3","status":"deleted"}'; result u3 ok; } > "$tmp/projects/p/ccc.jsonl"
+expect "open tasks of TaskCreate and TaskUpdate" "$(run x_revive_main ccc --json | jq -c .todos)" '["ship it"]'
 exit "$fails"
