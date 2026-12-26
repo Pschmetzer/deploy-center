@@ -56,6 +56,17 @@ expect "dry run: node_modules still there" "$([ -d "$tmp/root/shop-open/node_mod
 expect "build items: open node_modules, .next, merged node_modules, dirty node_modules" \
   "$(echo "$out" | jq -r '[.items[]|select(.kind=="build")|(.path|split("/")|last)+":"+.what]|sort|join(" ")')" \
   "shop-dirty:node_modules shop-merged:node_modules shop-open:.next shop-open:node_modules"
+mkdir -p "$tmp/root/shop-open/.nuxt" "$tmp/root/shop-open/.angular"; printf '.nuxt/\n' >> "$(git -C "$tmp/root/shop-open" rev-parse --path-format=absolute --git-common-dir)/info/exclude"; old "$tmp/root/shop-open"
+expect "framework folders: listed only when git ignores them" \
+  "$(cli clean --root "$tmp/root" --json | jq -r '[.items[]|select(.what==".nuxt" or .what==".angular")|.what]|join(" ")')" ".nuxt"
+mkdir -p "$tmp/root/shop-open/.output"; printf '.output/\n' >> "$(git -C "$tmp/root/shop-open" rev-parse --path-format=absolute --git-common-dir)/info/exclude"; old "$tmp/root/shop-open"
+lists_output() { cli clean --root "$tmp/root" --json | jq '[.items[]|select(.what==".output")]|length'; }
+expect ".output without a package.json stays" "$(lists_output)" 0
+echo '{}' > "$tmp/root/shop-open/package.json"; old "$tmp/root/shop-open"
+expect ".output next to a package.json goes" "$(lists_output)" 1
+git init -q "$tmp/root/shop-open/.output/public"; old "$tmp/root/shop-open"
+expect ".output with a checkout inside stays" "$(lists_output)" 0
+rm -rf "$tmp/root/shop-open/.nuxt" "$tmp/root/shop-open/.angular" "$tmp/root/shop-open/.output" "$tmp/root/shop-open/package.json"; old "$tmp/root/shop-open"
 expect "tracked build/ is not listed" "$(echo "$out" | jq '[.items[]|select(.what=="build")]|length')" 0
 expect "fresh worktree left alone" "$(echo "$out" | jq '[.items[]|select(.path|test("fresh"))]|length')" 0
 expect "main checkout left alone" "$(echo "$out" | jq --arg r "$r" '[.items[]|select(.path==$r)]|length')" 0

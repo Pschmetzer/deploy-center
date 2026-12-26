@@ -15,7 +15,8 @@
 # --days days (default 2: a session may still use it).
 #
 # Two kinds of cleanup, both regenerable or already on GitHub:
-#   build output   node_modules, .next, .turbo, dist, build, .build, target, .vercel/output in an old worktree,
+#   build output   node_modules, .next, .turbo, dist, build, .build, target, .vercel/output, .nuxt, .output,
+#                  .svelte-kit, .angular and .parcel-cache in an old worktree,
 #                  only when git ignores the folder and tracks no file in it. `npm install` brings it back.
 #   worktrees      (--worktrees) the whole worktree, when it has no uncommitted change and everything on it is
 #                  in origin/main already (merged, squash merges too), so it went out with the next deploy.
@@ -28,7 +29,7 @@
 # Sourced by deploys; uses die, journal_add and CONFIG_DIR.
 
 declare -F disk_find_limited >/dev/null || . "${BASH_SOURCE[0]%/*}/diskbound.sh"   # disk_found, disk_kb, disk_run_limited ...
-CLEAN_DIRS="node_modules .next .turbo dist build .build target .vercel/output"
+CLEAN_DIRS="node_modules .next .turbo dist build .build target .vercel/output .nuxt .output .svelte-kit .angular .parcel-cache"
 
 clean_cfg() {  # clean_cfg <jq path>: a value of clean.json, empty without one
   [ -f "$CONFIG_DIR/clean.json" ] || return 0
@@ -169,6 +170,9 @@ clean_main() {
         [ "$wtsonly" = 0 ] || continue
         for d in $CLEAN_DIRS; do
           [ -d "$wt/$d" ] && [ ! -L "$wt/$d" ] || continue
+          [ "$d" != .output ] || [ -f "$wt/package.json" ] || continue   # a general name: only next to what builds it
+          # A checkout inside one of the framework folders (a publish repo in .output) is someone's work: it stays.
+          case "$d" in .nuxt|.output|.svelte-kit|.angular|.parcel-cache) ! disk_found "$wt/$d" -name .git || continue ;; esac
           git -C "$wt" check-ignore -q "$d" 2>/dev/null || continue
           [ -z "$(git -C "$wt" ls-files -- "$d" 2>/dev/null | head -n 1)" ] || continue
           kb="$(disk_kb "$wt/$d")"

@@ -1,0 +1,1 @@
+- `deploys clean` and `deploys disk free` also free Nuxt's `.nuxt` and `.output`, `.svelte-kit`, `.angular` and `.parcel-cache` folders, when git ignores them. `.output` only next to a `package.json`; a folder with a git checkout inside stays.
