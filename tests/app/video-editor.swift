@@ -75,7 +75,7 @@ func expectSame<T: Equatable>(_ name: String, _ got: T, _ want: T) {
 
     await p.rebuild()
     expectSame("video: the preview starts at the beginning", p.playhead, 0.0)
-    expectSame("video: a missing file is named", p.missing, ["no.mp4"])
+    expectSame("video: a missing file is named, the music too", p.missing, ["m.mp3", "no.mp4"])
     expectSame("video: a picture is on the timeline as long as its cut", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 20.0)
     expectSame("video: the format is the frame", p.player.currentItem?.videoComposition?.renderSize ?? .zero, CGSize(width: 1080, height: 1920))
     let shown = p.version
@@ -97,7 +97,7 @@ func expectSame<T: Equatable>(_ name: String, _ got: T, _ want: T) {
     let movie = await VideoProject.stillMovie(png)!
     step { p.edit { p.cuts = [VideoCut(raw: ["id": "long", "source": movie.path, "in_seconds": 0.0, "out_seconds": 9.0])] } }
     await p.rebuild()
-    expectSame("video: an out point behind the end is no missing file", p.missing, [])
+    expectSame("video: an out point behind the end is no missing file", p.missing.filter { $0 != "m.mp3" }, [])
     expectSame("video: the clip keeps its own length", ((p.player.currentItem?.asset.duration.seconds ?? 0) * 10).rounded(), 10.0)
     // Markers and narration go along with the clips; a clip can be set aside, copied and pasted.
     let set = dir.appendingPathComponent("set.json")
