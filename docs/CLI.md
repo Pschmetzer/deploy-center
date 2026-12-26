@@ -261,6 +261,7 @@ deploys diff-check <project> [--json]                # debug leftovers, new exte
 deploys leak-check <domain> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
 deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green); at Render, point-in-time recovery is green
 deploys local-apps [status|run <app> --yes|tick --yes|schedule on|off]   # your own Mac apps, built, installed and restarted after a merge ([below](#local-mac-apps)). DEPLOYS_LOCALAPPS_WAIT: seconds it waits for an app to quit or start (tests)
+deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # the project's own database migration against production, commands from migrate.json ([below](#database-migrations)). DEPLOYS_MIGRATE_RETRY: seconds between the health tries (default 5)
 deploys price-radar [--days 30] [--json]   # has the host changed its prices? billed price per build minute against the one you set (exit 1: it differs)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so"); `deploy`, `plan` and `changed` show it as a hint on stderr, it blocks nothing
@@ -384,7 +385,7 @@ deploys dev start <project> [<folder>] | list | stop      # runs "run" of your o
 deploys worktree-deps <worktree> | --hook [--json]   # a linked worktree gets the main checkout's node_modules as an APFS clone (cp -c -R) when its lockfiles are byte-identical (macOS; docs/CLAUDE-CODE.md has the hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
 deploys disk clear tm-snapshots [--yes] [--json]   # local Time Machine snapshots (com.apple.TimeMachine.*) one by one with tmutil deletelocalsnapshots <date>; update snapshots stay; may need an administrator (the command is then shown, never run with sudo); never automatic
-deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
+deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash, submodules or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
 deploys disk clear app-copies [--yes] [--json]   # folders under the clean roots that hold only .app bundles (old app versions kept as a backup), untouched for 14 days, none running, never /Applications or ~/Applications; moved to the Trash (also in the daily run with auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
 deploys disk history reset   # starts the history again (a wrong forecast); the old points stay as history.jsonl.bak
@@ -506,6 +507,30 @@ What can be switched on and off answers `{"on": true|false}` with `--json`: `sch
 `name` is the app's name as macOS knows it, `repo` a local checkout, `build` the command that leaves the app at `product` (default `build/<name>.app`), `branch` defaults to `main`. Turn updates on with `deploys local-apps schedule on` (or in Settings in the app; it needs the file). `status` shows each app; `run <app> --yes` updates one now, also in front of you and on a busy Mac.
 
 Every minute it looks (and fetches every 10 minutes): a newer commit than the one installed is built in a temporary worktree while the load guard is green, then put in place with a rename, and the version before stays beside it as `.<app>.app.previous`. A running app is asked to quit once you have not used it for 5 minutes (it is not in front, or you have not typed or moved the mouse) and is opened again. It is never force-quit: one that does not quit is asked again 10 minutes later. If the new version does not stay open, the version before comes back and that commit is left alone. An app that is closed is not opened.
+
+## Database migrations
+
+`deploys migrate <project>` runs a project's own migration against production without writing a credential to disk. The commands come from `~/.config/deploys/migrate.json`, never from the repository:
+
+```json
+{"projects": {"shop": {
+  "folder": "apps/web",
+  "setup": "npm ci",
+  "status": "npx prisma migrate status",
+  "dryRun": "npx prisma migrate status",
+  "dryRunExit": 1,
+  "run": "npx prisma migrate deploy",
+  "health": "https://shop.example.com/health"
+}}}
+```
+
+`status`, `dryRun` and `run` are required. `folder` (default: the top), `setup` (runs without the production variables), `health` (default: the project's site), `repo` (`owner/name`), `dryRunExit` (an exit code of the dry run that is no failure) and `env` are optional. `env` is `vercel` for a Vercel project: each command runs under `vercel env run -e production`; with `none` (the default elsewhere) your command loads its own variables.
+
+It checks out the live commit (or `--sha`, which must be on the project's branch) into a temporary folder, runs the status and the dry run, and stops there unless you add `--yes`. The commands get only basic shell variables (`PATH`, `HOME` …), not your shell's tokens. With `--yes` it writes the UTC time as restore point into the journal, runs the migration and asks the health URL. The values of secret-looking variables are cut out of all output.
+
+When what the dry run prints, or a `.sql` file it names, holds `DROP TABLE`, `DROP COLUMN`, `DROP SCHEMA`, `DELETE` or `TRUNCATE`, nothing runs without `--allow-data-loss`. This reads text: make `dryRun` print the SQL or the names of the pending migration files, and keep a backup (`deploys backup-check`).
+
+`deploys deploy` and `deploy-changed` say when the commits to deploy add migration files of a configured project, and name the command. The status command and the dry run also run your repository's code with the production variables.
 
 ## Disk: what is gone for good, what can come back
 
@@ -1341,8 +1366,10 @@ daily deploy:
 
 Every condition given must hold. `projects` are `<platform>/<name>` (`*` matches any part).
 `paths` are globs (`**` any folders, `*` within one; without `/` the file name anywhere);
-`onlyPaths: true` means every changed file matches, otherwise one is enough (GitHub only, up to
-300 files). `labels`: a pull request of the head commit has one. `minAgeHours`: the oldest
+`onlyPaths: true` means every changed file matches, otherwise one is enough. The changed files are
+read from GitHub (under 300 files), GitLab or Bitbucket. `labels`: a pull request of the head commit has one (GitHub and GitLab;
+Bitbucket has none). When the files or labels cannot be read, a `hold` rule that asks for them holds and says so
+("changed files could not be read"); a `deploy` or `notify` rule does not match then. `minAgeHours`: the oldest
 waiting commit is that old; `minAgeDays` is the same in days. `minCommits` and `minPRs`: at least
 that many commits or pull requests wait (collect first, then ship). Conditions are AND: `{"minAgeDays":3,"minPRs":200}`
 means three days and 200 PRs; for "50 commits or 3 days" write two rules. `ciGreen`: CI of the head is green or has no checks.

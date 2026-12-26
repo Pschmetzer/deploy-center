@@ -366,6 +366,8 @@ jobs:
         run: /bin/bash tests/dispatch-tests.sh
       - name: deploys local-apps
         run: /bin/bash tests/local-apps-tests.sh
+      - name: deploys migrate
+        run: /bin/bash tests/migrate-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: /bin/bash tests/stranded-tests.sh
       - name: Left-over CLI fixes of the backlog
@@ -782,6 +784,8 @@ jobs:
         run: bash tests/dispatch-tests.sh
       - name: deploys local-apps
         run: bash tests/local-apps-tests.sh
+      - name: deploys migrate
+        run: bash tests/migrate-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
       - name: Left-over CLI fixes of the backlog

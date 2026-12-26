@@ -16,7 +16,17 @@ import {
   showToast,
 } from "@raycast/api";
 import { aiPrompt, firstErrorBlock } from "./log";
-import { Hidden, deployPreviewLines, followStep, plural, snoozeUntil, waitingSentence, meansNote } from "./text";
+import {
+  Hidden,
+  FreshRow,
+  deployPreviewLines,
+  followStep,
+  freshTarget,
+  plural,
+  snoozeUntil,
+  waitingSentence,
+  meansNote,
+} from "./text";
 import {
   ChangedProject,
   StatusProject,
@@ -273,25 +283,34 @@ export async function deployOne(
   }
 }
 
+// Every "Deploy" of one project. The list on screen may be hours old, so the project is read again first: the
+// question says what waits now and pins that commit. When that read fails, nothing is started.
+// `note` goes before what waits; `otherwise` is said when nothing waits.
 export function confirmAndDeploy(
   p: { name: string; platform: string; headSha?: string | null; projectRef?: string; building?: boolean },
-  detail: string,
   onDone?: () => void,
+  words: { note?: string; otherwise?: string } = {},
 ) {
-  return once(p, () => askAndDeploy(p, detail, onDone));
-}
-
-// A deploy of a project the waiting list does not name. That list leaves out ignored and snoozed projects, new
-// commits and all: this one is read by itself first, so the question says what waits and pins that commit.
-export async function confirmAndDeployUnlisted(p: StatusProject, otherwise: string, onDone?: () => void) {
-  const rows = await runJson<(ChangedProject & { changed?: boolean })[]>([p.platform, "json", "--one", p.name]).then(
-    (r) => (Array.isArray(r.data) ? r.data : []),
-    () => [],
-  );
-  const row = rows.find((x) => x.name === p.name && x.changed === true);
-  if (!row) return confirmAndDeploy(p, otherwise, onDone);
-  const hidden = { ...row, platform: p.platform, projectRef: p.projectRef, building: p.building };
-  return confirmAndDeploy(hidden, `Not in Waiting Deploys (ignored, snoozed or new since it was read). ${waitingSentence(hidden)}`, onDone);
+  return once(p, async () => {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Reading ${p.name} …` });
+    const read = await runJson<FreshRow[]>([p.platform, "json", "--one", p.name]).then(
+      (r) => freshTarget(Array.isArray(r.data) ? r.data : [], p),
+      (e) => ({ problem: errorMessage(e) }),
+    );
+    if ("problem" in read) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `${p.name}: could not be read, nothing was started`;
+      toast.message = read.problem;
+      return;
+    }
+    await toast.hide();
+    const fresh = { ...read.row, platform: p.platform, projectRef: p.projectRef ?? read.row.projectRef, building: p.building };
+    const detail =
+      fresh.changed === false
+        ? (words.otherwise ?? "Nothing is waiting any more: this deploys the newest commit again.")
+        : `${words.note ?? ""}${waitingSentence(fresh)}`;
+    await askAndDeploy(fresh, detail, onDone);
+  });
 }
 
 async function askAndDeploy(

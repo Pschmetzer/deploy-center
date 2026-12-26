@@ -205,6 +205,7 @@ tests/control-tests.sh lib/x-control.sh
 tests/control-tests.sh lib/x-control-loops.sh
 tests/dispatch-tests.sh lib/x-dispatch.sh
 tests/local-apps-tests.sh lib/x-local-apps.sh
+tests/migrate-tests.sh lib/x-migrate.sh
 tests/control-tests.sh integrations/claude-code/scripts/*
 tests/control-nudge-tests.sh lib/x-control.sh
 tests/control-nudge-tests.sh lib/x-control-loops.sh
