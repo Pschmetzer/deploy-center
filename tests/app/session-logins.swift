@@ -2,6 +2,7 @@
 import Foundation
 
 func suite_session_logins() {
+    expect("logins: a session's request never comes with the automatic sign-in ticked", SessionAskForm.automaticAtFirst, false)
     func host(_ s: String?) -> String { SessionAccess.target(s)?.host ?? "-" }
     expect("session target: own app", host("https://Shop.example.com/a?b=c"), "shop.example.com")
     expect("session target: vercel.app is an own app", host("https://shop.vercel.app"), "shop.vercel.app")
