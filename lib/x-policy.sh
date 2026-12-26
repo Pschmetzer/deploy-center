@@ -26,6 +26,7 @@ mdm.rollback.off|mdm|mdm|Your organization does not allow rollbacks from this iP
 mdm.project.blocked|mdm|mdm|Your organization blocks this project on an iPhone.|Use a Mac for this project.
 mdm.bulk.max|mdm|mdm|More projects at once than your organization allows.|Pick fewer projects.
 role.viewer|role|mdm|This iPhone is set to look only.|Ask your IT for the deployer role.
+mac.observer|role|app|Your Mac is in observer mode.|Turn it off where it was set (deploys readonly off, DEPLOYS_READONLY or the team observer list), then pull to refresh.
 role.observer|role|team|You are an observer in deploy-center.json.|Ask a team admin to take you off the observers.
 login.unknown|role|team|The team lists observers, and this iPhone does not know your GitHub login.|Add a GitHub token.
 role.team|role|team|deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers).|Add a GitHub token, or ask a team admin for a role.
@@ -52,7 +53,7 @@ policy_codes_json() {
 
 # The decision table, as Policy.combine: facts in, the reason codes in order out. Unknown keys are refused.
 POLICY_DECIDE_JQ='
-def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown","teamRoleDenied","commitUnverified",
+def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","macObserver","loginUnknown","teamRoleDenied","commitUnverified",
   "fileProblems","teamStale","phoneOff","rollbackAllowed","noRollbackTarget","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
   "rollbackNeed","bulkNeed","have","groupsNeed","groupsHave","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
 def decide:
@@ -70,6 +71,7 @@ def decide:
           (if $k == "bulk" and $f.mdmBulkMax != null and ($f.count // 1) > $f.mdmBulkMax then "mdm.bulk.max" else empty end)
         elif $s == "role" then
           (if $f.mdmViewer then "role.viewer" else empty end),
+          (if $f.macObserver then "mac.observer" else empty end),
           (if $f.observer then "role.observer" elif $f.loginUnknown then "login.unknown" else empty end),
           (if $f.teamRoleDenied then "role.team" else empty end)
         elif $s == "projects" then
@@ -193,11 +195,14 @@ policy_explain() {
     facts="$(jq -c --arg p "$p" --arg o "$o" --argjson eff "$eff" '.phoneOff = ($eff.projects[$p].iphone.value.allowDeploy == false)
       | if $o == "" then .failed += ["window"] else .hoursOpen = ($o == "true") end' <<< "$facts")"
   fi
-  # This Mac's own observer mode (deploys readonly on, DEPLOYS_READONLY) refuses a real deploy, whoever the team says you are. Not for --phone: the iPhone has its own rules.
+  # This Mac's own observer mode (deploys readonly on, DEPLOYS_READONLY) refuses a real deploy, whoever the team says you are.
+  # An iPhone linked to this Mac refuses it too (mac.observer).
   local ro=""
   if [ -z "$phone" ]; then
     ro="$(readonly_from 2>/dev/null || true)"
     [ -z "$ro" ] || facts="$(jq -c '.observer = true' <<< "$facts")"
+  elif [ -n "$(readonly_from 2>/dev/null || true)" ]; then
+    facts="$(jq -c '.macObserver = true' <<< "$facts")"
   fi
   ticket="${ticket:-${DEPLOYS_TICKET:-}}"   # deploys reads --ticket itself (lib/x-change.sh) and hands it over
   [ -z "$ticket" ] || facts="$(jq -c --argjson t "$(policy_has_ticket "$ticket")" '.ticketPresent = $t' <<< "$facts")"
@@ -344,12 +349,24 @@ policy_doctor_repo() {
     code="$(gh api "repos/$repo/contents/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
     [ -z "$code" ] || { owners="$(policy_codeowners "$code" "$path")"; break; }
   done
-  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --argjson unk "$unknown" --arg o "$owners" --argjson c "$cfg" '
+  local year; year="$(date +%Y)"; [ "$(date +%m%d)" -gt 0101 ] || year=$((year - 1))   # the year end running or coming next
+  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --argjson unk "$unknown" --arg o "$owners" --argjson c "$cfg" --argjson y "$year" '
     {repo:$r, path:$p, defaultBranch:$b, readFrom:$b, protected:$prot, codeowners:(if $o == "" then null else ($o | split(" ")) end),
      approvals:([$c.approvals // 0] + [($c.projects // {})[] | .approvals // 0] | max), observers:(($c.observers // []) | length)}
     | .problems = [(if .protected then empty elif $unk then "the protection of \($b) could not be read (that needs admin rights on the repo)" else "the default branch \($b) is not protected: anyone who can push can change the rules" end),
                    (if .codeowners == null then "no CODEOWNERS entry covers \($p): add one for the team admins (docs/TEAM.md)" else empty end),
-                   (if .approvals == 0 then "no project needs an approval (approvals: 0)" else empty end)]'
+                   (if .approvals == 0 then "no project needs an approval (approvals: 0)"
+                    # Some need one: name those that go to production without (a day with more approvals counts as one).
+                    else (($c.projects // {}) | to_entries[] | .key as $k | .value
+                          | select((.approvals // $c.approvals // 0) == 0 and (.approvalsByDay // $c.approvalsByDay) == null
+                                   and .ignored != true and (($c.ignored // []) | index($k)) == null)
+                          | "projects.\($k): a production deploy needs no approval (approvals: 0)") end),
+                   # Only for a team that freezes at all: last year'\''s dates do not cover this year end.
+                   ([$c, ($c.projects // {})[]]
+                    | [.[] | (.freeze // empty | if type == "array" then .[] else . end), (.quietDays // [] | .[] | {from:., to:.})
+                       | select(type == "object" and (.from | type) == "string" and (.to | type) == "string")]
+                    | if length > 0 and all(.[]; .to[0:10] < "\($y)-12-24" or .from[0:10] > "\($y + 1)-01-01")
+                      then "no freeze over the coming year end (\($y)-12-24 to \($y + 1)-01-01)" else empty end)]'
 }
 
 # The owners CODEOWNERS gives <path> (the last matching line wins), or nothing. Patterns: a leading / anchors at the root,

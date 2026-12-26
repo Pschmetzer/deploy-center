@@ -82,6 +82,7 @@ Mitteilung.
 Ein fehlgeschlagenes Projekt bietet in seinen Details **Vorfall starten**: eine Zeitachse (Rollbacks, Deploys, Notizen,
 Schweregrad, Anbieter-Ausfall), Texte zum Teilen (Eskalation, Statusseiten-Entwurf, Zusammenfassung, Postmortem) und ein
 Ende mit Auswirkung und Ursache. Daneben stehen die Runbook-, Monitoring- und Vorfall-Links der Teamdatei.
+Nach einem Rollback ohne offenen Vorfall bieten die Projektdetails eine Woche lang **Postmortem-Vorlage teilen** an.
 **Zurückrollen …** an einer Fehler-Mitteilung öffnet die Rollback-Frage. **Ich habe Bereitschaft** in den Einstellungen
 lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus](TEAM.de.md), Abschnitt „Vorfälle“.
 
@@ -130,6 +131,7 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   4. *Nur Fehler, während ich arbeite:* Einstellungen → Fokus → ein Fokus (Arbeit, Schlafen …) → Fokusfilter →
      „Mitteilungen von Deploy Center“ → „Nur Fehler“. Solange dieser Fokus an ist, meldet die Hintergrundprüfung nur
      fehlgeschlagene Builds.
+     „Nur angeheftete Projekte“ hält Mitteilungen über die anderen zurück; sie stehen im Mitteilungsverlauf.
   5. *Ein NFC-Tag am Schreibtisch:* Persönliche Automation „NFC“ mit dem Tag, dann „Ist ein Projekt live?“ für ein
      Projekt; es gibt Ja oder Nein zurück, also kann „Wenn … falsch ist“ mit „Ein Projekt öffnen“ folgen. Es braucht
      das entsperrte iPhone.
@@ -146,7 +148,8 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   Ab zwei Kunden zählt eine Zeile über der Liste jeden Kunden, die mit Fehlern zuerst; ein Tipp oder `kunde:nord` zeigt
   nur einen Kunden, und ein Kunde kann erst nach Face ID erscheinen. Siehe [Agenturen und Kunden](TEAM.de.md#agenturen-und-kunden).
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
-  Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
+  Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein. Ein Projekt mit Kunden-Etikett wird auch darüber
+  gefunden, außer der Kunde verlangt erst Face ID.
 
 ## Schlüssel und Datenschutz
 
@@ -226,6 +229,10 @@ Team des Schlüssels); der Mac gibt sein Team mit, und ein Mac, der mehrere Team
 Projekt wird an der ID des Anbieters erkannt (`Vercel/prj_…`), darum teilen sich zwei Projekte namens `shop` in zwei
 Teams nie eine Anheftung, eine Stummschaltung oder eine Notiz.
 
+**Einstellungen › Wer bin ich wo** zeigt je Anbieter, wem der Schlüssel gehört, Team oder Workspaces und bei Vercel die
+Rolle im Team, dazu die Rolle dieses iPhones, zum Teilen mit einem Admin. Die Seite liest nur und zeigt nie einen
+Schlüssel.
+
 Mehrere Konten je Anbieter (ein Etikett wie „Kunde Nord“, eine Farbe, pausieren, entfernen) sind in der Logik der App
 vorbereitet und kommen in einer späteren Version in die Einstellungen. Was dafür schon feststeht:
 
@@ -255,7 +262,10 @@ Release-Manager (Produktion, ein Projekt nach dem anderen), Deployer (alles auß
 Rolle vom MDM deiner Organisation (`role`: `viewer`, `deployer` oder `admin`); ohne MDM deployt das iPhone wie bisher.
 Jeder Deploy, Rollback, Abbruch und jede Render-Dienstaktion fragt sie vor Face ID, und eine Ablehnung nennt Rolle und
 Herkunft. In den Einstellungen kann dieses iPhone außerdem auf „Nur ansehen (Beobachter)“ gestellt werden: sofort an,
-wieder aus nur nach Face ID. Die Knöpfe verschwinden, und eine Zeile über der Liste sagt es. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
+wieder aus nur nach Face ID. Die Knöpfe verschwinden, und eine Zeile über der Liste sagt es. Ist dein Mac im Beobachter-Modus (`deploys readonly on`,
+`DEPLOYS_READONLY`, `deploys vacation` oder die Beobachter-Liste des Teams) und das iPhone mit ihm gekoppelt, lehnt auch
+das iPhone Deploys, Rollbacks und Abbrüche ab. Das Wort des Macs gilt einen Tag; Modus am Mac abschalten und zum
+Aktualisieren ziehen. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
 davon: jede kann nur Rechte wegnehmen.
 
 Die Rolle ist keine Zugriffskontrolle: der Schlüssel kann, was seine Rolle beim Anbieter erlaubt. Ein iPhone, das nur

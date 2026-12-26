@@ -55,6 +55,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.render.com | `/services/{}/env-vars` | names of env variables (values are not shown or kept) | - |
 | `GET` | api.render.com | `/services/{}/deploys` | deploys and history | - |
 | `GET` | api.render.com | `/services/{}/deploys/{}` | one deploy's state | - |
+| `GET` | api.render.com | `/logs` | build and app log of one deploy | - |
 | `POST` | api.render.com | `/services/{}/deploys` | start a deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | cancel a running deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/rollback` | roll back | tap, confirmation and Face ID |
@@ -141,6 +142,7 @@ How the app talks to them:
 | Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
 | Incidents (timeline, notes, impact, cause; masked), at most 50 | `incidents` | app preferences | the oldest ended first; "Remove all keys" |
 | Which incidents were reminded about today | `incidentsReminded` | app preferences | last 100 |
+| When a project was last rolled back from this iPhone, and to which commit (offers the postmortem template for a week) | `lastRollbacks` | app preferences | a week, at the next rollback |
 | "I am on call" until | `onCallUntil` | app preferences | ends by itself |
 | Client label per project (only on this iPhone) | `clientLabels` | app preferences | by you; "Remove all keys" |
 | Clients that ask for Face ID first | `clientsFaceID` | app preferences | by you; "Remove all keys" |
@@ -151,7 +153,7 @@ How the app talks to them:
 | Followed builds | `followedRuns` | app preferences | when the build ends |
 | Recent searches | `recentSearches` | app preferences | by you |
 | Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `holdToConfirm`, `lastSeenRole` (to tell when the role changed), `roleLocal` (the "Look only" switch), `approvalNoteAt` (when pull requests waiting for your approval were last asked for a notification), `keyStrict.*` (whether a key was written with strict protection), `keyTestAttempts.*` (refused key tests), `keyHealth.expiry.*` and `keyExpiryNoted.*` (when a token ends and what was told), `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `noCommitCache` (commit texts are not written to this device), `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `auditInstallID` (a random id; its hash names this device in an audit export), `screenshotHintAt`, `securityCheckLast` (the security check's lights at the last app update) | app preferences | deleting the app |
-| Notification settings | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `focusFailuresOnlySince`, `focusMuteAllSince`, `noteFailureTimes`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `badgeApprovals`, `notesAskDeclined`, `enterpriseNotesOff` | app preferences | deleting the app |
+| Notification settings | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `focusFailuresOnlySince`, `focusMuteAllSince`, `focusPinnedOnlySince`, `noteFailureTimes`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `badgeApprovals`, `notesAskDeclined`, `enterpriseNotesOff` | app preferences | deleting the app |
 | What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | app preferences | overwritten; "Remove all keys" |
 | List settings | `costLine`, `listSort`, `swipeOff`, `recentDays`, `linksInApp`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
 | Key and limit health | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (host and fingerprint of keys you reported as known, never a key), `providerLoadedAt`, `keyHealth.reminderAt`, `keyHealth.expiry.` + host (when a token ends), `keyExpiryNoted.` + host (which reminder was given), `keyStrict.` + key (whether a key was saved under strict protection) | app preferences | with the key; "Remove all keys" |
@@ -197,7 +199,8 @@ change window, on-call, budgets, approvals per waiting project, owners and cost 
 - **Live Activities** are started with `pushType: nil` and updated by the app; no push token leaves the phone.
 - **Siri and Shortcuts** answer on the device from the app's data. iOS may process what you say to Siri; the app
   hands it nothing.
-- **Spotlight**: the index lives on the device (not in iCloud) and holds the project name, the platform and the domain,
+- **Spotlight**: the index lives on the device (not in iCloud) and holds the project name, the platform, the domain and
+  a client label you set (not one that asks for Face ID),
   no commit text. Turn it off under Settings → Privacy (`noSpotlight`), or by MDM; hidden names remove it.
 - **Handoff** and notification taps carry the project key only (`userInfo` = `project`), checked by `check-gates.py`.
 

@@ -40,7 +40,7 @@ BRANCH = "main"
 # site/img/og.png (1200 x 630), the same picture as on the home page
 OG_ALT = "Deploy Center: stop paying for a build on every push. Free Mac app for manual deploys."
 # The footer line on every docs page; the home page lists the same names.
-TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, "
+TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Clever Cloud, Platform.sh, Deno, "
               "GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.")
 
 # slug, nav label, group, source file, description. Order = sidebar order.
@@ -161,10 +161,20 @@ PAGES = [
      "GitHub Pages in Deploy Center: the newest run of your Pages workflow, and starting a deploy by dispatching it."),
     ("koyeb", "Koyeb", "Hosts", "docs/providers/koyeb.md",
      "Koyeb in Deploy Center: your services and their newest deployment, and redeploying a service by hand."),
+    ("azureswa", "Azure Static Web Apps", "Hosts", "docs/providers/azureswa.md",
+     "Azure Static Web Apps in Deploy Center: your static web apps, the state of their production environment and their addresses, read-only."),
+    ("cloudrun", "Cloud Run", "Hosts", "docs/providers/cloudrun.md",
+     "Google Cloud Run in Deploy Center: your services and their revisions, redeploying the latest revision and rolling traffic back."),
     ("northflank", "Northflank", "Hosts", "docs/providers/northflank.md",
      "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
+    ("scalingo", "Scalingo", "Hosts", "docs/providers/scalingo.md",
+     "Scalingo in Deploy Center: your apps and deployments, deploying the linked branch by hand and switching auto-deploy off."),
+    ("clevercloud", "Clever Cloud", "Hosts", "docs/providers/clevercloud.md",
+     "Clever Cloud in Deploy Center: your applications and their newest deployment, and starting or cancelling one by hand."),
+    ("platformsh", "Platform.sh", "Hosts", "docs/providers/platformsh.md",
+     "Platform.sh (Upsun) in Deploy Center: your projects, the newest deploy of production, and redeploying it by hand."),
     ("deno-deploy", "Deno Deploy", "Hosts", "docs/providers/deno.md",
-     "Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand."),
+     "Deno Deploy in Deploy Center: your apps, their revisions and build logs, and cancelling a build."),
     ("ci", "Deploy from CI", "Using it", "examples/README.md",
      "Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs."),
     ("architecture", "Architecture in ten minutes", "Reference", "docs/ARCHITECTURE.md",
@@ -1304,7 +1314,7 @@ def footer_de():
             '\n    <div><h2>Rechtliches</h2><ul>\n      <li><a href="/impressum.html">Impressum</a></li>'
             '\n      <li><a href="/datenschutz.html">Datenschutz</a></li>\n    </ul></div>\n  </div>'
             '\n  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, '
-            'Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
+            'Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Clever Cloud, Platform.sh, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
             '\n</div></footer>')
 
 

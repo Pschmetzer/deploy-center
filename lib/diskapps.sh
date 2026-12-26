@@ -233,8 +233,11 @@ disk_dev_dirs() {
   if command -v go >/dev/null 2>&1; then
     go="$(go env GOMODCACHE 2>/dev/null </dev/null)" || go=""
     [ -z "$go" ] || printf 'go\t%s\t%s\n' "$go" "Go module cache"
+    go="$(go env GOCACHE 2>/dev/null </dev/null)" || go=""
+    case "$go" in /?*) printf 'go-build\t%s\t%s\n' "$go" "Go build cache" ;; esac   # "off" is no folder
   fi
   printf 'xcode-docs\t%s\t%s\n' "$x/DocumentationCache" "Xcode documentation cache"
+  printf 'swiftpm\t%s\t%s\n' "$HOME/Library/Caches/org.swift.swiftpm" "Swift package download cache"
   ! command -v xcrun >/dev/null 2>&1 || printf 'previews\t%s\t%s\n' "$x/UserData/Previews" "SwiftUI preview simulators"
 }
 # Whether the tool's build runs now (ps read whole first: see disk_xcode_busy).
@@ -243,7 +246,8 @@ disk_dev_busy() {  # disk_dev_busy <tool>
   case "$1" in
     gradle) re='GradleDaemon|GradleWrapperMain|(^|/)gradlew?( |$)' ;;
     cargo) re='(^|/)(cargo|rustc)( |$)' ;;
-    go) re='(^|/)go (build|test|run|install|mod|get|generate|vet)( |$)|/pkg/tool/[^ ]+/(compile|link)( |$)' ;;
+    swiftpm) re='(^|/)(swift-(build|package|run|test)|xcodebuild)( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)' ;;
+    go|go-build) re='(^|/)go (build|test|run|install|mod|get|generate|vet)( |$)|/pkg/tool/[^ ]+/(compile|link)( |$)' ;;
     *) disk_xcode_busy; return ;;
   esac
   p="$(ps -axwwo args= 2>/dev/null)" || true
@@ -264,6 +268,7 @@ disk_dev_run() {
     if disk_dev_busy "$t"; then echo "kept the $n: a build runs (idle Gradle daemons stop with: gradle --stop)"; rc=1; continue; fi
     case "$t" in
       go) go clean -modcache </dev/null || rc=1 ;;
+      go-build) go clean -cache </dev/null || rc=1 ;;
       previews) xcrun simctl --set previews delete all </dev/null || rc=1 ;;
       *) rm -rf -- "$d" || rc=1 ;;
     esac
@@ -321,7 +326,7 @@ disk_avds_main() {
 
 disk_apps_what() {
   case "$1" in
-    dev-caches) echo "Gradle caches, the Cargo registry, the Go module cache (go clean -modcache), Xcode's documentation cache and the SwiftUI preview simulators; all are downloaded or made again, so the next build takes longer. A tool is skipped while it builds" ;;
+    dev-caches) echo "Gradle caches, the Cargo registry, the Go module and build caches (go clean), the Swift package download cache, Xcode's documentation cache and the SwiftUI preview simulators; all are downloaded or made again, so the next build takes longer. A tool is skipped while it builds" ;;
     hf-old) echo "old revisions of Hugging Face models and datasets that no ref points to; the current revision of each stays, so a model in use keeps working" ;;
     media-caches) echo "render files and proxies of Final Cut Pro libraries and previews of Lightroom catalogs not changed for $(disk_media_days) days; the app makes them again, which can take time (proxies and smart previews only while the original media is there)" ;;
   esac

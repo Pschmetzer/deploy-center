@@ -80,6 +80,8 @@ perfdocker_act() {
   dbs=(${d2[@]+"${d2[@]}"})
   for i in ${there[@]+"${there[@]}"}; do case " ${dbs[*]-} " in *" $i "*) ;; *) rest+=("$i") ;; esac; done
   [ -z "$missing" ] || echo "perf: containers no longer there (removed with compose down?):$missing" >&2
+  # Nothing left to act on is no success: "Started" would be said for a stack that is not there.
+  [ "${#there[@]}" -gt 0 ] || { echo "perf: none of its containers is left; docker compose up in its folder makes them again." >&2; return 1; }
   if [ "$what" = stop ]; then
     { [ "${#rest[@]}" = 0 ] || perfdocker_to 120 docker stop "${rest[@]}" >/dev/null; } && { [ "${#dbs[@]}" = 0 ] || perfdocker_to 120 docker stop "${dbs[@]}" >/dev/null; }
   else
@@ -204,7 +206,9 @@ perfdocker_main() {
       perfdocker_act stop "$s" && perfdocker_record "$name" "$s" && perfdocker_log "stopped $name by hand" && echo "Stopped $name. deploys perf wake $name starts it again." ;;
     wake)
       [ -n "$name" ] || { echo "Usage: deploys perf wake <docker stack>" >&2; return 2; }
-      local s; s="$(jq -c --arg k "$name" '.[$k] // empty' "$PERF_DIR/docker-stopped.json" 2>/dev/null)"
+      # The containers there are now: after compose down and up the remembered ids are gone. The record is for an engine
+      # that lists nothing by that name; it is read second.
+      local s; s="$(perfdocker_find "$name" 2>/dev/null)" || s="$(jq -c --arg k "$name" '.[$k] // empty' "$PERF_DIR/docker-stopped.json" 2>/dev/null)"
       [ -n "$s" ] || s="$(perfdocker_find "$name")" || return 1
       perfdocker_act start "$s" && perfdocker_log "woke $name" && echo "Started $name." || return 1
       [ ! -f "$PERF_DIR/docker-stopped.json" ] || { jq -c --arg k "$name" 'del(.[$k])' "$PERF_DIR/docker-stopped.json" > "$PERF_DIR/docker-stopped.json.$$" && mv -f "$PERF_DIR/docker-stopped.json.$$" "$PERF_DIR/docker-stopped.json"; } ;;

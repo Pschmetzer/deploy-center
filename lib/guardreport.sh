@@ -32,6 +32,16 @@ guard_history_add() {
   return 0
 }
 
+# guard_events: what this run switched off, one timeline entry each.
+guard_events() {
+  local pl p why
+  declare -F event_add >/dev/null || return 0
+  while IFS=$'\t' read -r pl p why; do
+    [ -z "$pl" ] || event_add "$pl" "$p" guard "Auto-deploy switched off: $why"
+  done < <(jq -r '.[] | select(.action == "off") | [.platform, (.project // ""), (.reason // "no reason recorded")] | @tsv' <<<"$GUARD_ACTIONS" 2>/dev/null)
+  return 0
+}
+
 # guard_report_json <days> [now]: what the guard did in the last <days> days, from its history.
 # Counts only (the history knows when auto-deploy was found on, not how many builds it started before): no cost is said.
 guard_report_json() {
@@ -74,6 +84,7 @@ revoke_main() {
   else once_read | jq --arg k "$key" --arg p "$plat:" 'with_entries(select((.key == $k or (($k | endswith(":*")) and (.key | startswith($p)))) | not))' | atomic_write "$ONCE_FILE" || true; fi
   ad_unlock
   echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
+  ! declare -F event_add >/dev/null || event_add "$plat" "$name" revoke "Allowance withdrawn"
   # Only what nothing else allows any more (guard_run checks every allowance).
   guard_run "" "$plat" "$name" || rc=1
   return "$rc"
@@ -90,6 +101,7 @@ guard_main() {
   guard_state | jq --argjson t "$(date +%s)" --argjson a "$GUARD_ACTIONS" --argjson d "$([ -n "$dry" ] && echo true || echo false)" \
     --argjson no "$GUARD_NOT_OFFABLE" '. + {lastRun:$t, lastDry:$d, lastActions:$a, notOffable:$no} | del(.firstRunPending)' | guard_save
   [ -n "$dry" ] || guard_history_add
+  [ -n "$dry" ] || guard_events
   names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "off" or .action == "wouldOff") | "\(.platform) \(.project)\(if .reason then " (" + .reason + ")" else "" end)"] | join(", ")')"
   if [ "$first" = true ]; then
     af_notify "Auto-deploy guard is on. First run, nothing changed. ${names:+From the next run it turns off: $names}"

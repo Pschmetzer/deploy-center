@@ -58,7 +58,7 @@ ${p}_call() {
 ${p}_setup_hint() { echo "create an API token in the $label console, then: pbpaste | deploys $p set-key   (or set ${P}_TOKEN)"; }
 
 ${p}_meta() {
-  printf '{"id":"$p","label":"$label","noun":"project","defaultOn":false,"keyEnv":["${P}_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "\$${P}_KEYCHAIN"
+  printf '{"id":"$p","label":"$label","noun":"project","deployMeans":"build","defaultOn":false,"keyEnv":["${P}_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "\$${P}_KEYCHAIN"
 }
 
 EOF

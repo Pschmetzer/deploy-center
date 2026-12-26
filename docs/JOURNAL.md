@@ -6,6 +6,10 @@ Where it is: the app's journal file (on Linux, in the config folder); `DEPLOYS_J
 
 Lines written by `deploys` also say who ran the command (`by`, see [TEAM.md](TEAM.md#who-deployed-what)).
 
+## Other events
+
+The guard switching auto-deploy off (`guard`), allowances given and withdrawn (`allow`, `revoke`), failed builds handed to Claude (`handover`) and settings changed with `deploys` (`settings`: providers, the guard and autofix schedules, `config import`) are kept in `events.jsonl` next to the journal. Only `deploys timeline` reads it, and shows both as one stream (`--result guard` keeps one kind). The file is not part of the hash chain, is not exported, and keeps the newest 2000 to 4000 lines. Settings changed inside the Mac app without `deploys` are not in it.
+
 ## Check it
 
 ```bash

@@ -398,19 +398,36 @@
         }
       }
     },
-    "While this Focus is on, only failed builds are reported.": {
+    "While this Focus is on, fewer notifications come through.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solange dieser Fokus an ist, werden nur fehlgeschlagene Builds gemeldet."
+            "value": "Während dieses Fokus kommen weniger Mitteilungen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "While this Focus is on, only failed builds are reported."
+            "value": "While this Focus is on, fewer notifications come through."
+          }
+        }
+      }
+    },
+    "Only pinned projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur angeheftete Projekte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only pinned projects"
           }
         }
       }

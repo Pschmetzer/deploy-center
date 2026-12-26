@@ -12,6 +12,9 @@ deploys nothing:
 | `feed.json` | The same entries as a [JSON Feed](https://jsonfeed.org/version/1.1) 1.1, with the same ids. |
 | `status.json` | The same data, for other tools. The page and the feed are made from it. It has `schema: 1`; a tool that reads it can tell when the format changes. |
 
+A [sample page](https://deploycenter.app/demo/statuspage/) with invented projects shows what comes out
+(`scripts/statuspage-sample.sh` writes it again after a change to the page).
+
 ```bash
 cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
 integrations/statuspage/statuspage.sh                  # reads ./statuspage.json, writes ./public/
@@ -28,7 +31,7 @@ For each project in the config:
 - **Coming next**: what is merged but not live yet, from `deploys notes <project>`. Read only for
   projects with changes. Authors are left out unless `showAuthors` is on.
 - **Site check** (optional): with a `url`, the address is fetched once while the page is made.
-  2xx and 3xx count as up, and 401/403 too (a login wall answers). At most 5 redirects, http(s) only. It is the result at that moment, not uptime over time.
+  2xx and 3xx count as up, and 401/403 too (a login wall answers). At most 5 redirects, http(s) only; a redirect into a private network is not followed, also not through a name that resolves there (a name that cannot be looked up is not followed either; a page that is itself inside may redirect to names inside, while a private address written as numbers is always refused). It is the result at that moment, not uptime over time.
 
 - **The last 30 days** as a bar: one block per day (UTC), green with a deploy that went live, red with a failed
   one, grey without any, and a line such as "2 of 30 days with a failed deploy". Hover a block for the counts.

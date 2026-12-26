@@ -4,6 +4,8 @@
 
 Das ist die deutsche Fassung von [CONTRIBUTING.md](CONTRIBUTING.md). Maßgeblich ist der englische Text. Kleine, gezielte Pull Requests sind am leichtesten zu prüfen. Bei einer größeren Änderung zuerst ein Issue öffnen.
 
+Wer entscheidet, und was passiert, wenn der Maintainer ausfällt: [GOVERNANCE.de.md](GOVERNANCE.de.md).
+
 ## Regeln
 
 - Keine echten Projektnamen, Team-IDs, Domains oder Pfade in Commits, Issues oder Screenshots (das Repo ist öffentlich). Screenshots im **Demo-Modus** machen (Einstellungen → Allgemein → „Demo-Modus“): Er ersetzt Projekte, Repos und Domains durch Platzhalter.
