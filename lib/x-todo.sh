@@ -9,10 +9,12 @@
 # Next to the added points the list finds by itself: live errors Claude could not fix in the code (deploys live-errors), pull
 # --done-when pr:owner/repo#n (merged) or url:https://… (answers 200) ticks a point off at a refresh; the window, `refresh`,
 # and every 30 minutes a scheduled run (perf upkeep or live-errors run) do one.
+# dns:<name>[=<value>] (the record is there, with that CNAME or A value) and env:<project>:<NAME> (the variable is set in
+# production; names only) work the same way.
 # requests that wait for a review, and expired sign-ins. Those go by themselves once they are settled; ticked off, one stays
 # away until it was settled and comes up again. No key belongs in here: texts are masked (af_mask).
 # Sourced by deploys; uses SELF, af_mask, atomic_write, json_keep, job_lock_wait, job_unlock, le_state, le_set.
-# x-command: todo | what waits for a person, as one list to tick off: your own points, errors only you can settle, reviews, expired sign-ins | deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--done-when pr:o/r#n|url:https://…]|tick <id>|undo <id>|refresh] [--json]
+# x-command: todo | what waits for a person, as one list to tick off: your own points, errors only you can settle, reviews, expired sign-ins | deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--done-when pr:o/r#n|url:https://…|dns:name[=value]|env:project:NAME]|tick <id>|undo <id>|refresh] [--json]
 
 TODO_FILE="$CONFIG_DIR/todo.json"   # {next, items:[{id, text, project, url, note, at, done}], auto:[{id, …}], hidden:{<auto id>: epoch}, refreshed}
 todo_state() { if [ -s "$TODO_FILE" ]; then jq -ce 'select(type == "object")' "$TODO_FILE" 2>/dev/null || die "$TODO_FILE is damaged; move it away to start over"; else echo '{"next":1,"items":[],"auto":[],"hidden":{}}'; fi; }
@@ -90,6 +92,22 @@ todo_url_up() {
   [ "$code" = 200 ]
 }
 
+# todo_dns_set <name>[=<value>]: the name has a CNAME or A record, with that value when one is given (lib/x-dns-check.sh).
+todo_dns_set() {
+  local name="${1%%=*}" want="" got
+  [ "$name" = "$1" ] || want="$(printf '%s' "${1#*=}" | tr 'A-Z' 'a-z')"
+  got="$(dnsc_lookup "$name" 2>/dev/null | awk -F '\t' '$1 != "error" { print $2 }' | tr 'A-Z' 'a-z')" || return 1
+  [ -n "$got" ] || return 1
+  [ -z "$want" ] || grep -qxF -- "${want%.}" <<<"$got"
+}
+
+# todo_env_set <project>:<NAME>: the host lists the variable NAME for production. Names only, never a value.
+todo_env_set() (
+  name="${1##*:}"; safe_name "${1%:*}"; resolve "${1%:*}"
+  [ "$PLAT" != hook ] && declare -F "${PLAT}_env_names" >/dev/null || exit 1
+  "${PLAT}_env_names" "$PID" | jq -e --arg n "$name" 'any(.[]; .key == $n and (.targets | if type == "array" then index("production") else . == "production" end))' >/dev/null
+) >/dev/null 2>&1 </dev/null
+
 # todo_done_check: ticks the open own points whose --done-when is met, and says why on each.
 todo_done_check() {
   local id when why repo n s
@@ -101,6 +119,8 @@ todo_done_check() {
       pr:*) repo="${when#pr:}"; n="${repo##*#}"; repo="${repo%#*}"
         [ "$(gh api "repos/$repo/pulls/$n" --jq .merged </dev/null 2>/dev/null)" != true ] || why="$repo#$n was merged" ;;
       url:*) ! todo_url_up "${when#url:}" || why="${when#url:} answered 200" ;;
+      dns:*) ! todo_dns_set "${when#dns:}" || why="the DNS record ${when#dns:} is there" ;;
+      env:*) ! todo_env_set "${when#env:}" || why="${when##*:} is set in production" ;;
     esac
     [ -n "$why" ] || continue
     todo_edit --arg i "$id" --arg w "$when" --arg y "$why" --argjson now "$(date +%s)" \
@@ -140,9 +160,9 @@ x_todo_main() {
   case "${1:-list}" in
     list)
       if [ "${json:-0}" = 1 ]; then todo_state | jq -c --argjson all "$all" "{refreshed:(.refreshed // null), open:($TODO_ROWS | map(select(.done == null)) | length), items:($TODO_ROWS)}"
-      else todo_state | jq -r --argjson all "$all" "$TODO_ROWS"' | if length == 0 then "Nothing waits for you." else .[] | "[\(if .done then "x" else " " end)] \(.id)\t\(if .kind == "review" then "review: " elif .kind == "login" then "sign in: " else "" end)\(.text)\(if .project then " (\(.project))" else "" end)\(if .url then "\n      " + .url else "" end)\(if .note then "\n      " + (.note | gsub("\n"; "\n      ")) else "" end)\(if .why then "\n      ticked off: " + .why elif .doneWhen then "\n      done when: " + (if .doneWhen | startswith("pr:") then .doneWhen[3:] + " is merged" else .doneWhen[4:] + " answers 200" end) else "" end)" end'; fi ;;
+      else todo_state | jq -r --argjson all "$all" "$TODO_ROWS"' | if length == 0 then "Nothing waits for you." else .[] | "[\(if .done then "x" else " " end)] \(.id)\t\(if .kind == "review" then "review: " elif .kind == "login" then "sign in: " else "" end)\(.text)\(if .project then " (\(.project))" else "" end)\(if .url then "\n      " + .url else "" end)\(if .note then "\n      " + (.note | gsub("\n"; "\n      ")) else "" end)\(if .why then "\n      ticked off: " + .why elif .doneWhen then "\n      done when: " + (.doneWhen | if startswith("pr:") then .[3:] + " is merged" elif startswith("url:") then .[4:] + " answers 200" elif startswith("dns:") then "the DNS record \(.[4:]) is there" else "\(.[4:] | split(":") | last) is set in production" end) else "" end)" end'; fi ;;
     add)
-      shift; text="${1:-}"; [ -n "$text" ] && [ "${text#--}" = "$text" ] || die_usage 'Usage: deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"] [--done-when pr:owner/repo#n|url:https://…]'
+      shift; text="${1:-}"; [ -n "$text" ] && [ "${text#--}" = "$text" ] || die_usage 'Usage: deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"] [--done-when pr:owner/repo#n|url:https://…|dns:name[=value]|env:project:NAME]'
       shift
       while [ "$#" -gt 0 ]; do
         [ -n "${2:-}" ] || die_usage "$1 needs a value"
@@ -155,9 +175,11 @@ x_todo_main() {
               pr:*) [[ "${when#pr:}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*$ ]] || die_usage "--done-when takes pr:owner/repo#12 or url:https://…" ;;
               url:*) todo_url_parts "${when#url:}" >/dev/null || die_usage "--done-when url: takes a public https address (nothing on this machine or in the local network)"
                 [ "$(printf '%s' "$when" | af_mask)" = "$when" ] || die_usage "--done-when: the address holds a key; use one without" ;;
-              *) die_usage "--done-when takes pr:owner/repo#12 or url:https://…" ;;
+              dns:*) [[ "${when#dns:}" =~ ^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+(=[A-Za-z0-9._:-]+)?$ ]] || die_usage "--done-when dns: takes a name, or name=value (dns:www.example.com=target.example.net)" ;;
+              env:*) [[ "${when#env:}" =~ ^[^=]+:[A-Za-z_][A-Za-z0-9_]*$ ]] || die_usage "--done-when env: takes <project>:<NAME> (env:shop:SMTP_HOST), a name and never a value" ;;
+              *) die_usage "--done-when takes pr:owner/repo#12, url:https://…, dns:name[=value] or env:project:NAME" ;;
             esac ;;
-          *) die_usage 'Usage: deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"] [--done-when pr:owner/repo#n|url:https://…]' ;;
+          *) die_usage 'Usage: deploys todo add "text" [--project <p>] [--url <https…>] [--note "how"] [--done-when pr:owner/repo#n|url:https://…|dns:name[=value]|env:project:NAME]' ;;
         esac
         shift 2
       done
