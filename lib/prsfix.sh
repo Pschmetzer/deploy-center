@@ -97,7 +97,18 @@ prs_binary_conflicts() {  # <work tree> <files, one per line>
 }
 
 PRS_RUN_STATE=""   # the state while a pass runs: kept in memory, saved after each step
-prs_put() { PRS_RUN_STATE="$(jq -c "$@" <<<"$PRS_RUN_STATE")"; printf '%s' "$PRS_RUN_STATE" | prs_state_save; }
+# deadChecks is also changed by `prs drop-check` while a pass runs: the saved list counts, never the one in memory.
+# Read and saved under a short lock of its own, so neither writes between the other's two steps.
+prs_put() {
+  local l="${CONFIG_DIR:-}/locks/prs-state" dead
+  [ -z "${CONFIG_DIR:-}" ] || { mkdir -p "$CONFIG_DIR/locks" && job_lock_wait "$l" 5; } || true
+  if [ -s "${PRS_STATE:-}" ]; then
+    dead="$(prs_state | jq -c '.deadChecks // {}')"
+    PRS_RUN_STATE="$(jq -c --argjson d "$dead" '.deadChecks = $d' <<<"$PRS_RUN_STATE")"
+  fi
+  PRS_RUN_STATE="$(jq -c "$@" <<<"$PRS_RUN_STATE")"; printf '%s' "$PRS_RUN_STATE" | prs_state_save
+  [ -z "${CONFIG_DIR:-}" ] || job_unlock "$l"
+}
 # prs_event <kind> <row json> <result> <detail>: remembered (one attempt per key), told in the journal and on stdout.
 # Changelogs merge as a union: every branch adds its lines under "Unreleased", and keeping both is the resolution.
 # In the clone's own info/attributes, so no repo file changes; GitHub's merge of the result is then clean.

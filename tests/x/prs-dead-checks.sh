@@ -60,4 +60,12 @@ expect "drop-check: without --yes no call to GitHub" "$(wc -c < "$tmp/gh.log" | 
 touch "$tmp/patch-fails"
 PATH="$tmp/bin:$PATH" bash ./deploys prs drop-check acme/web main ci/test --yes >/dev/null 2>&1; rc=$?
 expect "drop-check: a failed PATCH ends with a non-zero exit" "$([ "$rc" -ne 0 ] && echo yes || echo no)" yes
+# --- a pass keeps its state in memory: what drop-check took out meanwhile stays out after the pass's next step ---
+o="$(CONFIG_DIR="$tmp/cfg" PRS_STATE="$tmp/state.json" bash -c '. ./lib/prsfix.sh
+  prs_state() { jq -c . "$PRS_STATE"; }; prs_state_save() { cat > "$PRS_STATE"; }
+  echo "{\"deadChecks\":{\"acme/web main\":{},\"acme/api main\":{}}}" > "$PRS_STATE"; PRS_RUN_STATE="$(prs_state)"
+  ( PRS_RUN_STATE="$(prs_state)"; prs_put ".deadChecks |= del(.[\"acme/web main\"])" )   # drop-check, another process
+  prs_put ".run = {at: 1}"; jq -c ".deadChecks | keys" "$PRS_STATE"')"
+expect "dead checks: a running pass does not bring back a dropped one" "$o" '["acme/api main"]'
+[ ! -e "$tmp/cfg/locks/prs-state" ]; expect "dead checks: the state lock is given back" "$?" 0
 [ "$fails" -eq 0 ] && echo "All dead-check tests passed." || { echo "$fails failed"; exit 1; }
