@@ -198,6 +198,7 @@
 - [Turborepo Remote Cache](https://deploycenter.app/guides/turborepo-remote-cache-before-you-switch-builds-off/): Reuse task results between builds on Vercel: what it shortens, what it cannot, and how to check for cache hits.
 - [Build limits at a glance](https://deploycenter.app/guides/build-limits-at-a-glance-vercel-netlify-render/): What Vercel, Netlify and Render limit or count per build, from their own docs, with the date and no ranking.
 - [Lovable, v0 and Cursor on Vercel](https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/): App builders and coding agents commit after almost every step. Keep the commits, and build when you want to publish.
+- [Getting started: install and first deploy](https://deploycenter.app/guides/getting-started-install-and-first-deploy/): Download, sign in, turn auto-deploy off for one project and deploy it from the app.
 
 ## Comparisons
 
