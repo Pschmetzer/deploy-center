@@ -1,0 +1,1 @@
+- `-y` means `--yes` for every command (before, `purge`, `trial` and others refused it).

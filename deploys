@@ -255,6 +255,7 @@
 #                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
 #   deploys --retries <n> --http-timeout <s> <command>   calls to a platform: how often asked again (2) and seconds per try (60)
 #   deploys <command> --help                  the help lines of one command
+#   deploys <command> -y                      the same as --yes
 #   deploys exit-codes [<code>] [--json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys <command> --jq <filter> | --fields <a,b> [--output-file <path>]   the JSON answer filtered, cut to fields or into a file; also --plain: tables without header and padding
 #   deploys --help | --version
@@ -755,6 +756,8 @@ while [ $# -gt 0 ]; do
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
     --color=always|--color=never|--color=auto|--no-color|--plain) ;;   # read above, before the colours are set
+    # -y is --yes for every command. Not where the words are someone else's command or text (usually after "--").
+    -y) case "${args[0]:-} ${args[1]:-}" in "perf gate"|"perf run"|"night-queue add"|"build-cache exec"|"control send") args+=("$1") ;; *) args+=(--yes) ;; esac ;;
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
     # --one <project>: `<p> json` asks the git host about that one project only (the app's "Reload this project"); not --only (a filter of other commands).

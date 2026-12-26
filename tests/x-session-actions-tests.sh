@@ -22,4 +22,7 @@ result() { line --arg i "$1" --arg x "$2" --argjson e "${3:-false}" '{type:"user
 out="$(run x_session_actions_main --json)"
 expect "kinds and results" "$(jq -c '.actions | map(.kind + ":" + .result) | sort' <<<"$out")" '["delete:failed","force:denied","merge:ran","push:ran"]'
 expect "one kind" "$(run x_session_actions_main --kind merge --json | jq -c '.counts')" '{"merge":1}'
+# -y is --yes (deploys takes both): a short yes is still a deploy, a word that ends in -y is not
+{ user "Task"; bashc a "deploys deploy-changed -y"; result a ok; bashc b "deploys deploy-changed --yes"; result b ok; bashc c "deploys deploy-changed --only web-y"; result c ok; } > "$tmp/projects/p/aaa.jsonl"
+expect "deploy-changed -y is a deploy, too" "$(run x_session_actions_main --json | jq -c .counts)" '{"deploy":2}'
 exit "$fails"
