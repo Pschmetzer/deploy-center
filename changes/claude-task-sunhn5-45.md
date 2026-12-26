@@ -1,0 +1,1 @@
+- The summary line above the list is no longer cut off: pills and the 7-day build costs move to a second line when space is short, and the quick filters sit beside it only when it fits whole.

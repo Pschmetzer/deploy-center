@@ -1338,13 +1338,14 @@ struct ContentView: View {
             : waitingSummary(w, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count, doubt: store.liveDoubt(scopes))
         // With a platform connected the line stays: the disk and load pills live in it.
         if !nothingConnected || w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
-            HStack(spacing: 8) {
+            SummaryRows {
+              HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {
                     // The tab stays when it has changes of its own; else "All" shows where they are.
                     Button { showWaiting() } label: {
                         // The chevron says it is a button, like the costs on the right.
                         HStack(spacing: 4) {
-                            Text(line).font(.callout.weight(.medium)).lineLimit(1)
+                            Text(line).font(.callout.weight(.medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
                         }
                         .contentShape(Rectangle())
@@ -1355,11 +1356,13 @@ struct ContentView: View {
                     WaitingTrend(history: store.history)
                     NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
-                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)   // before the pills: what waits is the line's message
+                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                         .help([line, summaryHelp(w)].filter { !$0.isEmpty }.joined(separator: "\n"))
                 }
                 FailureAlarm(sortOrder: $sortOrder)
-                Spacer()
+              }
+              // The pills wrap among themselves when even a line of their own is too narrow.
+              FlowRow {
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
                 // Free disk space with its button (DiskSpace.swift).
                 DiskPill()
@@ -1369,9 +1372,8 @@ struct ContentView: View {
                 if let c = costs {
                     Button { showCosts = true } label: {
                         HStack(spacing: 4) {
-                            // The amount stays; the label gives way when the bar is full.
-                            Text(L("Builds, 7 days", "Builds, 7 Tage")).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                            Text(uiMoney(c.week)).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
+                            Text(L("Builds, 7 days", "Builds, 7 Tage")).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                            Text(uiMoney(c.week)).monospacedDigit().lineLimit(1).fixedSize()
                             // The last read failed: an older number, said as such.
                             if let s = store.staleNote("costs") { Text("· " + s).font(.caption).foregroundStyle(Color.warningText) }
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -1383,6 +1385,7 @@ struct ContentView: View {
                     .accessibilityLabel(L("Vercel builds, last 7 days: ", "Vercel-Builds, letzte 7 Tage: ") + uiMoney(c.week))
                     .accessibilityHint(L("Opens the costs", "Öffnet die Kosten"))
                 }
+              }
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(ground(.secondary, 0.06))
