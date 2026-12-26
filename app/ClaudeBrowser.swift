@@ -88,9 +88,18 @@ enum WebPolicy {
     /// as soon as the person signed in there once.
     func page(account id: String, session: String) -> WKWebView? {
         guard session.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil, let v = view(id) else { return nil }
-        // Once per choice, not whenever the address differs: a sign-in page must not be loaded away under the person's hands.
-        if shown[id] != session { shown[id] = session; v.load(URLRequest(url: URL(string: "https://claude.ai/code/" + session)!)) }
+        if Self.mustLoad(session, shown: shown[id], now: v.url) { shown[id] = session; v.load(URLRequest(url: URL(string: "https://claude.ai/code/" + session)!)) }
         return v
+    }
+
+    /// Whether `page` has to load the session: a new choice, or the account's web view (shared with the Claude browser) is on
+    /// another session by now, where a message would go to the wrong one. Any other address stays: a sign-in page must not be
+    /// loaded away under the person's hands. Pure.
+    nonisolated static func mustLoad(_ session: String, shown: String?, now: URL?) -> Bool {
+        if shown != session { return true }
+        guard let now, now.host?.lowercased() == "claude.ai",
+              let other = now.pathComponents.first(where: { $0.hasPrefix("session_") }) else { return false }
+        return other != session
     }
 
     /// The window closed: its web views and their processes go. The sign-in stays in each account's cookie store.
