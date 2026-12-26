@@ -68,6 +68,7 @@ import Security
     let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)", demo: false)
     expect("agents: only web links in a chat", links.runs.compactMap { $0.link?.scheme }, ["https"])
     expect("agents: demo mode hides chat texts", String(ChatList.shown("acme-shop in ~/acme", demo: true).characters).contains("acme"), false)
+    expect("agents: VoiceOver hears who spoke", ChatList.speaker("user") != ChatList.speaker("agent") && ChatList.speaker("agent").hasPrefix("Agent"), true)
 
     // Messages sent with `control send`: the transcript does not hold them.
     let inbox = ChatMail.inbox(Data("{\"at\":300,\"kind\":\"note\",\"text\":\"later\"}\nbroken\n".utf8))

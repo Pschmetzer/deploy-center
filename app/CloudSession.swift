@@ -38,7 +38,7 @@ struct CloudSessionView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let r = report { content(r) }
                     else if let failure { ErrorText(Demo.scrub(failure, items: [])) }
-                    else { ProgressView().frame(maxWidth: .infinity) }
+                    else { ProgressView().accessibilityLabel(L("Loading", "Lädt")).frame(maxWidth: .infinity) }
                     if !s.account.isEmpty { Button(L("Write to this session", "Dieser Sitzung schreiben")) { web = true }.controlSize(.small) }
                 }
                 .padding(20).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity)

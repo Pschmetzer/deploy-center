@@ -1,0 +1,1 @@
+- Mac app: VoiceOver now says who spoke in the chats (you or the agent) and names the loading sign of a cloud session.
