@@ -225,7 +225,7 @@ deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [-
 deploys by-platform [--days 30] [--json]   # je Plattform: Projekte, Deploys, Fehler, Fehlerquote und die mittlere Build-Zeit (aus dem Journal; nur lesend)
 deploys bursts [--days 90] [--factor 3] [--min 5] [--json]   # Tage (UTC) mit dem Dreifachen der üblichen Deploy-Zahl oder mehr, mit ihren Fehlern und Projekten (aus dem Journal; nur lesend)
 deploys pairs [--days 90] [--within 10m] [--min 3] [--json]   # Projekte, die oft innerhalb von Minuten nacheinander deployt werden, als Kandidaten für deploys group (aus dem Journal; nur lesend)
-deploys failing [--unacked] [--all] [--json]    # die Projekte, deren neuester Start oder Fehler ein Fehler ist, mit der Zeit seitdem und dem Grund; ohne Netz, Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt); ignorierte und beim Host gelöschte Projekte fehlen (`--all` zeigt sie)
+deploys failing [--unacked] [--all] [--json]    # die Projekte, deren neuester Start oder Fehler ein Fehler ist, mit der Zeit seitdem und dem Grund; aus dem Journal, nur gescheiterte Pull Requests werden bei GitHub geprüft (Antwort 5 Minuten gemerkt), Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt); ignorierte und beim Host gelöschte Projekte fehlen (`--all` zeigt sie)
 deploys ack my-project "looking at the lockfile"   # einen Fehlschlag bestätigen (eine Journal-Zeile); failing und handover zeigen ihn, failing --unacked lässt ihn weg; ein neuer Fehlschlag braucht eine neue Bestätigung
 deploys journal-check [--limit 50] [--json]   # das Journal Zeile für Zeile geprüft: kein JSON, leer, fehlende Felder, keine ISO-Zeit, in der Zukunft, unbekanntes Ergebnis, falsche Reihenfolge, doppelt geschrieben; Exit 1 bei einem Problem (ändert nichts)
 deploys claim shop "looking at the build" [--for 4h]   # „ich kümmere mich“ um einen Fehlschlag: läuft allein ab (5m bis 24h), `claim --done shop` früher, `claim` listet sie; `outages` zeigt den Vermerk neben einem offenen Ausfall
@@ -1116,6 +1116,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_NO_GITHUB` | keinen Git-Host fragen (wie `status --no-github`) |
 | `DEPLOYS_NO_SHIP` | `1`: ein Start schreibt keine Pull-Request-Liste ins Journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: Sekunden, bevor die heutige Zahl neu gefragt wird (900), Sekunden zwischen zwei Aufrufen (2), `1`, um die lokalen Checkouts aus den Besitzern wegzulassen |
+| `DEPLOYS_FAILING_PR_TTL` | `deploys failing`: Sekunden, bevor GitHub erneut nach einem gescheiterten, nicht gemergten Pull Request gefragt wird (300) |
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | Der MCP-Server (`integrations/mcp`), nicht die CLI: was ein Agent deployen darf (siehe seine README). `deploys mcp-policy` engt es für jeden Client ein |
 | `DEPLOYS_MCP_SERVER` | Die `server.mjs`, die `deploys mcp` startet, statt der aus der App oder dem Klon |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |

@@ -1,0 +1,1 @@
+- `deploys failing` (and handover, now) asks GitHub about a failing pull request at most every 5 minutes, and not again once it is merged; the help no longer says it is offline.
