@@ -151,6 +151,7 @@ deploys clients set acme --markup 20 --included 10 --contact it@acme.example --l
 deploys clients invoice --month 2026-11 --csv        # ohne --month der letzte Monat; --decimal comma für eine deutsche Tabelle
 deploys clients quota                                # Deploys in diesem Monat gegen die vereinbarte Zahl, Exit 1 bei mehr
 deploys clients report acme --month 2026-11          # Markdown: Deploys, Fehler, Zeit bis zur Behebung, was sich geändert hat
+deploys clients report acme --pictures acme-nov      # dasselbe als acme-nov/report.md, mit Vorher-Nachher-Bildern
 deploys clients time --format toggl                  # oder harvest: Builds und Behebungen als Zeiteinträge zum Korrigieren
 deploys clients mail acme --open                     # ein Entwurf in deinem Mailprogramm; du liest und sendest ihn
 deploys clients notes acme                           # Release-Notes von Claude in der Sprache des Kunden (dein API-Schlüssel)
@@ -163,4 +164,7 @@ deploys clients notes acme                           # Release-Notes von Claude 
   haben, misst er nicht.
 - Die CSV hat eine Position je Kunde (Kunde, Beschreibung, Monat, Menge, Einzelpreis, Währung), zum Importieren oder
   Übernehmen in dein Rechnungsprogramm. Sie ist auf kein bestimmtes Programm zugeschnitten.
+- `--pictures <Ordner>` legt die zwei neuesten Bilder dazu, die [`deploys shot-diff <Projekt>`](CLI.de.md) von jeder
+  Live-Seite behalten hat, wenn das neuere aus diesem Monat ist: vor und nach einem Deploy ausführen (braucht einen Mac).
+  Schick den Ordner, nicht nur den Text, und sieh dir die Bilder vorher an: sie zeigen, was die Seite zeigte.
 - Die Vereinbarungen stehen in `clients.json` im Konfigurationsordner. Nichts wird gesendet, nichts wird abgebucht.

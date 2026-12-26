@@ -261,6 +261,7 @@ changed:--watch --every --why --platform --min-age --since --sort --fields --jso
 notes:--format --since --json
 diff:--files --stat --only --json
 costs:--json
+cost-history:--months --json --csv
 scan:--findings --json
 check:--findings --json
 desktop-sessions:--json --idle-hours --yes --finished --status --prompt

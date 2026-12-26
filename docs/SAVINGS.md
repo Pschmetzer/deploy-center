@@ -149,6 +149,7 @@ deploys clients set acme --markup 20 --included 10 --contact it@acme.example --l
 deploys clients invoice --month 2026-11 --csv        # last month without --month; --decimal comma for a German spreadsheet
 deploys clients quota                                # deploys this month against the agreed number, exit 1 when one is over
 deploys clients report acme --month 2026-11          # Markdown: deploys, failures, time to a fix, what changed
+deploys clients report acme --pictures acme-nov      # the same as acme-nov/report.md, with before and after pictures
 deploys clients time --format toggl                  # or harvest: builds and fixes as time entries to correct
 deploys clients mail acme --open                     # a draft in your mail program; you read it and send it
 deploys clients notes acme                           # release notes by Claude in the client's language (your API key)
@@ -160,4 +161,7 @@ deploys clients notes acme                           # release notes by Claude i
   120 minutes). The report says how long no failed deploy was open; it does not measure whether the sites answered.
 - The CSV has one position per client (client, description, month, quantity, unit price, currency), to import or copy
   into your invoicing program. It is not made for one program in particular.
+- `--pictures <folder>` adds the two newest pictures [`deploys shot-diff <project>`](CLI.md) kept of each live page, when
+  the newer one was taken in that month: run it before and after a deploy (it needs a Mac). Send the folder, not only the
+  text, and look at the pictures first: they show whatever the page showed.
 - The terms are in `clients.json` in the config folder. Nothing is sent and nothing is charged.

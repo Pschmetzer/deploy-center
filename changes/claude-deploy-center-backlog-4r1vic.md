@@ -1,0 +1,2 @@
+- `deploys clients report <client> --pictures <folder>` writes the monthly report with before and after pictures of each live page, from the ones `deploys shot-diff` keeps.
+- `deploys cost-history` shows Vercel's charges per month over years, each beside the same month a year before, and keeps finished months on this computer.

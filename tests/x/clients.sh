@@ -55,6 +55,20 @@ expect "report: 6 h down in one of three projects of 30 days" "$(cli clients rep
 expect "report: a failure that was never fixed is open until the end" "$(cli clients report globex --month 2026-11 --json | jq -c '[.openFailures, .okPercent, .complete]')" '[1,14.72,true]'
 cli clients report initech --month 2026-11 >/dev/null 2>&1; expect "report: a client without entries is an error" "$?" 1
 
+# --pictures: the last two pictures of each live page, only of this client and only of the month.
+shot() { mkdir -p "$DEPLOYS_CONFIG/shots/$1"; echo "$1 old" > "$DEPLOYS_CONFIG/shots/$1/previous.png"; echo "$1 new" > "$DEPLOYS_CONFIG/shots/$1/saved.png"
+  touch -t 202610201200 "$DEPLOYS_CONFIG/shots/$1/previous.png"; touch -t "$2" "$DEPLOYS_CONFIG/shots/$1/saved.png"; }
+shot vercel-shop-web 202611021200; shot vercel-shop-api 202610251200; shot vercel-blog 202611051200
+out="$(cli clients report acme --month 2026-11 --pictures "$tmp/pics")"
+has "pictures: said" "$out" "with pictures of 1 page."
+expect "pictures: the client's page of this month, nothing else" "$(cd "$tmp/pics" && ls | tr '\n' ' ')" "report.md vercel-shop-web-after.png vercel-shop-web-before.png "
+expect "pictures: the newer one is the after picture" "$(cat "$tmp/pics/vercel-shop-web-after.png")" "vercel-shop-web new"
+r="$(cat "$tmp/pics/report.md")"
+has "pictures: shown with their days" "$r" "![Before, 2026-10-20](vercel-shop-web-before.png)"
+has "pictures: under their heading" "$r" "## Before and after"
+has "pictures: the footer stays last" "$(tail -n 1 <<<"$r")" "_From the deploy journal"
+has "pictures: none of the month" "$(cli clients report initech --month 2026-09 --pictures "$tmp/pics2")" "No pictures of 2026-09"
+cli clients invoice --pictures "$tmp/pics" >/dev/null 2>&1; expect "pictures: only with report" "$?" 2
 t="$(cli clients time --month 2026-11 --format toggl)"
 expect "time: toggl columns" "$(head -n 1 <<<"$t")" "Client,Project,Description,Start date,Start time,Duration"
 has "time: a build with its length" "$t" '"acme","shop-web","Deploy (live)",2026-11-02,10:00:30,00:01:30'
