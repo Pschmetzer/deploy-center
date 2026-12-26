@@ -96,9 +96,9 @@ import AppKit
     expect("row menu: skipped offers only the site", acts.entries(for: skipped, serving: now).map(\.kind.rawValue), ["openURL"])
     expect("row menu: nothing wired, nothing shown", JournalRowActions().entries(for: live, serving: now).count, 0)
     // A project that is gone, cannot be deployed or is watched only: deploy and rollback are greyed out with the reason.
-    var idle = item(); idle.lastState = "READY"
-    var fixed = idle; fixed.deployable = false
-    var running = idle; running.lastState = "BUILDING"
+    let idle = item()
+    let fixed = Item(id: "app", name: "app", detail: "", platform: .vercel, deployable: false, auto: false, note: nil, link: nil)
+    var running = idle; running.state = .running("building")
     expect("row menu: a deployable project is not blocked", JournalRowActions.blockedReason(idle, observer: false) == nil, true)
     expect("row menu: removed, not deployable, running, observer are blocked",
            [JournalRowActions.blockedReason(nil, observer: false), JournalRowActions.blockedReason(fixed, observer: false),
