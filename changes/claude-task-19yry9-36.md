@@ -1,0 +1,1 @@
+- Mac app: the "Free disk space?" question describes each step in English or German, in full, instead of the script's English text cut to one line.

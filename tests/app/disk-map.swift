@@ -37,6 +37,11 @@ func suite_disk_map_sizes() {
 }
 
 func suite_disk_sizes() {
+    // The steps before "Free up space" read in the app's language, with the script's numbers.
+    let deps = DiskText.stepWhat("deps", "node_modules and build output of projects unchanged for 14 days (3 folders; npm install or the next build brings them back)")
+    expect("free: a step in the app's language, with days and count", deps.contains(L("unchanged for 14 days", "seit 14 Tagen unverändert")) && deps.hasSuffix(L(" (3 folders)", " (3 Ordner)")), true)
+    expect("free: a step without numbers", DiskText.stepWhat("npm", "npm cache clean --force") != "npm cache clean --force", true)
+    expect("free: an unknown step keeps the script's text", DiskText.stepWhat("new-step", "something new"), "something new")
     expect("size: GB in the app's language, decimal", DiskText.gb(1_000_000_000 / 1024 * 3 / 2), L("1.5 GB", "1,5 GB"))
     expect("size: MB under 1 GB", DiskText.size(350_000_000 / 1024), "350 MB")
     expect("size: partial measurement", DiskText.measured(0, timedOut: true, stale: false), L("unknown", "unbekannt"))
