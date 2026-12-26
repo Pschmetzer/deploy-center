@@ -65,14 +65,27 @@ enum SessionAccess {
 
     /// Reading a page without a path must not load over a sign-in that is under way on the central page: unless the automatic
     /// sign-in does that one.
-    static func signInUnderWay(reload: Bool, current: String?, host: String, automatic: Bool) -> Bool {
-        !reload && !automatic && current != nil && current == central(for: host)
+    static func signInUnderWay(reload: Bool, current: String?, host: String, automatic: Bool, finished: Bool = false) -> Bool {
+        !reload && !automatic && !finished && current != nil && current == central(for: host)
+    }
+
+    /// The host's login cookies by name, domain and expiry date (no values): a new one since the person was asked means the
+    /// sign-in is through, also when the tab still shows the sign-in page.
+    static func loginKeys(_ cookies: [(name: String, domain: String, expires: Date?)], host: String) -> Set<String> {
+        Set(cookies.filter { covers($0.domain, host) && looksLikeLogin($0.name) }
+            .map { "\($0.name) \($0.domain) \(Int($0.expires?.timeIntervalSince1970 ?? 0))" })
     }
 
     /// How long an open sign-in holds off a restart: long enough to confirm on the phone, short enough for a forgotten tab.
     static let signInHold: TimeInterval = 15 * 60
     static func busyUntil(_ since: [Date], now: Date = Date()) -> Date? {
         since.map { $0.addingTimeInterval(signInHold) }.filter { $0 > now }.max()
+    }
+
+    /// Until when a restart should wait, for the app's own question and for `build.sh --install`: a sign-in runs, a window
+    /// asks for a login, or a tab waits for the person. nil when none does.
+    static func openUntil(signingIn: Bool, asking: Bool, waiting: [Date], now: Date = Date()) -> Date? {
+        signingIn || asking ? now.addingTimeInterval(signInHold) : busyUntil(waiting, now: now)
     }
 
     /// The name a notification gives a site.
@@ -284,7 +297,7 @@ extension NSWindow {
 /// One question at a time in a small window. No default key: a Return typed elsewhere must not approve anything.
 @MainActor final class SessionAsks: ObservableObject {
     static let shared = SessionAsks()
-    @Published private(set) var queue: [SessionAsk] = []
+    @Published private(set) var queue: [SessionAsk] = [] { didSet { SessionLogins.shared.noteOpenSignIns() } }
     private var waiting: [UUID: CheckedContinuation<SessionAsk.Answer, Never>] = [:]
     private var window: NSWindow?
 
@@ -531,7 +544,9 @@ struct SessionAskForm: View {
     static let tabIdle: TimeInterval = 15 * 60
     /// Automatic hosts where only the person gets further (AutoLogins.todo): not tried again by itself.
     @Published private(set) var stuck: [String: String] = [:]
-    private var signingIn: [String: Task<String, Never>] = [:]
+    private var signingIn: [String: Task<String, Never>] = [:] { didSet { noteOpenSignIns() } }
+    /// The central host's login cookies when the person was last asked to sign in there.
+    private var atAsk: [String: Set<String>] = [:]
     /// Sites whose tab waits for the person (second factor, a confirmation, a button to press), and the address it waited at.
     @Published private(set) var waiting: [String: String] = [:] { didSet { noteOpenSignIns() } }
     private var waitingSince: [String: Date] = [:]
@@ -642,11 +657,11 @@ struct SessionAskForm: View {
     // MARK: waiting for the person
 
     /// Read by build.sh --install, which waits until that time; the hosts are opened again after a restart.
-    private func noteOpenSignIns() {
+    func noteOpenSignIns() {
         waitingSince = waitingSince.filter { waiting[$0.key] != nil }
         for h in waiting.keys where waitingSince[h] == nil { waitingSince[h] = Date() }
         let file = AppDirs.support.appendingPathComponent("signin-open")
-        if let until = SessionAccess.busyUntil(Array(waitingSince.values)) {
+        if let until = openUntil {
             try? FileManager.default.createDirectory(at: AppDirs.support, withIntermediateDirectories: true)
             try? "\(Int(until.timeIntervalSince1970))\n".write(to: file, atomically: true, encoding: .utf8)
         } else {
@@ -656,9 +671,10 @@ struct SessionAskForm: View {
     }
 
     /// A sign-in runs, a window asks for a login, or a tab has waited for the person for less than `signInHold`.
-    var signInOpen: Bool {
-        !signingIn.isEmpty || SessionAsks.shared.queue.contains { $0.isStore || $0.kind == .signIn }
-            || SessionAccess.busyUntil(Array(waitingSince.values)) != nil
+    var signInOpen: Bool { openUntil != nil }
+    private var openUntil: Date? {
+        SessionAccess.openUntil(signingIn: !signingIn.isEmpty, asking: SessionAsks.shared.queue.contains { $0.isStore || $0.kind == .signIn },
+                                waiting: Array(waitingSince.values))
     }
 
     /// Quitting or restarting would close the tab the person is confirming in; true when the app may go.
@@ -698,6 +714,7 @@ struct SessionAskForm: View {
         let new = waiting[host] == nil
         waiting[host] = t.web.url?.absoluteString ?? ""
         if new {
+            if let central = SessionAccess.central(for: host) { Task { atAsk[host] = SessionAccess.loginKeys(await Self.cookies(), host: central) } }
             NotifyRouter.shared.onLogin = { [weak self] h in _ = self?.show(h) }
             let site = Demo.mask(SessionAccess.siteName(host))
             Notify.loginNeeds(L("\(site) needs you for a moment", "\(site) braucht dich kurz"), L("Confirm the account", "Konto bestätigen"), host: host)
@@ -934,9 +951,13 @@ struct SessionAskForm: View {
         // Without a path the page is read as it is now (after a click), when the tab is still on this host.
         let open = tab(host, load: nil)
         let stay = !reload && BrowserCredentials.matches(page: open?.web.url, entry: host)
+        var finished = false
+        if let central = SessionAccess.central(for: host), let before = atAsk[host] {
+            finished = !SessionAccess.loginKeys(await Self.cookies(), host: central).subtracting(before).isEmpty
+        }
         if let central = SessionAccess.central(for: host),
            SessionAccess.signInUnderWay(reload: reload, current: BrowserCredentials.host(open?.web.url?.absoluteString ?? ""), host: host,
-                                        automatic: canSignIn(central, account: account)) {
+                                        automatic: canSignIn(central, account: account), finished: finished) {
             needsPerson(host)
             return Self.result("needs-person")
         }

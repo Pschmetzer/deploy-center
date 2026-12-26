@@ -55,6 +55,14 @@ func suite_session_logins() {
     func underWay(_ current: String?, reload: Bool = false, automatic: Bool = false) -> Bool {
         SessionAccess.signInUnderWay(reload: reload, current: current, host: "ads.google.com", automatic: automatic)
     }
+    let at = Date(timeIntervalSince1970: 1_000_000), hold = SessionAccess.signInHold
+    expect("restart waits: the file counts what the app's question counts", [SessionAccess.openUntil(signingIn: true, asking: false, waiting: [], now: at),
+           SessionAccess.openUntil(signingIn: false, asking: true, waiting: [], now: at), SessionAccess.openUntil(signingIn: false, asking: false, waiting: [], now: at)],
+           [at.addingTimeInterval(hold), at.addingTimeInterval(hold), nil])
+    let asked = SessionAccess.loginKeys([("SIDCC", ".google.com", at)], host: "accounts.google.com")
+    let after = SessionAccess.loginKeys([("SIDCC", ".google.com", at), ("LSID", "accounts.google.com", at), ("NID", ".google.com", at)], host: "accounts.google.com")
+    expect("sign-in finished: a new login cookie, nothing else", [after.subtracting(asked).count, underWay("accounts.google.com") ? 1 : 0,
+           SessionAccess.signInUnderWay(reload: false, current: "accounts.google.com", host: "ads.google.com", automatic: false, finished: true) ? 1 : 0], [1, 1, 0])
     expect("sign-in under way: a tab on the central page is not loaded over", underWay("accounts.google.com"), true)
     expect("sign-in under way: not with a path, the automatic sign-in, another page or no tab",
            underWay("accounts.google.com", reload: true) || underWay("accounts.google.com", automatic: true) || underWay("ads.google.com") || underWay(nil), false)
