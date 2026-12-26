@@ -192,6 +192,8 @@ expect "and writes nothing outside the folder" "$([ -e "$tmp/outside.txt" ] && e
 expect "file.get through the channel" "$(mk id-000921 $((now+40)) file.get '{"path":"docs/a.txt"}' | run --dry-run | jq -c .argv)" '["mac","fileget","docs/a.txt"]'
 expect "file.put refuses a path with .." "$(mk id-000922 $((now+41)) file.put '{"path":"docs/../x","data":"aGk="}' | run | st)" "rejected:argument path has no valid value"
 expect "video.export through the channel" "$(mk id-000931 $((now+42)) video.export '{"cut":"0123456789abcdef"}' | run --dry-run | jq -c .argv)" '["remote","video","0123456789abcdef"]'
+expect "talk.open through the channel" "$(mk id-000933 $((now+42)) talk.open '{"key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}' | run --dry-run | jq -c .argv)" '["remote","talk","open"]'
+expect "talk.open takes a public key only" "$(mk id-000934 $((now+42)) talk.open '{"key":"$(id)"}' | run --dry-run | st)" "rejected:argument key has no valid value"
 expect "video.export takes an id, never a path" "$(mk id-000932 $((now+42)) video.export '{"cut":"/tmp/a.json"}' | run | st)" "rejected:argument cut has no valid value"
 has "a video export outside a command is refused" "$(cli remote video 0123456789abcdef 2>&1)" "from the iPhone"
 expect "files is off again" "$(cli remote classes set files off --json | jq -r .files)" "false"

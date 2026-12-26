@@ -136,6 +136,18 @@
     "args": []
   },
   {
+    "verb": "talk.open",
+    "class": "session",
+    "args": [
+      "key"
+    ]
+  },
+  {
+    "verb": "talk.close",
+    "class": "session",
+    "args": []
+  },
+  {
     "verb": "prs.run",
     "class": "ops",
     "args": []

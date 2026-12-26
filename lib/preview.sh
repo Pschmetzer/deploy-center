@@ -23,12 +23,12 @@ preview_from() {
         commits:{count:($c | length), list:($c[0:10] | map({sha:(.sha // null), message:.message, author:(.author // null)}))},
         files:($risk.files // null), lines:($risk.lines // null),
         risk:{level:($risk.level // "unknown"), reasons:(($risk.reasons // []) | map(.text))},
-        rule:(if $rule then {name:$rule.rule, action:$rule.action} else null end),
+        rule:(if $rule then {name:$rule.rule, action:$rule.action} + (if $rule.reason then {reason:$rule.reason} else {} end) else null end),
         freeze:{denied:$frozen, reason:(if $frozen then $win.reason else null end)},
         budget:(if $budget == null then null else {monthlyUsd:$budget.monthlyUsd, spentUsd:$budget.spentUsd, over:$budget.over} end),
         blockers:([ (if $frozen then "deploy window closed: \($win.reason)" else empty end),
                     (if $over then "over the monthly budget" else empty end),
-                    (if $held then "rule \"\($rule.rule)\" says hold" else empty end),
+                    (if $held then "rule \"\($rule.rule)\" says hold\(if $rule.reason then " (\($rule.reason))" else "" end)" else empty end),
                     (if $why != "" and ($frozen or $over or $held | not) then $why else empty end) ]),
         verdict:(if $frozen or $over or $held then "blocked"
                  elif $why != "" then "unknown"
@@ -48,7 +48,7 @@ preview_print() {  # stdin: preview JSON
     (if .files != null then "  Files: \(.files), lines changed: \(.lines)" else empty end),
     "  Risk: \(.risk.level)",
     (.risk.reasons[] | "    - \(.)"),
-    "  Rule: \(if .rule then "\(.rule.name) -> \(.rule.action)" else "none matches" end)",
+    "  Rule: \(if .rule then "\(.rule.name) -> \(.rule.action)\(if .rule.reason then " (\(.rule.reason))" else "" end)" else "none matches" end)",
     "  Deploy window: \(if .freeze.denied then "CLOSED (\(.freeze.reason))" else "open" end)",
     "  Budget: \(if .budget == null then "none set" else "$\(.budget.spentUsd // "?") of $\(.budget.monthlyUsd) spent this month\(if .budget.over then " (over)" else "" end)" end)",
     (if (.checklist // []) == [] then empty else "  Your checklist (a reminder; nothing waits for it):", (.checklist[] | "    [ ] \(.)") end),

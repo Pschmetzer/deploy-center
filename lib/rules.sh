@@ -10,6 +10,8 @@
 #   hold    deploy-changed (and plan) leave the project out, and say which rule held it
 #   deploy  deploy-changed --by-rules starts it (the deploy window still counts)
 #   notify  named in rules check and plan; deploy-changed treats it as without a rule
+# A hold rule whose changed files or labels cannot be read matches (and says so): it must not be skipped
+# because the list is too long (300 files) or the git host did not answer. The other rules do not match then.
 # A deploy rule without any condition is ignored (it would deploy everything). Unknown keys are
 # kept and ignored. Conditions:
 #   projects     "<platform>/<name>" (a * matches any part)
@@ -59,12 +61,18 @@ rules_facts() {  # rules_facts <changed list JSON> <rules list JSON>
     [ $((i % 6)) = 0 ] && [ "$i" -gt 0 ] && wait
     (
       IFS=$'\x1f' read -r _ _ repo last _ sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
-      files=null ci=null labels=null
-      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" = gitlab ]; then
+      files=null ci=null labels=null host=""
+      [ -z "$repo" ] || host="$(githost_of "$repo" 2>/dev/null || echo github)"
+      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$host" = gitlab ]; then
         # GitLab says when it stopped comparing (compare_timeout): then the list is not the whole change (null).
         read -r gh_host gh_id < <(gitlab_project "$repo")
         files="$(gitlab_api "$gh_host" "projects/$gh_id/repository/compare?from=$last&to=$sha" 2>/dev/null </dev/null \
           | jq -c 'if (.diffs | type) != "array" or .compare_timeout == true or (.diffs | length) >= 1000 then null else [.diffs[] | .new_path // empty] end' 2>/dev/null)" || files=null
+        [ -n "$files" ] || files=null
+      elif [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$host" = bitbucket ]; then
+        # Past the pages read, the list is not the whole change (null).
+        files="$(bb="$(bitbucket_repo "$repo")" && bitbucket_pages "repositories/$bb/diffstat/$(gitlab_enc "$sha")..$(gitlab_enc "$last")?pagelen=100" 2>/dev/null </dev/null \
+          | jq -c 'if .partial then null else [.values[] | .new.path // .old.path // empty] end' 2>/dev/null)" || files=null
         [ -n "$files" ] || files=null
       elif [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ]; then
         # GitHub lists 300 files at most: past that the list is not the whole change (null).
@@ -75,7 +83,13 @@ rules_facts() {  # rules_facts <changed list JSON> <rules list JSON>
       if [ "$nc" = true ] && [ -n "$repo" ] && [ -n "$sha" ]; then
         ci="$(ci_of "$repo" "$sha" </dev/null 2>/dev/null | jq -c .state 2>/dev/null)" || ci=null; [ -n "$ci" ] || ci=null
       fi
-      if [ "$nl" = true ] && [ -n "$repo" ] && [ -n "$sha" ]; then
+      # Bitbucket pull requests have no labels: they stay unknown.
+      if [ "$nl" = true ] && [ -n "$repo" ] && [ -n "$sha" ] && [ "$host" = gitlab ]; then
+        read -r gh_host gh_id < <(gitlab_project "$repo")
+        labels="$(gitlab_api "$gh_host" "projects/$gh_id/repository/commits/$sha/merge_requests?per_page=100" 2>/dev/null </dev/null \
+          | jq -c 'if type != "array" or length >= 100 then null else [.[].labels[]?] | unique end' 2>/dev/null)" || labels=null
+        [ -n "$labels" ] || labels=null
+      elif [ "$nl" = true ] && [ -n "$repo" ] && [ -n "$sha" ] && [ "$host" != bitbucket ]; then
         labels="$(gh api --cache 5m "repos/$repo/commits/$sha/pulls" 2>/dev/null </dev/null | jq -c '[.[].labels[]?.name] | unique' 2>/dev/null)" || labels=null
         [ -n "$labels" ] || labels=null
       fi
@@ -93,7 +107,7 @@ RULES_JQ='
 def glob2re: if test("/") | not then "(^|.*/)" + (gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*\\*"; "\u0001") | gsub("\\*"; "[^/]*") | gsub("\\?"; "[^/]") | gsub("\u0001"; ".*")) + "$"
   else "^" + (ltrimstr("/") | gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*\\*/"; "\u0002") | gsub("\\*\\*"; "\u0001") | gsub("\\*"; "[^/]*") | gsub("\\?"; "[^/]") | gsub("\u0002"; "(.*/)?") | gsub("\u0001"; ".*")) + "$" end;
 def anyglob($gs): . as $f | any($gs[]; . as $g | $f | test($g | glob2re));
-def unmet($w; $p; $now):
+def unmet($w; $p; $now; $hold):
   [ (if ($w.projects // []) | length > 0 then
        ("\($p.platform)/\($p.name)") as $k
        | if any($w.projects[]; . as $g | $k | test("^" + ($g | gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*")) + "$")) then empty
@@ -101,14 +115,14 @@ def unmet($w; $p; $now):
     (if $w.ciGreen == true then
        if ($p.ci == "green" or $p.ci == "none") then empty else "CI is \($p.ci // "unknown")" end else empty end),
     (if ($w.paths // []) | length > 0 then
-       if $p.files == null then "the changed files are not known"
+       if $p.files == null then (if $hold then empty else "the changed files are not known" end)
        elif $w.onlyPaths == true then
          ([$p.files[] | select(anyglob($w.paths) | not)]) as $out
          | if ($p.files | length) == 0 then "no changed files" elif ($out | length) > 0 then "\($out | length) changed file\(if ($out | length) == 1 then " is" else "s are" end) outside \($w.paths | join(", ")) (\($out[0]))" else empty end
        elif any($p.files[]; anyglob($w.paths)) then empty
        else "no changed file is in \($w.paths | join(", "))" end else empty end),
     (if ($w.labels // []) | length > 0 then
-       if $p.labels == null then "the pull request labels are not known"
+       if $p.labels == null then (if $hold then empty else "the pull request labels are not known" end)
        elif any($p.labels[]; . as $l | $w.labels | index($l)) then empty
        else "no pull request has a label \($w.labels | join(", "))" end else empty end),
     (if ($w.minAgeHours // null) != null or ($w.minAgeDays // null) != null then
@@ -125,6 +139,9 @@ def unmet($w; $p; $now):
        if $p.pendingPRs == null then "the number of waiting pull requests is not known"
        elif $p.pendingPRs >= $w.minPRs then empty
        else "\($p.pendingPRs) pull requests wait, not \($w.minPRs)" end else empty end) ];
+# What a hold rule matched without seeing it.
+def blind($w; $p): [ (if ($w.paths // []) | length > 0 and $p.files == null then "changed files could not be read" else empty end),
+  (if ($w.labels // []) | length > 0 and $p.labels == null then "pull request labels could not be read" else empty end) ];
 # Per-project overrides ("overrides": {"<platform>/<name>": {...}}, * matches any part, all that match apply in file order):
 # a number or flag the rule already has is replaced (same type only; no new conditions), "skip": ["rule name"] switches rules off.
 def ovfor($p): ("\($p.platform)/\($p.name)") as $k
@@ -136,9 +153,11 @@ def switched_off($r; $p): any(ovfor($p)[]; (.skip // []) | if type == "array" th
 [ $facts[] as $p | $rules[] as $r
   | (if $r.problem then [$r.problem]
      elif switched_off($r; $p) then ["the rule is switched off for \($p.platform)/\($p.name)"]
-     else unmet(eff($r.when; $p); $p; $now) end) as $u
+     else unmet(eff($r.when; $p); $p; $now; $r.then == "hold") end) as $u
   | {rule:$r.name, index:$r.index, project:"\($p.platform)/\($p.name)", platform:$p.platform, name:$p.name,
-     matched:($u | length == 0), action:$r.then, unmet:$u} ]'
+     matched:($u | length == 0), action:$r.then, unmet:$u}
+  + (if $r.then == "hold" and ($u | length == 0) then blind(eff($r.when; $p); $p) as $b
+       | if ($b | length) > 0 then {reason:($b | join("; "))} else {} end else {} end) ]'
 
 rules_check_json() {  # rules_check_json <changed list JSON>: [{rule, index, project, matched, action, unmet}]
   local rl facts; rl="$(rules_list)"
@@ -153,7 +172,7 @@ with_rules() {  # with_rules <changed list JSON>
   rules_on || { echo "$1"; return 0; }
   local chk; chk="$(rules_check_json "$1")"
   echo "$1" | jq -c --argjson c "$chk" 'map(. as $p | ([$c[] | select(.platform == $p.platform and .name == $p.name and .matched)] | sort_by(.index) | .[0]) as $m
-    | if $m then . + {rule:{name:$m.rule, index:$m.index, then:$m.action}} else . end)'
+    | if $m then . + {rule:({name:$m.rule, index:$m.index, then:$m.action} + (if $m.reason then {reason:$m.reason} else {} end))} else . end)'
 }
 
 rules_main() {  # rules_main check
@@ -166,7 +185,7 @@ rules_main() {  # rules_main check
       else
         rules_list | jq -r '.[] | select(.problem) | "Note: \(.name): \(.problem)"' >&2
         [ "$(echo "$out" | jq length)" != 0 ] || echo "Nothing waits, or no rule is on."
-        echo "$out" | jq -r '.[] | "  \(.project)  \(.rule): \(if .matched then "matches -> \(.action)" else "no (\(.unmet | join("; ")))" end)"'
+        echo "$out" | jq -r '.[] | "  \(.project)  \(.rule): \(if .matched then "matches -> \(.action)\(if .reason then " (\(.reason))" else "" end)" else "no (\(.unmet | join("; ")))" end)"'
       fi
       return "$rc" ;;
     *) die "Usage: deploys rules check [--json]" ;;

@@ -1,0 +1,1 @@
+- **Auto Claude** for your list: one switch (`deploys todo auto on`) and Claude tries every open point by itself, ticks off what it solved and checked, and says at the rest what only you can do. See docs/LIVE-ERRORS.md.

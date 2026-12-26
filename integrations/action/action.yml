@@ -21,11 +21,14 @@ inputs:
     default: "false"
   only:
     description: >-
-      Comma-separated project names: only these count (and deploy). Empty: every project.
+      Comma-separated project names or platform:name (vercel:web): only these count (and deploy).
+      An entry that matches no project fails the step. Empty: every project.
     required: false
     default: ""
   exclude:
-    description: Comma-separated project names to leave out (also of deploy).
+    description: >-
+      Comma-separated project names or platform:name to leave out (also of deploy). An entry that
+      matches no project fails the step, before anything is deployed.
     required: false
     default: ""
   repo:
@@ -345,9 +348,22 @@ runs:
         done
         if [ -n "$ONLY$EXCLUDE" ]; then
           o="$(names "$ONLY" | jq -Rnc '[inputs]')"; x="$(names "$EXCLUDE" | jq -Rnc '[inputs]')"
-          out="$(echo "$list" | jq -c --argjson o "$o" --argjson x "$x" 'map(.name) | map(select((($o | length) > 0 and (. as $n | $o | index($n) | not)) or (. as $n | $x | index($n))))')"
+          # Against every project, not only the waiting ones. An entry is a name or platform:name. One that
+          # matches nothing stops the run: a typo in exclude would otherwise deploy what it meant to leave out.
+          every="$(${T[@]+"${T[@]}"} "$DEPLOYS" list --json </dev/null)" && echo "$every" | jq -e 'type == "array"' >/dev/null 2>&1 \
+            || { echo "::error::deploys list --json failed, so only/exclude cannot be checked. Nothing was deployed."; exit 1; }
+          hit='def hit($p; $e): any($e[]; . as $w | $p.name == $w or "\($p.platform):\($p.name)" == $w);'
+          for input in only exclude; do
+            entries="$o"; [ "$input" = only ] || entries="$x"
+            none="$(echo "$every" | jq -r --argjson e "$entries" '[.[] | .name, "\(.platform):\(.name)"] as $k | $e - $k | join(", ")')"
+            [ -z "$none" ] || { echo "::error::$input: no project is called $none (write name or platform:name, as deploys list shows them). Nothing was deployed."; exit 1; }
+          done
+          # The name alone when all projects of that name are left out, else platform:name.
+          out="$(echo "$every" | jq -c --argjson o "$o" --argjson x "$x" "$hit"'
+            map(. as $p | {name, key:"\(.platform):\(.name)", out:((($o | length) > 0 and (hit($p; $o) | not)) or hit($p; $x))})
+            | group_by(.name) | map(if all(.[]; .out) then .[0].name else .[] | select(.out) | .key end)')"
           echo "$out" > "$DEPLOYS_CONFIG/ignored.json"
-          list="$(echo "$list" | jq -c --argjson ign "$out" 'map(select(.name as $n | $ign | index($n) | not))')"
+          list="$(echo "$list" | jq -c --argjson ign "$out" 'map(select((.name as $n | $ign | index($n) | not) and ("\(.platform):\(.name)" as $q | $ign | index($q) | not)))')"
         fi
         # With deploy or a dry run, only this repo's projects count: the plan, the count, fail-on-risk and max-cost
         # must speak about what this run can start, not about projects of other repos the tokens see. They go into

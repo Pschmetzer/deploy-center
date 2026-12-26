@@ -1,0 +1,1 @@
+- `deploys disk clear repo-copies` (also in the daily automatic run) keeps a clone that has submodules and says so: their own commits, branches and stash were lost with the folder.
