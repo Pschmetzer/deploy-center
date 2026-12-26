@@ -43,8 +43,6 @@ enum SecretHandover {
     private static let common = SessionAccess.common + """
     if (location.pathname.replace(/\\/+$/, '') !== path) return {result: 'moved'};
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    // Web components keep their buttons in a shadow root.
-    const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
     const inside = (e, outer) => { for (let n = e; n; n = n.parentNode || n.host) if (n === outer) return true; return false; };
     const buttons = (root, wanted) => {
       const hits = deep(root).filter(e => (e.matches('button,summary,[role=button],[role=switch],input[type=submit],input[type=button]') || /-button$/i.test(e.tagName)) && vis(e)

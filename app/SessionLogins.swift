@@ -120,41 +120,36 @@ enum SessionAccess {
     const names = e => [e.getAttribute('aria-label'), ...[...(e.labels || [])].map(l => l.innerText), e.placeholder, e.name, e.id].map(norm).filter(Boolean);
     const closed = e => /one-time-code|^cc-|password/i.test(e.autocomplete || '')
       || names(e).some(n => /otp|one.?time|2fa|mfa|totp|passcode|passwor|kennwort|\\bpin\\b|\\bcode\\b|verif|cvc|cvv|iban|card.?number|kartennummer/i.test(n));
-    const secret = () => every$.some(e => e.matches('input[type=password]'));
-    // Fields that are never filled or named, seen or not: passwords, codes, cards, tokens, keys.
-    const isSecret = e => (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.type !== 'hidden' && (e.type === 'password' || closed(e)
-      || names(e).some(n => /token|secret|api.?key|access.?key|private.?key|schlüssel|credential/i.test(n)));
+    // Fields that are never filled or named, seen or not: passwords, codes, cards, tokens, keys. Once secret, secret for as long
+    // as the page lives, also when "show password" makes it a text field: the list is in this world only. true = it was a password field.
+    const seen = globalThis.dcSecrets || (globalThis.dcSecrets = new WeakMap());
+    const token = n => /token|secret|api.?key|access.?key|private.?key|schlüssel|credential/i.test(n);
+    const isSecret = e => {
+      if ((e.tagName !== 'INPUT' && e.tagName !== 'TEXTAREA') || (!seen.has(e) && (e.type === 'hidden' || !(e.type === 'password' || closed(e) || names(e).some(token))))) return false;
+      seen.set(e, seen.get(e) || e.type === 'password');
+      return true;
+    };
     const secrets = every$.filter(isSecret);
 
     """
 
-    /// Where a session may act on a page that has such fields: per form, not per page. Sign-in, registration, password and
-    /// payment pages stay closed as a whole.
+    /// Where a session may act on a page that has such fields: only in a real form without one. Sign-in, password, payment and
+    /// one-time code pages stay closed as a whole. What is unclear is closed.
     static let guardActs = """
     const person = /\\b(log[-_ ]?in|sign[-_ ]?(in|up)|regist|oauth|auth\\b|sso\\b|passwor|kennwort|anmeld|checkout|payment|billing|zahlung|kasse\\b)/i;
-    const closedPage = () => secrets.length > 0 && (person.test(location.pathname + location.hash)
-      || [document.title, ...every$.filter(e => e.matches('h1,h2,legend') && vis(e)).map(h => h.innerText)].some(t => person.test(norm(t)))
-      || secrets.some(s => /current-password|one-time-code|^cc-/i.test(s.autocomplete || ''))
-      || every$.some(e => e.matches('iframe[src*="stripe.com"],iframe[src*="paypal.com"],iframe[src*="adyen.com"],iframe[src*="braintree"]'))
-      // A few fields with a user name and a password are a sign-in form, whatever the page calls itself.
-      || secrets.some(s => { if (s.type !== 'password' || !shown(s)) return false;
-          const near = (s.form ? [...s.form.elements] : every$).filter(e => e.tagName === 'INPUT').filter(i => shown(i) && !/^(hidden|submit|button|checkbox|radio)$/.test(i.type));
-          return near.length <= 3 && near.some(i => /^(email)$/.test(i.type) || /username|email/i.test(i.autocomplete || '') || names(i).some(n => /user|e-?mail|benutzer/i.test(n))); }));
+    // A field that asks for the person: a password, a one-time code or card data. Only a password field named as a token or key is not.
+    const theirs = s => closed(s) || seen.get(s) && !names(s).some(token);
+    const closedPage = () => secrets.length > 0 && (person.test(location.pathname + location.hash) || secrets.some(theirs)
+      || [document.title, ...every$.filter(e => e.matches('h1,h2,h3,legend') && vis(e)).map(h => h.innerText)].some(t => person.test(norm(t)))
+      || every$.some(e => e.matches('iframe[src*="stripe.com"],iframe[src*="paypal.com"],iframe[src*="adyen.com"],iframe[src*="braintree"]')));
     if (closedPage()) return {result: 'password-page'};
-    const area = 'section,fieldset,article,form,dialog,[role=region],[role=dialog]';
-    // True when nothing secret belongs to what `e` sends or changes.
-    const apart = e => { const form = formOf(e); return secrets.every(s => {
-      if (s === e) return false;
+    // With such a field on the page: only in a real form that holds none, and only while every one of them is in a real form too.
+    const apart = e => { if (!secrets.length) return true; const form = formOf(e); return !!form && secrets.every(s => {
       const other = formOf(s);
-      if (form) return other !== form && !holds(form, s) && !(other && holds(other, e));
-      if (other && holds(other, e)) return false;
-      // A field or a real link outside a form sends nothing of another form by itself.
-      if (other && (e.tagName === 'INPUT' && !/^(button|submit)$/.test(e.type) || e.tagName === 'TEXTAREA'
-          || e.tagName === 'A' && /^(https?:|\\/)/.test(e.getAttribute('href') || ''))) return true;
-      let top = e; while (top && !holds(top, s)) top = up(top);
-      const branch = x => { while (up(x) && up(x) !== top) x = up(x); return x; };
-      return !!top && top !== e && branch(e).matches(area) && branch(s).matches(area);
-    }); };
+      return s !== e && !!other && other !== form && !holds(form, s) && !holds(other, e); }); };
+    // And of the things to click only that form's own submit button and boxes: no link, no other button, nothing outside.
+    const own = e => !secrets.length || e.tagName === 'INPUT' && /^(checkbox|radio)$/.test(e.type)
+      || !!e.form && /^(BUTTON|INPUT)$/.test(e.tagName) && /^(submit|image)$/.test(e.type);
     // Nothing found: say when parts of the page are out of reach (frames, components that keep their content closed).
     const missing = () => ({result: every$.some(e => vis(e) && (e.tagName === 'IFRAME'
       || e.tagName.includes('-') && !e.shadowRoot && !e.children.length && !norm(e.textContent))) ? 'out-of-reach' : 'not-found'});
@@ -171,7 +166,7 @@ enum SessionAccess {
       .map(e => norm(e.getAttribute('aria-label') || e.title)).filter(n => n && n.length <= 80);
     return {result: 'ok', url: location.href, title: document.title, text: (document.body && document.body.innerText) || '',
       fields: inputs.filter(e => !isSecret(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100),
-      buttons: [...new Set(icons)].slice(0, 100), componentButtons: [...new Set(inside)].slice(0, 100), signIn: secret()};
+      buttons: [...new Set(icons)].slice(0, 100), componentButtons: [...new Set(inside)].slice(0, 100), signIn: document.querySelector('input[type=password]') !== null};
     """
 
     /// Finds the one element with that text (with `row`: the one whose own row also has that text as a line); clicks it only when `expected` is what was found (and approved) before.
@@ -187,7 +182,7 @@ enum SessionAccess {
     const around = x => { let r = x.e; while (up(r) && !every.some(y => y !== x && holds(up(r), y.e))) r = up(r); return r; };
     const hits = row === '' ? every : every.filter(x => (around(x).innerText || '').split('\\n').some(l => same(l, row)));
     if (hits.length !== 1) return hits.length ? {result: 'several'} : missing();
-    if (!apart(hits[0].e)) return {result: 'secret-form'};
+    if (!apart(hits[0].e) || !own(hits[0].e)) return {result: 'secret-form'};
     const e = hits[0].e, label = [...new Set(hits[0].w)].join(' · ') + (e.href ? ' → ' + e.href.split(/[?#]/)[0] : '') + (row === '' ? '' : ' (' + norm(row) + ')');
     if (expected === '') return {result: 'found', label};
     if (label !== expected) return {result: 'changed'};
@@ -224,7 +219,7 @@ enum SessionAccess {
         case "no-page": return "open the page first: deploys logins page <id>"
         case "password-page": return "a sign-in, password or payment page: only the person acts here"
         case "out-of-reach": return "not found; parts of this page are in frames or closed components a session cannot reach"
-        case "secret-form": return "that belongs to a form or area with a password, code or token field (or it is not clear that it does not): only the person acts there"
+        case "secret-form": return "this page has a password, code or token field: a session may only use the fields and the submit button of a form without one"
         case "closed-field": return "password, code, card and token fields stay with the person"
         case "several": return "several elements have that text; nothing was done"
         case "not-found": return "no visible element has exactly that text"

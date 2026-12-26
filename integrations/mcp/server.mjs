@@ -4277,7 +4277,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     name: "deploys_login_type",
     description:
       "Type into one field of the page opened with deploys_login_page (deploys logins type), named as deploys_login_page lists it. Never submits. " +
-      "Password, code, card and token fields are refused, and so is their whole form; never type a password, token or code.",
+      "Password, code, card and token fields are refused; on a page with one, only a form without one is usable. Never type a password, token or code.",
     inputSchema: {
       type: "object",
       properties: { id: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$", description: "Entry id from deploys_logins." }, field: { type: "string", minLength: 1, maxLength: 300, description: "The field's name from deploys_login_page." }, text: { type: "string", maxLength: 5000, description: "The text; replaces what is in the field." } },
