@@ -108,8 +108,9 @@ final class RemoteOutbox: ObservableObject {
         } catch { problem = L("The key could not be made.", "Der Schlüssel konnte nicht erzeugt werden.") }
     }
 
-    /// Why this iPhone may not send <v>: the MDM and the role as for a direct deploy, and for a project the phone lists,
-    /// the MDM's block and the team rules (deploy-center.json). A refusal goes into the audit log.
+    /// Why this iPhone may not send <v>: the MDM and the role as for a direct deploy; a deploy or rollback only of a
+    /// project the phone lists, held to the MDM's hosts, teams and block and the team rules (deploy-center.json).
+    /// A refusal goes into the audit log.
     private func remoteRefusal(_ v: RemoteVerb, _ args: [String: String]) async -> String? {
         let store = PhoneStore.shared
         // An id is checked under the listed project's name: the MDM and the team file name projects, not ids.
@@ -124,6 +125,10 @@ final class RemoteOutbox: ObservableObject {
         if store.demo {
             audit(.refused, v, named, "refused in the demo mode")
             return L("Leave the demo mode to deploy or roll back through the Mac.", "Beende den Demo-Modus, um über den Mac zu deployen oder zurückzurollen.")
+        }
+        if let why = Roles.remoteUnlisted(named, listed: listed, allowed: ManagedConfig.current.lists) {
+            audit(.refused, v, named, "refused: not a listed project")
+            return why
         }
         if let b = PolicyCheck.banner(store.policyViolations.filter { $0.severity == .block }) {
             audit(.refused, v, named, "refused by the device management's rules")

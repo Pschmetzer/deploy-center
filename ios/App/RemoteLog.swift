@@ -133,6 +133,16 @@ extension Roles {
         }
     }
 
+    /// Why a deploy or rollback through the Mac may not name <name>, or nil. Without a listed project neither the MDM's
+    /// hosts and teams (allowedProviders, vercelTeamIds, renderOwnerIds) nor the team rules can be checked: a hidden
+    /// project typed by hand must not reach the Mac. <listed>: what remoteProjects found; <allowed>: ManagedConfig.lists.
+    static func remoteUnlisted(_ name: String?, listed: [PhoneProject], allowed: (PhoneProject) -> Bool) -> String? {
+        if !listed.isEmpty && listed.allSatisfy(allowed) { return nil }
+        let who = name.map { " \u{201C}\($0)\u{201D}" } ?? ""
+        return L("This iPhone does not list the project\(who), so the rules of your company and team cannot be checked. Nothing was sent.",
+                 "Dieses iPhone führt das Projekt\(who) nicht, deshalb lassen sich die Regeln von Firma und Team nicht prüfen. Es wurde nichts gesendet.")
+    }
+
     /// Why this iPhone may not send <v> to the Mac (the MDM, then the role), or nil. A deploy or rollback through the Mac
     /// is held to what a direct one is; a free command can deploy as well, so it needs that right too.
     static func remoteRefusal(_ v: RemoteVerb, project: String? = nil, _ e: Effective, managed: ManagedConfig, now: Date = Date()) -> String? {
