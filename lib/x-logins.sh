@@ -304,7 +304,9 @@ x_logins_main() {
       case "$id" in
         off) job_off app.deploycenter.logins; echo "logins watch: schedule off." ;;
         status) if [ -f "$(job_plist app.deploycenter.logins)" ]; then echo "logins watch: scheduled."; else echo "logins watch: not scheduled."; fi ;;
-        *) case "${id:-on}" in on) hrs=4 ;; *[!0-9]*|0) die_usage "Usage: deploys logins schedule on|off|status" ;; *) hrs="$id" ;; esac
+        # 10#: "08" and "09" are not octal numbers here; "00" would be an interval of nothing.
+        *) case "${id:-on}" in on) hrs=4 ;; *[!0-9]*|?????*) die_usage "Usage: deploys logins schedule on [hours]|off|status" ;; *) hrs=$((10#$id)) ;; esac
+           [ "$hrs" -ge 1 ] || die_usage "logins schedule takes 1 hour or more"
            job_on app.deploycenter.logins "$((hrs * 3600))" DeployCenter-logins logins watch && echo "logins watch: every $hrs hours." ;;
       esac ;;
     watch)   # for a schedule: warns early (notification, exit 1) about anything that was signed in and is about to run out or has
