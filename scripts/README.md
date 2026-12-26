@@ -80,6 +80,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `sbom.py` | Prints the SBOM (SPDX 2.3, JSON) of the unpacked CLI tarball: every file with its SHA-256 (scripts/package-cli.sh calls it). |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
+| `statuspage-sample.sh` | statuspage-sample.sh — writes the sample status page on the website (site/demo/statuspage/) from made-up projects. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |
 | `third-party-notices.py` | Prints the software of others inside the Mac app, with version and license (Markdown). |
 | `verify-app.sh` | The hand checks of integrations/VERIFY.md in one command, on a release zip or an app: checksum, signature and seal, Hardened Runtime, no debugging entitlement, architectures, notarization ticket and Gatekeeper. |
