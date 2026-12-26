@@ -48,6 +48,8 @@ struct RemoteTerminalView: View {
         let kept = LogMask.mask(c.replacingOccurrences(of: "\n", with: " "))
         if let kept { historyRaw = ([kept] + history.filter { $0 != kept }).prefix(30).joined(separator: "\n") }
         command = ""
-        Task { await box.send("shell.run", ["command": c], title: String((kept ?? "…").prefix(120))) }
+        Task {
+            if await box.send("shell.run", ["command": c], title: String((kept ?? "…").prefix(120))) == nil { command = TypedText.restored(c, now: command) }
+        }
     }
 }

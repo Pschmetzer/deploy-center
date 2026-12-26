@@ -2121,5 +2121,8 @@ let detail = WaitingDetail.text(commits: 3, prs: 2, since: noteNow.addingTimeInt
 check(detail.hasPrefix(" (3 ") && detail.contains("2 PRs") && detail.hasSuffix(")") && WaitingDetail.text(commits: nil, prs: 0, since: noteNow, now: noteNow) == "",
       "waiting note: commits, PRs and age; nothing when unknown")
 
+check(TypedText.restored("git status", now: "") == "git status" && TypedText.restored("git status", now: "ls") == "ls",
+      "remote: a command that was not sent comes back, never over newer text")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

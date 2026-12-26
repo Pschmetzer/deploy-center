@@ -175,3 +175,9 @@ extension RemoteLog {
     /// What the result page shows: the output, cut to the lines that hold the search text.
     static func shown(_ output: String?, query: String) -> String { RemoteRows.filter(output ?? "", query) }
 }
+
+/// A field is emptied when its text goes out. Not sent (Face ID canceled, refused, the keychain): the text comes
+/// back, unless something new has been typed meanwhile.
+enum TypedText {
+    static func restored(_ sent: String, now: String) -> String { now.isEmpty ? sent : now }
+}
