@@ -80,6 +80,7 @@ struct CheckAccountsIntent: AppIntent {
                 throw IntentRejected(text: L("Nothing is connected yet: open Deploy Center and connect an account.", "Noch nichts verbunden: öffne Deploy Center und verbinde ein Konto."))
             }
             _ = await store.reload(inBackground: true)
+            await store.updateBadge()
         }
         let refused = store.demo ? [] : store.refusedBy
         let silent = store.demo ? [] : ProviderKind.allCases.filter { store.stale.contains($0) }.map(\.rawValue).filter { !refused.contains($0) }

@@ -129,7 +129,7 @@ How the app talks to them:
 |---|---|---|---|
 | Your API keys | Keychain, service `app.deploycenter.ios` | `…ThisDeviceOnly` (not in iCloud, not in a backup); with `strictKeys` only while the device is unlocked | Settings → "Remove all keys from this device", deleting the app |
 | The Mac's link (keys and snapshot handed over) | iCloud Keychain item of the Mac | end-to-end encrypted by Apple | on the Mac (turn the iPhone link off) |
-| Last project list for a start without network | `last-projects.json` (Application Support) | until first unlock, left out of backups | replaced at each refresh; "Remove all keys" |
+| Last project list for a start without network, and the one from before until a background check has posted its notifications | `last-projects.json`, `untold-projects.json` (Application Support) | until first unlock, left out of backups | replaced at each refresh; "Remove all keys" |
 | Last failed build log of up to 8 projects, masked | `failed-logs.json` (Application Support) | until first unlock, left out of backups | oldest dropped; "Remove all keys" |
 | Crash and hang reports iOS hands the app (kind, versions, stack; no free text), at most 10 | `crash-reports.json` (Application Support) | until first unlock, left out of backups | after 30 days; "Remove all keys"; leave the phone only with "Share reports" |
 | Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |

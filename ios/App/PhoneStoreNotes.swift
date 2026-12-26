@@ -160,13 +160,18 @@ extension PhoneStore {
     }
 
     /// "Your approval is needed": pull requests that ask this login or its team for a review, read at most every 30
-    /// minutes. Keyed "feed", so each is told once; the name is left out while names are hidden.
-    private func approvalEvents() async -> [(id: String, key: String, text: String)] {
+    /// minutes. Keyed "feed", so each is told once; the name is left out while names are hidden. An answer that does
+    /// not come by <deadline> is asked again on the next run.
+    private func approvalEvents(by deadline: Date) async -> [(id: String, key: String, text: String)] {
         let d = UserDefaults.standard
         guard !demo, !offline, token(.github) != nil, RateGate.until == nil,
               Date().timeIntervalSince(d.object(forKey: "approvalNoteAt") as? Date ?? .distantPast) >= 30 * 60 else { return [] }
         d.set(Date(), forKey: "approvalNoteAt")
-        return await readInbox(files: false).entries.map { e in
+        guard let inbox = await answered(by: deadline, { await HTTP.$inBackground.withValue(true) { await self.readInbox(files: false) } }) else {
+            d.removeObject(forKey: "approvalNoteAt")
+            return []
+        }
+        return inbox.entries.map { e in
             let what = PhoneStore.hideNames ? "" : " (\(e.waiting.pull.repo) #\(e.waiting.pull.number))"
             return ("approval:" + e.id, "feed", L("Your approval is needed\(what).", "Deine Freigabe wird gebraucht\(what)."))
         }
@@ -188,7 +193,9 @@ extension PhoneStore {
         // From the Mac's phone feed: a certificate or domain that runs out, the budget gone over. Not about one project.
         if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true),
                                                                    admin: [nil, .admin].contains(ManagedConfig.current.role)) { events.append((i.id, "feed", i.text)) } }
-        events += await approvalEvents()
+        // All reads for the notes together: iOS stops the app soon after the load's 22 of about 30 seconds.
+        let readsBy = Date().addingTimeInterval(6)
+        events += await approvalEvents(by: readsBy.addingTimeInterval(-3))
         let d = UserDefaults.standard
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
@@ -227,14 +234,13 @@ extension PhoneStore {
         let failures = events.filter { $0.id.hasPrefix("failed:") }.count
         let burst = failures > 0 && !onCall ? FailureBurst.record(failures) : 0
         guard let summary = ChangeEvents.summary(events, burst: burst, onCall: onCall, hideNames: PhoneStore.hideNames) else {
-            let causeBy = Date().addingTimeInterval(5)    // for all of them together
             for e in events {
                 let p = projects.first { $0.key == e.key }
                 var cause: String?
-                if let p, e.id.hasPrefix("failed:"), !Notes.muted { cause = await HTTP.$inBackground.withValue(true) { await noteCause(p, nil, until: causeBy) } }
+                if let p, e.id.hasPrefix("failed:"), !Notes.muted { cause = await HTTP.$inBackground.withValue(true) { await noteCause(p, nil, until: readsBy) } }
                 if let cause, e.id.hasPrefix("failed:") { CauseMemo.set(e.key, cause.components(separatedBy: "\n").last ?? cause) }
                 var refusal: String?
-                if let p, e.id.hasPrefix("failed:") || e.id.hasPrefix("reminder:"), !Notes.muted { refusal = await redeployRefusal(p, until: Date().addingTimeInterval(5)) }
+                if let p, e.id.hasPrefix("failed:") || e.id.hasPrefix("reminder:"), !Notes.muted { refusal = await redeployRefusal(p, until: readsBy) }
                 await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause,
                                  sha: p.flatMap { $0.foreignRepo ? nil : $0.headSha }, refusal: refusal)
             }

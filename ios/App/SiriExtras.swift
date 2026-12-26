@@ -91,10 +91,14 @@ struct RefreshAndAskIntent: AppIntent {
                 if #available(iOS 26.0, *) { throw needsToContinueInForegroundError(IntentDialog(stringLiteral: text)) }
                 throw NSError(domain: "DeployCenter", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
             }
-            let before = Background.readLast()
+            let before = Background.readUntold()
             fresh = await Self.read(store)
             // The read replaces the saved list, so what is new since then is noted here, as in the background check.
-            if fresh, let before { await store.notifyChanges(from: before) }
+            if fresh {
+                if let before { await store.notifyChanges(from: before) }
+                Background.untold.drop()
+                await store.updateBadge()
+            }
         }
         let state = fresh ? (projects: store.projects, at: Date()) : Spoken.last()
         if state == nil && closed {

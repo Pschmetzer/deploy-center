@@ -1,0 +1,1 @@
+- iPhone: a background check that runs out of time no longer loses its notifications; the next check tells them. Rule checks and the approval query share one time limit, and the icon number is read after the notifications.
