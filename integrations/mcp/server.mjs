@@ -1393,7 +1393,7 @@ const tools = [
     name: "deploys_link_check",
     description:
       "Broken links on the production sites (deploys link-check --exit-zero --json): the links of each home page and the addresses in /sitemap.xml, same site only, other sites too with `external`. " +
-      "Up to `max` (60) per site are asked with curl, one after the other. Broken: 404, any 4xx or 5xx, or no answer; 401, 403 and 429 are \"not checked\". Most broken first. Read-only.",
+      "Up to `max` (60) per site are asked with curl, six at a time. Broken: 404, any 4xx or 5xx, or no answer; 401, 403 and 429 are \"not checked\". Most broken first. Read-only.",
     inputSchema: {
       type: "object",
       properties: {
