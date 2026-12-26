@@ -1,0 +1,1 @@
+- `deploys rollback <project> <id>` on Cloud Run and Argo CD now goes back to the revision or history entry you name (it took the one before), and stops with nothing changed when there is no such one.
