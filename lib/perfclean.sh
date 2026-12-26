@@ -441,20 +441,29 @@ EOF3
 # paused check also holds the Claude Code session that waits for it. perf/checks-paused.tsv holds
 # "root<TAB>pid<TAB>start time<TAB>paused at"; only the same process (start time) gets its SIGCONT. A process that was
 # already stopped (a debugger, the app's "Relieve") is left as it is. `deploys perf resume --yes` continues all.
+# Every append and rewrite of that file runs under job_lock, and a row is written before its SIGSTOP: a `perf resume`
+# beside the tick, or a tick killed in between, must not leave a stopped process that no file names.
 # `deploys` defines plural; lib/perf.sh run alone (the tests, the agent) needs it too.
 declare -F plural >/dev/null || plural() { if [ "$1" = 1 ]; then echo "$1 $2"; else echo "$1 $3"; fi; }
 perf_paused_file() { echo "$PERF_DIR/checks-paused.tsv"; }
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 perf_pause_journal() { declare -F journal_add >/dev/null || return 0; journal_add local "$1" "$2" "$3" 2>/dev/null || true; }
 perf_pause_cont() {  # perf_pause_cont <root> <reason>: SIGCONT for that run's paused processes, drop them from the file
   local f r="$1" pid ls n=0
   f="$(perf_paused_file)"; [ -f "$f" ] || { echo 0; return 0; }
+  # A lock that stays busy: continue anyway and leave the file, so that no row is lost.
+  local locked=0; ! job_lock_wait "$f.lock" 10 || locked=1
   # the workers first, the root last
   while IFS="$(printf '\t')" read -r _ pid ls _; do
     case "$pid" in ''|*[!0-9]*) continue ;; esac
     [ "$(perf_relief_lstart "$pid")" = "$ls" ] && kill -CONT "$pid" 2>/dev/null && n=$((n + 1))
   done < <(awk -F'\t' -v r="$r" '$1 == r { print ($2 == r ? 1 : 0) "\t" $0 }' "$f" | sort -n | cut -f2-)
-  awk -F'\t' -v r="$r" '$1 != r' "$f" > "$f.$$" 2>/dev/null
-  if [ -s "$f.$$" ]; then mv -f "$f.$$" "$f"; else rm -f "$f" "$f.$$"; fi
+  if [ "$locked" = 1 ]; then
+    awk -F'\t' -v r="$r" '$1 != r' "$f" > "$f.$$" 2>/dev/null
+    if [ -s "$f.$$" ]; then mv -f "$f.$$" "$f"; else rm -f "$f" "$f.$$"; fi
+    job_unlock "$f.lock"
+  fi
   perf_log "pause: CONT run $r ($n processes, $2)"
   echo "$n"
 }
@@ -497,14 +506,17 @@ perf_pause_checks() {
     ! grep -q "^$r	" "$f" 2>/dev/null || continue
     ! grep -qxF "$r	$(perf_relief_lstart "$r")" "$PERF_DIR/checks-nopause.tsv" 2>/dev/null || continue
     n=0; name=""
+    job_lock_wait "$f.lock" 10 || continue
     # the root first, so it starts no new worker, then the rest
     while IFS="$(printf '\t')" read -r _ pid st a; do
       case "$st" in T*) continue ;; esac
       ls="$(perf_relief_lstart "$pid")"; [ -n "$ls" ] || continue
       [ -n "$name" ] || name="$(printf '%s' "$a" | awk '{ n = split($0, w, " "); for (i = 1; i <= n && i <= 4; i++) if (w[i] ~ /(tsc|vitest|jest|eslint|playwright|next|npm|pnpm|yarn|bun)/) { x = w[i]; sub(/.*\//, "", x); print x; exit } }')"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$r" "$pid" "$ls" "$now" "${name:-check}" >> "$f" || continue
       kill -STOP "$pid" 2>/dev/null || continue
-      printf '%s\t%s\t%s\t%s\t%s\n' "$r" "$pid" "$ls" "$now" "${name:-check}" >> "$f"; n=$((n + 1))
+      n=$((n + 1))
     done < <(awk -F'\t' -v r="$r" '$1 == r' <<<"$roots" | awk -F'\t' -v r="$r" '{ print ($2 == r ? 0 : 1) "\t" $0 }' | sort -n | cut -f2-)
+    job_unlock "$f.lock"
     [ "$n" = 0 ] && continue
     perf_log "pause: STOP run $r ($n processes, ${name:-check}), load $lpc per core"
     perf_pause_journal "${name:-check}" shed "Paused a check run (pid $r, $n processes) while the load was $lpc per core; continues when it falls, at the latest in $maxmin min"

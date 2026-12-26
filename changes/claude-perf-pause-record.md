@@ -1,0 +1,1 @@
+- Load brake: a paused check run can no longer stay frozen for good when `deploys perf resume --yes` runs while the brake pauses another one.
