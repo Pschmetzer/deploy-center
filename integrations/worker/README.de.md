@@ -32,7 +32,7 @@ Er lauscht nur auf `127.0.0.1`. GitHub braucht eine HTTPS-Adresse: Stell deinen 
 ## Verbinden
 
 - GitHub: Einstellungen des Repos (oder der Organisation), Webhooks, Add webhook. Payload URL `https://<Adresse>/github`, Content type `application/json`, das Geheimnis von oben, nur das Push-Ereignis.
-- `deploys`: `post-deploy-live.sh` nach `~/.config/deploys/hooks.d/post-deploy-live` kopieren, `chmod 700`, `WAITING_URL` und `WAITING_TOKEN` setzen und das Repo jedes Projekts in `~/.config/deploys/waiting-repos.json` nennen: `{"example-web": "example-org/example-web"}`.
+- `deploys`: `post-deploy-live.sh` nach `~/.config/deploys/hooks.d/post-deploy-live` kopieren, `chmod 700`, `WAITING_URL` und `WAITING_TOKEN` setzen (in der Umgebung oder als zwei Zeilen in `~/.config/deploys/waiting.env` mit `chmod 600`: eine aus dem Dock gestartete App hat die Variablen deiner Shell nicht) und das Repo jedes Projekts in `~/.config/deploys/waiting-repos.json` nennen: `{"example-web": "example-org/example-web"}`.
 
 ## Was er nicht weiß
 

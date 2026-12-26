@@ -1,7 +1,7 @@
 // integrations/worker/: signatures, tokens, what counts as waiting, and the local server on a free port. No network beyond 127.0.0.1.
 import { createHmac } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,6 +63,16 @@ try {
   const h = hookRun({ DEPLOYS_PROJECT: "web" });
   expect("hook: a production start takes the repo off the list", [h.status, h.stderr, await waiting()], [0, "", ["acme/b", "acme/c"]]);
   expect("hook: plain http to another machine is refused", hookRun({ DEPLOYS_PROJECT: "web", WAITING_URL: "http://w.example" }).stderr.trim(), "waiting: WAITING_URL needs https://");
+  // An app started from the Dock has none of the two variables: they come from waiting.env, or the hook says so.
+  const bare = () => hookRun({ DEPLOYS_PROJECT: "web", WAITING_URL: "", WAITING_TOKEN: "" });
+  expect("hook: without the values it says so", /WAITING_URL and WAITING_TOKEN/.test(bare().stderr), true);
+  await send("acme/a");
+  const envFile = join(tmp, "conf/waiting.env");
+  writeFileSync(envFile, `# receiver\nexport WAITING_URL="${base}"\nWAITING_TOKEN=live-token\n`, { mode: 0o644 });
+  expect("hook: waiting.env others can read is not used", /chmod 600/.test(bare().stderr), true);
+  chmodSync(envFile, 0o600);
+  const f = bare();
+  expect("hook: the values come from waiting.env", [f.status, f.stderr, await waiting()], [0, "", ["acme/b", "acme/c"]]);
 } catch (e) { fails++; console.log(`FAIL worker: local: ${e.message}`); }
 finally { child.kill(); rmSync(tmp, { recursive: true, force: true }); }
 process.exit(fails ? 1 : 0);
