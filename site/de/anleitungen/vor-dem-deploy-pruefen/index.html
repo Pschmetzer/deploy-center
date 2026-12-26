@@ -234,7 +234,7 @@ git diff A..B | deploys secrets --stdin             # ein Diff, den du hineinlei
 <p><code>deploys preview web</code> zeigt alles auf einer Seite für ein Projekt: die Commits und Dateien, das Risiko, die passende Regel, das Deploy-Fenster, das Budget, die Punkte deiner Checkliste und ein Urteil. Es startet nichts.</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Stelle die Prüfungen vor den Deploy"><code class="language-bash">deploys preview web              # alles, was ein Produktions-Deploy von web täte, auf einen Blick
 deploys plan --when-green        # die Liste mit Schätzung je Build, nichts startet
-deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
+deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web --yes   # --yes: ohne Rückfrage, im Skript nötig</code></pre>
 <p>Ein rotes Risiko ist eine Information, keine Sperre: Du liest die Gründe und entscheidest. Kombiniere es mit <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">CI, das grün sein muss</a>, und <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">einer Rollback-Prüfung</a>.</p>
 
 <h2 id="checklist">5. Deine eigene Checkliste</h2>

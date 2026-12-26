@@ -98,7 +98,7 @@
     "name": "Does a script start deploys on its own?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Only the commands you write. deploy starts one because you called it; deploy-changed only shows the list until you add --yes."
+     "text": "Only the commands you write. deploy asks before it starts one, and without a terminal (cron, CI) it needs --yes; deploy-changed only shows the list until you add --yes."
     }
    },
    {
@@ -196,6 +196,7 @@ case $? in
   3) echo "could not be followed" ;;
   *) echo "something else" ;;
 esac</code></pre>
+<p><code>deploy</code> and <code>rollback</code> ask <code>[y/N]</code> in a terminal before they change anything. Without one (cron, CI) they change nothing and end with <code>1</code> unless you pass <code>--yes</code>.</p>
 <p>A project whose state could not be read is named and counts as an error (<code>1</code>), never as current. "Nothing to deploy" is <code>0</code>.</p>
 <h2 id="json">2. Read the details with --json</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Read the details with --json"><code class="language-bash">deploys watch shop-web --timeout 20m --json | jq -r '.phase'   # ready, failed, canceled, timeout, unreachable
@@ -210,7 +211,7 @@ deploys doctor --text --strict || echo "a line says FIX"</code></pre>
 <p>These end with <code>1</code> when they find something, which suits cron and CI. <code>doctor</code> only does so with <code>--strict</code>. A GitHub, GitLab or Vercel CLI call that gives no answer in time ends with <code>124</code>. The full table is in the <a href="/docs/cli/">CLI reference</a>.</p>
 
 <h2 id="faq">Questions</h2>
-  <details><summary>Does a script start deploys on its own?</summary><p>Only the commands you write. <code>deploy</code> starts one because you called it; <code>deploy-changed</code> only shows the list until you add <code>--yes</code>.</p></details>
+  <details><summary>Does a script start deploys on its own?</summary><p>Only the commands you write. <code>deploy</code> asks before it starts one, and without a terminal (cron, CI) it needs <code>--yes</code>; <code>deploy-changed</code> only shows the list until you add <code>--yes</code>.</p></details>
   <details><summary>What does exit code 4 mean?</summary><p><code>--timeout</code> passed before the deploy finished. It may still go live, so check again with <code>deploys watch</code>.</p></details>
   <details><summary>Can I change how long a host CLI may take?</summary><p>Set <code>DEPLOYS_CLI_TIMEOUT</code> in seconds for the host CLIs; a call that passes it ends with <code>124</code>.</p></details>
 
