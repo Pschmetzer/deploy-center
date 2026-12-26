@@ -99,13 +99,11 @@ final class DeployChatStore: ObservableObject {
     private var file: URL { QuitApps.configDir.appendingPathComponent("deploy-chats.json") }
 
     init() {
-        if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode([DeployChatThread].self, from: d) { threads = t }
+        threads = PrivateFile.load([DeployChatThread].self, from: file) ?? []
     }
 
     private func save() {
-        try? FileManager.default.createDirectory(at: QuitApps.configDir, withIntermediateDirectories: true)
-        if let d = try? JSONEncoder().encode(threads) { try? d.write(to: file, options: [.atomic]) }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        if let d = try? JSONEncoder().encode(threads) { try? PrivateFile.write(d, to: file) }
     }
 
     private func show(_ id: UUID, _ s: ChatStream, since: Date) {
