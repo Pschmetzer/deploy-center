@@ -1,0 +1,1 @@
+- Mac app: right-click a waiting commit and choose "Not live yet". The list marks it, and the deploy question warns when it would go live and names the commit before it.

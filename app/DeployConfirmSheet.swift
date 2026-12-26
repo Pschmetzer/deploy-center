@@ -26,6 +26,8 @@ struct DeployConfirmSheet: View {
     var onRemoved: ([Item]) -> Void = { _ in }
     /// Set where the newest commit of each project goes live: the waiting pull requests and "tonight" make sense only then.
     var atHead = false
+    /// The one commit that goes live where it is not the newest (full sha).
+    var upTo: String? = nil
     /// "Tonight at 18:00": plans the deploy (`deploys deploy-at`) instead of starting it.
     var onLater: (([Item]) -> Void)? = nil
     /// Where main is red: go live with the last commit that built instead (offered for a single project only).
@@ -76,6 +78,7 @@ struct DeployConfirmSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 300)
+            if atHead || upTo != nil { ParkedHint(items: kept, upTo: upTo) }
             DeployWindowHint()
             EnvChangedConfirm(items: kept)
             DeployChecklist(items: kept)

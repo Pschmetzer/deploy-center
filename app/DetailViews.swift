@@ -530,6 +530,9 @@ struct ProjectDetail: View {
     @State private var commitToDeploy: Details.Commit?
     @State private var askedAt = Date()
     @State private var confirmedCommit: String?
+    /// Commits marked "not live yet" (`deploys park`), and why a mark could not be written.
+    @State private var parked: [ParkedCommit] = []
+    @State private var parkError: String?
     @State private var details: Details?
     @State private var error: String?
     @AppStorage("demoMode") private var demoMode = false
@@ -686,10 +689,12 @@ struct ProjectDetail: View {
             let c = commitToDeploy
             DeployConfirmSheet(items: [live], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks,
                                note: L("This commit goes live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Newer commits stay waiting.\n\n",
-                                       "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n")) {
+                                       "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n"),
+                               onDeploy: {
                 confirmedCommit = c?.full
-            }
+            }, upTo: c?.full)
         }
+        .task { if !Demo.on { parked = await Parking.load() } }
         // Asked again when what is live or the branch moves (a deploy ended, a new commit came in).
         .task(id: "\(attempt)|\(item.lastSha ?? "")|\(item.headSha ?? "")") {
             guard let repo = item.repo else { return }
@@ -1010,6 +1015,7 @@ struct ProjectDetail: View {
                         .toggleStyle(.checkbox).font(.caption)
                 }
                 let commits = d.commits.filter { !(hideBots && !d.onlyBots && $0.bot == true) }
+                if let parkError { Text(parkError).font(.caption).foregroundStyle(Color.warningText).textSelection(.enabled) }
                 LazyVStack(alignment: .leading, spacing: 6) {
                 ForEach(commits.prefix(showAllCommits ? listLimit : Self.commitsShown)) { c in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1029,10 +1035,22 @@ struct ProjectDetail: View {
                                 if staleSince == nil, deployCommit != nil, item.releasable, let full = c.full, full != item.headSha {
                                     Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
                                 }
+                                if !Demo.on, let full = c.full {
+                                    let mark = Parking.mark(Parking.marks(parked, platform: item.platform.cli, name: item.name), on: full)
+                                    Button(mark == nil ? L("Not live yet", "Noch nicht live") : L("Allow going live again", "Darf wieder live")) {
+                                        setParked(mark.map { ["remove", $0.project, $0.sha] } ?? [Parking.key(platform: item.platform.cli, name: item.name), full])
+                                    }
+                                }
                                 if staleSince == nil, let previewCommit, item.releasable, store.provider(item.platform)?.caps.preview == true, let full = c.full {
                                     Button(L("Preview of this commit (not live)", "Vorschau dieses Commits (nicht live)")) { previewCommit(full); dismiss() }
                                 }
                             }
+                        if !Demo.on, let mark = Parking.mark(Parking.marks(parked, platform: item.platform.cli, name: item.name), on: c.full ?? c.sha) {
+                            Text(L("Not yet", "Noch nicht")).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Capsule().fill(Color.warningText.opacity(0.18)))
+                                .help((mark.reason ?? "").isEmpty ? L("Marked \"not live yet\"", "Als „noch nicht live“ markiert") : mark.reason ?? "")
+                                .accessibilityLabel(L("Marked not live yet", "Als noch nicht live markiert"))
+                        }
                         if c.byAgent {
                             Text(L("Agent", "Agent")).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(Color.secondary.opacity(0.15)))
@@ -1071,6 +1089,15 @@ struct ProjectDetail: View {
             Label(item.unknownText, systemImage: "questionmark.circle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
         } else {
             Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
+        }
+    }
+
+    /// Writes or removes one mark, then reads the list again.
+    private func setParked(_ args: [String]) {
+        Task {
+            do { _ = try await Tool.run(["park"] + args, timeout: 30); parkError = nil }
+            catch { parkError = error.localizedDescription }
+            parked = await Parking.load()
         }
     }
 
