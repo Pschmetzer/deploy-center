@@ -5,6 +5,15 @@
 import Foundation
 
 enum HistoryRows {
+    /// "Broken since when?": the deploys that went live in the `hours` up to `when`, newest first.
+    static func wentLive(_ records: [DeployRecord], before when: Date, hours: Double = 48) -> [DeployRecord] {
+        let from = when.addingTimeInterval(-hours * 3600)
+        return records.filter(\.wasLive)
+            .compactMap { r in (r.finishedAt ?? r.at).map { (at: $0, record: r) } }
+            .filter { $0.at >= from && $0.at <= when }
+            .sorted { $0.at > $1.at }.map(\.record)
+    }
+
     /// Why "Make live again" is not offered; nil when it is. The same rule as "Roll back" in the detail.
     static func goBackBlock(offline: Bool, paused: Bool, building: Bool, working: Bool, neverDeployed: Bool) -> String? {
         if offline { return L("Offline: going back is off.", "Offline: Zurückgehen ist aus.") }

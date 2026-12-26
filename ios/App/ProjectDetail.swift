@@ -57,6 +57,7 @@ struct ProjectDetail: View {
             if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
             DetailMoreSection(store: store, project: p, deploy: deployAsk(p))
             IncidentSection(store: store, asks: asks, project: p).id("incident-" + p.key)
+            SinceBrokenSection(store: store, asks: asks, project: p).id("since-" + p.key)
             if !noteOnTop { NoteSection(key: p.key).id(p.key) }
             if !store.demo { DetailOpenSection(project: p) }
         }

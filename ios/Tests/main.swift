@@ -94,6 +94,12 @@ check(isoDate("nonsense") == nil, "no date from nonsense")
 
 let t0 = Date(timeIntervalSince1970: 1000)
 func rec(_ sec: Double, _ st: String = "READY") -> DeployRecord { DeployRecord(id: "x", state: st, at: t0, finishedAt: t0.addingTimeInterval(sec)) }
+// "Broken since when?": only what went live in the 48 hours before, newest first.
+do {
+    func live(_ id: String, _ ago: Double, _ state: String = "READY") -> DeployRecord { DeployRecord(id: id, state: state, at: t0.addingTimeInterval(-ago * 3600)) }
+    let ids = HistoryRows.wentLive([live("old", 49), live("b", 30), live("failed", 2, "ERROR"), live("a", 1), live("after", -1)], before: t0).map(\.id)
+    check(ids == ["a", "b"], "since broken: what went live in the 48 hours before")
+}
 check(BuildTime.typical([rec(30), rec(40), rec(50), rec(900, "ERROR")]) == 40, "median of finished builds, failed ones left out")
 check(BuildTime.typical([rec(30), rec(40)]) == nil, "fewer than three builds: no typical time")
 check(BuildTime.typical([rec(30), rec(40), rec(50), rec(6, "canceled"), rec(7, "canceled")]) == 40, "canceled builds do not shorten the usual time")
