@@ -40,6 +40,9 @@ extension Color {
 }
 
 struct ContentView: View {
+    /// The least width of the window's own half: its content asks for it and the split beside the docked browser promises
+    /// the same. A smaller promise lets the split squeeze the half and cut its content off on both sides.
+    static let chromeMinWidth: CGFloat = 680
     @ObservedObject var store: Store
     @ObservedObject private var browser = AppBrowser.shared   // docked as the right half (AppBrowser.swift)
     @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
@@ -505,7 +508,7 @@ struct ContentView: View {
             Divider()
             footer
         }
-        .frame(minWidth: 680, minHeight: 540)
+        .frame(minWidth: Self.chromeMinWidth, minHeight: 540)
         .overlay(alignment: .bottom) {
             if let t = store.toast ?? stickyError {
                 HStack(spacing: 10) {
@@ -611,7 +614,7 @@ struct ContentView: View {
     /// The sheets in two layers: one long chain was too much for the type checker on CI.
     private var withFirstSheets: some View {
         HSplitView {
-            chrome.frame(minWidth: 560)
+            chrome.frame(minWidth: Self.chromeMinWidth)
             if browser.docked { AppBrowserView(isDocked: true).frame(idealWidth: 700) }
         }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
@@ -1285,7 +1288,7 @@ struct ContentView: View {
     /// ones – a closed deploy window asks first. A red CI never holds it back. A preview
     /// is not live, the script lets it through the window as well.
     func deployOne(_ item: Item, preview: Bool = false, sha: String? = nil, clearCache: Bool = false) {
-        guard !preview else { store.deployOne(item, preview: true); return }
+        guard !preview else { store.deployOne(item, preview: true, sha: sha, clearCache: clearCache); return }
         Task {
             if let w = await store.deployWindow(), w.denied {
                 frozenRun = { why in store.deployOne(item, preview: false, sha: sha, clearCache: clearCache, force: why) }
@@ -2300,6 +2303,7 @@ struct ContentView: View {
                 .help((count > 0 ? L("\(count) ticked", "\(count) angehakt") + "\n" : "")
                       + L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
             }
+            FixTickNote(items: selectedAll, untick: { store.toggle($0.platform, $0.id) })
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })

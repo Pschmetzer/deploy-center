@@ -1,0 +1,1 @@
+- With the browser docked, the main window is no longer cut off at the left and right when space gets tight (status text and costs went missing).

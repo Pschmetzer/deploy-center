@@ -7,6 +7,13 @@ extension Store {
         now.timeIntervalSince(last) >= Double(minutes) * 60
     }
 
+    /// Whether a merged fix may tick this row by itself: only once the risk of what waits is known and not red
+    /// (a migration, deleted data), and never a commit a rollback took off production.
+    nonisolated static func fixMayTick(_ i: Item, rolledBack: Data?) -> Bool {
+        guard let risk = i.risk, !risk.isRed else { return false }
+        return !RolledBack.holds(rolledBack, platform: i.platform.cli, name: i.name, head: i.headSha)
+    }
+
     /// The last 100 keys, and always those of rows still showing a merged fix, so one is not ticked again.
     nonisolated static func keepPreselected(_ seen: [String], current: Set<String>) -> [String] {
         let recent = Set(seen.suffix(100))

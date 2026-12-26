@@ -145,7 +145,7 @@ struct DiskListSheet: View {
     private func remove(_ only: String?) async {
         working = true; error = nil
         do {
-            let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes"] + (only.map { ["--only", $0] } ?? []) + ["--json"], timeout: 1800))
+            let r = try await PartialReport.run(DiskFreeResult.self, ["disk", "clear", id, "--yes"] + (only.map { ["--only", $0] } ?? []) + ["--json"], timeout: 1800)
             if (r.failed ?? 0) > 0 {
                 error = isDerived ? L("It could not be deleted.", "Es ließ sich nicht löschen.") : L("It could not be moved to the Trash.", "Es ließ sich nicht in den Papierkorb legen.")
             }

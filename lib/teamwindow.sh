@@ -9,10 +9,11 @@
 team_unread_gate() {
   local mine why said="${DEPLOYS_FORCE_REASON:-}"
   [ -n "$said" ] || [ "${forced:-}" != 1 ] || said="${force_reason:-}"   # deploys vercel deploy / promote --force "why"
+  local central; central="$(team_central)"   # one JSON string: a value with a line break must still match its error row
   mine="$({ printf '%s\n' "$3"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
-    | jq -Rsc 'split("\n") | map(select(. != "") | ascii_downcase)')"
-  why="$(jq -r --arg p "$2" --argjson mine "$mine" '($mine + [.projects[$p].repo.value // empty | ascii_downcase]) as $m
-    | [.sources[] | select((.found | not) and .error != null and (.error | contains("gh is not signed in") | not)
+    | jq -Rsc --arg c "$central" 'split("\n") + [$c] | map(select(. != "") | ascii_downcase)')"
+  why="$(jq -r --arg p "$2" --argjson mine "$mine" --arg c "$central" '($mine + [.projects[$p].repo.value // empty | ascii_downcase]) as $m
+    | [.sources[] | select((.found | not) and .error != null and ((.error | contains("gh is not signed in") | not) or (.repo | ascii_downcase) == ($c | ascii_downcase))
         and (.repo | ascii_downcase | IN($m[]))) | "\(.repo): \(.error)"] | join("; ")' <<< "$4")"
   [ -n "$why" ] || return 0
   [ -n "$said" ] || die "$2 is not deployed: the shared deploy-center.json cannot be read and there is no good copy ($why), so its approvals, observers and freezes are unknown. Fix it (deploys team doctor), or: --force \"why\""
