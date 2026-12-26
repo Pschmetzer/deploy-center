@@ -260,7 +260,8 @@ stranded_check() {  # stranded_check <tree> <changed paths, one per line>
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     if [ "$f" = "(a file name with a line break)" ]; then echo "file name with a line break: cannot be checked"; continue; fi
-    if stranded_secret_name "$f"; then echo "secret-like file: $f"; fi
+    # A deleted file publishes nothing: only one that is still there counts (also one only taken out of the index).
+    if stranded_secret_name "$f" && { [ -e "$t/$f" ] || [ -L "$t/$f" ]; }; then echo "secret-like file: $f"; fi
     if [ -d "$t/$f" ] && [ -e "$t/$f/.git" ]; then echo "nested repository: $f"; continue; fi
     [ -f "$t/$f" ] || continue
     k="$(du -k "$t/$f" 2>/dev/null | cut -f1)"
