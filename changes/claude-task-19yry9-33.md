@@ -1,0 +1,1 @@
+- Deleting old worktrees removes only what you confirmed: a worktree merged since the list was shown no longer goes as a whole when you agreed to its build folders.

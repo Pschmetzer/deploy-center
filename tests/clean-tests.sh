@@ -130,4 +130,21 @@ expect "schedule on: PATH goes into the job" "$(grep -c '<key>PATH</key><string>
 expect "schedule on: DEPLOYS_CONFIG goes along" "$(grep -c "<key>DEPLOYS_CONFIG</key><string>$DEPLOYS_CONFIG</string>" "$plist")" 1
 expect "schedule on: 04:30, with the minimum" "$(grep -c '<key>Hour</key><integer>4</integer><key>Minute</key><integer>30</integer>' "$plist") $(DEPLOYS_LAUNCH_DIR="$tmp/la" cli clean schedule status --json | jq -c '[.on, .minFreeGB]')" '1 [true,40]'
 
+# --confirmed: only what the person saw goes, never more (a worktree merged since, a folder that is new).
+git init -q --bare -b main "$tmp/origin2.git"
+git clone -q "$tmp/origin2.git" "$tmp/root2/app" 2>/dev/null
+printf 'node_modules/\n' > "$tmp/root2/app/.gitignore"; git -C "$tmp/root2/app" add -A; git -C "$tmp/root2/app" commit -qm init
+git -C "$tmp/root2/app" push -q origin main 2>/dev/null
+for w in since other; do git -C "$tmp/root2/app" worktree add -q -b "$w" "$tmp/root2/app-$w" main; mkdir -p "$tmp/root2/app-$w/node_modules"; old "$tmp/root2/app-$w"; done
+printf '' | cli clean --root "$tmp/root2" --worktrees --yes --confirmed >/dev/null 2>&1
+expect "--confirmed with nothing: nothing goes" "$(ls -d "$tmp"/root2/app-*/node_modules | wc -l | tr -d ' ')" 2
+since="$(git -C "$tmp/root2/app-since" rev-parse --show-toplevel)"
+out="$(printf 'build\t%s\tnode_modules\n' "$since" | cli clean --root "$tmp/root2" --worktrees --yes --json --confirmed)"
+expect "--confirmed build output of a merged worktree: the worktree stays" "$([ -d "$since" ] && echo there)" there
+expect "--confirmed: its build output goes" "$([ -d "$since/node_modules" ] && echo there || echo gone)" gone
+expect "--confirmed: what was not listed stays" "$([ -d "$tmp/root2/app-other/node_modules" ] && echo there)" there
+expect "--confirmed: the report names only that" "$(echo "$out" | jq -c '[.items[]|[.kind,.what]]')" '[["build","node_modules"]]'
+printf 'worktree\t%s\tsince\n' "$since" | cli clean --root "$tmp/root2" --worktrees --yes --confirmed >/dev/null 2>&1
+expect "--confirmed worktree: it goes" "$([ -d "$since" ] && echo there || echo gone)" gone
+
 echo; [ "$fails" = 0 ] && echo "All clean tests passed." || { echo "$fails failed."; exit 1; }

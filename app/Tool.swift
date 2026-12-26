@@ -587,6 +587,38 @@ struct ToolError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+/// A command that does several things (delete, move to the Trash) exits 1 when one of them fails and still prints
+/// its report on stdout: `failed` in it says how many. Without this only "Exit code 1" would be left.
+enum PartialReport {
+    /// The first JSON object in `out` that reads as `T`; anything else around it (an {"error":…}) is passed over.
+    static func first<T: Decodable>(_ type: T.Type, in out: Data) -> T? {
+        let bytes = [UInt8](out)
+        var depth = 0, start = 0, inString = false, escaped = false
+        for (i, b) in bytes.enumerated() {
+            if inString {
+                if escaped { escaped = false } else if b == UInt8(ascii: "\\") { escaped = true } else if b == UInt8(ascii: "\"") { inString = false }
+                continue
+            }
+            if b == UInt8(ascii: "\"") { inString = depth > 0 }
+            else if b == UInt8(ascii: "{") { if depth == 0 { start = i }; depth += 1 }
+            else if b == UInt8(ascii: "}") && depth > 0 {
+                depth -= 1
+                if depth == 0, let report = try? JSONDecoder().decode(T.self, from: Data(bytes[start...i])) { return report }
+            }
+        }
+        return nil
+    }
+
+    /// `Tool.run`, decoded; exit 1 with a readable report is an answer too.
+    static func run<T: Decodable>(_ type: T.Type, _ args: [String], stdin: String? = nil, timeout: Double) async throws -> T {
+        do { return try JSONDecoder().decode(T.self, from: try await Tool.run(args, stdin: stdin, timeout: timeout)) }
+        catch let failure as ToolError where failure.exitCode == 1 {
+            if let out = failure.output, let report = first(T.self, in: out) { return report }
+            throw failure
+        }
+    }
+}
+
 /// Where the app keeps its files. `DEPLOYCENTER_DATA_DIR` moves all of them to one folder; a binary
 /// that is no app bundle (the test runner) gets a temporary folder, so a test never writes into
 /// the person's journal, caches or log.
