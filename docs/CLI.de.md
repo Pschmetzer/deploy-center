@@ -259,6 +259,7 @@ deploys twin-check <web> <api> [--json]             # nutzt das wartende Fronten
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
 deploys leak-check <domain> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
 deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün); bei Render ist Point-in-Time-Recovery grün
+deploys local-apps [status|run <app> --yes|tick --yes|schedule on|off]   # eigene Mac-Apps, nach einem Merge gebaut, installiert und neu gestartet ([unten](#lokale-mac-apps)). DEPLOYS_LOCALAPPS_WAIT: Sekunden, die auf Beenden oder Start einer App gewartet wird (Tests)
 deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“); `deploy`, `plan` und `changed` zeigen ihn als Hinweis auf stderr, er sperrt nichts
@@ -473,6 +474,19 @@ deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
 `--json` gibt es bei jedem Befehl, der etwas auflistet: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` und `autofix list`.
 
 Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|false}`: `schedule status` von `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` und `night-queue`, `nightly schedule`, `guard schedule`, `status` von `pg-idle`, `cloud-move` und `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Was es dazu noch zu sagen gibt, steht daneben: `minutes`, `minFreeGB`, der letzte Lauf (`last`). `autofix engine --json` ist `{"engine": "local"|"cloud"}`, `mcp-shared status --json` ist `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` ist `{"files": […]}`.
+
+## Lokale Mac-Apps
+
+`deploys local-apps` hält selbst gebaute Mac-Apps auf dem Stand ihres Main-Branches. Ohne `~/.config/deploys/local-apps.json` ist es aus:
+
+```json
+{"apps": [{"name": "Shop Helper", "repo": "~/Code/shop-helper", "branch": "main",
+  "build": "./build.sh", "product": "build/Shop Helper.app", "install": "~/Applications/Shop Helper.app"}]}
+```
+
+`name` ist der Name der App, wie macOS sie kennt, `repo` ein lokaler Checkout, `build` der Befehl, der die App unter `product` ablegt (Standard `build/<name>.app`), `branch` ist ohne Angabe `main`. Schalte die Updates mit `deploys local-apps schedule on` ein (oder in den Einstellungen der App, wo der Job erscheint, sobald die Datei da ist). `status` zeigt jede App; `run <app> --yes` aktualisiert eine sofort, auch während du sie benutzt und bei ausgelastetem Mac.
+
+Jede Minute wird nachgesehen (und alle 10 Minuten geholt): Ein neuerer Commit als der installierte wird in einem temporären Worktree gebaut, solange der Lastschutz grün ist, und dann per Umbenennen an seinen Platz gesetzt; die vorige Version bleibt als `.<app>.app.previous` daneben. Eine laufende App wird gebeten, sich zu beenden, sobald du sie 5 Minuten nicht benutzt hast (sie ist nicht vorn, oder du hast weder getippt noch die Maus bewegt), und wird dann wieder geöffnet. Sie wird nie hart beendet: Beendet sie sich nicht, wird sie 10 Minuten später erneut gefragt. Bleibt die neue Version nicht offen, kommt die vorige zurück, und dieser Commit bleibt liegen. Eine geschlossene App wird nicht geöffnet.
 
 ## Platte: was für immer weg ist, was zurückkommen kann
 

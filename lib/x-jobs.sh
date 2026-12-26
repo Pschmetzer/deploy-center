@@ -51,6 +51,8 @@ night-queue|app.deploycenter.nightqueue||night-queue schedule on|night-queue sch
 logins-watch|app.deploycenter.logins||logins schedule on|logins schedule off|checks every 4 hours that your sign-ins still work and warns before one runs out
 balances-watch|app.deploycenter.balances||balances schedule on|balances schedule off|reads the credit of your accounts every hour and warns when one runs low
 ROWS
+  # Listed once you have written local-apps.json: without it there is nothing to switch.
+  [ ! -s "$CONFIG_DIR/local-apps.json" ] || echo "local-apps|app.deploycenter.local-apps||local-apps schedule on|local-apps schedule off|builds, installs and restarts your own Mac apps after a merge (local-apps.json)"
   # The named daily deploys (schedule daily --name): one launchd job each, listed while they exist.
   jq -r '(.named // {}) | to_entries[] | (if .value.weekdays then " --weekdays" else "" end) as $w
     | "deploy-daily-\(.key)|app.deploycenter.daily.\(.key)|d|schedule daily \(.value.at) --name \(.key)\($w)\([.value.args[]? | " " + gsub("[|]"; "/")] | add // "")|schedule off --name \(.key)|deploy-changed --yes every \(if $w == "" then "day" else "weekday" end) at \(.value.at)"' \

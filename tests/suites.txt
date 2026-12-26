@@ -100,6 +100,7 @@ tests/desktopsessions-tests.sh tag:cli
 tests/control-tests.sh slow tag:cli
 tests/control-nudge-tests.sh tag:cli
 tests/dispatch-tests.sh tag:cli
+tests/local-apps-tests.sh tag:cli
 tests/stranded-tests.sh tag:cli
 tests/prs-tests.sh slow tag:cli
 tests/prscheck-tests.sh tag:cli
