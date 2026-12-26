@@ -1,0 +1,1 @@
+- Importing or pasting tasks now shows each block's full text (open the block) before anything is added.

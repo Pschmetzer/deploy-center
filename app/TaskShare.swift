@@ -11,6 +11,8 @@ enum TaskShare {
         let taskName: String?
         /// The file names no repo for its task: the user names one before the import.
         let needsRepo: Bool
+        /// The blocks with their full text, to read before the import: Claude later runs it on the repo.
+        let contents: [TaskBlock]
     }
 
     /// What the clipboard holds, when it is a shared task (or blocks); nil for anything else.
@@ -18,11 +20,18 @@ enum TaskShare {
         guard let data = text.data(using: .utf8),
               let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               o["kind"] as? String == "deploy-center-tasks" else { return nil }
-        let blocks = (o["blocks"] as? [Any])?.count ?? 0
+        let list = (o["blocks"] as? [Any]) ?? []
+        let blocks = list.count
+        // Every entry is shown, an odd one as it stands: nothing is imported unseen.
+        let contents = list.enumerated().map { n, raw -> TaskBlock in
+            let d = raw as? [String: Any] ?? [:]
+            let id = d["id"] as? String ?? String(n)
+            return TaskBlock(id: id, name: d["name"] as? String ?? id, text: d["text"] as? String ?? String(describing: d["text"] ?? raw))
+        }
         let task = o["task"] as? [String: Any]
         let repo = (task?["repo"] as? String) ?? ""
         return Pasted(text: text, blocks: blocks, taskName: task.map { ($0["name"] as? String) ?? "" },
-                      needsRepo: task != nil && repo.isEmpty)
+                      needsRepo: task != nil && repo.isEmpty, contents: contents)
     }
 
     /// owner/name, as tasks.json wants it.
