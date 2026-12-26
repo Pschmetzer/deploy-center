@@ -807,7 +807,7 @@ git -C "$R/code/old/widget-sub" add vendor; git -C "$R/code/old/widget-sub" -c u
 mkdir -p "$R/code/old/widget-mods/.git/modules/gone"   # a submodule removed from .gitmodules leaves its repository there
 for c in widget-sub widget-mods widget-plain; do find "$R/code/old/$c" -exec touch -t 202001020304 {} +; done
 res="$(json=1 cli disk clear repo-copies --yes --json)"
-expect "repo-copies: clones with submodules stay, a plain one goes" "$(echo "$res" | jq -c '{ok, count}') $(ls "$R/code/old" | grep -E 'widget-(sub|mods|plain)' | tr '\n' ' ')" '{"ok":true,"count":1} widget-mods widget-sub '
+expect "repo-copies: clones with submodules stay, a plain one goes" "$(echo "$res" | jq -c '{ok, count}') $(for d in "$R/code/old"/widget-{mods,plain,sub}; do [ ! -e "$d" ] || printf '%s ' "${d##*/}"; done)" '{"ok":true,"count":1} widget-mods widget-sub '
 expect "repo-copies: the plan says why it keeps one" "$(cli disk clear repo-copies 2>&1 | grep -cE '^kept .*/widget-(sub|mods): submodules$')" 2
 rm -rf "$R/code/old/widget-sub" "$R/code/old/widget-mods"
 expect "repo-copies: bad flag refused" "$(cli disk clear repo-copies --nope >/dev/null 2>&1 && echo ran || echo refused)" refused

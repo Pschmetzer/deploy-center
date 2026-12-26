@@ -122,6 +122,12 @@ expect "over the limit no file is read" "$(. ./lib/stranded.sh 2>/dev/null; expo
 expect "big file refused" "$(DEPLOYS_STRANDED_MAX_KB=0 D repos rescue "$root/dirty" --json | jq -r '.problems | length > 0')" true
 D repos rescue "$root/live" --yes >/dev/null 2>&1; expect "live session refused" "$?" 1
 expect "nothing pushed when refused" "$(git -C "$tmp/origin-secret.git" branch --list 'rescue/*' | wc -l | tr -d ' ')" 0
+# a .env that was only deleted publishes nothing; one only taken out of the index is still there and is refused
+repo envgone; ( cd "$root/envgone" && echo 'KEY=x' > .env && git add -f .env && git commit -qm env && git push -q origin main && rm .env && echo change >> a.txt ) >/dev/null 2>&1; old "$root/envgone"
+expect "a deleted .env does not stop the rescue" "$(D repos rescue "$root/envgone" --yes --json | jq -r '"\(.state) \(.problems // [] | join(","))"')" "rescued "
+expect "the rescue branch has the deletion" "$(git -C "$tmp/origin-envgone.git" for-each-ref --format='%(refname)' 'refs/heads/rescue/*' | while read -r b; do git -C "$tmp/origin-envgone.git" ls-tree --name-only "$b"; done | grep -c '^\.env$')" 0
+repo envkept; ( cd "$root/envkept" && echo 'KEY=x' > .env && git add -f .env && git commit -qm env && git push -q origin main && git rm -q --cached .env ) >/dev/null 2>&1; old "$root/envkept"
+expect "a .env still in the folder is refused" "$(D repos rescue "$root/envkept" --yes --json | jq -r '"\(.state) \(.problems[0])"')" "refused secret-like file: .env"
 DEPLOYS_READONLY=1 D repos rescue "$root/w1" --yes >/dev/null 2>&1; expect "observer mode: rescue --yes refused" "$?" 1
 expect "clean: nothing to rescue" "$(D repos rescue "$root/clean" --yes --json | jq -r .state)" nothing
 GH_VIS=PUBLIC; export GH_VIS

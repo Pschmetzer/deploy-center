@@ -1,0 +1,1 @@
+- `deploys repos rescue` is no longer refused when a `.env` or another secret-like file was only deleted: that publishes nothing.
