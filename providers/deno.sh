@@ -188,7 +188,8 @@ deno_off() { die "Deno Deploy cannot turn auto-deploy off from here: change the 
 deno_rollback() { die "Deno Deploy cannot roll back from here: promote the earlier revision in the dashboard"; }
 deno_deploy_json() { die "Deno Deploy cannot deploy from here: its API has no redeploy. Push to the repository or run \"deno deploy\""; }
 
-# deno_cancel <app> <revision>: cancels a build. A revision does not name its app, so it must be in the app's list.
+# deno_cancel <app> <revision>: cancels a build and prints {id, state, phase, message}. A revision does not name its
+# app, so it must be in the app's list.
 deno_cancel() {
   local p="${1:-}" d="${2:-}" revs out
   deno_valid "$p" && deno_valid_id "$d" || die "Usage: cancel <app> <revision id>"
@@ -196,7 +197,7 @@ deno_cancel() {
   [ "$(printf '%s' "$revs" | jq --arg id "$d" 'any(.id == $id)')" = true ] || die "Deno Deploy: revision $d is not one of $p; nothing was canceled"
   out="$(deno_call POST "/revisions/$d/cancel")" || die "Deno Deploy: could not cancel revision $d"
   printf '%s' "$out" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1 || die "Deno Deploy answered without a revision for the cancel of $d"
-  echo "Deno Deploy: cancel of revision $d requested"
+  printf '%s' "$out" | jq -c --arg i "$d" '{id:$i, state:(.status // "canceling"), phase:"canceled", message:"Deno Deploy is cancelling \($i)"}'
 }
 
 # deno_logs <app> [lines] [revision id]: the end of a build log (the newest revision by default).

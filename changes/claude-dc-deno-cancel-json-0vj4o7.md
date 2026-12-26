@@ -1,0 +1,1 @@
+- `deploys deno cancel` answers with `{id, state, phase}` as on the other hosts, so scripts and apps that expect JSON can read it.

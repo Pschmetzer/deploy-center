@@ -14,6 +14,7 @@ team_year() {
 
 # holiday_file($y): a team file with its holiday entries expanded. An entry that cannot be read keeps no from and to,
 # which closes for good (TEAM_FREEZE_RULE): never "no freeze". `deploys team validate` says what is wrong with it.
+# (read by lib/team.sh and the x- commands that expand holidays)
 TEAM_HOLIDAY_JQ="$HOLIDAYS_JQ"'
   def holiday_ok: (keys - ["holidays","reason","tz"]) == [] and ((has("tz") | not) or (.tz | type == "string")) and ((has("reason") | not) or (.reason | type == "string")) and (.holidays | type == "string"
     and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)\\z"; "i"));
@@ -31,3 +32,4 @@ TEAM_HOLIDAY_JQ="$HOLIDAYS_JQ"'
           if (.value | type) == "object" and (.value | has("freeze")) then .value.freeze |= holiday_list($y) else . end) else . end)
     end;
 '
+: "$TEAM_HOLIDAY_JQ"
