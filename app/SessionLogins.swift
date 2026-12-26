@@ -710,7 +710,8 @@ struct SessionAskForm: View {
     /// Done once the tab is gone, or has moved on to a page that is no sign-in page and asks for nothing. Never loads anything.
     private func lookAtWaiting() async {
         for (host, was) in waiting {
-            if let t = shownTab(host) {
+            // A page that moves on without a new address would wait for ever: after `signInHold` it ends anyway.
+            if let t = shownTab(host), SessionAccess.busyUntil([waitingSince[host] ?? .distantPast]) != nil {
                 lastUse[host] = Date()
                 guard !t.web.isLoading, t.web.url?.absoluteString != was,
                       let on = BrowserCredentials.host(t.web.url?.absoluteString ?? ""), !SessionAccess.isCentral(on) else { continue }
