@@ -1,0 +1,1 @@
+- `deploys dispatch`: an item that ends in `needs: <site>` starts only while you are signed in there (`deploys logins`), and else shows up on your list.
