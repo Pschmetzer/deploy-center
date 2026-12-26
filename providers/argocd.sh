@@ -364,8 +364,8 @@ argocd_set_key() {
 argocd_doctor() {
   local src=missing ok=false err="" n=null e server=""
   server="$(argocd_base 2>/dev/null)" || server=""
-  if [ -n "${ARGOCD_AUTH_TOKEN:-}" ]; then src=env
-  elif [ -n "${ARGOCD_AUTH_TOKEN_CMD:-}" ]; then src=command
+  if [ -n "${ARGOCD_AUTH_TOKEN:-}" ]; then src="env"
+  elif [ -n "${ARGOCD_AUTH_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$ARGOCD_KEYCHAIN" >/dev/null 2>&1; then src=keychain; fi
   if [ "$src" != missing ] && [ -n "$server" ]; then
     e="$(mktemp)"

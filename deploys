@@ -509,7 +509,7 @@ cat_all() { cat "$@" 2>/dev/null || true; }
 # With --plain: the tabs as they are, no padding, and without the header row (a first line in capitals only).
 table() {
   if [ -n "${PLAIN_OUT:-}" ]; then LC_ALL=C awk 'NR == 1 && /[A-Z]/ && !/[a-z]/ { next } 1'; return; fi
-  local _tw=""; [ ! -t 1 ] || _tw=tty; _tw="$(! declare -F table_width >/dev/null || table_width "$_tw")"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
+  local _tw=""; [ ! -t 1 ] || _tw="tty"; _tw="$(! declare -F table_width >/dev/null || table_width "$_tw")"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
 }
 _table() {
   if command -v column >/dev/null 2>&1; then awk -F'\t' -v OFS='\t' '{ for (i = 1; i <= NF; i++) if ($i == "") $i = " " } 1' | column -t -s $'\t'; return; fi   # BSD column runs tabs together
@@ -1728,6 +1728,7 @@ apply_rules() {  # apply_rules <by-rules: 1 or empty>
 # What looks like a secret in the added lines of a GitHub comparison (.files[].patch), as
 # .secrets [{file, line, kind}]: the line number in the new file, never the value. A rough net:
 # known key shapes, and NAME=long-value assignments to names like *_SECRET, *_TOKEN, PASSWORD.
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 SECRETS_JQ='def kinds: [
     {k:"aws-access-key", r:"AKIA[0-9A-Z]{16}"},
     {k:"github-token", r:"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}"},

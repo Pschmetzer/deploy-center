@@ -1,0 +1,1 @@
+- Sessions no longer get to the dashboards of Google Cloud, Azure, Upsun and Scalingo in the built-in browser, like those of the other hosts. The Claude Code plugin asks again before `deploys env push --yes`, and now also before `practice --yes` and the Bitbucket token commands.

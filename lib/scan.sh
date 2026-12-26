@@ -23,6 +23,7 @@ if [ "${DEPLOYS_KEEP_CLAUDE_CONFIG:-}" != 1 ]; then
 fi
 SCAN_MAX_FIXES="${DEPLOYS_SCAN_MAX_FIXES:-5}"
 # What Claude may run besides reading and editing: builds, tests, linters, read-only git.
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite
   "Bash(npm run *)" "Bash(npm run build*)" "Bash(npx prisma *)" "Bash(npm test*)" "Bash(npm ci*)" "Bash(npm install*)" "Bash(npx tsc*)" "Bash(npx eslint*)" "Bash(npx vitest*)" "Bash(npx jest*)"
   "Bash(pnpm run *)" "Bash(pnpm test*)" "Bash(pnpm install*)" "Bash(yarn run *)" "Bash(yarn test*)" "Bash(yarn install*)"

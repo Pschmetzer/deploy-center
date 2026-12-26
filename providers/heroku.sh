@@ -55,6 +55,7 @@ heroku_call() {
   local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_ACCEPT="application/vnd.heroku+json; version=3" \
     HTTP_HEADERS="${HEROKU_HEADERS:-}" HTTP_FIX="deploys heroku set-key" HTTP_HINT_FN=heroku_hint HTTP_MSG_JQ='.message // empty' HTTP_SHOW="${path%%\?*}"
   local HTTP_ARGS=()
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
   [ -z "$range" ] || HTTP_ARGS=(-H "Range: $range")
   http_soft Heroku "$method" "$HEROKU_API$path" "$body"
 }

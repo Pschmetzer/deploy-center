@@ -30,6 +30,7 @@ AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ER
   or (.platform == "render" and (.lastState | IN("build_failed", "pre_deploy_failed", "update_failed"))))'
 AUTOFIX_REPORT_ONLY='false'
 # Exit codes of `autofix --only`; a normal run only uses 0 and 1.
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
 : "$AUTOFIX_PER_PROJECT" "$AUTOFIX_PER_DAY" "$AUTOFIX_REPORT_ONLY" "$AF_BUSY" "$AF_CAP" "$AF_LOCKED"   # read by autofix_run (lib/autofixrun.sh)
 
@@ -135,6 +136,7 @@ af_preview() {  # af_preview <platform> <project>
   [ -n "$c" ] || { echo "autofix: $1 $2 has no failed build to fix." >&2; return "$AF_NOT_FAILED"; }
   text="$(af_payload "$c")" || die "the log could not be masked; nothing is shown"
   cls="$(printf '%s\n' "$text" | sed -n '/^```$/,/^```$/p' | af_classify)"
+  # shellcheck disable=SC2154  # set by the caller (deploys)
   if [ "$json" != 1 ]; then printf '%s\n' "$text"; return 0; fi
   local tf; tf="$(umask 077; mktemp)"; trap_fn exit_rm "$tf"; printf '%s' "$text" > "$tf"   # up to 60000 bytes of log: a file, not an argument `ps` shows
   jq -n --argjson c "$c" --rawfile t "$tf" --arg pr "$(af_prompt)" --arg r "$(af_routine)" \
@@ -228,6 +230,7 @@ AF_PRSYNC_SEL='.status == "fired" and ((.kind // "") == "rootcause" or (.kind //
   and ((.prState // "") != "merged" and (.prState // "") != "closed") and (.at // 0) > ($t - 2592000)'
 af_sync_pr_states() {  # works on the caller's st and now; asks GitHub once per fire (REST), changes nothing else
   local f did repo fb num pr
+  # shellcheck disable=SC2154  # set by the caller (deploys)
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     IFS=$'\x1f' read -r did repo fb num < <(echo "$f" | jq -r '[.deployId, (.repo // ""), (.fixBranch // ""), (.prNumber // "")] | map(tostring) | join("\u001f")') || continue
