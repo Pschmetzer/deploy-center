@@ -3,6 +3,13 @@
 import AppKit
 
 @MainActor func suite_ux2() {
+    // The footer holds the selection and the buttons only; pull request and Claude lines sit on their own row above it.
+    let footerSource = (try? String(contentsOfFile: "app/MainWindow.swift", encoding: .utf8))?
+        .components(separatedBy: "private var footer: some View {").dropFirst().first?
+        .components(separatedBy: "private func moreMenu").first ?? ""
+    expect("footer: found", footerSource.contains("moreMenu(count:"), true)
+    expect("footer: no pull request, Claude or read lines beside the button",
+           ["PRsLastRunLine", "PRsDeadCheckLine", "ClaudeAccountChip", "PollStamp", "FreezeNote"].filter { footerSource.contains($0) }, [] as [String])
     expect("repo link: short", RepoLink.normalize("acme/shop") ?? "", "acme/shop")
     expect("repo link: url", RepoLink.normalize("https://github.com/acme/shop.git/") ?? "", "acme/shop")
     expect("repo link: ssh", RepoLink.normalize("git@github.com:acme/shop.git") ?? "", "acme/shop")
