@@ -65,3 +65,31 @@ extension Store {
         return (ticked, max(0, set.keys.count - ticked))
     }
 }
+
+/// The ticks as they were before something replaced them for one question ("Deploy repo …"): Cancel puts them back.
+struct TickMemory: Equatable {
+    /// Row key → whether "a fix ticked this" (`Item.tickedByFix`).
+    let ticked: [String: Bool]
+    let held: Swift.Set<String>
+}
+
+extension Store {
+    func tickMemory() -> TickMemory {
+        let rows = Platform.allCases.flatMap { selected($0) }
+        return TickMemory(ticked: Dictionary(rows.map { (Store.key($0), $0.tickedByFix) }, uniquingKeysWith: { a, _ in a }), held: heldFixTicks)
+    }
+
+    func restoreTicks(_ memory: TickMemory) {
+        for p in Platform.allCases {
+            guard var rows = items[p] else { continue }
+            var touched = false
+            for i in rows.indices {
+                let was = memory.ticked[Store.key(rows[i])]
+                guard rows[i].selected != (was != nil) || rows[i].tickedByFix != (was ?? false) else { continue }
+                rows[i].selected = was != nil; rows[i].tickedByFix = was ?? false; touched = true
+            }
+            if touched { items[p] = rows }
+        }
+        heldFixTicks = memory.held
+    }
+}

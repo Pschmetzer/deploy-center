@@ -34,6 +34,14 @@ import AppKit
     expect("sets: two ticked, three skipped", "\(r.ticked) \(r.skipped)", "2 3")
     expect("sets: the ticks are across platforms", st.selectedKeys.sorted(), [Store.key(a), Store.key(b)].sorted())
     expect("sets: a second tick changes nothing", st.applySelectionSet(set).ticked, 2)
+
+    // "Deploy repo …" replaces the ticks for one question; Cancel puts the old ones back.
+    st.clearSelection(.vercel)
+    let before = st.tickMemory()
+    st.clearSelection(.render)
+    st.applySelectionSet(SelectionSets.Set(name: "repo", keys: [Store.key(a)]))
+    st.restoreTicks(before)
+    expect("sets: the ticks from before the repo question come back", st.selectedKeys, [Store.key(b)])
 }
 
 @MainActor func suite_row_drag() {

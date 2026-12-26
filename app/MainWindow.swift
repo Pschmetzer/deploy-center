@@ -705,6 +705,10 @@ struct ContentView: View {
                                      onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
                                      onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }, critical: { store.isCritical($0) }) }
         .sheet(isPresented: $confirming, onDismiss: {
+            // Closed without a deploy or preview: the ticks "Deploy repo …" replaced come back.
+            let before = PaletteCenter.shared.ticksBeforeQuestion
+            PaletteCenter.shared.ticksBeforeQuestion = nil
+            if let before, !confirmedAll, lastGreen == nil, !previewAfterConfirm { store.restoreTicks(before) }
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
@@ -794,7 +798,13 @@ struct ContentView: View {
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
-            case "confirmSelected": showAllNow = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !selectedAll.isEmpty { confirming = true } }
+            case "confirmSelected": showAllNow = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                if !selectedAll.isEmpty { confirming = true }
+                else if let before = PaletteCenter.shared.ticksBeforeQuestion {
+                    PaletteCenter.shared.ticksBeforeQuestion = nil; store.restoreTicks(before)
+                    store.show(Store.Toast(text: L("Nothing to deploy from this window.", "Aus diesem Fenster gibt es nichts zu deployen."), ok: false))
+                }
+            }
             default: break
             }
         }
