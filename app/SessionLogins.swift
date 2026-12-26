@@ -224,8 +224,12 @@ struct SessionAsk: Identifiable {
     var isStore: Bool { if case .store = kind { return true } else { return false } }
     /// Never for a bank or a mailbox, and never for a single click or a key.
     var canBeAlways: Bool { (kind == .read || kind == .act) && !AutoLogins.isDelicate(host) }
-    /// The answer without a window under "Always allow everything"; nil: only the person can (type in a password).
-    var answerForAll: Answer? { isStore ? nil : .yes(logins.first { $0.user == account } ?? logins.first) }
+    /// The answer without a window under "Always allow everything"; nil: only the person can (type in a password, or say which of several logins is meant).
+    var answerForAll: Answer? {
+        if isStore { return nil }
+        if let match = logins.first(where: { $0.user.lowercased() == account.lowercased() }) { return .yes(match) }
+        return logins.count > 1 && !account.isEmpty ? nil : .yes(logins.first)
+    }
     /// Typing or looking up a password takes longer than a yes; `deploys` waits 12 minutes.
     var seconds: TimeInterval {
         switch kind {
