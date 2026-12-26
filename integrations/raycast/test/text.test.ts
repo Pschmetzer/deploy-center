@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { freshTarget, pickWaiting, toolRow } from "../src/lib/text";
+import { freshTarget, pickProject, pickWaiting, rollbackAnswer, toolRow } from "../src/lib/text";
 import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
@@ -708,4 +708,36 @@ test("a fresh read that says too little starts nothing", () => {
     assert.ok("problem" in freshTarget(rows, cached));
   // A host without a repository has no commit to lose.
   assert.ok("row" in freshTarget([{ ...row, headSha: null }], { name: "app-web", platform: "hook" }));
+});
+
+test("get-why and get-rollback-preview: one project only, the platform's target before the history's guess", () => {
+  const twins = [
+    project({ projectRef: "vercel:web" }),
+    project({ platform: "render", projectRef: "render:web" }),
+    project({ name: "api", projectRef: "api" }),
+  ];
+  assert.ok("problem" in pickProject(twins, "web"));
+  assert.ok("problem" in pickProject(twins, "gone"));
+  assert.ok("project" in pickProject(twins, "vercel:api"));
+  const hit = pickProject(twins, "render:web");
+  assert.equal("project" in hit && hit.project.platform, "render");
+
+  const list = [
+    { state: "READY", commit: "b".repeat(40) },
+    { state: "READY", commit: "a".repeat(40) },
+  ];
+  const guess = rollbackAnswer(list, null);
+  assert.match(guess.wouldGoBackTo!, /^aaaaaaa/);
+  assert.equal(guess.source, "a guess from the history");
+  const named = rollbackAnswer(list, {
+    known: true,
+    id: "dpl_1",
+    sha: "c".repeat(40),
+    createdAt: null,
+    wasLive: false,
+    liveId: null,
+  });
+  assert.equal(named.wouldGoBackTo, "ccccccc · dpl_1");
+  assert.equal(named.neverLive, true);
+  assert.equal(rollbackAnswer([], null).wouldGoBackTo, null);
 });

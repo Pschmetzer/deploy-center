@@ -61,13 +61,16 @@ stays off until you open the command again.
 
 ### Raycast AI
 
-With Raycast AI you can ask `@deploy-center`, for example "what is waiting?". It has three tools:
+With Raycast AI you can ask `@deploy-center`, for example "what is waiting?". It has five tools:
 
 - **Get Waiting Deploys** and **Get Deploy Status** only read.
+- **Get Why It Is Not Live** says what holds a project back; if its newest deploy failed, it adds the first error of the
+  build log, with keys and tokens masked. **Get Rollback Preview** says which deploy production would go back to. Both
+  only read; no tool can roll back.
 - **Deploy a Waiting Project** deploys one waiting project to production. Raycast asks you first and shows the project,
   the commit and what waits. If the branch has a newer commit by then, or the project does not wait, nothing starts.
 
-What the tools return (project names, commit messages) goes to the AI model you chose in Raycast.
+What the tools return (project names, commit messages, build log lines) goes to the AI model you chose in Raycast.
 
 ## Requirements
 

@@ -1,0 +1,1 @@
+- Raycast AI: ask why a project is not live or why its deploy failed, and which deploy a rollback would go back to; both only read.
