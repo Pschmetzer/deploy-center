@@ -218,6 +218,7 @@
 #   deploys scan status [--json] | list | log <id>   the newest scans, their PRs and reports
 #   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only; GitLab: <host>/<group>/<name>)
 #   deploys check show <id>                   the findings of one check (secrets redacted)
+#   deploys check <url|project>... [--security|--seo]  the site checks of production as one list, the most urgent first
 #   deploys nightly schedule on [HH:MM]|off   every night: the check on every repo, only new findings count (off by default)
 #   deploys nightly backlog on|off | limit <N>|off   with fix on: also the findings from before; scans one night may start
 #   deploys nightly fix on|off | review on [1-7]|off | skip|unskip <owner/repo> | list | start | status [--json]   new findings to a Claude bug scan (off by default)
@@ -3668,6 +3669,10 @@ case "${1:-} ${2:-}" in
     [ -n "${3:-}" ] || die "Usage: deploys check show <id>"
     case "$3" in *[!A-Za-z0-9._-]*) die "bad id";; esac
     cat "$SCAN_DIR/checks/$3.json" 2>/dev/null || die "no check $3" ;;
+  "check "?*)
+    # Every other `deploys check …`: the site checks of a URL or project as one list (lib/x-site-check.sh).
+    declare -F x_check_target_main >/dev/null || die "lib/x-site-check.sh is not next to deploys."
+    x_check_target_main "${@:2}" ;;
   "scan status")
     # For the app: is the CLI there and logged in, and the newest scans.
     sc_reap; ck_reap

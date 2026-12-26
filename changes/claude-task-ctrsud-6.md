@@ -1,0 +1,1 @@
+- `deploys check <url|project>` runs the site checks and lists what they found by urgency (`--security`, `--seo`); `deploys check start` and `show` work as before.
