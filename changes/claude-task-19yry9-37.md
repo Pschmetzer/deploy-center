@@ -1,0 +1,1 @@
+- Mac app: a deleted chat can be brought back with "Undo" until you quit the app.

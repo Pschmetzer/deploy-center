@@ -525,6 +525,8 @@ struct SessionsHubView: View {
     @State private var unreadOnly = false
     @ObservedObject private var shelf = HubShelfStore.shared
     @State private var showArchive = false
+    /// The deleted chat whose Undo line was closed; a later delete shows the line again.
+    @State private var undoClosed: UUID?
     @State private var naming: HubNaming?
     @State private var newName = ""
     @State private var sight = WindowSight()
@@ -579,7 +581,7 @@ struct SessionsHubView: View {
             .navigationSplitViewColumnWidth(min: 240, ideal: 270)
             .scrollContentBackground(.hidden).background(ChatLook.sidebar)
             .background { Button("") { pick = .chat(nil) }.keyboardShortcut("n").opacity(0).accessibilityHidden(true) }
-            .safeAreaInset(edge: .bottom) { cloudStand }
+            .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { undoLine; cloudStand } }
             .overlay { if !hub.loaded { ProgressView() } }
         } detail: {
             if case .session(let id)? = pick {
@@ -624,6 +626,23 @@ struct SessionsHubView: View {
                 }
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
+        }
+    }
+
+    @ViewBuilder private var undoLine: some View {
+        if let gone = chats.trash.items.last, gone.thread.id != undoClosed {
+            HStack {
+                Text(L("Deleted: \(Demo.mask(gone.mark?.name ?? gone.thread.title))", "Gelöscht: \(Demo.mask(gone.mark?.name ?? gone.thread.title))")).font(.caption).lineLimit(1)
+                Spacer(minLength: 4)
+                Button(L("Undo", "Rückgängig")) {
+                    guard let back = chats.undoDelete() else { return }
+                    shelf.shelf.marks[HubEntry.key(back.thread.id)] = back.mark
+                    pick = .chat(back.thread.id)
+                }.controlSize(.small)
+                Button { undoClosed = gone.thread.id } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless).help(L("Close", "Schließen")).accessibilityLabel(L("Close", "Schließen"))
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6).background(ChatLook.sidebar)
         }
     }
 
@@ -672,7 +691,7 @@ struct SessionsHubView: View {
     private func row(_ e: HubEntry) -> some View {
         HubEntryRow(entry: e, unread: hub.unread.contains(e.id), ask: ask) { id in
             if pick == .chat(id) { pick = .chat(nil) }
-            chats.delete(id); shelf.shelf.marks[HubEntry.key(id)] = nil
+            chats.delete(id, mark: shelf.shelf.marks[HubEntry.key(id)]); shelf.shelf.marks[HubEntry.key(id)] = nil
         }
     }
     @ViewBuilder private func rows(_ title: String, _ l: [HubEntry]) -> some View {
