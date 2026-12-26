@@ -260,6 +260,7 @@ deploys twin-check <web> <api> [--json]             # does the waiting frontend 
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
 deploys leak-check <domain> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
 deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green); at Render, point-in-time recovery is green
+deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # the project's own database migration against production, commands from migrate.json ([below](#database-migrations)). DEPLOYS_MIGRATE_RETRY: seconds between the health tries (default 5)
 deploys price-radar [--days 30] [--json]   # has the host changed its prices? billed price per build minute against the one you set (exit 1: it differs)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so"); `deploy`, `plan` and `changed` show it as a hint on stderr, it blocks nothing
@@ -492,6 +493,30 @@ deploys list                            # every project on every provider that i
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
 
 What can be switched on and off answers `{"on": true|false}` with `--json`: `schedule status` of `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` and `night-queue`, `nightly schedule`, `guard schedule`, `status` of `pg-idle`, `cloud-move` and `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Where there is more to say it is next to it: the `minutes`, `minFreeGB`, the `last` run. `autofix engine --json` is `{"engine": "local"|"cloud"}`, `mcp-shared status --json` is `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` is `{"files": […]}`.
+
+## Database migrations
+
+`deploys migrate <project>` runs a project's own migration against production without writing a credential to disk. The commands come from `~/.config/deploys/migrate.json`, never from the repository:
+
+```json
+{"projects": {"shop": {
+  "folder": "apps/web",
+  "setup": "npm ci",
+  "status": "npx prisma migrate status",
+  "dryRun": "npx prisma migrate status",
+  "dryRunExit": 1,
+  "run": "npx prisma migrate deploy",
+  "health": "https://shop.example.com/health"
+}}}
+```
+
+`status`, `dryRun` and `run` are required. `folder` (default: the top), `setup` (runs without the production variables), `health` (default: the project's site), `repo` (`owner/name`), `dryRunExit` (an exit code of the dry run that is no failure) and `env` are optional. `env` is `vercel` for a Vercel project: each command runs under `vercel env run -e production`; with `none` (the default elsewhere) your command loads its own variables.
+
+It checks out the live commit (or `--sha`, which must be on the project's branch) into a temporary folder, runs the status and the dry run, and stops there unless you add `--yes`. The commands get only basic shell variables (`PATH`, `HOME` …), not your shell's tokens. With `--yes` it writes the UTC time as restore point into the journal, runs the migration and asks the health URL. The values of secret-looking variables are cut out of all output.
+
+When what the dry run prints, or a `.sql` file it names, holds `DROP TABLE`, `DROP COLUMN`, `DROP SCHEMA`, `DELETE` or `TRUNCATE`, nothing runs without `--allow-data-loss`. This reads text: make `dryRun` print the SQL or the names of the pending migration files, and keep a backup (`deploys backup-check`).
+
+`deploys deploy` and `deploy-changed` say when the commits to deploy add migration files of a configured project, and name the command. The status command and the dry run also run your repository's code with the production variables.
 
 ## Disk: what is gone for good, what can come back
 
