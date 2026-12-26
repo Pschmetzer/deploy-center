@@ -21,6 +21,8 @@ struct Doctor: Decodable {
     let perl: Bool?; let curl: Bool?
     /// Without npm the Vercel CLI cannot be installed. Nil: an older script that does not say.
     let npm: Bool?
+    /// The providers whose key or login works ("providers":{"netlify":{"keyOk":true}}; newer scripts).
+    let keysOk: Set<String>
     /// A field the script does not send (older or newer script) counts as "no", instead of the
     /// whole answer failing and the app showing nothing.
     /// Scheduled jobs whose PATH no longer finds a tool ("autofix:gh"); newer scripts only.
@@ -47,6 +49,7 @@ struct Doctor: Decodable {
             return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.sorted { $0.key < $1.key }.lazy.compactMap { $0.value.values[k.stringValue] }.first ?? false
         }
         jobsMissing = ((try? c.decodeIfPresent([String].self, forKey: .jobsMissing)) ?? nil) ?? []
+        keysOk = Set(nested.filter { $0.value.values["keyOk"] == true }.keys)
         jq = flag(.jq)
         vercelCli = flag(.vercelCli, of: "vercel"); vercelApi = flag(.vercelApi, of: "vercel"); vercelLoggedIn = flag(.vercelLoggedIn, of: "vercel")
         gitlabCli = flag(.gitlabCli); gitlabLoggedIn = flag(.gitlabLoggedIn)
