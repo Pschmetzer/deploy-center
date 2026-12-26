@@ -360,13 +360,7 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
 # holds it at once; anything else gets one more try, then holds it too.
 prscheck_refused() {  # <repo> <base> <row json> <what gh said>
   local why n=1; why="gh pr merge: $(printf '%s' "$4" | head -1 | cut -c1-160)"
-  case "$4" in
-    *"Base branch was modified"*) prs_skip "$3" "$2 moved while merging; the next pass checks again"; return 0 ;;
-    *"not up to date"*|*"out of date"*|*"out-of-date"*)
-      if gh api -X PUT "repos/$1/pulls/$(jq -r .pr <<<"$3")/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$3")" </dev/null >/dev/null 2>&1; then
-        prs_event update "$3" pushed "$2 had to be in the branch first; GitHub merged it in, checked again in the next pass"; return 0
-      fi ;;
-  esac
+  ! prs_merge_passing "$3" "$1" "$4" 1 || return 0
   local at; at="$(prs_now)"
   case "$4" in
     *"is expected"*|*"are expected"*|*"is pending"*|*"is in progress"*) n=2; at=$((at - PRSCHECK_MERGE_RETRY + 900)) ;;

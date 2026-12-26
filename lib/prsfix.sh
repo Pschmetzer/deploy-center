@@ -526,6 +526,22 @@ prs_gh_merge() {  # <row json> <repo>
   printf '%s' "$out"; return 1
 }
 
+# A merge GitHub refused for a passing reason is no attempt: the base moved in that second (skipped, the next pass
+# tries again), or the branch has to be up to date first (GitHub merges the base in). 0 when it was such a reason and is
+# noted; 1 for a real refusal. <may push>: empty when nothing may be pushed to the branch, then it is only skipped.
+prs_merge_passing() {  # <row json> <repo> <what gh said> <may push: 1 or "">
+  local base; base="$(jq -r .base <<<"$1")"
+  case "$3" in
+    *"Base branch was modified"*) prs_skip "$1" "$base moved while merging; the next pass checks again"; return 0 ;;
+    *"not up to date"*|*"out of date"*|*"out-of-date"*)
+      if [ -z "$4" ]; then prs_skip "$1" "$base has to be in the branch first, and nothing is pushed to it (autoResolve is off, or claude agents gave no answer)"; return 0; fi
+      if gh api -X PUT "repos/$2/pulls/$(jq -r .pr <<<"$1")/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$1")" </dev/null >/dev/null 2>&1; then
+        prs_event update "$1" pushed "$base had to be in the branch first; GitHub merged it in, checked again in the next pass"; return 0
+      fi ;;
+  esac
+  return 1
+}
+
 # A merge train (prs set train on, the default): several pull requests of one base merged one after the other in a pass.
 # Before each merge the base is merged into the branch (a merge commit, never a rebase or a force push; conflicts as
 # in any resolve), then the pull request is merged at exactly that commit. GitHub may take a moment to see the push:
@@ -541,6 +557,8 @@ prs_train_merge() {  # <row json> <repo> <sha>: merges the row at <sha>; 0 when 
     sleep "$wait"
   done
   if [ "${out#network: }" != "$out" ]; then prs_skip "$1" "GitHub did not answer the merge (network); the next pass tries again"; return 1; fi
+  # The train pushes to these branches anyway.
+  ! prs_merge_passing "$row" "$2" "$out" 1 || return 1
   prs_event merge "$1" failed "gh pr merge: $(printf '%s' "$out" | head -1 | cut -c1-160) (merge train)"; return 1
 }
 # prs_train_prepare <row json> <repo>: the base merged into the branch (pushed when it changed); the head to merge is
@@ -676,7 +694,10 @@ prs_run() {  # prs_run <dry: 1 or "">
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
     elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "GitHub did not answer the merge (network); the next pass tries again"
-    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
+    else
+      local push=""; ! { jq -e '.autoResolve' <<<"$conf" >/dev/null && ! grep -qxF '?' <<<"$busy"; } || push=1
+      prs_merge_passing "$row" "$repo" "$why" "$push" || prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"
+    fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
   # Conflicts and branches behind their base: brought up to date, within the caps.

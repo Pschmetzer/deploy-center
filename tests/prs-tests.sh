@@ -609,6 +609,25 @@ expect "stack: a base merged earlier is reported, not merged" "$(cli prs --json 
 expect "stack: a long-lived base and an open one merge as before" "$(act merge 33),$(act merge 34),$(act merge 32)" "merged,merged,"
 cli prs set autoMerge off >/dev/null
 
+# --- a merge refused for a passing reason is skipped or the branch updated, never a failed attempt ---
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"\ncase "$*" in *"api graphql"*) cat "%s/answer.json" ;; *"pr merge"*) cat "%s/merge-says" >&2; exit 1 ;; *update-branch*) exit 0 ;; *) exit 1 ;; esac\n' "$tmp" "$tmp" "$tmp" > "$tmp/bin/gh"
+refused() {  # <what gh says> <train on|off> <autoResolve on|off>: one pass over one ready pull request
+  echo "$1" > "$tmp/merge-says"; cli prs set train "$2" >/dev/null; cli prs set autoResolve "$3" >/dev/null; cli prs set ignoreChecks "$2" >/dev/null
+  train_pass < <(node 35 feat/t2 MERGEABLE CLEAN SUCCESS)
+}
+cli prs set autoMerge on >/dev/null
+for t in off on; do
+  refused "Base branch was modified. Review and try the merge again." "$t" on
+  expect "train $t: base moved: skipped, no attempt" "$(act merge 35):$(skip 35)" ":main moved while merging; the next pass checks again"
+  refused "Head branch is not up to date with the base branch" "$t" on
+  expect "train $t: not up to date: GitHub brings the branch up to date" "$(act merge 35):$(act update 35):$(grep -c update-branch "$tmp/gh.log")" ":pushed:1"
+done
+refused "Head branch is not up to date with the base branch" off off
+expect "not up to date, autoResolve off: nothing pushed, no attempt" "$(act merge 35):$(grep -c update-branch "$tmp/gh.log"):$(skip 35 | grep -c 'nothing is pushed')" ":0:1"
+refused "At least 1 approving review is required" off on
+expect "a real refusal is still a failed attempt" "$(act merge 35)" "failed"
+cli prs set autoMerge off >/dev/null; cli prs set train off >/dev/null; cli prs set autoResolve on >/dev/null; cli prs set ignoreChecks off >/dev/null
+
 # --- readyDrafts: a draft is marked ready once; set back to draft, it stays one ---
 printf '#!/bin/bash\necho "$*" >> "%s/gh.log"\ncase "$*" in *"api graphql"*) cat "%s/answer.json" ;; esac\n' "$tmp" "$tmp" > "$tmp/bin/gh"
 node 40 feat/wip MERGEABLE DRAFT SUCCESS true | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
