@@ -105,12 +105,13 @@ perf_procs() {
   case "$cpu" in ''|*[!0-9]*|0) cpu="$(perf_src ncpu sysctl -n hw.ncpu)"; case "$cpu" in ''|*[!0-9]*|0) cpu=8 ;; esac ;; esac
   { perf_session_pids | sed 's/^/@S /'; perf_src ps-comm ps -axwwo pid=,comm= | sed 's/^/@C /'
     perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk -v cpu="$cpu" "$PERF_AWK_FN"'
-    # Compiler and pytest runs: they fill the cores like any check, so they count against the cap. Only counted: what
+    # Compiler, pytest and Python type check runs: they fill the cores like any check, so they count against the cap. Only counted: what
     # stops, pauses or lowers processes goes by ischeck alone. An editor'\''s own background builds do not count.
     function isbuild(a,   t, n, i, w, c) { n = split(a, t, " "); w = base(t[1])
       if (a ~ /--message-format[= ]json|-for-indexing/) return 0
-      if (w ~ /^(pytest|swift-build|swift-test)$/) return 1
-      if (w ~ /^[Pp]ython[0-9.]*$/) return a ~ /^[^ ]+ +(-[A-Za-z]+ +)*(-m +pytest|[^ -][^ ]*\/pytest)( |$)/
+      if (w ~ /^(pytest|mypy|pyright|basedpyright|swift-build|swift-test)$/) return 1
+      if (w == "node") return script(a) ~ /^(based)?pyright(\.js)?$/
+      if (w ~ /^[Pp]ython[0-9.]*$/) return a ~ /^[^ ]+ +(-[A-Za-z]+ +)*(-m +(pytest|mypy)|[^ -][^ ]*\/(pytest|mypy))( |$)/
       for (i = 2; i <= n && i <= 5; i++) if (t[i] !~ /^[-+]/) { c = t[i]; break }
       if (w ~ /^cargo(-nextest)?$/) return c ~ /^(build|test|check|clippy|nextest)$/
       if (w == "go") return c ~ /^(build|test|vet)$/

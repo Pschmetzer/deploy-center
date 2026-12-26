@@ -23,6 +23,9 @@ struct RootView: View {
     private var group: Binding<SidebarGroup> { Binding(get: { SidebarGroup(raw: groupRaw) }, set: { groupRaw = $0.raw }) }
     /// The columns the window showed, kept when iPadOS restarts the app (IDEEN-74 ui 1482, 1488).
     @SceneStorage("columns") private var columnsRaw = ""
+    /// The window's width and the text size, for the columns shown while none were chosen.
+    @State private var width: CGFloat = 0
+    @Environment(\.textScale) private var textScale
     @State private var settings = false
     /// A setup link waiting for "Use" (IDEEN-74 E395).
     @State private var setupOffer: SetupLink.Fields?
@@ -71,6 +74,9 @@ struct RootView: View {
         if case .ok(_) = KeyHealth.expiry(of: e) { return false }
         return true
     }
+    private var startColumns: NavigationSplitViewVisibility {
+        AdaptiveLayout.allColumns(width: width, scale: textScale) ? .all : .doubleColumn
+    }
     private var columns: Binding<NavigationSplitViewVisibility> {
         Binding(get: {
             switch columnsRaw {
@@ -78,9 +84,11 @@ struct RootView: View {
             case "double": return .doubleColumn
             case "detail": return .detailOnly
             // Not .automatic: upright, an iPad hid the list and started with an empty page.
-            default: return .doubleColumn
+            default: return startColumns
             }
         }, set: { v in
+            // The system writes back what it was given: that is no choice, and the next width decides again.
+            guard !columnsRaw.isEmpty || v != startColumns else { return }
             columnsRaw = v == .all ? "all" : v == .doubleColumn ? "double" : v == .detailOnly ? "detail" : ""
         })
     }
@@ -209,6 +217,7 @@ struct RootView: View {
 
     private var split: some View {
         columnsView
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // The sidebar pushes the detail aside instead of lying over it in portrait (IDEEN-74 ui 1488).
         .navigationSplitViewStyle(.balanced)
         // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.

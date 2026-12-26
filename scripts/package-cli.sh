@@ -54,6 +54,8 @@ if [ -n "$ref" ]; then
   git cat-file -e "$ref:integrations/lib/post.sh" 2>/dev/null && paths+=(integrations/lib/post.sh)
   # The roles table `deploys identity whoami` reads.
   git cat-file -e "$ref:docs/roles.json" 2>/dev/null && paths+=(docs/roles.json)
+  # The key descriptions `deploys team explain` reads.
+  git cat-file -e "$ref:docs/deploy-center.schema.json" 2>/dev/null && paths+=(docs/deploy-center.schema.json)
   # The manual page (install.sh and the Homebrew formula put it where `man` looks).
   git cat-file -e "$ref:man/deploys.1" 2>/dev/null && paths+=(man/deploys.1)
   # The changelog, for `deploys whatsnew` without asking GitHub.
@@ -85,6 +87,7 @@ else
   if [ -f app/ShortcutSheet.swift ]; then mkdir -p "$dir/app" && cp app/ShortcutSheet.swift "$dir/app/"; fi
   if [ -f man/deploys.1 ]; then mkdir -p "$dir/man" && cp man/deploys.1 "$dir/man/"; fi
   if [ -f docs/roles.json ]; then mkdir -p "$dir/docs" && cp docs/roles.json "$dir/docs/"; fi
+  if [ -f docs/deploy-center.schema.json ]; then mkdir -p "$dir/docs" && cp docs/deploy-center.schema.json "$dir/docs/"; fi
   if [ -f integrations/hooks/pre-push ]; then mkdir -p "$dir/integrations/hooks" && cp integrations/hooks/pre-push "$dir/integrations/hooks/"; fi
   if [ -f integrations/lib/post.sh ]; then mkdir -p "$dir/integrations/lib" && cp integrations/lib/post.sh "$dir/integrations/lib/"; fi
   chmod -R u=rwX,go=rX "$dir"

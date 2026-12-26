@@ -69,10 +69,10 @@ netlify_hooks_edit() {
   file_unlock "$f"
   return "$rc"
 }
-# curl_cfg_quote (a value for a curl config line on stdin) and http_paginate from lib/http.sh, for a provider run on its own.
+# curl_cfg_quote (a value for a curl config line on stdin) and http_numbered_pages from lib/http.sh, for a provider run on its own.
 # shellcheck source=../lib/http.sh
 declare -F http_soft >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
-declare -F http_paginate >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
+declare -F http_numbered_pages >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
 netlify_key() {
@@ -152,7 +152,7 @@ netlify_sites() {
     case "$DEPLOYS_NETLIFY_ACCOUNT" in *[!A-Za-z0-9_-]*) echo "Netlify: \"$DEPLOYS_NETLIFY_ACCOUNT\" is not an account slug" >&2; return 1 ;; esac
     base="/$DEPLOYS_NETLIFY_ACCOUNT/sites?per_page=100"
   fi
-  http_paginate Netlify sites . 'length >= 100' netlify_sites_page "$base"
+  http_numbered_pages Netlify sites . 'length >= 100' netlify_sites_page "$base"
 }
 netlify_sites_page() { netlify_call GET "$1&page=$2"; }
 
@@ -271,7 +271,7 @@ netlify_rule_in_gitlab() {
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 netlify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":true}}\n' "$NETLIFY_KEYCHAIN"
+  printf '{"id":"netlify","label":"Netlify","noun":"site","deployMeans":"build","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":true}}\n' "$NETLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against Netlify).

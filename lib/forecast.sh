@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/forecast.sh — `deploys forecast [--json]`: the build cost of this month so far and where it ends, with a warning near
 # the limit of `deploys budget`. An estimate: Vercel's billing says what was spent, the journal says who deployed how often,
-# so the spend is shared by deploys and projected by the days left. Render has no billing API: its projects only get counts.
+# so the spend is shared by deploys and projected by the days left. Render is in the spend only with a price per minute (lib/plan.sh).
 # Sourced by deploys; uses budget_spent, budget_json (lib/plan.sh), journal_file, table, die.
 
 # forecast_from <now epoch> <spent usd or "null"> <limit usd or "null"> <warn percent>: stdin is the journal.
@@ -38,7 +38,7 @@ forecast_from() {
 forecast_print() {  # stdin: forecast JSON
   jq -r '
     "Forecast for \(.month) (day \(.day) of \(.daysInMonth)), an estimate",
-    "  Spent so far: \(if .spentUsd == null then "unknown (Vercel billing could not be read)" else "$\(.spentUsd)" end)",
+    "  Spent so far: \(if .spentUsd == null then "unknown (the billing could not be read)" else "$\(.spentUsd)" end)",
     "  End of month: \(if .projectedUsd == null then "unknown\(if .day == 1 and .spentUsd != null then " (the first day of the month: no complete day to project from)" else "" end)" else "about $\(.projectedUsd)\(if .uncertain then " (still very uncertain: only \(.day) day(s) of the month)" else "" end)" end)\(if .limitUsd != null then " of the $\(.limitUsd) budget" else " (no budget set: deploys budget set 50)" end)",
     (if .warning == "over" then "  WARNING: the forecast is over the budget\(if .budgetReachedOn != null then (if (.budgetReachedOn[8:10] | tonumber) < .day then ": it is reached already" else "; at this pace it is reached on \(.budgetReachedOn)" end) else "" end)." elif .warning == "near" then "  Warning: the forecast is close to the budget." else empty end),
     # the reason with the warning (IDEEN-4 #89): the project with the most deploys this month, its share of them

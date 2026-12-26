@@ -13,7 +13,7 @@ _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 
 vercel_meta() {
-  printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
+  printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","deployMeans":"build","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
 }
 
 # Set up here: the CLI is installed, a token can stand in for it, or projects are remembered. Under launchd's PATH the vercel

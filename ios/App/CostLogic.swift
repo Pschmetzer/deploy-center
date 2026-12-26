@@ -261,6 +261,16 @@ enum CostLogic {
         return calendar.component(.month, from: next) != calendar.component(.month, from: now)
     }
 
+    /// What one project's builds of the last 30 days cost, from the Mac's feed; nil when the feed is old, the Mac does
+    /// not know the project (the list holds 100) or its host has no price.
+    static func projectMonth(_ f: PhoneFeed, platform: String, name: String, now: Date = Date(), locale: Locale = .current) -> String? {
+        guard f.fresh(now: now), let p = f.costs?.projects30?.first(where: { $0.name == name && $0.platform == platform }),
+              let usd = clean(p.usd), let builds = p.builds, builds > 0 else { return nil }
+        let m = money(usd, currency: f.costs?.currency, locale: locale)
+        let n = plural(builds, ("build", "Build"), ("builds", "Builds"))
+        return L("Builds, last 30 days: \(m) (\(n))", "Builds, letzte 30 Tage: \(m) (\(n))")
+    }
+
     static let monthEndNote = L("Month end: check the hosts' bills", "Monatsende: Rechnungen der Hosts prüfen")
 
     /// Where saving is likely: failed builds take a fifth of the minutes, or one project more than half of the cost.

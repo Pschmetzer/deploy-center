@@ -117,6 +117,15 @@ out="$("${D[@]}" team validate acme/empty 2>&1)"; rc=$?
 expect "team validate <repo>: no file there" "$rc:$(echo "$out" | grep -c 'no deploy-center.json there')" "1:1"
 out="$(GH_DOWN=acme/shop "${D[@]}" team validate acme/shop 2>&1)"; rc=$?
 expect "team validate <repo>: an old copy is not checked in place of the file" "$rc:$(echo "$out" | grep -c ': ok$')" "1:0"
+# A name that means two projects here: said as a note, the file stays ok.
+printf '%s' '{"projects":{"web":{},"api":{"platform":"render"},"docs":{}}}' > "$tmp/names-team.json"
+cp "$DEPLOYS_CONFIG/names.json" "$tmp/names.bak" 2>/dev/null || true
+printf '%s' '[{"name":"web","platform":"vercel","id":"prj_1"},{"name":"web","platform":"render","id":"srv-1"},{"name":"api","platform":"render","id":"srv-2"},{"name":"api","platform":"render","id":"srv-3"},{"name":"docs","platform":"vercel","id":"prj_2"}]' > "$DEPLOYS_CONFIG/names.json"
+out="$("${D[@]}" team validate "$tmp/names-team.json" 2>&1)"; rc=$?
+expect "team validate: a name on two platforms or in two workspaces is noted, exit 0" \
+  "$rc:$(echo "$out" | grep -c '^note: projects\.')$(echo "$out" | grep -c 'projects\.web .*Set "platform"')$(echo "$out" | grep -c 'projects\.api .*srv-2, render srv-3.*Rename one')" "0:211"
+rm -f "$DEPLOYS_CONFIG/names.json"; [ ! -f "$tmp/names.bak" ] || cp "$tmp/names.bak" "$DEPLOYS_CONFIG/names.json"
+expect "team validate: without names.json nothing is noted" "$("${D[@]}" team validate "$tmp/names-team.json" 2>&1 | grep -c '^note:')" "0"
 # FEA-112: team init prints a deploy-center.json from these settings and writes nothing.
 before="$(find "$DEPLOYS_CONFIG" -type f ! -path '*/team-cache/*' ! -path '*/locks/*' | sort | xargs cat 2>/dev/null | cksum)"
 init="$("${D[@]}" team init acme/shop 2>/dev/null)"; rc=$?
@@ -773,7 +782,7 @@ expect "policy explain: no approval needed, inside the window" "$("${D[@]}" poli
 expect "policy explain: --phone reads allowDeploy false" "$("${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
 expect "policy explain: this Mac in observer mode is refused" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --offline --json | jq -c '[.allowed, [.reasons[].code]]')" '[false,["role.observer"]]'
 expect "policy explain: observer mode names how to turn it off" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --offline | grep -c 'deploys readonly off')" 1
-expect "policy explain: --phone ignores this Mac's observer mode" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
+expect "policy explain: --phone says a linked iPhone refuses in this Mac's observer mode" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["mac.observer","phone.off"]'
 expect "policy explain: approvals not checked offline" "$("${D[@]}" policy explain api --offline --json | jq -c '[.reasons[].code]')" '["approval.unreadable"]'
 expect "policy explain: outside the window" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain docs --offline --json | jq -c '[.reasons[].code]')" '["window.closed"]'
 expect "policy explain: a cancel is never held" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain api --action cancel --offline --json | jq -c .allowed)" "true"
@@ -901,6 +910,28 @@ GH3
   printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","changeNoteTemplate":"","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
   out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
   expect "validate: requireRollbackPlan, freezeExempt and changeNoteTemplate are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false\|changeNoteTemplate: a text')" "1:3"
+  exit "$fails"
+); fails=$?
+
+# --- a shared file that asks less than before is said once, and kept for doctor ---
+(
+  export DEPLOYS_CONFIG="$tmp/cfg-loose" FIX="$tmp/fixl"; export DEPLOYS_JOURNAL="$DEPLOYS_CONFIG/journal.jsonl"
+  mkdir -p "$DEPLOYS_CONFIG" "$FIX/files/acme/loose"; f="$FIX/files/acme/loose/deploy-center.json"
+  echo '{"approvals":2,"observers":["Dev-Watcher"],"window":{"days":["mon"]},"projects":{"a":{"approvals":3},"b":{}}}' > "$f"
+  "${D[@]}" team add acme/loose >/dev/null 2>&1
+  out="$("${D[@]}" team refresh 2>&1)"; hasnt "loosened: nothing to say the first time" "$out" "asks less"
+  echo '{"approvals":1,"projects":{"a":{"approvals":3},"b":{"ignored":true}}}' > "$f"
+  out="$("${D[@]}" team refresh 2>&1)"
+  has "loosened: approvals" "$out" "team file of acme/loose now asks less: approvals 2 -> 1"
+  hasnt "loosened: a project that follows the default is covered by the first line" "$out" "b: approvals"
+  has "loosened: an observer gone" "$out" "observer dev-watcher removed"
+  has "loosened: the window" "$out" "the deploy window was removed"
+  has "loosened: newly ignored" "$out" "b is now ignored"
+  hasnt "loosened: a project that kept its number is not named" "$out" "a: approvals"
+  out="$("${D[@]}" team refresh 2>&1)"; hasnt "loosened: said once" "$out" "asks less"
+  has "loosened: doctor keeps it" "$("${D[@]}" team doctor 2>&1)" "acme/loose: asks less since"
+  rm "$f"; out="$("${D[@]}" team refresh 2>&1)"
+  has "loosened: the file taken away" "$out" "the file is gone"
   exit "$fails"
 ); fails=$?
 

@@ -192,6 +192,8 @@ test("parseCaps reads providers --json; junk is null", () => {
   const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},{"caps":{}},null]');
   assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
   assert.equal(m?.size, 1);
+  assert.equal(parseCaps('[{"id":"fly","deployMeans":"restart","caps":{}}]')?.get("fly")?.means, "restart");
+  assert.equal(parseCaps('[{"id":"vercel","deployMeans":"build","caps":{}}]')?.get("vercel")?.means, undefined);
   for (const bad of ["", "{}", "[]", "not json", '[{"id":"x"}]']) assert.equal(parseCaps(bad), null, bad);
 });
 
