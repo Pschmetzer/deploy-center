@@ -2,7 +2,7 @@
 // no real App, made-up names. Run: node integrations/tests/protection-rule.test.mjs
 import { spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync } from "node:crypto";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -44,12 +44,13 @@ const tmp = mkdtempSync(join(tmpdir(), "gate-"));
 const calls = [];   // what the fake GitHub was asked to post to the callback
 let runs = [{ status: "completed", conclusion: "success", details_url: "" }];
 let flaky = 1;      // the first check-runs call answers 502: tried again
+let noToken = false;   // the token call answers 401
 const api = createServer((req, res) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", () => {
     const send = (status, o) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
-    if (req.url === "/app/installations/5/access_tokens") return send(201, { token: "fake-installation-token" });
+    if (req.url === "/app/installations/5/access_tokens") return noToken ? send(401, {}) : send(201, { token: "fake-installation-token" });
     if (req.url.includes("/check-runs")) return flaky-- > 0 ? send(502, {}) : send(200, { check_runs: runs });
     if (req.url.includes("/status")) return send(200, { total_count: 0, statuses: [] });
     if (req.url.endsWith("/deployment_protection_rule")) { calls.push({ auth: req.headers.authorization, ...JSON.parse(Buffer.concat(chunks)) }); return send(200, {}); }
@@ -66,10 +67,10 @@ writeFileSync(join(tmp, "preview.json"), JSON.stringify(good));
 writeFileSync(join(tmp, "rules.json"), JSON.stringify({ "me/app": { production: "app-web" } }));
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
 
-async function start(extra) {
+async function start(extra, more = {}) {
   const p = spawn(process.execPath, [join(here, "../protection-rule/server.mjs"), "--config", join(tmp, "rules.json"), "--port", "0", ...extra], {
     env: { PATH: process.env.PATH, DEPLOYS_BIN: bin, GITHUB_API_URL: base, GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY: privateKey,
-      GITHUB_WEBHOOK_SECRET: "made-up-secret", DEPLOYS_GATE_RECHECK_SECONDS: "0.05", DEPLOYS_GATE_WAIT_MINUTES: "0" },
+      GITHUB_WEBHOOK_SECRET: "made-up-secret", DEPLOYS_GATE_RECHECK_SECONDS: "0.05", DEPLOYS_GATE_WAIT_MINUTES: "0", ...more },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const url = await new Promise((resolve, reject) => {
@@ -91,6 +92,11 @@ async function post(url, body, { sign = true, event = "deployment_protection_rul
 }
 const posted = async (n) => { for (let i = 0; i < 200 && calls.length < n; i++) await new Promise((r) => setTimeout(r, 25)); return calls[n - 1]; };
 
+// A server is stopped only after it put the answered request away, or the next one would take it up again.
+const pending = () => { try { return JSON.parse(readFileSync(join(tmp, "rules.json.pending.json"), "utf8")); } catch { return []; } };
+const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 25)); return f(); };
+const settled = () => until(() => pending().length === 0);
+
 let s = await start([]);
 try {
   check("server: a wrong signature is 401", (await post(s.url, payload(), { sign: false })) === 401);
@@ -105,6 +111,7 @@ try {
   check("server: a request is accepted", (await post(s.url, payload())) === 202);
   const dry = await posted(1);
   check("server: without --yes only a comment", dry && !("state" in dry) && /Would be: approved\./.test(dry.comment), dry);
+  await settled();
 } finally { s.p.kill(); }
 
 s = await start(["--yes"]);
@@ -123,6 +130,56 @@ try {
   await post(s.url, payload());
   const unread = await posted(5);
   check("server: an unreadable preview is never approved", unread && !("state" in unread) && unread.comment.startsWith("Waiting:"), unread);
+  await settled();
+  s.p.kill();
+
+  // Open requests survive a restart, and every end of looking is said.
+  writeFileSync(join(tmp, "preview.json"), JSON.stringify(good));
+  runs = [{ status: "in_progress", details_url: "" }];
+  calls.length = 0;
+  s = await start(["--yes"]);
+  await post(s.url, payload());
+  check("expiry: a last comment says nobody looks any more", /^Waiting: CI .*not looking any more.*Redeliver/.test((await posted(1))?.comment), calls);
+  check("expiry: the request is forgotten", await until(() => pending().length === 0), pending());
+  s.p.kill();
+
+  calls.length = 0;
+  s = await start(["--yes"], { DEPLOYS_GATE_WAIT_MINUTES: "5" });
+  await post(s.url, payload());
+  await posted(1);
+  check("restart: the open request is in the file", pending().length === 1, pending());
+  s.p.kill();
+  runs = [{ status: "completed", conclusion: "success", details_url: "" }];
+  s = await start(["--yes"]);
+  check("restart: it is taken up again and answered", (await posted(2))?.state === "approved", calls);
+  check("restart: then forgotten", await until(() => pending().length === 0), pending());
+  s.p.kill();
+
+  const entry = (over) => JSON.stringify([{ repo: "me/app", environment: "production", sha: "a".repeat(40), installation: 5,
+    callback: payload().deployment_callback_url, run: "7", deadline: Date.now() - 1000, ...over }]);
+  calls.length = 0;
+  writeFileSync(join(tmp, "rules.json.pending.json"), entry({}));
+  s = await start(["--yes"]);
+  const late = await posted(1);
+  check("restart after the time ran out: a comment, never an approval", late && !("state" in late) && /ran out.*Redeliver/.test(late.comment), late);
+  check("restart after the time ran out: forgotten", await until(() => pending().length === 0), pending());
+  s.p.kill();
+
+  calls.length = 0;
+  writeFileSync(join(tmp, "rules.json.pending.json"), entry({ callback: "https://evil.test/repos/me/app/actions/runs/7/deployment_protection_rule" }));
+  s = await start(["--yes"]);
+  check("state file: a callback elsewhere is dropped", await until(() => pending().length === 0) && calls.length === 0, pending());
+  s.p.kill();
+
+  noToken = true;
+  s = await start(["--yes"], { DEPLOYS_GATE_WAIT_MINUTES: "5" });
+  await post(s.url, payload());
+  await new Promise((r) => setTimeout(r, 500));
+  check("token error: nothing posted, the request is kept for the next start", calls.length === 0 && pending().length === 1, pending());
+  s.p.kill();
+  noToken = false;
+  s = await start(["--yes"]);
+  check("token error: answered after the next start", (await posted(1))?.state === "approved", calls);
 } finally {
   s.p.kill();
   api.close();

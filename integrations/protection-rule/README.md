@@ -54,6 +54,11 @@ are available for public repositories, and for private ones on GitHub Enterprise
 | `DEPLOYS_BIN` | the `deploys` to run (default: from `PATH`) |
 | `DEPLOYS_GATE_RECHECK_SECONDS`, `DEPLOYS_GATE_WAIT_MINUTES` | how often and how long it looks again while checks run (60 and 30) |
 
+When it stops looking (the wait is over, or an error), it says so in a comment and names **Redeliver**. Requests that are
+still open are kept in `rules.json.pending.json` next to the config (or `DEPLOYS_GATE_STATE`; no secret in it) and taken
+up again at the next start. If GitHub cannot be reached at all (wrong key, no network), there is no comment and the
+request stays in the file until a later start.
+
 A request is answered only with a correct signature (else 401); a repository or environment that is not in
 `rules.json` gets 404. To ask again, use **Redeliver** on the delivery in the App's settings.
 

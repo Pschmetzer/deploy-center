@@ -10,7 +10,7 @@
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { createSign } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { ciState, decide, parseConfig, parseRequest, verifySignature } from "./gate.mjs";
 
@@ -121,25 +121,102 @@ async function checks(req, token) {
   }
 }
 
-const busy = new Set();
-async function handle(req, project) {
-  const deadline = Date.now() + waitMs;
+// Open requests are kept in a file and taken up again at the next start: GitHub does not deliver them a second time on
+// its own. No secret in it. An entry goes when its deployment got a verdict or a last comment.
+const stateFile = env.DEPLOYS_GATE_STATE || `${opts.config}.pending.json`;
+const KEEP_MS = 30 * 24 * 3600000;   // GitHub itself gives up on a waiting job after 30 days
+const AGAIN = "I am not looking any more: use Redeliver on this delivery in the GitHub App's settings to ask again.";
+const open = new Map();   // callback -> {req, deadline}
+function save() {
+  try {
+    writeFileSync(`${stateFile}.tmp`, JSON.stringify([...open.values()]) + "\n", { mode: 0o600 });
+    renameSync(`${stateFile}.tmp`, stateFile);
+  } catch (e) {
+    console.error(`protection-rule: ${stateFile}: ${e.message}`);
+  }
+}
+
+const token = async (req) => (await github(`${apiBase}/app/installations/${req.installation}/access_tokens`, appJwt(), null)).token;
+const post = (req, tok, comment, state) =>
+  github(req.callback, tok, { environment_name: req.environment, comment, ...(state ? { state } : {}) });
+const withAgain = (text) => `${text.slice(0, 999 - AGAIN.length)} ${AGAIN}`;
+const log = (req, what) => console.log(`protection-rule: ${req.repo} ${req.environment} ${req.sha.slice(0, 7)}: ${what}`);
+
+async function handle(req, project, deadline) {
   let said = "";
   for (;;) {
-    const t = await github(`${apiBase}/app/installations/${req.installation}/access_tokens`, appJwt(), null);
-    const verdict = decide(await preview(project), await checks(req, t.token),
+    const tok = await token(req);
+    const verdict = decide(await preview(project), await checks(req, tok),
       { sha: req.sha, allowRed: opts["allow-red-risk"], allowNoCi: opts["allow-no-ci"] });
     const { state } = verdict;
-    const comment = (opts.yes ? verdict.comment : `Without --yes nothing is approved or rejected. Would be: ${state ?? "waiting"}. ${verdict.comment}`).slice(0, 1000);
+    let comment = (opts.yes ? verdict.comment : `Without --yes nothing is approved or rejected. Would be: ${state ?? "waiting"}. ${verdict.comment}`).slice(0, 1000);
     const act = opts.yes ? state : null;
+    const last = !state && Date.now() + recheckMs > deadline;
+    if (last) comment = withAgain(comment);
     if (act || comment !== said) {   // the same comment is not repeated on every look
-      await github(req.callback, t.token, { environment_name: req.environment, comment, ...(act ? { state: act } : {}) });
-      console.log(`protection-rule: ${req.repo} ${req.environment} ${req.sha.slice(0, 7)}: ${act ?? "comment"}: ${comment}`);
+      try {
+        await post(req, tok, comment, act);
+      } catch (e) {
+        throw Object.assign(e, { refused: e.final });   // the deployment does not take an answer (any more)
+      }
+      log(req, `${act ?? "comment"}: ${comment}`);
       said = comment;
     }
-    if (state || Date.now() + recheckMs > deadline) return;
+    if (state || last) return;
     await new Promise((r) => setTimeout(r, recheckMs));
   }
+}
+
+// One open request to its end. After an error (or when its time passed while the server was down) a last comment is
+// written; if even that does not reach GitHub (no token, no network), the entry stays for the next start.
+async function run(req, project, deadline, late) {
+  const done = () => { open.delete(req.callback); save(); };
+  let why = "Waiting: the time to look for an answer ran out while the server was not running.";
+  if (!late) {   // a new request is looked at once even with no waiting time
+    try {
+      await handle(req, project, deadline);
+      return done();
+    } catch (e) {
+      console.error(`protection-rule: ${req.repo} ${req.environment}: ${e.message}`);
+      if (e.refused) return done();
+      why = "Waiting: an error stopped the protection rule (see its log).";
+    }
+  }
+  try {
+    const comment = withAgain(why);
+    await post(req, await token(req), comment);
+    log(req, `comment: ${comment}`);
+    done();
+  } catch (e) {
+    console.error(`protection-rule: ${req.repo} ${req.environment}: no last comment: ${e.message}`);
+  }
+}
+
+const busy = new Set();
+function take(req, project, deadline, late = false) {
+  busy.add(req.callback);
+  open.set(req.callback, { ...req, deadline });
+  save();
+  run(req, project, deadline, late)
+    .catch((e) => console.error(`protection-rule: ${req.repo} ${req.environment}: ${e.message}`))
+    .finally(() => busy.delete(req.callback));
+}
+
+// What was open when the server stopped. Each entry is checked like a delivery: its callback gets the token.
+function resume() {
+  let list = [];
+  try {
+    list = JSON.parse(readFileSync(stateFile, "utf8"));
+  } catch (e) {
+    if (e.code !== "ENOENT") console.error(`protection-rule: ${stateFile}: ${e.message}`);
+  }
+  for (const x of Array.isArray(list) ? list : []) {
+    const req = parseRequest({ repository: { full_name: x?.repo }, environment: x?.environment, deployment: { sha: x?.sha },
+      installation: { id: x?.installation }, deployment_callback_url: x?.callback }, apiBase);
+    const project = req.error ? null : rules.get(`${req.repo.toLowerCase()} ${req.environment}`);
+    if (project && Number.isFinite(x.deadline) && Date.now() < x.deadline + KEEP_MS) take(req, project, x.deadline, Date.now() > x.deadline);
+  }
+  save();
 }
 
 function answer(res, status, message) {
@@ -172,10 +249,7 @@ const server = createServer((request, res) => {
       if (!project) return answer(res, 404, "no rule for this repository and environment");
       if (busy.has(req.callback)) return answer(res, 202, "already being looked at");
       if (busy.size >= 20) return answer(res, 429, "too many deployments at once; redeliver later");
-      busy.add(req.callback);
-      handle(req, project)
-        .catch((e) => console.error(`protection-rule: ${req.repo} ${req.environment}: ${e.message}`))
-        .finally(() => busy.delete(req.callback));
+      take(req, project, Date.now() + waitMs);
       return answer(res, 202, "looking");
     } catch (e) {
       console.error(`protection-rule: ${e.message}`);
@@ -185,5 +259,6 @@ const server = createServer((request, res) => {
 });
 server.requestTimeout = 30000;
 server.listen(Number(opts.port), opts.host, () => {
+  resume();
   console.log(`protection-rule: listening on http://${opts.host}:${server.address().port}/webhook (${opts.yes ? "answers" : "comments only; --yes to approve and reject"})`);
 });

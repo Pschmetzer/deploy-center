@@ -1,0 +1,1 @@
+- Protection rule: open requests survive a restart, and when it stops looking (time over or an error) a comment says so and names Redeliver.

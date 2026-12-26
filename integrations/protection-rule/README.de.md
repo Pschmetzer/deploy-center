@@ -56,6 +56,11 @@ Protection-Rules gibt es für öffentliche Repositories, für private mit GitHub
 | `DEPLOYS_BIN` | welches `deploys` läuft (Standard: aus dem `PATH`) |
 | `DEPLOYS_GATE_RECHECK_SECONDS`, `DEPLOYS_GATE_WAIT_MINUTES` | wie oft und wie lange er bei laufenden Checks nachsieht (60 und 30) |
 
+Hört er auf zu schauen (die Wartezeit ist um, oder ein Fehler), sagt er das in einem Kommentar und nennt **Redeliver**.
+Noch offene Anfragen stehen in `rules.json.pending.json` neben der Konfiguration (oder `DEPLOYS_GATE_STATE`; ohne
+Geheimnisse) und werden beim nächsten Start wieder aufgenommen. Ist GitHub gar nicht erreichbar (falscher Schlüssel,
+kein Netz), gibt es keinen Kommentar, und die Anfrage bleibt bis zu einem späteren Start in der Datei.
+
 Beantwortet wird nur eine Anfrage mit richtiger Signatur (sonst 401); ein Repository oder eine Umgebung, die nicht in
 `rules.json` steht, bekommt 404. Nochmal fragen geht mit **Redeliver** bei der Zustellung in den App-Einstellungen.
 
