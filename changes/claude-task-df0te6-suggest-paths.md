@@ -1,0 +1,1 @@
+- `deploys health-paths --pages --save` picks up to 5 pages visitors need (sign-in, cart, checkout, sitemap pages), and `deploys verify` checks them after a deploy, not only the home page.

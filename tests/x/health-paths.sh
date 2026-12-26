@@ -38,4 +38,13 @@ expect "only three pages asked" "$(grep -c 'shop.example/c$' "$CURL_LOG")" "0"
 o="$(run 0)"
 has "text: health" "$o" "health: /health (JSON)"
 has "text: the sample" "$o" "sitemap sample: / 200, /a 200, /b 301"
+# --pages: the known pages that answer 200, then the sitemap's; kept only with --save, and only paths that answer 200
+j="$(run 1 --pages)"
+expect "pages: what answers 200 is suggested, without the home page" "$(jq -c '.sites[0].suggestPages' <<<"$j")" '["/a"]'
+expect "pages: nothing written without --save" "$([ -e "$DEPLOYS_CONFIG/health-pages.json" ] && echo yes || echo no)" no
+expect "pages: the sign-in page is asked even without a sitemap entry" "$(grep -c 'shop.example/login$' "$CURL_LOG")" 1
+run 0 --pages --save >/dev/null 2>&1
+expect "pages: kept per project" "$(jq -c . "$DEPLOYS_CONFIG/health-pages.json")" '{"vercel:shop":["/a"]}'
+expect "without --pages the report is as before" "$(run 1 | jq -c '.sites[0] | has("suggestPages")')" false
+expect "pages: ranked, sign-in and money first" "$(printf 'https://x/about\nhttps://x/blog/a\nhttps://x/shop\n' | DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; hp_rank' | tr '\n' ' ')" "/login /signin /cart /checkout /shop /about /blog/a "
 exit "$fails"

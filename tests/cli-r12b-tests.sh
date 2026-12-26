@@ -282,6 +282,10 @@ expect "verify: --header with a value that is there" "$(vm --header 'X-Test: ab'
 printf '{"vercel:x":"/healthz"}\n' > "$CONFIG_DIR/health-paths.json"
 expect "verify: without --path, the path health-paths --save found" "$(vm; grep -c 'Checking /healthz (found by deploys health-paths)' "$tmp/vm.err")" $'rc=0\n1'
 rm -f "$CONFIG_DIR/health-paths.json"
+printf '{"vercel:x":["/login","/cart"]}\n' > "$CONFIG_DIR/health-pages.json"
+expect "verify: the kept pages are asked beside the home page" "$(vm; grep -c 'example.test/\(login\|cart\)' "$tmp/vm.out" "$tmp/vm.err" | awk -F: '{n+=$2} END {print (n>0)}')" $'rc=0\n1'
+expect "verify: --path asks only that one" "$(vm --path /a; cat "$tmp/vm.out" "$tmp/vm.err" | grep -c 'example.test/login')" $'rc=0\n0'
+rm -f "$CONFIG_DIR/health-pages.json"
 expect "verify: --not-contains with text that is not there passes" "$(vm --not-contains "Application error")" "rc=0"
 expect "verify: --not-contains with text that is there fails" "$(vm --not-contains world; grep -c 'contains "world"' "$tmp/vm.err")" $'rc=2\n1'
 # --json-path / --json-equals / --bypass
