@@ -1,0 +1,1 @@
+- Website: the home page shows the "also in German / English" note once, not twice.

@@ -222,7 +222,7 @@ await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20&
 expect('Rechner: Eurozeichen', (await page.textContent('#save')).replace(/\u00a0/g, ' '), '80 \u20ac');
 
 // The language hint: a German browser on an English page gets a quiet link to the German page; no redirect.
-for (const [locale, path, want] of [['de-DE', '/guides/', 1], ['en-US', '/guides/', 0], ['de-DE', '/de/anleitungen/', 0]]) {
+for (const [locale, path, want] of [['de-DE', '/guides/', 1], ['en-US', '/guides/', 0], ['de-DE', '/de/anleitungen/', 0], ['de-DE', '/', 1], ['en-US', '/de/', 1]]) {
   const hctx = await browser.newContext({ locale });
   const hp = await hctx.newPage();
   await hp.goto(base + path);
