@@ -68,6 +68,7 @@ has "mail: titles without their prefix" "$m" "- Faster *search*"
 has "mail: dependencies only as a number" "$m" "Plus 1 technical improvement in the background."
 expect "mail: no dependency title" "$(grep -c left-pad <<<"$m")" 0
 has "mail: the client's language" "$(cli clients mail acme --month 2026-11)" "das ist in diesem Monat neu:"
+has "mail: one improvement in the German singular" "$(cli clients mail acme --month 2026-11)" "Dazu kommt eine technische Verbesserung im Hintergrund."
 mkdir -p "$tmp/bin"; printf '#!/bin/bash\nprintf "%%s\\n" "$1" > "$OPENED"\n' > "$tmp/bin/open"; chmod +x "$tmp/bin/open"
 OPENED="$tmp/opened" PATH="$tmp/bin:$PATH" cli clients mail acme --month 2026-11 --open >/dev/null
 printf '#!/bin/bash\nexit 1\n' > "$tmp/no-open"; chmod +x "$tmp/no-open"; mkdir -p "$tmp/bin2"; mv "$tmp/no-open" "$tmp/bin2/open"
