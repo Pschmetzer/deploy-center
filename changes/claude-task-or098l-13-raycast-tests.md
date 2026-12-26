@@ -1,0 +1,1 @@
+- Tests: `integrations/tests/run.sh` also runs the Raycast extension's unit tests (or says `skip` without its packages).
