@@ -438,14 +438,22 @@ struct SessionAskForm: View {
         guard let rows else { error = note; return }
         let (row, why) = ProtonPass.pick(rows, host: ask.host, account: want)
         guard let row else { error = why + (note.isEmpty ? "" : " " + note); return }
-        await store(SavedLogin(host: ask.host, user: row.user), row.password, warning: note)
+        // At once: a failed sign-out must not vanish with the window or with a later error.
+        if !note.isEmpty { Notify.post("Proton Pass", note) }
+        // A stored login is replaced only when the person says so: the fields are filled, "Store login" replaces.
+        if BrowserLogins.store.list().contains(where: { $0.host == ask.host && $0.user.lowercased() == row.user.lowercased() }) {
+            user = row.user; password = row.password
+            error = L("Stored already. “Store login” replaces it.", "Schon gespeichert. „Zugang hinterlegen“ ersetzt ihn.")
+            return
+        }
+        await store(SavedLogin(host: ask.host, user: row.user), row.password)
     }
 
     private func store() async {
         await store(SavedLogin(host: ask.host, user: user.isEmpty ? SavedLogin.passwordOnly : user), password)
     }
 
-    private func store(_ new: SavedLogin, _ password: String, warning: String = "") async {
+    private func store(_ new: SavedLogin, _ password: String) async {
         let logins = BrowserLogins.store
         error = logins.save(host: new.host, user: new.user, password: password)
         guard error == nil else { return }
@@ -459,8 +467,6 @@ struct SessionAskForm: View {
             }
         }
         self.password = ""
-        // A failed sign-out must not vanish with the window.
-        if !warning.isEmpty { Notify.post("Proton Pass", warning) }
         SessionAsks.shared.answer(ask.id, .yes(new))
     }
 }

@@ -35,4 +35,11 @@ func suite_proton_pass() {
     expectSame("proton: the window takes the one login", ProtonPass.pick(asked ?? [], host: "accounts.google.com", account: "one@example.com").row, asked?.first)
     expect("proton: and guesses neither between several nor without one",
            ProtonPass.pick(all, host: "accounts.google.com", account: "").row == nil && ProtonPass.pick([], host: "accounts.google.com", account: "").row == nil, true)
+
+    typealias R = BrowserCredentials.Row
+    let found = [R(host: "a.example.com", user: "Me", password: "new"), R(host: "b.example.com", user: "me", password: "1"),
+                 R(host: "b.example.com", user: "Me", password: "2"), R(host: "c.example.com", user: "me", password: "3"), R(host: "c.example.com", user: "me", password: "3")]
+    let split = ProtonPass.split(found, stored: [SavedLogin(host: "a.example.com", user: "me")])
+    expectSame("proton: replaces nothing stored, guesses between no two passwords, takes a double once",
+               [split.add.map(\.host), split.kept, split.unclear], [["c.example.com"], ["a.example.com"], ["b.example.com", "b.example.com"]])
 }
