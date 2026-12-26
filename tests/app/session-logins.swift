@@ -34,6 +34,13 @@ func suite_session_logins() {
         expect("handover refused: \(c)", plan(c) == nil, true)
     }
 
+    let stored = [SavedLogin(host: "accounts.google.com", user: "one@example.com"), SavedLogin(host: "shop.example.com", user: "u")]
+    func usable(_ host: String, _ account: String) -> [String] { SessionAccess.usable(stored, on: host, account: account).map(\.user) }
+    expectSame("central page: another account's login is not offered", usable("accounts.google.com", "two@example.com"), [])
+    expectSame("central page: the account asked for, whatever the case", usable("accounts.google.com", "One@example.com"), ["one@example.com"])
+    expectSame("no account asked, or a page of its own: as before", usable("accounts.google.com", "") + usable("shop.example.com", "two@example.com"),
+               ["one@example.com", "u"])
+
     func always(_ kind: SessionAsk.Kind, _ host: String) -> Bool { SessionAsk(kind: kind, host: host, session: "s").canBeAlways }
     expect("always: reading and clicking", always(.read, "admin.shopify.com") && always(.act, "ads.example.com"), true)
     expect("always: not for one click, a sign-in, a bank or a mailbox", always(.click("Send"), "a.example.com") || always(.signIn, "a.example.com")
