@@ -1,0 +1,1 @@
+- VS Code and Raycast follow the deploy that was started, by its id: they no longer say "is live" about the deploy before when the new build takes more than two minutes to show up.

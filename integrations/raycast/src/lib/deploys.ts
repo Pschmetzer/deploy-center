@@ -43,6 +43,7 @@ import {
   parseSiteCheck,
   WhyNotLive,
   parseWhy,
+  watchStep,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -553,6 +554,12 @@ export interface ChangeResult {
 export async function projectStates(): Promise<Omit<StatusProject, "projectRef">[]> {
   const { data } = await runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json", "--no-github"]);
   return Array.isArray(data) ? data : [];
+}
+
+// Follows the one deploy that was started until it ends, 15 minutes at most (`deploys watch <p> <id>`). Reads only.
+export async function watchDeploy(p: { name: string; platform: string }, id: string) {
+  const r = await run(["watch", `${p.platform}:${p.name}`, id, "--timeout", "15m", "--json", "--quiet"], 16 * 60_000);
+  return watchStep(r.stdout);
 }
 
 // Production back to the deploy before the live one: `deploys <platform> rollback <name>`. Only after the person

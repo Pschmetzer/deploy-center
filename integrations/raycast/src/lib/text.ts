@@ -519,8 +519,22 @@ export function localDayTime(at: string): [string, string] {
   ];
 }
 
-// One look at a started build: keep waiting, or how it ended. Eight looks (two minutes) for the build to show up,
-// so the deploy before is not reported as this one.
+// How `deploys watch <p> <id> --json` says one deploy ended (the VS Code extension reads it the same way).
+export function watchStep(stdout: string): "live" | "failed" | "canceled" | "building" | "unknown" {
+  let w: { phase?: unknown; state?: unknown } = {};
+  try {
+    w = JSON.parse(stdout.trim()) as typeof w;
+  } catch {
+    // an older CLI, or it could not say
+  }
+  // "ready" but held back by the platform (Vercel's checks) is not live.
+  if (w?.phase === "ready") return /not live/i.test(String(w.state ?? "")) ? "unknown" : "live";
+  if (w?.phase === "failed" || w?.phase === "canceled") return w.phase;
+  return w?.phase === "timeout" ? "building" : "unknown";
+}
+
+// One look at the project's state after a start that named no deploy. Eight looks (two minutes) for the build to show
+// up; one that never does leaves only the deploy before, so the result is not known ("gone").
 export function followStep(
   p: { building: boolean; state: string | null; phase?: string | null } | undefined,
   seenBuilding: boolean,
@@ -528,6 +542,7 @@ export function followStep(
 ): "wait" | "live" | "failed" | "canceled" | "gone" {
   if (!p) return "gone";
   if (p.building || (!seenBuilding && looks < 8)) return "wait";
+  if (!seenBuilding) return "gone";
   if (typeof p.phase === "string" ? p.phase === "canceled" : /cancel/i.test(p.state ?? "")) return "canceled";
   return isFailed(p) ? "failed" : "live";
 }

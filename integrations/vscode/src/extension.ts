@@ -11,7 +11,7 @@ import { coalesce } from "./coalesce";
 import { aiPrompt, clean, firstErrorBlock, isErrorLine, maskSecrets } from "./log";
 import { lmAnswer, LM_TOOLS } from "./lmtools";
 import { taskProvider } from "./tasks";
-import { backendsFirst, costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
+import { backendsFirst, costLine, describe, platformLabel, Project, statusText, summarize, followStep, watchStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
 
 // Every text for people in the editor's language (l10n/bundle.l10n.<lang>.json), English otherwise.
@@ -461,10 +461,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     }
   }
 
-  private async startOne(run: Runner, p: Project): Promise<{ ok: boolean; text: string; url: string | null; unsure?: boolean }> {
+  private async startOne(run: Runner, p: Project): Promise<{ ok: boolean; text: string; url: string | null; id?: string | null; unsure?: boolean }> {
     const r = await run(deployArgs(p, false, p.headSha), DEPLOY_TIMEOUT_MS);
     const d = parseDeploy(r.stdout);
-    if (r.code === 0 && d) return { ok: true, text: [t("{0}: started ({1})", p.name, d.state ?? t("queued")), ...meansLines(p.platform)].join(" "), url: d.url };
+    if (r.code === 0 && d) return { ok: true, text: [t("{0}: started ({1})", p.name, d.state ?? t("queued")), ...meansLines(p.platform)].join(" "), url: d.url, id: d.id };
     return { ok: false, text: `${p.name}: ${deployFailure(r)}`, url: null, unsure: r.timedOut };
   }
 
@@ -511,7 +511,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.output.appendLine(res.text);
     if (res.ok) {
       // Following starts now, not once the toast is closed (it waits for a click), and the start lock is let go.
-      void this.follow(p);
+      void this.follow(p, false, res.id);
       const openIt = t("Open deploy");
       void (res.url ? vscode.window.showInformationMessage(res.text, openIt) : vscode.window.showInformationMessage(res.text)).then((btn) => {
         if (btn === openIt && safeExternalUrl(res.url)) void vscode.env.openExternal(vscode.Uri.parse(safeExternalUrl(res.url) as string));
@@ -525,11 +525,34 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   /**
    * After a start or a rollback: look every 15 s (at most 60 looks) until the build is live or failed, then say so.
    * Each look reads the states only (no GitHub calls); the full read comes once, at the end.
+   * A start that named its deploy is followed by that id instead (followStarted).
    */
-  private async follow(p: Project, afterRollback = false): Promise<void> {
+  private async follow(p: Project, afterRollback = false, id?: string | null): Promise<void> {
     const key = `${p.platform}:${p.name}`;
     this.following.add(key);
-    try { await this.followBuild(p, afterRollback); } finally { this.following.delete(key); }
+    try { await (id ? this.followStarted(p, id) : this.followBuild(p, afterRollback)); } finally { this.following.delete(key); }
+  }
+
+  /** The end of the deploy that was started, not of whatever is newest: `deploys watch` follows that one. It only reads. */
+  private async followStarted(p: Project, id: string): Promise<void> {
+    const run = this.run;
+    if (!run) return;
+    this.refreshLater(3_000); // the tree shows the build
+    const r = await run(["watch", p.ref, id, "--timeout", "15m", "--json", "--quiet"], 16 * 60_000);
+    if (this.disposed) return;
+    await this.refresh();
+    const now = this.all.find((x) => x.platform === p.platform && x.name === p.name) ?? p;
+    const step = watchStep(r.stdout);
+    if (step === "live") this.sayLive(now);
+    if (step === "failed") void this.sayFailed(now);
+    if (step === "canceled") void vscode.window.showWarningMessage(t("{0}: the build was canceled.", p.name));
+    if (step === "building") void vscode.window.showInformationMessage(t("{0} is still building; I stopped watching after 15 minutes.", p.name));
+    if (step === "unknown") await this.unknownResult(p);
+  }
+
+  private sayLive(p: Project): void {
+    const site = t("Open site");
+    void vscode.window.showInformationMessage(t("{0} is live.", p.name), site).then((b) => { if (b === site) void this.open(p, false); });
   }
 
   private async followBuild(p: Project, afterRollback: boolean): Promise<void> {
@@ -548,10 +571,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       await this.refresh();
       // A rollback that built nothing: the newest attempt is still the one rolled back from, so its state says nothing.
       if (afterRollback && !seen) return;
-      if (step === "live") {
-        const site = t("Open site"), shown = now ?? p;
-        void vscode.window.showInformationMessage(t("{0} is live.", p.name), site).then((b) => { if (b === site) void this.open(shown, false); });
-      }
+      if (step === "live") this.sayLive(now ?? p);
       if (step === "canceled") void vscode.window.showWarningMessage(t("{0}: the build was canceled.", p.name));
       if (step === "gone") await this.unknownResult(p);
       if (step === "failed" && now) void this.sayFailed(now);
@@ -896,7 +916,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     });
     for (const r of results) this.output.appendLine(r.text);
     // A failed build of one of them is said at its end, as after a single deploy.
-    results.forEach((r, i) => { if (r.ok) void this.follow(waiting[i]); });
+    results.forEach((r, i) => { if (r.ok) void this.follow(waiting[i], false, r.id); });
     const bad = results.filter((r) => !r.ok);
     // No answer in time is not a failed start: it may have started, and is counted on its own.
     const unsure = bad.filter((r) => r.unsure).length;
