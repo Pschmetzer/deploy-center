@@ -182,6 +182,21 @@ for d, _, files in os.walk(ROOT):
 def rel(p):
     return os.path.relpath(p, ROOT)
 
+# A moved page is only a meta refresh to its successor (GitHub Pages has no server redirects): it is held to that
+# and to nothing else.
+redirects = {}
+for p, pg in list(pages.items()):
+    m = re.search(r'<meta http-equiv="refresh" content="0; url=(/[^"]*)">', pg.raw)
+    if not m:
+        continue
+    redirects[p] = m.group(1)
+    del pages[p]
+    target, _ = resolve(p, m.group(1))
+    if not target or os.path.normpath(target) not in pages:
+        problems.append(f"{rel(p)}: moved to {m.group(1)}, which is no page")
+    if f'<link rel="canonical" href="{SITE}{m.group(1)}">' not in pg.raw:
+        problems.append(f"{rel(p)}: moved to {m.group(1)}, the canonical has to say so too")
+
 # The Content-Security-Policy is checked in this repo's site/ (build-docs.py writes it), and in any
 # other site once one of its pages has one. A bare folder of test pages is not held to it.
 ENFORCE_CSP = os.path.exists(os.path.join(os.path.dirname(ROOT), "scripts", "build-docs.py")) or any(pg.csp for pg in pages.values())
@@ -193,6 +208,8 @@ for p, pg in pages.items():
             continue
         if not os.path.isfile(target):
             problems.append(f"{rel(p)}: broken link {url}")
+        elif os.path.normpath(target) in redirects:
+            problems.append(f"{rel(p)}: links {url}, which has moved: link {redirects[os.path.normpath(target)]}")
         elif frag and target.endswith(".html") and frag not in pages[os.path.normpath(target)].ids:
             problems.append(f"{rel(p)}: missing anchor {url}")
     for block in pg.ld:

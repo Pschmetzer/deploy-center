@@ -11,7 +11,7 @@
     "DigitalOcean App Platform": {"docs": "https://docs.digitalocean.com/products/app-platform", "checked": null, "guides": ["digitalocean-app-platform-deploy-on-push"]},
     "Fly.io": {"docs": "https://fly.io/docs", "checked": null, "guides": ["fly-io-restart-machines-from-the-terminal"]},
     "Heroku": {"docs": "https://devcenter.heroku.com", "checked": null, "guides": ["heroku-restart-dynos-and-roll-back-from-the-terminal"]},
-    "Railway": {"docs": "https://docs.railway.com", "checked": null, "guides": ["railway-redeploy-and-roll-back-from-the-terminal"]},
+    "Railway": {"docs": "https://docs.railway.com", "checked": null, "guides": ["turn-off-railway-autodeploy"]},
     "Firebase Hosting": {"docs": "https://firebase.google.com/docs/hosting", "checked": null, "guides": ["firebase-hosting-roll-back-and-forward-from-the-terminal"]}
   }
 }

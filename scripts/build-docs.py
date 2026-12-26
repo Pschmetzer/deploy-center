@@ -1164,7 +1164,7 @@ def site_entry(path, url):
     text = open(path, encoding="utf-8").read()
     t = re.search(r"<title>(.*?)</title>", text, re.S)
     d = re.search(r'<meta name="description" content="([^"]*)"', text)
-    if not t:
+    if not t or 'http-equiv="refresh"' in text:
         return None
     title = re.sub(r"\s*[·|]\s*Deploy Center\s*$", "", html.unescape(t.group(1))).strip()
     art = re.search(r"<article.*?</article>", text, re.S)
@@ -1704,7 +1704,7 @@ def _articles():
             if os.path.isfile(path):
                 with open(path, encoding="utf-8") as f:
                     text = f.read()
-                if 'name="robots" content="noindex' not in text:
+                if 'name="robots" content="noindex' not in text and 'http-equiv="refresh"' not in text:
                     yield sub, name, path, text
 
 
