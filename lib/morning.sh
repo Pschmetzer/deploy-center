@@ -165,7 +165,7 @@ morning_todo() {
 
 # morning_text: stdin is morning JSON; the lines of the report.
 morning_text() {
-  jq -r '
+  jq -r "${CLAIM_UNTIL_JQ:-def claim_until: strflocaltime(\"%H:%M\");}"'
     def names: map(.name) | join(", ");
     "Deploy Center, the last \(.hours) hours (until \(.until[0:16] | sub("T"; " ")) UTC)",
     (if ((.todo // []) | length) > 0 then "  \(.todo | length) thing\(if (.todo | length) > 1 then "s" else "" end) for you:", (.todo[] | "    \(.text)  ->  \(.command)") else empty end),
@@ -187,7 +187,7 @@ morning_text() {
     (if .cloudFit then "  Could run in the cloud: \(.cloudFit.fit) of \(.cloudFit.count) local Claude sessions need nothing of this Mac (\(.cloudFit.titles | join(", "))\(if .cloudFit.fit > 3 then " ..." else "" end))  ->  deploys cloud-fit" else empty end),
     (if .autofixStale then "  Autofix PRs green again: \(.autofixStale.count) (\(.autofixStale.prs | map("\(.name) #\(.number)") | join(", "))\(if .autofixStale.count > 5 then " ..." else "" end)), to close by hand  ->  deploys autofix-stale" else empty end),
     (if .onCall then "  On call today: \(.onCall)" else empty end),
-    (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end),
+    (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | claim_until))") else empty end),
     (if .sessions then "  Claude Code: " + ([(if (.sessions.stuck | length) > 0 then "\(.sessions.stuck | length) stuck (\(.sessions.stuck | join(", ")))" else empty end),
        (if .sessions.asking > 0 then "\(.sessions.asking) wait\(if .sessions.asking == 1 then "s" else "" end) for a permission answer" else empty end),
        (if .sessions.waiting > 0 then "\(.sessions.waiting) wait\(if .sessions.waiting == 1 then "s" else "" end) for you" else empty end)] | join(", ")) else empty end),

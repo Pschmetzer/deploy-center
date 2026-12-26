@@ -33,5 +33,13 @@ crun() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
   x_claim_main "$@"' _ "$@" 2>&1; }
 has "platform:name is a project" "$(crun vercel:twin "on it")" "vercel:twin is claimed"
 has "a name no host has is refused" "$(crun netlify:twin "on it")" "No such project"
+# another day: the date is said, the same day: the time alone (1800000000 is 2027-01-15 08:00 UTC)
+export TZ=UTC DEPLOYS_NOW=1800000000
+has "today: the time alone" "$(cli claim shop "x" --for 4h)" "shop is claimed until 12:00"
+has "tomorrow: with the date" "$(cli claim shop "x" --for 24h)" "shop is claimed until 2027-01-16 08:00"
+has "list: with the date" "$(cli claim)" "(until 2027-01-16 08:00)"
+printf '{"at":"2026-01-15T07:00:00Z","platform":"Vercel","name":"shop","result":"failed","detail":"build"}\n' > "$DEPLOYS_JOURNAL"
+has "failing: with the date" "$(cli failing)" "(until 2027-01-16 08:00)"
+has "handover: with the date" "$(cli handover)" "(until 2027-01-16 08:00)"
 has "listed in more" "$(cli more)" "claim"
 exit "$fails"

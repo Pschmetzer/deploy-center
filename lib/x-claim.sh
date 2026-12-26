@@ -17,7 +17,12 @@ claim_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; th
 claim_live() {
   jq -c --argjson now "$(claim_now)" 'if type == "object" then with_entries(select((.value | type) == "object" and (.value.until | type) == "number" and .value.until > $now)) else {} end' "$(claim_file)" 2>/dev/null || echo '{}'
 }
-claim_hm() { date -r "$1" '+%H:%M' 2>/dev/null || date -d "@$1" '+%H:%M' 2>/dev/null || echo "$1"; }
+# claim_until (jq): when a claim ends, as the local time; with the date when that is not today (a claim may last 24 h,
+# so "14:00" alone could be today or tomorrow). Also used by failing, handover and morning.
+# shellcheck disable=SC2016
+CLAIM_UNTIL_JQ='def claim_until: (if env.DEPLOYS_TESTING == "1" and env.DEPLOYS_NOW != null then (env.DEPLOYS_NOW | tonumber) else now end) as $n
+  | strflocaltime(if strflocaltime("%Y-%m-%d") == ($n | strflocaltime("%Y-%m-%d")) then "%H:%M" else "%Y-%m-%d %H:%M" end);'
+claim_hm() { jq -rn --argjson t "$1" "$CLAIM_UNTIL_JQ"' $t | claim_until' 2>/dev/null || echo "$1"; }
 
 # claim_ids: {"<label in lower case>": "<provider id>"} ("cloudflare pages": "cloudflare"), so a claim made as
 # <id>:<name> is found for a journal line that names the host by its label.
