@@ -23,7 +23,8 @@ lockfile	frozen-lockfile|lockfile.*(out of date|not up to date|needs to be updat
 engine	Unsupported engine|engines?\b.*(node|npm).*(incompatible|required)|requires Node(\.js)? (version )?[>=~^0-9]|Node\.js version .* (is not supported|discontinued)	The Node version of the platform does not fit: set engines.node in package.json or .nvmrc.
 module	Module not found|Cannot find module|Can.t resolve|ModuleNotFoundError|No module named|ERR_MODULE_NOT_FOUND|Could not resolve	A module is missing: a dependency not in package.json (only installed locally), or a path with the wrong case.
 env	Missing required environment variable|environment variable .* (is )?(not set|missing|undefined|required)|Invalid environment variables|env\.[A-Z_]+ is (undefined|not defined)	A variable is missing in production: deploys env-check <project> names the ones the code reads.
-types	error TS[0-9]{4}|Type error:|TypeError: .* is not a function|mypy.*error	A type check failed: run the type check locally (tsc --noEmit) and fix the file it names.
+types	error TS[0-9]{4}|Type error:|mypy.*error	A type check failed: run the type check locally (tsc --noEmit) and fix the file it names.
+runtime-type	TypeError: .* is not a function|TypeError: Cannot read propert	The code threw while it ran (often while prerendering), so a type check may pass: follow the stack trace to the value that is undefined or not a function.
 lint	ESLint|eslint.*error|Lint(ing)? failed|prettier.*(check|differ)	Linting failed in the build: run the linter locally, or keep it out of the production build.
 syntax	SyntaxError|Unexpected token|Parse error|unexpected end of file	A syntax error in the file the line names.
 database	prisma migrate|relation .* does not exist|P[0-9]{4}:|migration.*(failed|error)|ECONNREFUSED.*(5432|3306)|could not connect to (the )?(database|server)	The database step failed: a migration, or the build cannot reach the database (address, network rules).
