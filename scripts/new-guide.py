@@ -30,8 +30,8 @@ SECTIONS = {
                "de": ("de/anleitungen", "render-auto-deploy-abschalten", "Anleitungen")},
     "blog": {"en": ("blog", "agents-push-often-deploy-once", "Blog"),
              "de": ("de/blog", "agenten-pushen-oft-deploye-einmal", "Blog")},
-    "compare": {"en": ("compare", "deploy-center-vs-ignored-build-step", "Compare"),
-                "de": ("de/vergleich", "deploy-center-oder-ignored-build-step", "Vergleich")},
+    "compare": {"en": ("compare", "stop-push-builds-compared", "Compare"),
+                "de": ("de/vergleich", "push-builds-stoppen-vergleich", "Vergleich")},
 }
 WORDS = {
     "en": {"home": ("Home", "/"), "updated": "Last updated", "by": "by", "me": "Patrick Schmetzer, author of Deploy Center",
