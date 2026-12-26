@@ -1,0 +1,1 @@
+- "Put the merged fix live" on a row now asks about that project only; before, the question held every ticked project, so one click could start several builds.
