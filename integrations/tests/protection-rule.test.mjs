@@ -16,16 +16,23 @@ const check = (name, ok, got) => {
   else { console.log(`FAIL ${name}: ${typeof got === "string" ? got : JSON.stringify(got)}`); fails++; }
 };
 
-const good = { verdict: "ok", risk: { level: "green" }, blockers: [] };
-check("gate: ok and green approves", decide(good, { state: "green" }).state === "approved");
+const head = "a".repeat(40);
+const good = { verdict: "ok", risk: { level: "green" }, blockers: [], head };
+check("gate: ok and green approves", decide(good, { state: "green" }, { sha: head }).state === "approved");
 check("gate: a closed window rejects", decide({ verdict: "blocked", blockers: ["deploy window closed: Friday"] }, { state: "green" }).state === "rejected");
 check("gate: red CI rejects", decide(good, { state: "red", failed: 1 }).state === "rejected");
 check("gate: pending CI waits", decide(good, { state: "pending", running: 1 }).state === null);
 check("gate: an unreadable preview waits", decide(null, { state: "green" }).state === null);
 check("gate: unknown checks wait", decide(good, { state: "unknown" }).state === null);
-check("gate: no checks wait, unless allowed", decide(good, { state: "none" }).state === null && decide(good, { state: "none" }, { allowNoCi: true }).state === "approved");
+check("gate: no checks wait, unless allowed", decide(good, { state: "none" }).state === null && decide(good, { state: "none" }, { sha: head, allowNoCi: true }).state === "approved");
 check("gate: a red risk waits, unless allowed", decide({ verdict: "careful" }, { state: "green" }).state === null &&
-  decide({ verdict: "careful" }, { state: "green" }, { allowRed: true }).state === "approved");
+  decide({ verdict: "careful", head }, { state: "green" }, { sha: head, allowRed: true }).state === "approved");
+// A re-run of an old workflow: nothing waits and its old checks are green, but approving it would put production back.
+{
+  const old = decide({ verdict: "nothing-waits", risk: { level: "green" }, head }, { state: "green" }, { sha: "b".repeat(40) });
+  check("gate: a commit that is not the branch head waits", old.state === null && /bbbbbbb.*aaaaaaa/.test(old.comment), old);
+  check("gate: a preview without the branch head waits", decide({ verdict: "ok" }, { state: "green" }, { sha: head }).state === null);
+}
 check("gate: the asking run is not counted", ciState(
   [{ status: "waiting", details_url: "https://github.test/me/app/actions/runs/7/job/1" }, { status: "completed", conclusion: "success", details_url: "https://github.test/me/app/actions/runs/6/job/1" }],
   [], "me/app", "7").state === "green");
@@ -109,9 +116,12 @@ try {
   await post(s.url, payload());
   check("server: red CI is rejected", (await posted(3))?.state === "rejected", calls[2]);
   runs = [{ status: "completed", conclusion: "success", details_url: "" }];
+  await post(s.url, payload({ deployment: { sha: "b".repeat(40) } }));
+  const stale = await posted(4);
+  check("server: an older commit is left waiting, with a comment", stale && !("state" in stale) && /not the newest commit/.test(stale.comment), stale);
   writeFileSync(join(tmp, "preview.json"), "not json");
   await post(s.url, payload());
-  const unread = await posted(4);
+  const unread = await posted(5);
   check("server: an unreadable preview is never approved", unread && !("state" in unread) && unread.comment.startsWith("Waiting:"), unread);
 } finally {
   s.p.kill();

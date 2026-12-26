@@ -9,13 +9,14 @@ that asks Deploy Center. When a workflow reaches an environment with the rule, G
 | What it finds | Answer |
 |---|---|
 | Window closed, over budget, a `hold` rule, or a failed check on the commit | rejected |
-| Verdict `ok` or `nothing-waits` and every check passed | approved |
+| Verdict `ok` or `nothing-waits`, the run's commit is the head of the project's branch, and every check passed | approved |
 | Checks still running, red risk, no checks, or anything that could not be read | left waiting, with a comment saying why |
 
 **Without `--yes` it only comments** what it would do. An approval releases a deploy, so it is never given unasked.
 
-The risk is that of what waits on the project's production branch compared with what is live, which is not always the
-commit of the workflow run. The checks are those of the run's commit; the asking run itself is not counted.
+The risk is that of what waits on the project's production branch compared with what is live. So only a run of that
+branch's newest commit is approved: any other commit (a re-run of an old workflow, another branch or a tag) is left
+waiting with a comment, for a person. The checks are those of the run's commit; the asking run itself is not counted.
 
 ## Set it up
 

@@ -1,0 +1,1 @@
+- Protection rule: only the newest commit of the project's branch is approved. A re-run of an old workflow is left waiting with a comment, so it cannot put production back.

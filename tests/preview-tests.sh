@@ -32,6 +32,7 @@ expect "a hold rule blocks" "$(preview_from "$proj" "$notes" "$green" '[{"rule":
 expect "over the team's budget does not block, it only informs" "$(preview_from "$proj" "$notes" "$green" '[]' "$open" '{"monthlyUsd":10,"spentUsd":9,"over":true,"from":"acme/shop:deploy-center.json"}' | jq -c '[.verdict != "blocked", .blockers, .budget.over]')" "[true,[],true]"
 expect "over budget blocks" "$(preview_from "$proj" "$notes" "$green" '[]' "$open" '{"monthlyUsd":10,"spentUsd":9,"over":true}' | jq -r .verdict)" "blocked"
 expect "unmatched rule is ignored" "$(preview_from "$proj" "$notes" "$green" '[{"rule":"x","index":1,"matched":false,"action":"hold"}]' "$open" null | jq -r .rule)" "null"
+expect "the judged branch head is named" "$(preview_from "$proj" "$notes" '{"level":"green","head":"abc1234"}' '[]' "$open" null | jq -r .head)" "abc1234"
 expect "nothing waits" "$(preview_from "$proj" '{"commits":[]}' "$green" '[]' "$open" null | jq -r .verdict)" "nothing-waits"
 out="$(preview_from "$proj" "$notes" "$green" '[]' "$open" null | preview_print)"
 expect "text: title" "$(head -n 1 <<<"$out")" "Preview of a production deploy: web (vercel)"

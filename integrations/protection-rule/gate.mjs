@@ -63,12 +63,16 @@ export function ciState(checkRuns, statuses, repo, run) {
 
 // {state: "approved" | "rejected" | null, comment}. null leaves the deployment waiting, for a person or a later look:
 // whatever could not be read is never an approval.
-export function decide(preview, ci, { allowRed = false, allowNoCi = false } = {}) {
+export function decide(preview, ci, { sha, allowRed = false, allowNoCi = false } = {}) {
   const blockers = Array.isArray(preview?.blockers) ? preview.blockers.join("; ") : "";
   if (preview?.verdict === "blocked") return { state: "rejected", comment: `Blocked: ${blockers || "deploys preview says blocked"}` };
   if (ci?.state === "red") return { state: "rejected", comment: `CI failed on this commit (${ci.failed} failed)` };
   const wait = (why) => ({ state: null, comment: `Waiting: ${why}` });
   if (!preview || !["ok", "nothing-waits", "careful"].includes(preview.verdict)) return wait(blockers || "deploys preview could not judge this project");
+  // The preview judges what the branch head would put live. Another commit (a re-run of an old workflow) is not judged
+  // by it: "nothing-waits" and its old green checks would let it put production back.
+  if (!preview.head) return wait("deploys preview names no branch head, so this commit cannot be compared with it (update deploys)");
+  if (sha !== preview.head) return wait(`commit ${String(sha).slice(0, 7)} is not the newest commit of the project's branch (${String(preview.head).slice(0, 7)}), so the preview does not judge it; a person decides`);
   if (!ci || ci.state === "unknown") return wait("the checks of this commit could not be read");
   if (ci.state === "pending") return wait(`CI is still running (${ci.running} unfinished)`);
   if (ci.state === "none" && !allowNoCi) return wait("this commit has no checks (--allow-no-ci approves those)");

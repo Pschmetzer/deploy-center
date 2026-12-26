@@ -128,7 +128,7 @@ async function handle(req, project) {
   for (;;) {
     const t = await github(`${apiBase}/app/installations/${req.installation}/access_tokens`, appJwt(), null);
     const verdict = decide(await preview(project), await checks(req, t.token),
-      { allowRed: opts["allow-red-risk"], allowNoCi: opts["allow-no-ci"] });
+      { sha: req.sha, allowRed: opts["allow-red-risk"], allowNoCi: opts["allow-no-ci"] });
     const { state } = verdict;
     const comment = (opts.yes ? verdict.comment : `Without --yes nothing is approved or rejected. Would be: ${state ?? "waiting"}. ${verdict.comment}`).slice(0, 1000);
     const act = opts.yes ? state : null;
