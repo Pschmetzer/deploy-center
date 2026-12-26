@@ -43,7 +43,7 @@ enum SelectionSets {
     /// The keys of a set that can be ticked now: deployable, not hidden, not running.
     static func tickable(_ set: Set, rows: [Item], hidden: (Item) -> Bool) -> [Item] {
         let wanted = Swift.Set(set.keys)
-        return rows.filter { wanted.contains(Store.key($0)) && $0.deployable && !$0.state.isActive && !hidden($0) }
+        return rows.filter { wanted.contains(Store.key($0)) && $0.releasable && !$0.state.isActive && !hidden($0) }
     }
 }
 
@@ -59,7 +59,7 @@ extension Store {
             guard var rows = items[p] else { continue }
             let ids = Swift.Set(SelectionSets.tickable(set, rows: rows, hidden: isHidden).map(\.id))
             var touched = false
-            for i in rows.indices where ids.contains(rows[i].id) { rows[i].selected = true; touched = true; ticked += 1 }
+            for i in rows.indices where ids.contains(rows[i].id) { rows[i].selected = true; rows[i].tickedByFix = false; touched = true; ticked += 1 }
             if touched { items[p] = rows }
         }
         return (ticked, max(0, set.keys.count - ticked))

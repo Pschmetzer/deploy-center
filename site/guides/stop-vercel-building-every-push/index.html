@@ -176,7 +176,7 @@
 vercel ls my-project</code></pre>
 
 <h2>2. Skip previews for bot and agent branches</h2>
-<p>Add this as the <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a> (Settings → Git, or <code>ignoreCommand</code> in vercel.json). Exit 0 skips, exit 1 builds.</p>
+<p>Add this as the <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a> (Settings → Build and Deployment, or <code>ignoreCommand</code> in vercel.json). Exit 0 skips, exit 1 builds.</p>
 <pre tabindex="0" role="region" aria-label="Code example: Skip previews for bot and agent branches"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p>Change the branch prefixes to the ones your tools use. Previews for those branches stop; pull requests from people still get one.</p>
 

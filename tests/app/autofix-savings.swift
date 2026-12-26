@@ -70,13 +70,50 @@ import AppKit
     MainActor.assumeIsolated {
         UserDefaults.standard.removeObject(forKey: "autofixPreselected")
         let st = Store()
-        st.items[.vercel] = [waiting]
+        func risk(_ level: String, _ kind: String? = nil) -> Risk {
+            Risk(level: level, reasons: kind.map { [Risk.Reason(kind: $0, level: level, files: nil, text: "x")] } ?? [], files: nil, lines: nil)
+        }
+        var calm = waiting; calm.risk = risk("green")
+        st.items[.vercel] = [calm]
         st.autofix = AutofixReport(routine: "trig_1", token: true, fires: [F(at: 1, project: "app", platform: "vercel", status: "fired", mergedSha: "bbbbbbb2ffff")])
         st.preselectMergedFixes()
+        expect("merged fix: the tick is marked as the fix's", st.items[.vercel]![0].tickedByFix, true)
         expect("merged fix preselected", st.items[.vercel]![0].selected, true)
         st.items[.vercel]![0].selected = false
         st.preselectMergedFixes()
         expect("preselected only once", st.items[.vercel]![0].selected, false)
+
+        // A migration, deleted data, an unknown risk or a rolled-back commit: the fix does not tick.
+        let back = Data(#"{"vercel/app":{"bbbbbbb2":1}}"#.utf8)
+        var migration = waiting; migration.risk = risk("red", "migrations")
+        var destructive = waiting; destructive.risk = risk("red", "destructive")
+        var unknown = waiting; unknown.risk = nil
+        let cases: [(String, Item, Data?)] = [("migration", migration, nil), ("destructive", destructive, nil), ("unknown risk", unknown, nil),
+                                             ("rolled back", calm, back)]
+        for (name, row, file) in cases {
+            UserDefaults.standard.removeObject(forKey: "autofixPreselected")
+            let s = Store()
+            s.autofix = st.autofix
+            s.items[.vercel] = [row]
+            s.preselectMergedFixes(rolledBack: file)
+            expect("merged fix, \(name): not ticked", s.items[.vercel]![0].selected, false)
+            // Safe after all (the risk arrives, a newer read): now it ticks.
+            s.items[.vercel] = [calm]
+            s.preselectMergedFixes(rolledBack: nil)
+            expect("merged fix, \(name): ticked once safe", s.items[.vercel]![0].tickedByFix, true)
+            // And the tick goes again when the next read is no longer safe.
+            var next = s.items[.vercel]![0]; next.risk = row.risk
+            s.items[.vercel] = [next]
+            s.preselectMergedFixes(rolledBack: file)
+            expect("merged fix, \(name): the fix's tick is taken back", s.items[.vercel]![0].selected, false)
+        }
+        // The person's own tick stays, whatever the risk.
+        let own = Store()
+        own.autofix = st.autofix
+        own.items[.vercel] = [migration]
+        own.toggle(.vercel, migration.id)
+        own.preselectMergedFixes(rolledBack: nil)
+        expect("own tick on a migration stays", "\(own.items[.vercel]![0].selected) \(own.items[.vercel]![0].tickedByFix)", "true false")
         expect("no button while a fix waits", st.canFixWithClaude(st.items[.vercel]![0]), false)
         st.autofix = AutofixReport(routine: "trig_1", token: true, fires: [F(at: Date().timeIntervalSince1970 - 60, project: "app", platform: "vercel", status: "fired")])
         st.items[.vercel] = [failedItem()]

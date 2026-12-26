@@ -94,6 +94,49 @@ struct SetupReport: Decodable, Equatable {
     }
 }
 
+/// The three steps that follow from the first start's answers, ticked from what is detected. Reads only.
+struct PersonalSteps: View {
+    @ObservedObject var store: Store
+    let hosts: Set<String>
+    let claude: Bool
+    @State private var guardOn = false
+
+    private var list: [FirstStartPlan.Step] {
+        let d = store.doctor
+        let mine = store.providers.filter { hosts.contains($0.id) }.map { p in
+            (label: p.label, connected: d.map { d in p.platform.map { Connection.isConnected($0, d) } ?? d.keysOk.contains(p.id) } ?? false)
+        }
+        let loaded = !store.allItems.isEmpty
+        return FirstStartPlan.steps(hosts: mine, autoOn: loaded ? Platform.allCases.reduce(0) { $0 + store.autoOn($1).count } : nil,
+                                    claude: claude, autofixOn: store.autofix?.scheduled == true, guardOn: guardOn)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { n, s in
+                Label("\(n + 1). \(s.title)", systemImage: s.done ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(s.done ? Color.successText : Color.primary)
+                    .accessibilityValue(s.done ? L("Done", "Erledigt") : L("Open", "Offen"))
+            }
+        }
+        .task { guardOn = (try? await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20))?.enabled ?? false }
+    }
+}
+
+/// Settings > Help: the personal steps, once the two questions were answered.
+struct PersonalStepsSection: View {
+    @ObservedObject var store: Store
+    @AppStorage(FirstStartPlan.claudeKey) private var claude = false
+
+    var body: some View {
+        if UserDefaults.standard.object(forKey: FirstStartPlan.claudeKey) != nil {
+            Section(L("Your three steps", "Deine drei Schritte")) {
+                PersonalSteps(store: store, hosts: Set(store.enabledProviders.map(\.id)), claude: claude)
+            }
+        }
+    }
+}
+
 struct SetupChecklistSection: View {
     @State private var report: SetupReport?
     @State private var loading = false
