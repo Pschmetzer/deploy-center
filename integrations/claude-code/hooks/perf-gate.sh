@@ -1,6 +1,6 @@
 #!/bin/bash
 # perf-gate.sh — Claude Code PreToolUse hook (matcher "Bash"): holds heavy commands (tsc, vitest, eslint, next build,
-# playwright, npm run verify|test|build|typecheck|lint, mypy, pyright, xcodebuild, swift build, docker build, ./build.sh) until the Mac
+# playwright, node --test, svelte-check, npm run verify|test|build|typecheck|lint, mypy, pyright, xcodebuild, swift build, docker build, ./build.sh) until the Mac
 # has room, through `deploys perf wait` (lib/perf.sh). Light commands pass at once, without starting anything.
 # Exit 0 = run it. Exit 2 = not started: the Mac stayed overloaded (red) for the whole wait; the reason goes to Claude.
 # Any error of the guard itself is exit 0: it never blocks work on its own fault. DEPLOYS_PERF_GATE=0 turns it off.
@@ -28,7 +28,9 @@ end='([[:space:]:;&|)}"'"'"']|$)'   # what may follow a script name
 heavy="$heavy"'((uv|poetry|pipenv|pdm|hatch|rye)[[:space:]]+run[[:space:]]+|bundle[[:space:]]+exec[[:space:]]+|xcrun[[:space:]]+)?'
 heavy="$heavy"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|pnpm[[:space:]]+dlx|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
 pre="$heavy"
-heavy="$heavy"'(tsc|tsgo|vue-tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint|typecheck|type-check)|(astro|nuxt|ng)[[:space:]]+build|nx[[:space:]]+run-many|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker-compose[[:space:]]+build|docker[[:space:]]+(build'"$end"'|(buildx|builder)([[:space:]]+-[^[:space:];&|]+([[:space:]]+[^-[:space:];&|][^[:space:];&|]*)?)*[[:space:]]+(build|bake|b)'"$end"'|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
+# Node's own test runner (node --test, tsx --test): --test among the options, before the first file.
+nodetest='(node|tsx)([[:space:]]+((--(import|require|loader|env-file)|-r)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*|-[^[:space:];&|]+))*[[:space:]]+--test([[:space:];&|)}]|$)'
+heavy="$heavy"'(tsc|tsgo|vue-tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint|typecheck|type-check)|(astro|nuxt|ng|react-router)[[:space:]]+build|svelte-check|astro[[:space:]]+check|ng[[:space:]]+test|webpack([[:space:]]+(build|-c|--(mode|config|env))|[[:space:]]*($|[;&|)}]))|'"$nodetest"'|nx[[:space:]]+run-many|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker-compose[[:space:]]+build|docker[[:space:]]+(build'"$end"'|(buildx|builder)([[:space:]]+-[^[:space:];&|]+([[:space:]]+[^-[:space:];&|][^[:space:];&|]*)?)*[[:space:]]+(build|bake|b)'"$end"'|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
 heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy|nextest)|deno[[:space:]]+test|dotnet[[:space:]]+(build|test|publish)|mix[[:space:]]+test|rspec|python[0-9.]*[[:space:]]+-m[[:space:]]+(pytest|unittest|mypy|pyright|basedpyright)|flutter[[:space:]]+(build|test)|go[[:space:]]+(build|test|vet)|pytest|(mypy|(based)?pyright)'"$end"'|make([[:space:]]|$)|\./mvnw|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+(ci|i|install)([[:space:];&|)}]|$)|pnpm[[:space:]]+i([[:space:];&|)}]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:];&|)}]|$)'
 heavy="$heavy|$pm"'(verify|test|build|typecheck|type-check|lint|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'
 # Shell suites: scripts/precheck.sh, scripts/ci-local.sh, tests/all.sh, tests/<name>-tests.sh (four at once filled 14 cores).
@@ -75,13 +77,15 @@ fi
 [ -n "$lib" ] && [ -f "$lib" ] || exit 0
 
 # A targeted run is light: vitest, jest or playwright on named test files (x.test.ts, x.spec.tsx) or one test name
-# (-t, --testNamePattern, --grep), eslint on named source files, and nothing else heavy in the same command. It waits
+# (-t, --testNamePattern, --grep), eslint on named source files, node --test on named test files, and nothing else heavy in the same command. It waits
 # only while the Mac is red (perf wait --light): a single file costs about one core for seconds.
 light=""
 tgt='(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'"$wrap"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
 one_file="$tgt"'(vitest([[:space:]]+run)?|jest|playwright[[:space:]]+test)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]+\.(test|spec)\.[cm]?[jt]sx?|-t[[:space:]]|--testNamePattern|--grep)'
 lint_files="$tgt"'eslint[[:space:]]+(-[^[:space:]]+[[:space:]]+)*[^[:space:];&|-][^[:space:];&|]*\.[cm]?[jt]sx?([[:space:]]+[^[:space:];&|]+\.[cm]?[jt]sx?)*[[:space:]]*($|[;&|])'
-targeted() { printf '%s' "$1" | grep -Eq "$one_file" || printf '%s' "$1" | grep -Eq "$lint_files"; }
+# node --test on named files. No glob: "node --test test/*.test.js" is the whole suite.
+node_file="$tgt$nodetest"'([^;&|]*[[:space:]])?[^[:space:];&|*]+\.(test|spec)\.[cm]?[jt]sx?([[:space:]]|$)'
+targeted() { printf '%s' "$1" | grep -Eq "$one_file" || printf '%s' "$1" | grep -Eq "$lint_files" || printf '%s' "$1" | grep -Eq "$node_file"; }
 if targeted "$norm"; then
   # only when the command has no other heavy part: drop the targeted runs, one command at a time, and look again
   rest=""; rest_raw=""
@@ -94,7 +98,7 @@ fi
 
 # A full test run or a build starts a worker pool (about cores - 1 workers): perf wait --pool lets it start only when
 # it fits under the cap on top of what runs, so two of them do not start side by side and overload the Mac.
-if [ -z "$light" ] && printf '%s' "$norm" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|'"$pm"'(verify|test|build|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'; then
+if [ -z "$light" ] && printf '%s' "$norm" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build|'"$nodetest"')|'"$pm"'(verify|test|build|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'; then
   light="--pool"
 fi
 

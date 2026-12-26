@@ -66,14 +66,16 @@ ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf sta
 Compiler- und Testläufe außerhalb von node (`cargo build|test|check|clippy|nextest`, `swift build|test`,
 `go build|test|vet`, `pytest`, `python -m unittest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`, `deno test`,
 `dotnet build|test|publish`, `rspec`, `mix test`, `flutter build|test`, Build- und Testläufe von `gradle` und `mvn`,
-`vite|nuxt|astro|ng build`, `vue-tsc`), nicht aber die Hintergrund-Builds eines Editors, Watcher oder wartende
+`vite|nuxt|astro|ng|react-router build`, `vue-tsc`, `svelte-check`, `astro check`, `ng test`,
+`webpack`, `node --test`, `tsx --test`), nicht aber die Hintergrund-Builds eines Editors, Watcher oder wartende
 Build-Daemons; sie werden nur gezählt, nie beendet, angehalten oder heruntergestuft.
 
 ### Claude-Code-Hook
 
 Der Hook (`integrations/claude-code/hooks/perf-gate.sh`) ist ein `PreToolUse`-Hook für das Bash-Werkzeug und erkennt schwere
 Befehle nur als eigene Befehle, sodass `grep tsc` durchgeht. Dazu zählen auch die Formen für Monorepos (`pnpm -r`,
-`--filter`, `npm --prefix`, `-w`, `yarn workspace`), `python -m pytest`, `uv run pytest`, `mypy`, `pyright`, `docker buildx build|bake`, `npm install` und Befehle
+`--filter`, `npm --prefix`, `-w`, `yarn workspace`), `python -m pytest`, `uv run pytest`, `mypy`, `pyright`, `docker buildx build|bake`, `npm install`, `svelte-check`, `astro check`,
+`react-router build`, `webpack` (nicht `webpack serve`), `ng test`, `node --test`, `tsx --test` und Befehle
 nach `then` oder `do`. Eine Kopie des Hooks in `~/.claude/hooks` lernt das erst, wenn du sie neu kopierst. `deploys perf hook` druckt den Eintrag für
 `~/.claude/settings.json` und ändert nichts: Kopiere das Skript nach `~/.claude/hooks/perf-gate.sh` und trage den Eintrag unter
 `hooks.PreToolUse` ein. Das Hook-Timeout ist 660 s, über den 10 Minuten Wartezeit. `DEPLOYS_PERF_GATE=0` schaltet ihn für

@@ -61,7 +61,8 @@ side by side. `deploys perf status` lists the runs with their weight. Compiler a
 test runs outside node count the same way (`cargo build|test|check|clippy|nextest`, `swift build|test`,
 `go build|test|vet`, `pytest`, `python -m unittest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`, `deno test`,
 `dotnet build|test|publish`, `rspec`, `mix test`, `flutter build|test`, `gradle` and `mvn` build and test runs,
-`vite|nuxt|astro|ng build`, `vue-tsc`), but not an editor's background builds, watchers or idle build daemons; they are only
+`vite|nuxt|astro|ng|react-router build`, `vue-tsc`, `svelte-check`, `astro check`, `ng test`,
+`webpack`, `node --test`, `tsx --test`), but not an editor's background builds, watchers or idle build daemons; they are only
 counted, never stopped, paused or lowered.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
@@ -72,7 +73,8 @@ red one does not (exit 75) unless `--fail-open` is given. Any error of the guard
 `integrations/claude-code/hooks/perf-gate.sh` is a `PreToolUse` hook for the Bash tool. It recognises heavy commands
 (`tsc`, `tsgo`, `vue-tsc`, `vitest`, `jest`, `eslint`, `playwright`, `pytest` (also `python -m` and `uv run`), `rspec`,
 `mypy`, `pyright`, `basedpyright`,
-`next|astro|nuxt|ng|vite build`, `nx run-many`, `turbo build|test|lint|typecheck`,
+`next|astro|nuxt|ng|vite|react-router build`, `webpack` (not `webpack serve`), `svelte-check`, `astro check`, `ng test`,
+`node --test`, `tsx --test`, `nx run-many`, `turbo build|test|lint|typecheck`,
 `npm|pnpm|yarn|bun run verify|test|build|typecheck|type-check|lint|e2e` (also for workspaces: `pnpm -r`, `--filter`,
 `npm --prefix`, `-w`, `yarn workspace`), `npm test`, `npm ci|install`, `pnpm|yarn|bun install`, `deno test`,
 `xcodebuild`, `swift build|test`, `cargo build|test|check|clippy|nextest`, `go build|test|vet`, `dotnet build|test`,
@@ -86,7 +88,7 @@ when you copy it again.
 
 A targeted run is light and waits only while the Mac is red, not in the line, not for the cap or the stagger:
 `vitest`, `jest` or `playwright test` on named test files (`cart.test.ts`) or one test name (`-t`,
-`--testNamePattern`, `--grep`), and `eslint` on named source files, when nothing else heavy is in the same command.
+`--testNamePattern`, `--grep`), `node --test` on named test files (not a glob), and `eslint` on named source files, when nothing else heavy is in the same command.
 One test file costs about one core for a few seconds; holding it for minutes behind a full run costs more than it saves.
 `deploys perf wait --light` and `deploys perf gate --light` do the same by hand.
 
