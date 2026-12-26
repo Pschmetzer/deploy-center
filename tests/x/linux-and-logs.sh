@@ -114,7 +114,7 @@ print([x.find(n + "title").text for x in e], r.find(n + "updated").text, len({x.
 expect "atom: costs have none" "$(cli export --format atom --what costs >/dev/null 2>&1; echo $?)" 2
 
 # --- completion ---
-expect "completion: what a command does, zsh and fish" "$(cli completion zsh | grep -c "'snooze:leave a project out"),$(cli completion fish | grep -c -- "-a snooze -d 'leave a project out")" "1,1"
+expect "completion: what a command does, zsh and fish" "$(cli completion zsh | grep -c "'snooze:leave a project out"),$(cli completion fish | grep -c -- "-a 'snooze' -d 'leave a project out")" "1,1"
 
 echo
 [ "$fails" = 0 ] && echo "All timer, token and feed tests passed." || { echo "$fails failed."; exit 1; }
