@@ -31,7 +31,7 @@ enum RemoteIntentRun {
 
 struct MacStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "How is the Mac"
-    static let description = IntentDescription("Asks your Mac how full it is (load, memory, swap).")
+    static let description = IntentDescription("Asks your computer how full it is (load, memory, swap).")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let e = try await RemoteIntentRun.run("perf.status", title: L("How is the Mac", "Wie geht's dem Mac"))
@@ -42,7 +42,7 @@ struct MacStatusIntent: AppIntent {
 
 struct StopAllSessionsIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop all sessions"
-    static let description = IntentDescription("Asks every Claude session on your Mac to stop and report. Face ID first.")
+    static let description = IntentDescription("Asks every Claude session on your computer to stop and report. Face ID first.")
     static let openAppWhenRun = true    // Face ID needs the app in front
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -53,7 +53,7 @@ struct StopAllSessionsIntent: AppIntent {
 
 struct LockMacIntent: AppIntent {
     static let title: LocalizedStringResource = "Lock the Mac"
-    static let description = IntentDescription("Locks your Mac (the class Lock, sleep, restart must be on at the Mac). Face ID first.")
+    static let description = IntentDescription("Locks your computer (the class Lock, sleep, restart must be on there). Face ID first.")
     static let openAppWhenRun = true    // Face ID needs the app in front
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {

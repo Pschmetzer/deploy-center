@@ -117,6 +117,30 @@ def check_phone_intents(problems):
                 problems.append(f"{catalog}: no German entry for \"{w}\"")
 
 
+def check_siri_words(problems):
+    """App Store Connect refuses a build whose Siri phrases or action descriptions name an Apple product (90626)."""
+    def bad(where, text):
+        if re.search(r"\b(mac|macs|iphone|ipad|apple|siri)\b", text, re.I):
+            problems.append(f"{where}: Apple refuses this Siri text, say \"computer\" or \"device\": \"{text}\"")
+    src = "".join(open(p, encoding="utf-8").read() for d in ("ios/App", "ios/Common", "widgets") for p in sorted(glob.glob(os.path.join(ROOT, d, "*.swift"))))
+    descriptions = set(re.findall(r'IntentDescription\(\s*"([^"\\]+)"', src))
+    for text in sorted(descriptions):
+        bad("IntentDescription", text)
+    for phrases in re.findall(r"phrases: \[(.*?)\]", src, re.S):
+        for text in re.findall(r'"((?:[^"\\]|\\.)+)"', phrases):
+            bad("AppShortcut", text)
+    for catalog in ("ios/App/AppShortcuts.xcstrings", "ios/App/Localizable.xcstrings", "widgets/Localizable.xcstrings"):
+        path = os.path.join(ROOT, catalog)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            strings = json.load(f)["strings"]
+        for key, entry in strings.items():
+            if catalog.endswith("AppShortcuts.xcstrings") or key in descriptions:
+                for loc in entry.get("localizations", {}).values():
+                    bad(catalog, loc.get("stringUnit", {}).get("value", ""))
+
+
 args = [a for a in args if a != "--unparsed"]
 files = args or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
 problems, unparsed = [], []
@@ -124,6 +148,7 @@ pairs_n = sum(check(f, problems, unparsed) for f in files)
 if not args:
     check_intents(problems)
     check_phone_intents(problems)
+    check_siri_words(problems)
     check_short_docs(problems)
 for p in problems:
     print(p)
