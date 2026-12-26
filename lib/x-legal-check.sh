@@ -64,8 +64,26 @@ lg_find() {  # lg_find <base url> <home html> <link words> <paths>: the page lin
   echo "${u#"$1"}"
 }
 
+# lg_site <platform\x1fname\x1furl>: one row for lg_from.
+lg_site() {
+  local pl nm u t code reached home tr im pr
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  t="$(mktemp)"
+  code="$(curl -sSL --max-time 20 --max-filesize 2000000 -A 'deploys-legal-check' -o "$t" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
+  reached=false; case "$code" in 2*) reached=true ;; esac
+  tr="[]"; im=""; pr=""
+  if [ "$reached" = true ]; then
+    tr="$(lg_trackers < "$t" | jq -Rnc '[inputs]')"
+    home="$(tr -d '\000' < "$t")"
+    im="$(lg_find "$u" "$home" 'impressum|imprint|legal-notice' "$LG_IMPRINT")"; pr="$(lg_find "$u" "$home" 'datenschutz|privacy' "$LG_PRIVACY")"
+  fi
+  rm -f "$t"
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson tr "$tr" --arg im "$im" --arg pr "$pr" \
+    '{platform: $p, name: $n, url: $u, reached: $r, imprint: $im, privacy: $pr, trackers: $tr}'
+}
+
 x_legal_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u t code reached home tr im pr out usage="Usage: deploys legal-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys legal-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -84,21 +102,7 @@ x_legal_check_main() {
       | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
       | [.platform, .name, ($u | sub("/+$"; "") | sub("^http://"; "https://"))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  t="$(mktemp)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    code="$(curl -sSL --max-time 20 --max-filesize 2000000 -A 'deploys-legal-check' -o "$t" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
-    reached=false; case "$code" in 2*) reached=true ;; esac
-    tr="[]"; im=""; pr=""
-    if [ "$reached" = true ]; then
-      tr="$(lg_trackers < "$t" | jq -Rnc '[inputs]')"
-      home="$(tr -d '\000' < "$t")"
-      im="$(lg_find "$u" "$home" 'impressum|imprint|legal-notice' "$LG_IMPRINT")"; pr="$(lg_find "$u" "$home" 'datenschutz|privacy' "$LG_PRIVACY")"
-    fi
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson tr "$tr" --arg im "$im" --arg pr "$pr" \
-      '. + [{platform: $p, name: $n, url: $u, reached: $r, imprint: $im, privacy: $pr, trackers: $tr}]' <<<"$rows")"
-  done <<<"$list"
-  rm -f "$t"
+  rows="$(probe_par 6 lg_site <<<"$list" | jq -sc .)"
   out="$(lg_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else lg_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .missing <<<"$out")" = 0 ] || return 1

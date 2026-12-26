@@ -1,0 +1,1 @@
+- `image-check`, `legal-check`, `seo-check` and `link-check` look at six sites at a time, and `link-check` at six links of each, instead of one after the other.

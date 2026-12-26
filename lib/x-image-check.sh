@@ -58,8 +58,32 @@ img_print() {
     (if .problems > 0 then "Give each <img> an alt text (alt=\"\" when it only decorates) and shrink or convert the big ones. Nothing was changed here." else empty end) end' <<<"$1"
 }
 
+# img_site <platform\x1fname\x1furl>: one row for img_from.
+img_site() {
+  local r eff pl nm u b code reached imgs images iu w
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  b="$(mktemp)"
+  r="$(curl -sSL --compressed --max-time 20 -A 'deploys-image-check' -o "$b" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
+  read -r code eff <<<"$r"
+  reached=false; case "$code" in 2*) reached=true ;; esac
+  images="[]"
+  if [ "$reached" = true ]; then
+    imgs="$(img_parse "${eff:-$u/}" < "$b")"; [ -n "$imgs" ] || imgs="[]"
+    while IFS= read -r iu; do
+      [ -n "$iu" ] || continue
+      w="$(curl -sSL --max-time 15 -A 'deploys-image-check' -o /dev/null -w '%{http_code} %{size_download} %{content_type}' "$iu" 2>/dev/null)" || w="000 0 "
+      images="$(jq -c --arg u "$iu" --arg w "$w" '. + [{url: $u, w: $w}]' <<<"$images")"
+    done < <(jq -r '[.[].url | select(. != null)] | unique[]' <<<"$imgs")
+    images="$(jq -c --argjson got "$images" '
+        ($got | map({key: .url, value: (.w | split(" ") | {status: (.[0] | tonumber? // 0), bytes: (.[1] | tonumber? // 0), type: (.[2:] | join(" "))})}) | from_entries) as $g
+        | map(. + (if .url == null then {status: 200, bytes: 0, type: "inline"} else ($g[.url] // {status: 0, bytes: 0, type: ""}) end))' <<<"$imgs")"
+  fi
+  rm -f "$b"
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson i "$images" '{platform: $p, name: $n, url: $u, reached: $r, images: $i}'
+}
+
 x_image_check_main() {
-  local r eff zero=0 names=() all list rows="[]" pl nm u b code reached imgs images iu w out usage="Usage: deploys image-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys image-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -78,28 +102,7 @@ x_image_check_main() {
       | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
       | [.platform, .name, ($u | sub("/+$"; "") | sub("^http://"; "https://"))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  b="$(mktemp)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    : > "$b"
-    r="$(curl -sSL --compressed --max-time 20 -A 'deploys-image-check' -o "$b" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
-    read -r code eff <<<"$r"
-    reached=false; case "$code" in 2*) reached=true ;; esac
-    images="[]"
-    if [ "$reached" = true ]; then
-      imgs="$(img_parse "${eff:-$u/}" < "$b")"; [ -n "$imgs" ] || imgs="[]"
-      while IFS= read -r iu; do
-        [ -n "$iu" ] || continue
-        w="$(curl -sSL --max-time 15 -A 'deploys-image-check' -o /dev/null -w '%{http_code} %{size_download} %{content_type}' "$iu" 2>/dev/null)" || w="000 0 "
-        images="$(jq -c --arg u "$iu" --arg w "$w" '. + [{url: $u, w: $w}]' <<<"$images")"
-      done < <(jq -r '[.[].url | select(. != null)] | unique[]' <<<"$imgs")
-      images="$(jq -c --argjson got "$images" '
-          ($got | map({key: .url, value: (.w | split(" ") | {status: (.[0] | tonumber? // 0), bytes: (.[1] | tonumber? // 0), type: (.[2:] | join(" "))})}) | from_entries) as $g
-          | map(. + (if .url == null then {status: 200, bytes: 0, type: "inline"} else ($g[.url] // {status: 0, bytes: 0, type: ""}) end))' <<<"$imgs")"
-    fi
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson i "$images" '. + [{platform: $p, name: $n, url: $u, reached: $r, images: $i}]' <<<"$rows")"
-  done <<<"$list"
-  rm -f "$b"
+  rows="$(probe_par 6 img_site <<<"$list" | jq -sc .)"
   out="$(img_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else img_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
