@@ -174,6 +174,7 @@ calendar_month() {
   fi
   if declare -F team_effective >/dev/null; then
     local TEAM_MONTH_YEAR="${ym%%-*}"   # holidays of the month asked for, not only of the years around today
+    : "$TEAM_MONTH_YEAR"  # read by team_year in lib/teamholidays.sh (tells shellcheck it is used)
     eff="$(DEPLOYS_NO_GITHUB=1 team_effective)" || die "Could not work out the team config (see above), so its freezes are unknown"
     fz="$(jq -c '[.projects // {} | to_entries[] | .key as $k | (.value.freeze.value // [])[] | {k:$k} + del(.source)]
       | group_by(del(.k)) | map((.[0] | del(.k)) + {projects:(map(.k) | unique)})' <<<"$eff")" || die "The shared freezes could not be read"

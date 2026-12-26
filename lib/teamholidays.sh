@@ -31,3 +31,4 @@ TEAM_HOLIDAY_JQ="$HOLIDAYS_JQ"'
           if (.value | type) == "object" and (.value | has("freeze")) then .value.freeze |= holiday_list($y) else . end) else . end)
     end;
 '
+: "$TEAM_HOLIDAY_JQ"  # read by lib/team.sh and the commands that list freezes (tells shellcheck it is used)
