@@ -1,0 +1,1 @@
+- The iPhone app's team rule checks (`ios/Tests/team-rules.sh`) compile again, on Linux too.

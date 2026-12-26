@@ -248,11 +248,6 @@ extension PhoneProject {
 func L(_ en: String, _ de: String) -> String { DeploySnapshot.localized(appLanguage, en, de) }
 var appIsGerman: Bool { appLanguage == "de" }
 
-/// "1 commit", "3 commits", "100+ PRs": the number with the singular or plural word.
-func plural(_ n: Int, _ one: (String, String), _ many: (String, String), atLeast: Bool = false) -> String {
-    "\(n)\(atLeast ? "+" : "") " + (n == 1 && !atLeast ? L(one.0, one.1) : L(many.0, many.1))
-}
-
 extension PhoneProject {
     /// Repo facts from `filled` (same repo, branch and live commit), deploy facts from `own`.
     static func merging(_ own: PhoneProject, _ filled: PhoneProject) -> PhoneProject {
