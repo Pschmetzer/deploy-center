@@ -249,6 +249,16 @@ printf '{"repos":["%s","%s"]}' "$tmp/code/notes" "$tmp/code/notes-2" > "$DEPLOYS
 expect "two checkouts of one repo: its list once" "$(DEPLOYS_DISPATCH_NOFETCH=1 "$D" dispatch list --json | jq length)" 6
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
+# --- a tag that turns an item down wins over "Rest offen" ---
+mk rejects ROADMAP.md "- [rejected: braucht ein Konto] Eintrag im Store anlegen [Rest offen]
+- **[verworfen]** Ansicht teilweise einfrieren
+- [ ] [wontfix] Leeres Kästchen, aber abgelehnt (teils gebaut)
+- Export als Datei anbieten [rejected: nur das PDF] [Rest offen]"
+cp "$DEPLOYS_CONFIG/dispatch.json" "$tmp/dispatch.keep"
+printf '{"repos":["%s"]}' "$tmp/code/rejects" > "$DEPLOYS_CONFIG/dispatch.json"
+expect "turned down at the start is done; a part turned down further on is not" "$("$D" dispatch list --json | jq -r '[.[].text | split(" ")[0]] | join(" ")')" "Export"
+mv "$tmp/dispatch.keep" "$DEPLOYS_CONFIG/dispatch.json"
+
 # --- the repos take turns across ticks, not only within one ---
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
 cp "$DEPLOYS_CONFIG/dispatch.json" "$tmp/dispatch.keep"
