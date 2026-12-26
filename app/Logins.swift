@@ -386,6 +386,12 @@ struct LoginsOverviewView: View {
                 Button(L("Import CSV …", "CSV importieren …")) { if let said = BrowserLogins.pickCSV() { overview.note = said; Task { await overview.update() } } }
             }
             .controlSize(.small)
+            Toggle(L("Always allow everything", "Immer alles erlauben"), isOn: Binding(get: { sessions.allowsAll }, set: { on in
+                if on { Task { overview.note = await sessions.allowEverything() } } else { sessions.revoke() }
+            }))
+            Text(L("Sessions are never asked about again, on any site, banks and mailboxes included, and also for delete, pay, send and publish. Touch ID still comes when a stored password is filled in or a key is handed over. Off ends all session access.",
+                   "Für Sessions kommt keine Rückfrage mehr, auf keiner Seite, auch nicht bei Banken und Postfächern und nicht bei Löschen, Bezahlen, Senden und Veröffentlichen. Touch ID kommt weiter, wenn ein gespeichertes Passwort ausgefüllt oder ein Schlüssel übergeben wird. Aus beendet jeden Session-Zugriff."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             TestAccountsSection()
         }

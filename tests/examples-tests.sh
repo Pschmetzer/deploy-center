@@ -364,6 +364,22 @@ expect "diary: a line per start, a line break in a name stays in it" "$(cat "$tm
   $'T web- forged started on vercel, abcdef0\nT api started on render'
 expect "diary: without a folder it does nothing" "$(DIARY_DIR="$tmp/none" bash examples/post-deploy-diary.sh >/dev/null 2>&1; echo "$?:$([ -e "$tmp/none" ] && echo made)")" "0:"
 
+# autofix-hourly.yml: its Autofix step, with a stand-in CLI that says what it was asked. Only AUTOFIX_ON=true
+# (or a manual run with dry run off) may hand over or deploy.
+awk '/- name: Autofix$/ {f=1} f && /run: \|/ {r=1; next} r && /^      [#-]/ {exit} r {sub(/^          /, ""); print}' examples/autofix-hourly.yml > "$tmp/autofix-step.sh"
+mkdir -p "$tmp/afbin"; printf '#!/bin/bash\necho "$*"\n' > "$tmp/afbin/deploys"; chmod +x "$tmp/afbin/deploys"
+step() { PATH="$tmp/afbin:$PATH" DEPLOYS_CONFIG="$tmp/afcfg" ROUTINE=trig_x EVENT="$1" ON="$2" DRY_RUN="$3" bash "$tmp/autofix-step.sh" | tail -n 1; }
+expect "autofix workflow: the schedule without AUTOFIX_ON only shows" "$(step schedule '' '')" "autofix --dry-run"
+expect "autofix workflow: the schedule with AUTOFIX_ON=true runs" "$(step schedule true '')" "autofix"
+expect "autofix workflow: a manual dry run stays dry, AUTOFIX_ON or not" "$(step workflow_dispatch true true)" "autofix --dry-run"
+expect "autofix workflow: a manual run with dry run off runs" "$(step workflow_dispatch '' false)" "autofix"
+expect "autofix workflow: preview builds of main are off, the routine is set" \
+  "$(PATH="$tmp/afbin:$PATH" DEPLOYS_CONFIG="$tmp/afcfg" ROUTINE=trig_x EVENT=schedule ON= bash "$tmp/autofix-step.sh" | head -n 2 | tr '\n' ' ')" "autofix main off autofix routine trig_x "
+# The same two settings against the real CLI, in a throwaway config folder.
+DEPLOYS_CONFIG="$tmp/afreal" ./deploys autofix main off >/dev/null 2>&1; rc=$?
+DEPLOYS_CONFIG="$tmp/afreal" ./deploys autofix routine trig_x >/dev/null 2>&1
+expect "autofix workflow: the CLI takes both settings" "$rc:$?:$(jq -r .on "$tmp/afreal/autofix-main-on.json"):$(cat "$tmp/afreal/autofix-routine")" "0:0:false:trig_x"
+
 # examples/starter/: copies of the examples above, and a workflow of it runs only once its variable is set.
 S=examples/starter
 for w in daily-deploy claude-pr-ship-check; do

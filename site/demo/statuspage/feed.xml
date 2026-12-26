@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Acme status (sample)</title>
+  <id>https://deploycenter.app/demo/statuspage/</id>
+  <updated>2026-12-25T09:00:00Z</updated>
+  <author><name>Acme status (sample)</name></author>
+  <link rel="alternate" href="https://deploycenter.app/demo/statuspage/"/>
+  <link rel="self" href="https://deploycenter.app/demo/statuspage/feed.xml"/>
+  <entry>
+    <title>Website went live</title>
+    <id>urn:deploy-center:vercel:Website:1798189200</id>
+    <updated>2026-12-25T09:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Website went live (took 84 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>API went live</title>
+    <id>urn:deploy-center:render:API:1798102800</id>
+    <updated>2026-12-24T09:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">API went live (took 131 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>API deploy failed</title>
+    <id>urn:deploy-center:render:API:1798099200</id>
+    <updated>2026-12-24T08:00:00Z</updated>
+    <category term="failure"/>
+    <summary type="text">API deploy failed (took 52 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>Website went live</title>
+    <id>urn:deploy-center:vercel:Website:1798020000</id>
+    <updated>2026-12-23T10:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Website went live (took 79 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>Documentation went live</title>
+    <id>urn:deploy-center:netlify:Documentation:1797850800</id>
+    <updated>2026-12-21T11:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Documentation went live (took 38 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>Website went live</title>
+    <id>urn:deploy-center:vercel:Website:1797584400</id>
+    <updated>2026-12-18T09:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Website went live (took 88 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>API went live</title>
+    <id>urn:deploy-center:render:API:1797328800</id>
+    <updated>2026-12-15T10:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">API went live (took 127 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>Website went live</title>
+    <id>urn:deploy-center:vercel:Website:1796792400</id>
+    <updated>2026-12-09T05:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Website went live (took 81 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+  <entry>
+    <title>Documentation went live</title>
+    <id>urn:deploy-center:netlify:Documentation:1796324400</id>
+    <updated>2026-12-03T19:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Documentation went live (took 41 s)</summary>
+    <link href="https://deploycenter.app/demo/statuspage/"/>
+  </entry>
+</feed>

@@ -376,7 +376,7 @@ deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-a
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone and iPad backups with device and date; one at a time to the Trash
 deploys disk clear ai-models [--json]   # local AI models (Ollama, LM Studio, torch, Whisper, Hugging Face) with the command of each tool to remove one; shown only
 deploys disk clear media-caches [--yes] [--json]   # Render Files and Proxy Media in Final Cut Pro libraries, Previews and Smart Previews next to Lightroom catalogs, of those unchanged for 30 days (DEPLOYS_MEDIA_DAYS); never while the app runs; the app makes them again
-deploys disk clear dev-caches [--yes] [--json]   # Gradle caches, Cargo registry, Go module cache (go clean -modcache), Xcode documentation cache and SwiftUI preview simulators; a tool is skipped while it builds (a plan without --yes)
+deploys disk clear dev-caches [--yes] [--json]   # Gradle caches, Cargo registry, Go module and build caches (go clean -modcache, go clean -cache), Swift package download cache, Xcode documentation cache and SwiftUI preview simulators; a tool is skipped while it builds (a plan without --yes)
 deploys disk clear android-avds [--json] | --yes --only <folder>   # Android virtual devices with their app data; one at a time to the Trash, not while an emulator runs
 deploys disk clear derived-data [--json] | --yes [--only <folder>]   # Xcode DerivedData listed by project; --yes deletes the folders of projects that are gone, --only one folder; not while Xcode or a build runs
 deploys dev start <project> [<folder>] | list | stop      # runs "run" of your own ~/.config/deploys/test-logins-config.json ({"<project>": {"run": "npm run dev", "path": "~/Code/x"}}) in a worktree with a free port (PORT, {port}); stop ends only what it started
@@ -613,6 +613,7 @@ deploys team add|remove owner/repo | pin owner/repo [commit|--remove] | list | r
 deploys team ask <project> [--no-journal] [--json]   # what a deploy still needs in approvals, to send to who can give them; --no-journal only looks, nothing is written to the team journal
 deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
 deploys team validate owner/repo            # the same check for the file GitHub has on the default branch
+deploys team explain [approvals] [--json]   # what a key of the file means and takes (iphone.allowDeploy for a nested one); no key: all of them; offline
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
 deploys team ack <at|last> "rotated the key, PR 42"   # a follow-up note to a forced deploy (break-glass) in the team journal; <at> from team journal --json
@@ -1118,6 +1119,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_MCP_SERVER` | The `server.mjs` that `deploys mcp` runs, instead of the one of the app or the checkout |
 | `DEPLOYS_DISK_FIND_SECS` | seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | seconds the disk commands give one size (60) and the list of open files (30): a size not measured in time is shown as unknown (`?`; in JSON `"kb": 0` with `"sizeUnknown": true`), and without the list of open files nothing is deleted that needs it |
+| `DEPLOYS_DOCKER_PRUNE_SECS` | seconds one Docker prune of `clean`, `disk free` and `perf maint` may take (default 600); a hung engine is left after that |
 | `DEPLOYS_BG_MAX_SECS` | seconds a run in the background may take (default 21600, 6 hours; scheduled jobs and `codex fix-all` 43200): then it and everything it started is ended |
 | `DEPLOYS_GIT_NET_SECS` | seconds one `git fetch`, `push` or `ls-remote` may take in `prs`, `repos`, `scan`, `autofix` and the like (default 900; `0` no limit) |
 | `DEPLOYS_GIT_CLONE_SECS` | the same for a clone (default 14400, 4 hours) |

@@ -8,9 +8,16 @@ The **Chat** button in the main window, or **All Sessions …** in the menu. In 
 
 The chat needs the Claude Code CLI and at least one saved Claude account that is signed in (`deploys prs claude add work`, see [PRS.md](PRS.md)). The CLI's own login alone is not used.
 
+## Keys
+
+- Return sends, ⇧Return starts a new line.
+- Esc or the stop button ends the running answer.
+- ⌘N opens a new chat.
+- Files dropped on the field are added as paths. The chat itself cannot read them.
+
 ## Model
 
-The **Model** menu under the chat offers Haiku, Sonnet (the default) and Opus. Your choice answers in the chat and is passed to the sessions it starts. If your message names another model, the chat is told to use that one for the sessions. A session started through a [Claude routine](TASKS.md) runs on the model of that routine.
+The **Model** menu in the input field offers Haiku, Sonnet (the default) and Opus. Your choice answers in the chat and is passed to the sessions it starts. If your message names another model, the chat is told to use that one for the sessions. A session started through a [Claude routine](TASKS.md) runs on the model of that routine.
 
 ## Several Claude accounts
 

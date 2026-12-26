@@ -5,6 +5,8 @@
 //   handover every time, with Touch ID: a key goes from one page into a password field of another (SecretHandover.swift).
 //   click, type   a second approval per host, same time; a click that looks like delete, pay, send or publish is asked each time.
 // On the sites the person chose for the automatic sign-in (AutoLogins.swift) none of this is asked, except that last kind of click.
+// With "Always allow everything" (Logins, off by default, Touch ID to switch on) no window comes at all, except to type in a missing
+// password. Touch ID stays where a password or key leaves the keychain or a page.
 // A site without a stored login: a window asks for it once; what a session proposed can be discarded for good.
 // A session only ever learns whether it worked and the visible text. No password, cookie or one-time code leaves the app. The
 // session's name is what it says about itself, so the windows show it as such. Hosts where a click could deploy or act as the
@@ -184,9 +186,10 @@ enum SessionAccess {
     }
 }
 
-/// What the person allowed for good ("read|host", "act|host"). Only in the app's own protected keychain: a settings file could be
+/// What the person allowed for good ("read|host", "act|host", or `everything`). Only in the app's own protected keychain: a settings file could be
 /// written by the very session that asks. Without that keychain nothing is kept and the person is asked again.
 enum SessionAlways {
+    static let everything = "everything"
     private static var base: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Deploy Center session access", kSecUseDataProtectionKeychain as String: true]
     }
@@ -221,6 +224,8 @@ struct SessionAsk: Identifiable {
     var isStore: Bool { if case .store = kind { return true } else { return false } }
     /// Never for a bank or a mailbox, and never for a single click or a key.
     var canBeAlways: Bool { (kind == .read || kind == .act) && !AutoLogins.isDelicate(host) }
+    /// The answer without a window under "Always allow everything"; nil: only the person can (type in a password).
+    var answerForAll: Answer? { isStore ? nil : .yes(logins.first { $0.user == account } ?? logins.first) }
     /// Typing or looking up a password takes longer than a yes; `deploys` waits 12 minutes.
     var seconds: TimeInterval {
         switch kind {
@@ -248,6 +253,7 @@ extension NSWindow {
     private var window: NSWindow?
 
     func ask(_ a: SessionAsk) async -> SessionAsk.Answer {
+        if SessionLogins.shared.allowsAll, let yes = a.answerForAll { return yes }
         return await withCheckedContinuation { c in
             waiting[a.id] = c
             queue.append(a)
@@ -296,6 +302,9 @@ extension NSWindow {
             }
         }
     }
+
+    /// "Always allow everything" was switched on: what already waits goes through too.
+    func answerAll() { for a in queue { if let yes = a.answerForAll { answer(a.id, yes) } } }
 
     func answer(_ id: UUID, _ a: SessionAsk.Answer) {
         guard let c = waiting.removeValue(forKey: id) else { return }
@@ -455,6 +464,18 @@ struct SessionAskForm: View {
     func revoke() { grants = [:]; SessionAlways.clear(); always = SessionAlways.all() }
     private static func key(_ kind: SessionAsk.Kind, _ host: String) -> String { (kind == .read ? "read|" : "act|") + host }
 
+    var allowsAll: Bool { always.contains(SessionAlways.everything) }
+
+    /// Switches "Always allow everything" on after Touch ID. Off is `revoke`. Returns an error text, or nil.
+    func allowEverything() async -> String? {
+        guard (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("always allow sessions everything, on every site", "Sessions auf jeder Seite immer alles erlauben"))) == true
+        else { return L("Cancelled.", "Abgebrochen.") }
+        guard SessionAlways.add(SessionAlways.everything) else { return L("This could not be kept in the keychain.", "Das ließ sich nicht im Schlüsselbund merken.") }
+        always = SessionAlways.all()
+        SessionAsks.shared.answerAll()
+        return nil
+    }
+
     /// Keeps the answer for this site after Touch ID and lets the waiting session go on. Returns an error text, or nil.
     func allowAlways(_ a: SessionAsk) async -> String? {
         guard a.canBeAlways else { return SessionAccess.explain("refused") }
@@ -514,7 +535,7 @@ struct SessionAskForm: View {
         // A central sign-in page can also grant access to the whole account: there every session asks, automatic or not.
         if Self.isAutomatic(host), !SessionAccess.isCentral(host) { return nil }
         let key = Self.key(kind, host)
-        if always.contains(key) { return nil }
+        if allowsAll || always.contains(key) { return nil }
         if let until = grants[key], until > Date() { return nil }
         switch await SessionAsks.shared.ask(SessionAsk(kind: kind, host: host, session: session)) {
         case .yes: grants[key] = Date().addingTimeInterval(SessionAccess.grantSeconds); return nil

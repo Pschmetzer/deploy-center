@@ -196,7 +196,7 @@
 #
 #   deploys config [--json] [--refresh | --diff]   the effective config and where each value came from; --diff: only what this Mac changes
 #   deploys config --report [--json]          which shared files were read and when, and where this Mac differs from the team
-#   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+#   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | explain [<key>] | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>|--global]  the pre-push check (integrations/hooks) in a repo, or new ones,
@@ -1330,7 +1330,8 @@ changed_json() {
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
   fi
   all="$(echo "$all" | jq 'map(select(.changed))')"; ! declare -F star_first >/dev/null || all="$(starred="$starred" star_first <<<"$all")"; echo "$all"   # lib/x-star.sh (--starred)
-  ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
+  # A part of the list (one project, one platform) is not remembered as "what waits".
+  [ -n "${DEPLOYS_ONLY:-}${DEPLOYS_ONLY_PLATFORM:-}" ] || ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
   return "$rc"
 }
 
@@ -2521,7 +2522,7 @@ case "${1:-} ${2:-}" in
         team_init_json "$r" ;;
       propose) [ -n "${3:-}" ] || die "Usage: deploys team propose <owner/repo> [--yes]  (checks the file "team init" prints; --yes opens a draft pull request that adds it)"
                case "${4:-}" in ""|--yes) team_propose "$3" "$([ "${4:-}" = --yes ] && echo 1)" ;; *) die_usage "Unknown option $4. Usage: deploys team propose <owner/repo> [--yes]" ;; esac ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file|owner/repo>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file|owner/repo> | doctor | whoami | ack <at|last> \"note\"" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file|owner/repo>"; team_validate "$3" ;; explain) . "$DEPLOYS_DIR/lib/teamexplain.sh"; team_explain "${3:-}" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file|owner/repo> | explain [<key>] | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)
@@ -3038,6 +3039,8 @@ case "${1:-} ${2:-}" in
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
+    # One project of one platform (--one with --platform, the MCP server's question before a deploy): no other host is read.
+    [ -z "$only" ] || [ -z "${DEPLOYS_ONLY:-}" ] || export DEPLOYS_ONLY_PLATFORM="$only"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh

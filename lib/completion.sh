@@ -175,7 +175,7 @@ autoship:on off status run
 project-budget:set off status
 completion:zsh bash fish install
 hooks:install uninstall status test
-team:add remove pin list refresh journal init ask whoami ack validate doctor invite
+team:add remove pin list refresh journal init ask whoami ack validate explain doctor invite
 policy:explain decide codes export diff exceptions template
 changes:--days --json
 hygiene:--online --min-score --json

@@ -64,14 +64,16 @@ mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4,
 `tsc` mit 4 GB Heap oder mehr und jeder Lauf über 4 GB Speicher wiegen mindestens 2, alles andere 1. Ein Lauf ist der
 ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf status` zeigt die Läufe mit Gewicht. Ebenso zählen
 Compiler- und Testläufe außerhalb von node (`cargo build|test|check|clippy|nextest`, `swift build|test`,
-`go build|test|vet`, `pytest`, `docker build`), nicht aber die Hintergrund-Builds eines Editors; sie werden nur gezählt,
-nie beendet, angehalten oder heruntergestuft.
+`go build|test|vet`, `pytest`, `python -m unittest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`, `deno test`,
+`dotnet build|test|publish`, `rspec`, `mix test`, `flutter build|test`, Build- und Testläufe von `gradle` und `mvn`,
+`vite|nuxt|astro|ng build`, `vue-tsc`), nicht aber die Hintergrund-Builds eines Editors, Watcher oder wartende
+Build-Daemons; sie werden nur gezählt, nie beendet, angehalten oder heruntergestuft.
 
 ### Claude-Code-Hook
 
 Der Hook (`integrations/claude-code/hooks/perf-gate.sh`) ist ein `PreToolUse`-Hook für das Bash-Werkzeug und erkennt schwere
 Befehle nur als eigene Befehle, sodass `grep tsc` durchgeht. Dazu zählen auch die Formen für Monorepos (`pnpm -r`,
-`--filter`, `npm --prefix`, `-w`, `yarn workspace`), `python -m pytest`, `uv run pytest`, `npm install` und Befehle
+`--filter`, `npm --prefix`, `-w`, `yarn workspace`), `python -m pytest`, `uv run pytest`, `mypy`, `pyright`, `docker buildx build|bake`, `npm install` und Befehle
 nach `then` oder `do`. Eine Kopie des Hooks in `~/.claude/hooks` lernt das erst, wenn du sie neu kopierst. `deploys perf hook` druckt den Eintrag für
 `~/.claude/settings.json` und ändert nichts: Kopiere das Skript nach `~/.claude/hooks/perf-gate.sh` und trage den Eintrag unter
 `hooks.PreToolUse` ein. Das Hook-Timeout ist 660 s, über den 10 Minuten Wartezeit. `DEPLOYS_PERF_GATE=0` schaltet ihn für
@@ -173,7 +175,7 @@ wird dafür nie gestartet, `docker context` wählt die Engine), Build-Cache ält
 Images aus einer Registry, die kein Container nutzt, älter als `dockerImageDays` (30); selbst gebaute Images bleiben (mit
 Dockers containerd-Image-Store, der sie nicht unterscheiden kann, geht kein ungenutztes Image), nie Container oder Volumes; Xcode-DerivedData,
 die 7 Tage unverändert sind, und `xcrun simctl delete unavailable` (nicht während Xcode, ein Build oder der Simulator
-läuft); `pnpm store prune`, `npm cache verify`, `brew cleanup --prune=30`; Claude Codes eigene Reste älter als `claudeDays` (30): `~/.claude/debug`, `shell-snapshots`, `todos` und `file-history` beendeter Sitzungen, nie die einer laufenden; Time Machine lässt aus, was von selbst
+läuft); `pnpm store prune`, `npm cache verify`, `uv cache prune`, `brew cleanup --prune=30`; Claude Codes eigene Reste älter als `claudeDays` (30): `~/.claude/debug`, `shell-snapshots`, `todos` und `file-history` beendeter Sitzungen, nie die einer laufenden; Time Machine lässt aus, was von selbst
 wiederkommt (`tmutil addexclusion`, ohne Administrator; die Ordner bleiben): `node_modules`, `.next`, `.turbo` und
 `.build` in den Clean-Wurzeln und den Repos laufender Sessions, DerivedData, Simulator-Caches, `~/.npm`, der
 pnpm-Store und `~/.cache`. Ein per `worktreeDeps` geklontes `node_modules` wird sofort ausgelassen. Ergebnis in `perf/maint.json` und

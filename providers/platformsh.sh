@@ -129,7 +129,7 @@ PLATFORMSH_JQ='
 PLATFORMSH_TYPES='type=environment.push&type=environment.redeploy&type=environment.deploy&type=environment.merge&type=environment.activate&type=environment.synchronize&type=environment.initialize'
 
 platformsh_meta() {
-  printf '{"id":"platformsh","label":"Platform.sh","noun":"project","defaultOn":false,"keyEnv":["PLATFORMSH_CLI_TOKEN","UPSUN_CLI_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false}}\n' "$PLATFORMSH_KEYCHAIN"
+  printf '{"id":"platformsh","label":"Platform.sh","noun":"project","deployMeans":"restart","defaultOn":false,"keyEnv":["PLATFORMSH_CLI_TOKEN","UPSUN_CLI_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false}}\n' "$PLATFORMSH_KEYCHAIN"
 }
 
 platformsh_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && platformsh_key >/dev/null 2>&1; }
@@ -329,6 +329,7 @@ platformsh_deploy_json() {
   href="$(printf '%s' "$env" | jq -r '._links["#redeploy"].href // empty' 2>/dev/null)"
   [ -n "$href" ] || { rm -f "$lock"; die "Platform.sh: the production environment of $id cannot be redeployed (not active, or no permission)"; }
   href="$(platformsh_path "$href")" || { rm -f "$lock"; die "Platform.sh: odd redeploy link for $id"; }
+  echo "Note: Platform.sh redeploys what is already there and builds nothing: your newest commit does not go live." >&2
   if ! out="$(start_post platformsh_call POST "$href" 2>&1)"; then
     start_unlock "$lock"; die "Platform.sh: redeploying $id failed: $out $(start_note "$out")"
   fi

@@ -12,6 +12,9 @@ deploys nothing:
 | `feed.json` | The same entries as a [JSON Feed](https://jsonfeed.org/version/1.1) 1.1, with the same ids. |
 | `status.json` | The same data, for other tools. The page and the feed are made from it. It has `schema: 1`; a tool that reads it can tell when the format changes. |
 
+A [sample page](https://deploycenter.app/demo/statuspage/) with invented projects shows what comes out
+(`scripts/statuspage-sample.sh` writes it again after a change to the page).
+
 ```bash
 cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
 integrations/statuspage/statuspage.sh                  # reads ./statuspage.json, writes ./public/

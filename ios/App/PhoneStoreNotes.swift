@@ -198,11 +198,15 @@ extension PhoneStore {
             return OnCallMode.wanted(kind: kind, production: true, onCall: onCall,
                                      usual: NoteChoice.wanted(id: e.id, key: e.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[e.key] != nil, quiet: quiet))
         }
-        // Held back by quiet hours or "Mute for today" only: no note now, but it stands in the history.
-        for e in events where wanted(e, quiet: false) && (Notes.muted || !wanted(e, quiet: quiet)) && !(e.id.hasPrefix("failed:") && onCall) {
+        let pinnedOnly = FocusNotes.pinnedOnly(), pins = Pins.all(), keys = Set(projects.map(\.key))
+        func held(_ e: (id: String, key: String, text: String)) -> Bool {
+            !(onCall && e.id.hasPrefix("failed:")) && FocusNotes.holds(key: e.key, projects: keys, pins: pins, pinnedOnly: pinnedOnly)
+        }
+        // Held back by quiet hours, "Mute for today" or a Focus on pinned projects: no note now, but it stands in the history.
+        for e in events where wanted(e, quiet: false) && (Notes.muted || !wanted(e, quiet: quiet) || held(e)) && !(e.id.hasPrefix("failed:") && onCall) {
             await Notes.keep(e.text, project: e.key, id: e.id)
         }
-        events.removeAll { !wanted($0, quiet: quiet) }
+        events.removeAll { !wanted($0, quiet: quiet) || held($0) }
         // A Focus set to "Mute all": into the history, except a failure while on call.
         if FocusNotes.muteAll() {
             for e in events where !(onCall && e.id.hasPrefix("failed:")) { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) }

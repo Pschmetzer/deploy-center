@@ -115,7 +115,7 @@ CLOUDRUN_JQ='
 '
 
 cloudrun_meta() {
-  printf '{"id":"cloudrun","label":"Cloud Run","noun":"service","defaultOn":false,"keyEnv":["CLOUDRUN_ACCESS_TOKEN","GOOGLE_OAUTH_ACCESS_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":false,"preview":false}}\n' "$CLOUDRUN_KEYCHAIN"
+  printf '{"id":"cloudrun","label":"Cloud Run","noun":"service","deployMeans":"restart","defaultOn":false,"keyEnv":["CLOUDRUN_ACCESS_TOKEN","GOOGLE_OAUTH_ACCESS_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":false,"preview":false}}\n' "$CLOUDRUN_KEYCHAIN"
 }
 
 cloudrun_ready() {
@@ -261,6 +261,7 @@ cloudrun_deploy_json() {
     | if .etag == null then del(.etag) else . end' 2>/dev/null)" \
     || { rm -f "$lock"; die "Cloud Run: the image digest of $rev could not be read, and a redeploy by tag could bring in another build; nothing was sent"; }
   url="$(printf '%s' "$svc" | jq -r '.uri // ""')"
+  echo "Note: Cloud Run redeploys what is already there and builds nothing: your newest commit does not go live." >&2
   if ! out="$(start_post cloudrun_patch "$path?updateMask=template&forceNewRevision=true" "$body" 2>&1)"; then
     start_unlock "$lock"; die "Cloud Run: redeploying $id failed: $out $(start_note "$out")"
   fi

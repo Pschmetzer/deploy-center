@@ -511,6 +511,7 @@
       "additionalProperties": false,
       "properties": {
         "platform": {
+          "description": "Where the project is deployed: vercel or render.",
           "enum": [
             "vercel",
             "render"
@@ -584,7 +585,8 @@
           "description": "As at the top, for this project."
         },
         "ignored": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "true: left out of `deploys changed` and `deploy-changed` (as the list \"ignored\" at the top)."
         },
         "checks": {
           "type": "array",
@@ -818,26 +820,15 @@
     },
     "freezeEntry": {
       "oneOf": [
-        {
-          "$ref": "#/$defs/freezeOne"
-        },
-        {
-          "$ref": "#/$defs/freezeHolidays"
-        }
+        { "$ref": "#/$defs/freezeOne" },
+        { "$ref": "#/$defs/freezeHolidays" }
       ]
     },
     "freeze": {
+      "description": "Closed spans of days without production deploys: {from, to, reason}. A list adds up, and no other file or Mac lifts one.",
       "oneOf": [
-        {
-          "$ref": "#/$defs/freezeEntry"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/freezeEntry"
-          },
-          "minItems": 1
-        }
+        { "$ref": "#/$defs/freezeEntry" },
+        { "type": "array", "items": { "$ref": "#/$defs/freezeEntry" }, "minItems": 1 }
       ]
     },
     "approvalsValidHours": {

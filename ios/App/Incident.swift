@@ -199,13 +199,13 @@ struct Incident: Codable, Equatable, Identifiable {
     }
 
     /// A blameless postmortem in Markdown, with the headings of `deploys incident start`, so both end up alike.
-    func postmortem(hideName: Bool = false, timeZone: TimeZone = .current) -> String {
+    func postmortem(hideName: Bool = false, timeZone: TimeZone = .current, withDuration: Bool = true) -> String {
         let day = Self.day(startedAt, timeZone)
         let rolled = events.contains { $0.kind == .rollback } ? L("yes", "ja") : L("no", "nein")
         var out = "# " + L("Postmortem", "Postmortem") + ": " + shown(hideName) + "\n\n"
         out += "- " + L("Date", "Datum") + ": \(day)\n- " + L("Project", "Projekt") + ": \(shown(hideName))\n- " + L("Rolled back", "Zurückgerollt") + ": \(rolled)\n"
         if let s = severity { out += "- " + L("Severity", "Schweregrad") + ": \(s.label)\n" }
-        out += "- " + L("Duration", "Dauer") + ": " + Self.minutes(duration()) + "\n"
+        if withDuration { out += "- " + L("Duration", "Dauer") + ": " + Self.minutes(duration()) + "\n" }
         if let c = chainText(hideName: hideName) { out += "- " + L("Escalation chain", "Eskalationskette") + ": \(c)\n" }
         out += "\n"
         out += L("_Blameless: we look at what the system made easy or hard, not at who did what._", "_Ohne Schuldzuweisung: Wir schauen darauf, was das System leicht oder schwer gemacht hat, nicht wer was getan hat._") + "\n\n"
@@ -217,6 +217,15 @@ struct Incident: Codable, Equatable, Identifiable {
         out += "## " + L("What went well / what did not", "Was lief gut / was nicht") + "\n\n"
         out += "## " + L("Follow-ups (owner, date)", "Folgeaufgaben (wer, bis wann)") + "\n"
         return out
+    }
+
+    /// The same template after a rollback that had no incident: the date and the rollback are filled in, how long it
+    /// lasted is not known.
+    static func postmortemAfterRollback(name: String, platform: String, at: Date, noted: String, hideName: Bool = false,
+                                        timeZone: TimeZone = .current) -> String {
+        var i = Incident(id: "rollback", project: "", name: name, platform: platform, startedAt: at)
+        i.add(.rollback, noted, at: at)
+        return i.postmortem(hideName: hideName, timeZone: timeZone, withDuration: false)
     }
 
     /// A draft for a customer status page, in the person's language. `service`: the name customers know (nil: "our service").
@@ -324,6 +333,20 @@ enum IncidentStore {
     static func record(_ kind: Incident.Kind, project: String, text: String = "", at: Date = Date(), _ d: UserDefaults = .standard) {
         guard let o = openOne(for: project, d) else { return }
         update(o.id, d) { $0.add(kind, text, at: at) }
+    }
+    /// The last rollback of each project from this iPhone, with or without an incident: for a week it offers the postmortem.
+    static let rollbacksKey = "lastRollbacks", rollbackOfferedFor: TimeInterval = 7 * 24 * 3600
+    static func noteRollback(project: String, text: String, at: Date = Date(), _ d: UserDefaults = .standard) {
+        var all = (d.dictionary(forKey: rollbacksKey) ?? [:]).filter { _, v in
+            ((v as? [String: Any])?["at"] as? Date).map { at.timeIntervalSince($0) < rollbackOfferedFor } ?? false
+        }
+        all[project] = ["at": at, "text": Incident.safe(text)]
+        d.set(all, forKey: rollbacksKey)
+    }
+    static func recentRollback(project: String, now: Date = Date(), _ d: UserDefaults = .standard) -> (at: Date, text: String)? {
+        guard let v = d.dictionary(forKey: rollbacksKey)?[project] as? [String: Any], let at = v["at"] as? Date,
+              now.timeIntervalSince(at) < rollbackOfferedFor else { return nil }
+        return (at, v["text"] as? String ?? "")
     }
     /// The reminder for incidents open longer than a day: once per incident and day.
     static let remindedKey = "incidentsReminded"

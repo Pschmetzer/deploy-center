@@ -77,6 +77,34 @@ ROWS
 jb="$(DEPLOYS_PERF_NORECORD=1 perf status --json)"
 expect "builds: cargo, go, swift, pytest and docker build count, one per tree" "$(jq -c '[.checks.runs[].pid] | sort' <<<"$jb")" '[601,610,620,630,640]'
 expect "builds: five of them fill the cap" "$(jq -c '[.checks.weight, .admit]' <<<"$jb")" '[5,false]'
+cat > "$fx/ps" <<'ROWS'
+  660     1  90000 /w/.venv/bin/python3 /w/.venv/bin/mypy src
+  661     1  90000 python3 -m mypy app
+  662     1  90000 node /w/node_modules/.bin/pyright
+  663     1  90000 node /w/node_modules/pyright/langserver.index.js --stdio
+  664     1  90000 /usr/bin/python3 /usr/bin/dmypy daemon
+ROWS
+expect "builds: mypy and pyright count, a language server does not" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.checks.runs[].pid] | sort')" '[660,661,662]'
+cat > "$fx/ps" <<'ROWS'
+  670     1  90000 /opt/homebrew/bin/deno test -A
+  671     1  90000 /usr/local/share/dotnet/dotnet test
+  672     1  90000 /usr/bin/ruby3.2 /w/bin/rspec spec
+  673     1  90000 /usr/lib/erlang/bin/beam.smp -- -root /usr/lib/erlang -- -extra /usr/bin/mix test
+  674     1  90000 /f/bin/cache/dart-sdk/bin/dart --disable-dart-dev /f/bin/cache/flutter_tools.snapshot test
+  675     1  90000 /usr/bin/java -Dorg.gradle.appname=gradlew -classpath /w/gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:test
+  676     1  90000 /usr/bin/java -classpath /m/boot/plexus-classworlds.jar org.codehaus.plexus.classworlds.launcher.Launcher -q package
+  677     1  90000 node /w/node_modules/.bin/vite build
+  678     1  90000 node /w/node_modules/.bin/vue-tsc --noEmit
+  679     1  90000 python3 -m unittest
+  680     1  90000 /usr/bin/java -Xmx2g org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.10
+  681     1  90000 /usr/local/share/dotnet/dotnet watch test
+  682     1  90000 /usr/local/share/dotnet/dotnet exec /sdk/MSBuild.dll /nodeReuse:true
+  683     1  90000 node /w/node_modules/.bin/vite build --watch
+  684     1  90000 node /w/node_modules/.bin/vite
+  685     1  90000 /f/bin/cache/dart-sdk/bin/dart /f/bin/cache/flutter_tools.snapshot daemon
+  686     1  90000 /opt/homebrew/bin/deno run -A server.ts
+ROWS
+expect "builds: every runner the hook holds counts; watchers and daemons do not" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.checks.runs[].pid] | sort')" '[670,671,672,673,674,675,676,677,678,679]'
 eval "$(sed -n "/^PERF_AWK_FN='/,/^'/p" lib/perf.sh)"
 expect "builds: not what reap stops" "$(awk "$PERF_AWK_FN"'BEGIN { print ischeck("cargo build"), ischeck("go test ./..."), ischeck("python3 -m pytest") }')" "0 0 0"
 mv "$fx/ps.keep" "$fx/ps"
@@ -267,7 +295,7 @@ kill "$dummy" 2>/dev/null; rm -f "$fx/psr"
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
 # --- Docker (a fake docker that only records its calls) ---
-mkdir -p "$tmp/bin"; printf '#!/bin/bash\n[ "$1" = inspect ] && exit 0\necho "$*" >> "%s"\n' "$tmp/docker.calls" > "$tmp/bin/docker"; chmod +x "$tmp/bin/docker"
+mkdir -p "$tmp/bin"; printf '#!/bin/bash\n[ "$1" = inspect ] && { [ ! -f "%s" ]; exit; }\necho "$*" >> "%s"\n' "$tmp/docker.gone" "$tmp/docker.calls" > "$tmp/bin/docker"; chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH" DEPLOYS_PERF_DB_WAIT=0
 j="$(perf docker --json)"
 expect "stacks: the compose project groups its two containers" "$(jq -c '[.[] | [.stack, .running, .total]]' <<<"$j")" '[["shop",2,2],["notes-pg",1,1],["cache-redis",1,1],["old-pg",0,1]]'
@@ -284,6 +312,15 @@ expect "the stopped stack is remembered" "$(jq -r 'keys[0]' "$DEPLOYS_CONFIG/per
 expect "wake: the db first" "$(cat "$tmp/docker.calls")" "start aaaaaaaaaaaa
 start bbbbbbbbbbbb"
 expect "woken stacks are forgotten" "$(jq -r 'length' "$DEPLOYS_CONFIG/perf/docker-stopped.json")" "0"
+# compose down and up again: the remembered ids are gone, the containers there now are started
+echo '{"shop":{"stack":"shop","ids":"cccccccccccc","dbIds":""}}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"; cp "$tmp/docker.calls" "$tmp/docker.kept"; : > "$tmp/docker.calls"
+perf wake shop >/dev/null
+expect "wake: the containers there now, not the remembered ids" "$(tr '\n' ' ' < "$tmp/docker.calls")" "start aaaaaaaaaaaa start bbbbbbbbbbbb "
+# every container removed: no "Started", the record stays
+echo '{"gone":{"stack":"gone","ids":"cccccccccccc","dbIds":""}}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"; touch "$tmp/docker.gone"; : > "$tmp/docker.calls"
+r="$(perf wake gone 2>/dev/null)"; rc=$?
+expect "wake: nothing left is an error, nothing is started" "$rc [$r] $(wc -c < "$tmp/docker.calls" | tr -d ' ') $(jq -r 'keys[0]' "$DEPLOYS_CONFIG/perf/docker-stopped.json")" "1 [] 0 gone"
+rm -f "$tmp/docker.gone"; echo '{}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"; cp "$tmp/docker.kept" "$tmp/docker.calls"
 expect "no rm, no volume command ever" "$(grep -cE '(^| )(rm|volume|down|prune)( |$)' "$tmp/docker.calls")" "0"
 : > "$tmp/docker.calls"
 echo '{"docker":{"autoStop":true,"always":["notes-pg"]}}' > "$DEPLOYS_CONFIG/perf.json"
@@ -432,11 +469,11 @@ expect "hook: npx tsc is heavy" "$(hk 'npx tsc --noEmit')" "2"
 expect "hook: a shell suite is heavy" "$(hk 'cd /w && bash tests/all.sh --changed')" "2"
 expect "hook: the precheck is heavy" "$(hk 'scripts/precheck.sh')" "2"
 for c in 'pnpm -r test' 'pnpm --filter web build' 'npm --prefix web -w api run build' 'yarn workspace web build' 'uv run pytest' \
-         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test'; do
+         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test' 'docker buildx build .' 'docker buildx bake' 'docker build -t shop .' 'docker buildx --builder big build .' 'mypy src' 'uv run mypy .' 'npx pyright' 'python3 -m mypy app'; do
   expect "hook: $c is heavy" "$(hk "$c")" "2"
 done
 for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"' \
-         'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev'; do
+         'pip install mypy' 'pyright-langserver --stdio' 'docker buildx ls' 'docker buildx inspect' 'docker builder prune -f' 'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev'; do
   expect "hook: $c is not heavy" "$(hk "$c")" "0"
 done
 expect "hook: reading a suite is not" "$(hk 'cat tests/all.sh; grep -n x scripts/precheck.sh')" "0"
