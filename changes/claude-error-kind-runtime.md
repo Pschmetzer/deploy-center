@@ -1,0 +1,1 @@
+- `deploys error-kind` calls a runtime `TypeError` (such as "x is not a function" while prerendering) `runtime-type`, no longer a failed type check.

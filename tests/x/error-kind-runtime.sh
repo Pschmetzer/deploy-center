@@ -9,4 +9,8 @@ expect "another exit code is a crash" "$(k $'runtime failure: crash (exit 1)\nEr
 expect "a timeout is the health check" "$(k 'runtime failure: health-check (timed out)')" health-check
 expect "no open port is the health check" "$(k 'No open ports detected, continuing to scan')" health-check
 expect "a build heap error stays a build memory error" "$(k 'FATAL ERROR: JavaScript heap out of memory')" memory
+expect "a TypeError while prerendering is no type check" "$(k $'Error occurred prerendering page "/"\nTypeError: e.map is not a function')" runtime-type
+expect "reading a property of undefined too" "$(k "TypeError: Cannot read properties of undefined (reading 'id')")" runtime-type
+expect "a TypeScript code is a type error" "$(k "src/a.ts(3,5): error TS2322: Type 'string' is not assignable")" types
+expect "Next's Type error line is a type error" "$(k 'Type error: Property x does not exist on type Y.')" types
 exit "$fails"
