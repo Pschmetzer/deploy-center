@@ -189,7 +189,7 @@
 <h2 id="branch">1. Auf das Ergebnis verzweigen</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Auf das Ergebnis verzweigen"><code class="language-bash">deploys window || { echo "Fenster zu"; exit 0; }
 deploys ci example-org/shop-web || exit 1      # 0 grün, 1 rot, 2 läuft noch
-deploys deploy shop-web --wait
+deploys deploy shop-web --wait --yes
 case $? in
   0) echo "live" ;;
   1) echo "fehlgeschlagen oder abgebrochen" ;;

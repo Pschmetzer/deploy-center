@@ -13,7 +13,11 @@ The chat needs the Claude Code CLI and at least one saved Claude account that is
 - Return sends, ⇧Return starts a new line.
 - Esc or the stop button ends the running answer.
 - ⌘N opens a new chat.
-- Files dropped on the field are added as paths. The chat itself cannot read them.
+- ⌘V adds a copied picture or file; dropping a file on the field does the same. The chat sees pictures. Any other file comes in as a path, which the chat itself cannot read. Pasted pictures are kept in `~/.config/deploys/chat-images` and go when you delete the chat.
+
+## Sidebar
+
+- At the foot: how much of the week all accounts together have free (the average, whatever their plan). A click shows each account and when its new quota starts.
 
 ## Model
 
@@ -26,6 +30,8 @@ The chat hands work out with `deploys dispatch start`. Each session goes to the 
 The chat itself is not tied to one account: when its account is full or signed out, the next one goes on with the newest part of the conversation.
 
 A task that finds no room waits. **Hand out tasks** lists it, and you can take it back there. It goes out the next time the dispatcher runs: when you hand out more tasks, with `deploys dispatch tick --yes`, or every 10 minutes after `deploys dispatch schedule on`. Both commands also start sessions for the open items of your backlog files.
+
+Rules that hold for every task go into `~/.config/deploys/dispatch-rules.md` (`deploys dispatch rules edit`), for example "- Keep pull requests small.". Their text is added to the brief of every session, on every account. Never put secrets there: such a text is refused, and nothing starts until it is gone.
 
 ## Cloud sessions without a sign-in
 

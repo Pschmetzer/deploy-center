@@ -1,8 +1,0 @@
-- iPhone: "Hand the device back" (Data of this app) deletes keys, settings, saved data and the audit log behind Face ID and reports what went.
-- iPhone: deploy report for a week, month, quarter or any number of days, shared as text, PDF or mail draft; two new Shortcuts actions, and a Friday note with the evening summary.
-- iPhone: Insights shows build costs of 7 and 30 days with the trend and the cost centers; optional cost line in the list and in the medium widget.
-- iPhone: the deploy question names your own commits and a budget used to 95 % or more; a follow-up note can be saved for an emergency deploy.
-- iPhone: export the audit log with a manifest; share the status without project names; choose not to store commit texts.
-- iPhone: Control Center button to hide names; widgets count down a freeze; the wall display reads again every five minutes; a note when this device alone uses over 30 % of a key's limit.
-- iPhone: "Hide names" now also holds in error messages.
-- `deploys cost-centers --month 2026-11`; `deploys compliance evidence` adds branch protection and the team file's commits.

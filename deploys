@@ -509,7 +509,7 @@ cat_all() { cat "$@" 2>/dev/null || true; }
 # With --plain: the tabs as they are, no padding, and without the header row (a first line in capitals only).
 table() {
   if [ -n "${PLAIN_OUT:-}" ]; then LC_ALL=C awk 'NR == 1 && /[A-Z]/ && !/[a-z]/ { next } 1'; return; fi
-  local _tw=""; [ ! -t 1 ] || _tw=tty; _tw="$(! declare -F table_width >/dev/null || table_width "$_tw")"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
+  local _tw=""; [ ! -t 1 ] || _tw="tty"; _tw="$(! declare -F table_width >/dev/null || table_width "$_tw")"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
 }
 _table() {
   if command -v column >/dev/null 2>&1; then awk -F'\t' -v OFS='\t' '{ for (i = 1; i <= NF; i++) if ($i == "") $i = " " } 1' | column -t -s $'\t'; return; fi   # BSD column runs tabs together
@@ -1658,6 +1658,7 @@ site_url_of() {  # site_url_of <project> <platform>
 deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out sha="${3:-}"; [ "$id" != "-" ] || id="$2"
+  ! declare -F migrate_hint >/dev/null || migrate_hint "$1" "$2" "$id" "$sha" || true
   park_note "$1" "$2" "${3:-}" "" >&2; hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
   { ! team_on || sha="$(team_gate_start "$1" "$2" "$id" "$sha")"; } && out="$( "${1}_deploy_json" "$id" ${sha:+--sha "$sha"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; ! team_refused_take 2>/dev/null || return 76; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
@@ -1728,6 +1729,7 @@ apply_rules() {  # apply_rules <by-rules: 1 or empty>
 # What looks like a secret in the added lines of a GitHub comparison (.files[].patch), as
 # .secrets [{file, line, kind}]: the line number in the new file, never the value. A rough net:
 # known key shapes, and NAME=long-value assignments to names like *_SECRET, *_TOKEN, PASSWORD.
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 SECRETS_JQ='def kinds: [
     {k:"aws-access-key", r:"AKIA[0-9A-Z]{16}"},
     {k:"github-token", r:"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}"},
@@ -3345,7 +3347,7 @@ case "${1:-} ${2:-}" in
     [ -z "$greenrisk" ] || only_green; [ "$maxn" = 0 ] || list="$(narrow_list "$list")"   # --max last, as in plan: it picks among what can start
     n="$(echo "$list" | jq length)"
     if [ "$held" != "[]" ] && [ "$json" != 1 ]; then
-      echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\""'
+      echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\"\(if .rule.reason then ": \(.rule.reason)" else "" end)"'
     fi
     if [ "$failskip" != "[]" ] && [ "$json" != 1 ]; then
       echo "$failskip" | jq -r '.[] | "  \(.platform)  \(.name)  skipped: \(.reason)"'
@@ -3417,8 +3419,8 @@ case "${1:-} ${2:-}" in
     }
     # Held by a rule: named and counted as skipped, never started.
     while IFS=$'\t' read -r plat name why; do
-      [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "held by the rule \"$why\""
-    done <<< "$(echo "$held" | jq -r '.[] | "\(.platform)\t\(.name)\t\(.rule.name)"')"
+      [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "held by the rule $why"
+    done <<< "$(echo "$held" | jq -r '.[] | "\(.platform)\t\(.name)\t\"\(.rule.name)\"\(if .rule.reason then ": \(.rule.reason)" else "" end)"')"
     # --skip-failed: failed at this commit, nothing new since. Named and counted as skipped.
     while IFS=$'\t' read -r plat name why; do
       [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "$why"

@@ -58,6 +58,7 @@ enum Notify {
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
         // project names, pull request titles and branches of private repos.
         let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
+        HeadphoneTalk.shared.tell(n.title, n.body)
         add(n.title, n.body, id: id, category: category, extra: info, then: then)
     }
     /// A note for later (the end of an allowance); the same id replaces the one that waits.
@@ -136,6 +137,7 @@ enum Notify {
         // Settings → General: a notification on the lock screen says that something happened, not which project.
         let neutral = d.bool(forKey: PrefKeys.neutralNotifications)
         let (title, body) = neutralText(title, body, failed: failed, neutral: neutral)
+        HeadphoneTalk.shared.tell(title, body)
         let category = autoOn && key != nil ? NotifyRouter.autoOnCategory
             : failed && key != nil ? (rollBack ? NotifyRouter.brokenCategory : unknown ? NotifyRouter.unknownCategory : NotifyRouter.failedCategory)
             : key != nil ? NotifyRouter.liveCategory : nil

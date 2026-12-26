@@ -1,1 +1,0 @@
-- `deploys transcript-secrets` finds sessions where a key was printed, so you can rotate it.

@@ -1,1 +1,0 @@
-- New `deploys rate-check`: the GitHub call budgets left and the jobs on this Mac that can wait when one runs low; it pauses nothing.

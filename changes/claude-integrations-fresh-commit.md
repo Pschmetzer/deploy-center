@@ -1,0 +1,1 @@
+- Emacs and Raycast read the project again before asking to deploy and pin that commit, instead of the one of the last refresh, which could put older code live. When that read fails, nothing is started.

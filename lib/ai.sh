@@ -10,10 +10,15 @@ AI_KEYCHAIN="deploy-center-anthropic"
 AI_API="${DEPLOYS_ANTHROPIC_API:-https://api.anthropic.com/v1}"
 ai_api_check() { api_url_ok "$AI_API" || die "DEPLOYS_ANTHROPIC_API must be an https address (it receives your API key)."; }
 AI_VERSION="2026-10-21"
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AI_DEFAULT_MODEL="claude-haiku-5-5"
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AI_MODELS="claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5"
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AI_SHIP_MODEL="claude-opus-5-5"
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AI_DEFAULT_CAP=300000
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AI_USAGE="$CONFIG_DIR/ai-usage.json"
 
 # DEPLOYS_ANTHROPIC_API_KEY first: it is meant for this tool alone. ANTHROPIC_API_KEY is often set

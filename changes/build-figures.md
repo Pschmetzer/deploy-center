@@ -1,4 +1,0 @@
-- `deploys rhythm`: what deploying daily, every 2 days, Monday and Thursday or weekly would have cost, and how long changes would have waited.
-- `deploys currency`: dollar amounts in your own currency at the European Central Bank's daily rate.
-- `deploys build-steps`: which step of a build (install, build, upload) takes how long.
-- `deploys invoice-check`: Vercel's invoice as CSV against the measured charges, per project.

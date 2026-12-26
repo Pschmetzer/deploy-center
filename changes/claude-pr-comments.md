@@ -1,1 +1,0 @@
-- Mac app: in the review inbox, a pull request's review comments can go to a Claude Code session: quoted as others' words, shown for editing, sent with a click.

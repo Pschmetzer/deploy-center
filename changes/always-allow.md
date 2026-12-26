@@ -1,1 +1,0 @@
-- Logins has a switch “Always allow everything”: after Touch ID, sessions in the built-in browser are never asked about again, on any site. Off by default; switching it off ends all session access.

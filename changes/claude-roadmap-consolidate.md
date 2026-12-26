@@ -1,1 +1,0 @@
-- The internal idea lists in the repository are replaced by one short file, docs/ROADMAP.md, with only the open items.

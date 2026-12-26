@@ -42,7 +42,7 @@ jobs:
       DEPLOYS_CONFIG: ${{ github.workspace }}/deploys-config
       DEPLOYS_AUTOFIX_ENGINE: cloud
       DEPLOYS_SOURCE: autofix-action
-      DEPLOYS_VERSION: "0.18.0"        # pin a release; update it by hand
+      DEPLOYS_VERSION: "0.19.0"        # pin a release; update it by hand
       VERCEL_CLI_VERSION: "65.12.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

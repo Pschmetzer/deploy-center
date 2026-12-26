@@ -1,4 +1,0 @@
-- The German risk note now also covers destructive database changes, self-deploying workflows, lockfile-only and API changes and reverts.
-- The menu bar's "As of" time only counts platforms that are in use.
-- "Run in Terminal" is offered in the health card and when the bug scan needs `claude login`.
-- The shortcut sheet no longer says ⇥ jumps from the search field into the list.

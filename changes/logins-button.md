@@ -1,1 +1,0 @@
-- The main window has a "Logins" button next to "AI windows": it opens the overview of all apps' sign-ins and shows how many need one.

@@ -1,1 +1,0 @@
-- `deploys nightly-tests` could not sync, switch or list its tasks: a missing space in a jq call left `$r` undefined.

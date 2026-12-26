@@ -1,1 +1,0 @@
-- Integrations (SwiftBar/xbar, notify, Alfred, VS Code tasks, the Claude Code push hint): Railway and Northflank names with a slash (project/service) are no longer left out or refused. A failed one now shows and notifies.

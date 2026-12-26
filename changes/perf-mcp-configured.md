@@ -1,1 +1,0 @@
-- `deploys perf mcp` lists the configured MCP servers (also those in a project's `.mcp.json`) with their program or host only, never arguments, headers or env values, and notes npx/uvx packages without a fixed version.

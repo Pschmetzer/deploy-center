@@ -1,1 +1,0 @@
-- Koyeb: the build log of a deployment older than 15 minutes is no longer empty; it is read from when the deployment was made.

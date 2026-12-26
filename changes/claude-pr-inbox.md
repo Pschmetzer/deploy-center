@@ -1,1 +1,0 @@
-- Mac app: a review inbox (menu bar and search) lists the open pull requests that need you: your review is asked, changes requested, new comments since you last looked, conflicts.

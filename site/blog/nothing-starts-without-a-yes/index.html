@@ -99,7 +99,7 @@
     "name": "Does deploys rollback ask before it starts?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "No. Naming the project is the yes, so it starts at once. Run it with --dry-run first to see the deploy it would go back to."
+     "text": "Yes. In a terminal it asks [y/N]; without a terminal (a script, cron, CI) it stops unless you pass --yes. Run it with --dry-run first to see the deploy it would go back to."
     }
    },
    {
@@ -167,8 +167,8 @@
 <pre tabindex="0" role="region" aria-label="Code example: In the terminal: the list first"><code class="language-bash">deploys deploy-changed              # the list: what would go live, and why
 deploys deploy-changed --yes        # now it starts
 deploys rollback shop-web --dry-run # what a rollback would go back to
-deploys rollback shop-web           # the command is the yes</code></pre>
-<p><code>deploy-changed</code> without <code>--yes</code> shows what would go and starts nothing. A plain <code>deploys deploy shop-web</code> or <code>deploys rollback shop-web</code> names one project, so the command itself is the yes; <code>--dry-run</code> shows a rollback's target first. In scripts nothing changes: a script only does what you wrote into it.</p>
+deploys rollback shop-web           # asks [y/N] first</code></pre>
+<p><code>deploy-changed</code> without <code>--yes</code> shows what would go and starts nothing. A plain <code>deploys deploy shop-web</code> or <code>deploys rollback shop-web</code> names one project and asks [y/N] in a terminal; <code>--dry-run</code> shows a rollback's target first. Without a terminal, as in a script, nothing starts unless the command says <code>--yes</code>.</p>
 <h2 id="schedules">Schedules are a yes you give once</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Schedules are a yes you give once"><code class="language-bash">deploys schedule daily 09:00 --when-green   # you chose this, once
 deploys prepare on 08:30                    # checks and saves the list; starts nothing
@@ -179,7 +179,7 @@ deploys speed set deploy off                # the speed mode merges, you deploy<
 <h2 id="limits">What it is not</h2>
 <p>It is not a cap or a gate on your own decisions: once you say yes, it goes, also many projects at once. And it is no protection against other tools. A Vercel deploy hook, a GitHub workflow or a teammate's dashboard click still builds; <code>deploys triggers</code> lists the hooks and workflows it can see.</p>
 <h2 id="faq">Questions</h2>
-  <details><summary>Does deploys rollback ask before it starts?</summary><p>No. Naming the project is the yes, so it starts at once. Run it with <code>--dry-run</code> first to see the deploy it would go back to.</p></details>
+  <details><summary>Does deploys rollback ask before it starts?</summary><p>Yes. In a terminal it asks [y/N]; without a terminal (a script, cron, CI) it stops unless you pass <code>--yes</code>. Run it with <code>--dry-run</code> first to see the deploy it would go back to.</p></details>
   <details><summary>Can Claude deploy without me?</summary><p>Only if you set <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code>, and then the server itself asks you before each deploy or rollback; an agent cannot answer for you.</p></details>
   <details><summary>Is a daily schedule an exception?</summary><p>No. It is the yes you gave once when you set it up. <code>deploys schedule daily</code> is off until you turn it on, and <code>schedule skip-next</code> skips one run.</p></details>
 

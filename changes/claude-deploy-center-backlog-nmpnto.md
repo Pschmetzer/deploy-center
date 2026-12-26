@@ -1,3 +1,0 @@
-- iPhone: the note about a failed project that has a domain is time-sensitive and comes through a Focus that allows such notes.
-- iPhone: the compact Dynamic Island shows a running deploy as a ring: queued, building, going live.
-- iPhone: more Siri phrases, such as "Is anything waiting in Deploy Center" and "What shipped today in Deploy Center".

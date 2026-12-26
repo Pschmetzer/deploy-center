@@ -1,1 +1,0 @@
-- A typo or leftover word (`--dryrun`) on a changing command (auto-deploy off or on, remove, unpin, forget-key, speed, nightly, unlock, schedules off, a second deploy id) is now refused; before, it was ignored and the change ran. `watch --and --json` says why a project failed; `cancel` names a running preview.

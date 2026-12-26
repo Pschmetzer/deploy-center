@@ -227,9 +227,13 @@ struct ChatList: View {
 
     private func mine(_ m: AgentMessage) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
-            Text(Self.shown(m.text)).font(.system(size: 14.5)).lineSpacing(4).textSelection(.enabled)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 14).fill(ChatLook.bubble))
+            let parts = ChatImages.split(m.text)
+            if !parts.paths.isEmpty { ChatThumbs(paths: parts.paths).fixedSize().padding(.bottom, 4) }
+            if !parts.text.isEmpty {
+                Text(Self.shown(parts.text)).font(.system(size: 14.5)).lineSpacing(4).textSelection(.enabled)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(ChatLook.bubble))
+            }
             if let state = m.mail {
                 HStack(spacing: 6) {
                     Text(ChatMail.line(state, at: m.at)).font(.caption2).foregroundStyle(.secondary)

@@ -48,6 +48,7 @@ zfake_cli_latest() { case "${LATEST:-line}" in
 FAKE
 # deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
 yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+# shellcheck disable=SC2046  # yes_for prints several words or none
 fake() { bash "$app/deploys" "$@" $(yes_for "$@"); }
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 export CALLS="$tmp/calls"
