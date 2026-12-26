@@ -1,0 +1,2 @@
+- Mac app: when deleting old worktrees fails, the reason stays on screen instead of vanishing with the new look right after.
+- Mac app: when only some folders could not be deleted or moved to the Trash, it shows what was freed and how many failed instead of "Exit code 1".

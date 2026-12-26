@@ -82,6 +82,7 @@ cmd_deploy() {
       fi
       # shellcheck disable=SC2034  # read by hook_run (lib/risk.sh)
       DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"; park_note "$plat" "${p#*:}" "$sha" "$pv" >&2   # a parked commit (lib/x-park.sh)
+      [ -n "$pv" ] || ! declare -F migrate_hint >/dev/null || migrate_hint "$plat" "${p#*:}" "$pid" "$sha" || true
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
         dm="$(meta_str "$plat" deployMeans)" || dm=""  # optional: a provider of your own need not say

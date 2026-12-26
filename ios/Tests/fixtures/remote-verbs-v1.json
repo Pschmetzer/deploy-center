@@ -40,6 +40,11 @@
     "args": []
   },
   {
+    "verb": "deploy-at.list",
+    "class": "read",
+    "args": []
+  },
+  {
     "verb": "doctor",
     "class": "read",
     "args": []
@@ -136,6 +141,18 @@
     "args": []
   },
   {
+    "verb": "talk.open",
+    "class": "session",
+    "args": [
+      "key"
+    ]
+  },
+  {
+    "verb": "talk.close",
+    "class": "session",
+    "args": []
+  },
+  {
     "verb": "prs.run",
     "class": "ops",
     "args": []
@@ -172,6 +189,13 @@
     "class": "ops",
     "args": [
       "platform",
+      "project"
+    ]
+  },
+  {
+    "verb": "deploy-at.cancel",
+    "class": "ops",
+    "args": [
       "project"
     ]
   },

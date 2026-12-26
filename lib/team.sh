@@ -9,6 +9,9 @@
 # window.json, overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local number counts
 # only when it is higher) and `observers` (all lists are joined). --force is the way past a missing approval, and it is
 # journaled.
+#
+# A central repo (DEPLOYS_TEAM_FILE_REPO or the file team-file-repo, as the iPhone's managed teamFileRepo): its root file
+# is the shared file of every project, and no project repo's file is read.
 
 TEAM_CACHE="$CONFIG_DIR/team-cache"
 TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
@@ -18,6 +21,11 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# freeze {"holidays": "DE-BY"}: the public holidays as dated spans (HOLIDAYS_JQ).
+# shellcheck source=lib/x-holidays.sh
+. "${BASH_SOURCE[0]%/*}/x-holidays.sh"
+# shellcheck source=lib/teamholidays.sh
+. "${BASH_SOURCE[0]%/*}/teamholidays.sh"
 # shellcheck source=lib/teamloosened.sh
 . "${BASH_SOURCE[0]%/*}/teamloosened.sh"  # a shared file that asks less than before
 # shellcheck source=lib/teamreport.sh
@@ -107,26 +115,9 @@ par_fn team_fetch_one team_keep_good team_get team_pin_of team_loosened team_not
 # shellcheck source=lib/teampin.sh
 . "${BASH_SOURCE[0]%/*}/teampin.sh"
 
-# The repos whose shared file counts here: every remembered Vercel repo, the repos added with
-# `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
-team_repo_named() {
-  { jq -r '.[] | select(.org and .repo) | "\(.org)/\(.repo)"' "$REPOS" 2>/dev/null || true
-    cat "$TEAM_REPOS" 2>/dev/null || true
-    jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null || true
-    printf '%s\n' "$@"
-  } | { grep . || true; } | sort -u
-}
-# owner/name only, and never "." or ".." as a part: the name goes into an API path and a file name.
-TEAM_REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
-team_repo_list() {
-  team_repo_named "$@" | { grep -E "$TEAM_REPO_RE" || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; }
-}
-# The named repos whose shared file is not read (a GitLab path, a typo): a note, not an error, because a GitLab
-# repo is a normal thing to have. `team refresh` says it; the config's sources (the app) leave it out.
-team_repo_skipped() {
-  team_repo_named "$@" | awk -v re="$TEAM_REPO_RE" '$0 !~ re || /(^|\/)\.\.?(\/|$)/' \
-    | jq -Rc --argjson now "$(date +%s)" '{repo:., fetchedAt:$now, note:"not a GitHub owner/name: a shared file is read from GitHub only"}'
-}
+# Which repos count (and the central one): lib/teamrepos.sh.
+# shellcheck source=lib/teamrepos.sh
+. "${BASH_SOURCE[0]%/*}/teamrepos.sh"
 # Only this user may write the cache: what is in it sets approvals and observers.
 team_cache_dir() {
   [ -d "$TEAM_CACHE" ] || (umask 077; mkdir -p "$TEAM_CACHE")
@@ -139,7 +130,8 @@ team_cache_dir() {
 # The shared files of those repos, as a JSON array. DEPLOYS_NO_GITHUB (or no gh) reads the
 # cache only; DEPLOYS_TEAM_REFRESH=1 reads GitHub again whatever the cache's age.
 team_sources() {
-  local only="" ttl="$TEAM_TTL" list r f
+  local only="" ttl="$TEAM_TTL" list r f central
+  central="$(team_central)"; ! team_central_refused "$central" || return 0
   team_cache_dir
   [ -z "${DEPLOYS_NO_GITHUB:-}" ] || only=1
   [ "${DEPLOYS_TEAM_REFRESH:-}" != 1 ] || ttl=0
@@ -153,11 +145,16 @@ team_sources() {
       [ -n "$r" ] || continue
       f="$TEAM_CACHE/$(cache_name "$r").json"
       if [ -s "$f" ]; then cat "$f"; echo
-      elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
+      elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'
+      elif [ "$r" = "$central" ]; then jq -nc --arg r "$r" '{repo:$r, error:"never read (no gh, or DEPLOYS_NO_GITHUB)"}'; fi
     done <<< "$list"
     team_repo_skipped "$@"
-  } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
-    'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)})'
+  } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" --argjson year "$(team_year)" --arg raw "${TEAM_RAW:-}" --arg central "${TEAM_NO_CENTRAL:+-}$central" \
+    "$TEAM_HOLIDAY_JQ"'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)}
+      # A case-insensitive disk hands out the copy kept under another spelling of the name: it is the central one all the same.
+      | if (.repo | ascii_downcase) == ($central | ascii_downcase) then .repo = $central else . end
+      | if .repo == $central and (has("config") | not) and .error == null then .error = "it has no deploy-center.json" else . end
+      | if $raw == "" and has("config") then .config |= holiday_file($year) else . end)'
 }
 
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
@@ -226,7 +223,11 @@ def window($at): one_or_list | if type != "object" then "\($at): must be an obje
     unknown(["days","from","to","tz","dates"]; "\($at)."),
     (select(has("days")) | .days | list("\($at).days"; select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "\($at).days: \(.) is not mon, tue, wed, thu, fri, sat or sun")),
     (select(has("from")) | .from | time("\($at).from")), (select(has("to")) | .to | time("\($at).to")) end;
-def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" else
+def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" elif has("holidays") then
+    unknown(["holidays","reason","tz"]; "\($at)."),
+    (("tz","reason") as $k | select(has($k) and (.[$k] | type) != "string") | "\($at).\($k): a text"),
+    (.holidays | select((type == "string" and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)\\z"; "i")) | not)
+      | "\($at).holidays: DE, DE-<Land> such as DE-BY, AT, CH or US") else
     unknown(["from","to","reason","tz"]; "\($at)."),
     (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
@@ -266,9 +267,9 @@ if type != "object" then "the file must be a JSON object" else
   (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd"]; "budget."),
      (select((.monthlyUsd | type == "number" and . >= 0.01) | not) | "budget.monthlyUsd: needed, dollars a month, at least 0.01") end),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
-  # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
+  # approverGroups: {"dev": ["login", "@org/team", …], "ops": […]}; a team is read from GitHub (team_members).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
-     | list("approverGroups.\($g)"; select((type == "string" and test("^[A-Za-z0-9-]+$")) | not) | "approverGroups.\($g): \(tojson) is not a GitHub login") end),
+     | list("approverGroups.\($g)"; select((type == "string" and test("^([A-Za-z0-9-]+|@[A-Za-z0-9-]+/[A-Za-z0-9_-]+)$")) | not) | "approverGroups.\($g): \(tojson) is not a GitHub login or @org/team") end),
   # One person, one group: someone in two groups would cover both alone (approvalsFromGroups asks for different people).
   (select(has("approverGroups") and (.approverGroups | type) == "object") | [.approverGroups | to_entries[] | .key as $g | (.value | if type == "array" then .[] else empty end) | strings | {l:ascii_downcase, g:$g}]
      | group_by(.l)[] | select(length > 1) | "approverGroups: \(.[0].l) is in \(map(.g) | sort | join(" and ")); a person belongs to one group"),
@@ -294,7 +295,9 @@ if type != "object" then "the file must be a JSON object" else
        else "\($at): a list of projects, or {order, checks, stopOnFail}" end end),
   (select(has("observers")) | .observers | list("observers"; if type == "string" then empty
      elif type == "object" and (.login | type) == "string" then unknown(["login","until"]; "observers.")
-     else "observers: a GitHub login, or {login, until}" end)),
+     else "observers: a GitHub login or @org/team, or {login, until}" end)),
+  (select(has("observers") and (.observers | type) == "array") | .observers[] | (if type == "object" then .login else . end) | strings
+     | select(startswith("@") and (test("^@[A-Za-z0-9-]+/[A-Za-z0-9_-]+$") | not)) | "observers: \(tojson) is not an @org/team"),
   # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)
   (select(has("releaseTrain")) | .releaseTrain | if type != "object" then "releaseTrain: must be an object" else
      unknown(["days","at","tz","projects"]; "releaseTrain."),
@@ -321,7 +324,7 @@ team_validate() {
   if [ ! -f "$f" ]; then
     # owner/name: the file GitHub has on the default branch, read anew.
     case "$f" in *.json|*/*/*|*[!A-Za-z0-9._/-]*|/*|*/|./*|../*) die "No file $f" ;; */*) ;; *) die "No file $f" ;; esac
-    row="$(DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
+    row="$(TEAM_RAW=1 TEAM_NO_CENTRAL=1 DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
     if ! jq -e .config <<< "$row" >/dev/null; then die "$f: $(jq -r '.error // "no deploy-center.json there"' <<< "$row")"; fi
     # A copy from an earlier read does not say what is on GitHub now.
     if [ -s "$TEAM_CACHE/$(cache_name "$f").json.err" ] || jq -e '.stale' <<< "$row" >/dev/null; then
@@ -369,8 +372,10 @@ def userrepo($n): ($ov.projects[$n].repo // null) // ($repos[$n] | if . != null 
 def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.config.ignored // []) | index($n)))];
 # The file that speaks for a project: the one in the repo it deploys from, else the first naming it.
 def fileof($n):
+  if ($ARGS.named.central // "") != "" then cf[0] // null else
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
-  | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
+  | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null
+  end;
 def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","approvalsByDay","approvalsFromGroups","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","changeClasses"] + '"$TEAM_POLICY_KEYS"') | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
@@ -380,7 +385,7 @@ def layers($n): fileof($n) as $f | [
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
-      + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
+      + (if ($f.config.projects // {})[$n] then (if ($ARGS.named.central // "") == "" then {repo:$f.repo} else {} end) + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
@@ -480,7 +485,11 @@ def resolve($n):
   (reduce ((cf[] as $f | ($f.config.observers // [])[] | obs | {login:., from:($f | src)}),
            (($ov.observers // [])[] | obs | {login:., from:"overrides.json"})) as $o
      ({}; if .[$o.login] then . else .[$o.login] = $o.from end)) as $obs
-| ($obs | to_entries | map(select((.key | ascii_downcase) == ($me | ascii_downcase))) | .[0].value // null) as $meObs
+| ($me | ascii_downcase) as $ml
+| ($obs | to_entries | (map(select((.key | ascii_downcase) == $ml))
+     + map(select((.key | startswith("@")) and (($members[.key | ascii_downcase] // []) | index($ml)) != null))) | .[0].value // null) as $meObs
+# Teams in "observers" whose members GitHub did not give: nobody can tell whether you are in them.
+| [$obs | keys[] | select(startswith("@") and $members[ascii_downcase] == null)] as $lost
 # Observer mode by role: every file with "roles" says viewer (one that gives more counts for its own projects, below).
 | [cf[] | select((roles_of | length) > 0)] as $rf
 | {me:(if $me == "" then null else $me end),
@@ -491,6 +500,7 @@ def resolve($n):
               elif $meObs then {value:true, from:"observers in \($meObs)", source:"team"}
               # Fail closed: with an observers list and no login, nobody can tell whether you are on it.
               elif $me == "" and ($obs | length) > 0 then {value:true, from:"observers listed, and gh cannot tell who you are (gh auth login)", source:"team"}
+              elif ($lost | length) > 0 then {value:true, from:"observers listed, and the members of \($lost | join(", ")) cannot be read (gh auth refresh -s read:org)", source:"team"}
               elif ($rf | length) > 0 and all($rf[]; viewer_by) then {value:true, source:"team", from:(($rf | map(src) | join(", ")) as $in
                 | if $me == "" then "roles in \($in), and gh cannot tell who you are (gh auth login)"
                   else "viewer by \"roles\" in \($in)\(if $teams == null then "; your GitHub teams cannot be read: gh auth refresh -s read:org" else "" end)" end)}
@@ -521,15 +531,19 @@ team_merge() {
   if [ -n "${TEAM_NO_MAC:-}" ]; then mine=/dev/null; else   # lib/teamreport.sh: the team's side alone
   [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
   [ -s "$CONFIG_DIR/window.json" ] && win="$(jq -c . "$CONFIG_DIR/window.json" 2>/dev/null || echo null)"
-  [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c 'if type == "object" then . else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
+  [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c --argjson year "$(team_year)" "$TEAM_HOLIDAY_JQ"'if type == "object" then holiday_file($year) else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
   fi
   # Who you are by "roles": your GitHub teams, asked only when a file has that key.
   local me teams=null
   me="$(team_me)"
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
-  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
+  # The members of the teams that "observers" names, asked only when it names one.
+  local members
+  members="$( { jq -r '.[] | .config.observers // empty | arrays | .[] | if type == "object" then .login else . end | strings | select(startswith("@"))' <<< "$files"
+    jq -r '.observers // empty | arrays | .[] | if type == "object" then .login else . end | strings | select(startswith("@"))' <<< "$ov"; } 2>/dev/null | sort -u | team_members_map)"
+  jq -n --argjson members "$members" --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
     --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
-    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
+    --arg shared "${TEAM_SHARED_ONLY:-}" --arg central "$(team_central)" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a
@@ -553,6 +567,7 @@ team_observer_from() {
   case "${args[0]:-} ${args[1]:-}" in
     "vercel rollback"|"vercel cancel"|"render rollback"|"render cancel") p="${args[2]:-}" ;;
     "rollback "*|"cancel "*) p="${args[1]:-}" ;;
+    "deploy-at cancel") p="${args[2]:-}" ;;
   esac
   p="${p#*:}"
   r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)"
@@ -560,6 +575,10 @@ team_observer_from() {
     identity_teams "$(team_me 2>/dev/null)" >/dev/null 2>&1 || true
     team_eff_forget
     r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)" ;;
+  *"cannot be read (gh auth refresh"*)
+    # A team in "observers" not read within the hour: asked once, with GitHub.
+    team_eff_forget
+    r="$(team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)" ;;
   esac
   printf '%s' "$r"
 }
@@ -640,7 +659,7 @@ team_ask() {
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
-  a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  a="$(team_groups "$eff" "$p" "$a" "$repo")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
   [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
@@ -771,7 +790,7 @@ team_gate() {
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
-  a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  a="$(team_groups "$eff" "$p" "$a" "$repo")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
   local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
   [ "$((10#$fg))" -eq 0 ] || grp=", from $(jq -r '.groupsHave | length' <<< "$a") of $((10#$fg)) groups"

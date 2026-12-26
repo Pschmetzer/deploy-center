@@ -1,0 +1,1 @@
+- `deploys local-apps`: your own Mac apps (from `local-apps.json`) are built and installed after a merge and restarted once unused for 5 minutes, never force-quit; if the new version does not stay open, the version before comes back. Off without the file.

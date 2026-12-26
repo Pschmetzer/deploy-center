@@ -553,7 +553,7 @@ final class DiskModel: ObservableObject {
         messageAtMap = atMap
         clearing = id; error = nil; done = nil; begin("clear-" + id)
         do {
-            let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
+            let r = try await PartialReport.run(DiskFreeResult.self, ["disk", "clear", id, "--yes", "--json"], timeout: 3600)
             let gb = DiskText.gb(r.freedKB ?? 0)
             let moved = (r.trashedKB ?? 0) > 0 ? L(", \(DiskText.gb(r.trashedKB ?? 0)) in the Trash (empty it to get the space)", ", \(DiskText.gb(r.trashedKB ?? 0)) im Papierkorb (leeren, um den Platz zu bekommen)") : ""
             CleanupLog.record(id: id, kb: r.freedKB ?? 0)

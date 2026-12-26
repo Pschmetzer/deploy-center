@@ -51,4 +51,45 @@ expect "ics: the uid does not depend on the place of the rule" "$u1" "$u2"
 printf '%s' "$w" > "$DEPLOYS_CONFIG/window.json"
 o="$(cli calendar --days 60 --out "$tmp/l.ics" 2>&1)"
 has "cli: more than 31 days says so" "$o" "of the next 60 days"
+
+# --month: freezes of deploy-center.json, window.json, shared windows and deploy-at plans, one month on the terminal
+export DEPLOYS_NO_GITHUB=1 DEPLOYS_NOW="thu 10:00 2027-05-06" TZ=UTC
+mkdir -p "$DEPLOYS_CONFIG/team-cache"; chmod 700 "$DEPLOYS_CONFIG/team-cache"
+echo 'acme/shop' > "$DEPLOYS_CONFIG/team-repos"
+jq -nc '{repo:"acme/shop", path:"deploy-center.json", fetchedAt:4000000000, config:{freeze:{from:"2027-05-13", to:"2027-05-14", reason:"launch"},
+  window:{days:["mon","tue","wed","thu"]}, projects:{"shop-web":{}, "shop-api":{window:{days:["mon","tue","wed","thu","fri","sat","sun"]}}}}}' > "$DEPLOYS_CONFIG/team-cache/acme_shop.json"
+echo '{"deny":[{"days":["fri"],"from":"15:00","reason":"weekend"},{"dates":["2027-05-03"],"projects":["shop-api"]}]}' > "$DEPLOYS_CONFIG/window.json"
+printf '[{"at":%s,"platform":"vercel","name":"shop-web","sha":null,"grace":1800}]' "$(jq -n '"2027-05-20T14:30:00Z" | fromdateiso8601')" > "$DEPLOYS_CONFIG/deploy-at.json"
+m="$(cli calendar --month 2027-05 --json)"
+d() { jq -c --arg d "$1" ".days[] | select(.date == \$d) | $2" <<<"$m"; }
+expect "month: every day of May" "$(jq '.days | length' <<<"$m")" "31"
+expect "month: the freeze, both ends, with its projects" "$(d 2027-05-14 '[.freeze[] | .reason, .projects]')" '["launch",["shop-api","shop-web"]]'
+expect "month: no freeze the day after" "$(d 2027-05-15 '.freeze')" "[]"
+expect "month: window.json closes Friday afternoon" "$(d 2027-05-07 '.closed[0] | [.from, .to, .reason]')" '["15:00","24:00","weekend"]'
+expect "month: no shared window on a Friday for shop-web only" "$(d 2027-05-07 '.noWindow')" '["shop-web"]'
+expect "month: the planned deploy" "$(d 2027-05-20 '.planned')" '[{"time":"14:30","what":"deploy vercel:shop-web"}]'
+m="$(cli calendar --month 2027-05 --project shop-api --json)"
+expect "month --project: its own rule, window and no other's plan" "$(d 2027-05-03 '.closed | length'):$(d 2027-05-07 '.noWindow'):$(d 2027-05-20 '.planned')" '1:[]:[]'
+t="$(cli calendar --month 2027-05)"
+has "month: the heading and the weekdays" "$t" "Mon     Tue     Wed"
+has "month: a marked cell" "$t" "13 F"
+has "month: the line of a day" "$t" "2027-05-20 Thu  14:30 deploy vercel:shop-web"
+has "month: without YYYY-MM it is this month" "$(cli calendar --month | head -n 1)" "2027-05"
+# a daily job with --only and --exclude (deploy-at plans carry neither): both count
+job="$(jq -nc '[{at:("2027-05-20T14:30:00Z" | fromdateiso8601), what:"deploy-changed", only:["shop-api","shop-web"], exclude:["shop-api"]}]')"
+for p in shop-api:0 shop-web:1; do
+  expect "month --project: --only and --exclude both count, ${p%:*}" "$(. ./lib/x-calendar.sh
+    calendar_month_json 2027-05 "${p%:*}" '[]' '[]' '[]' "$job" | jq '[.days[].planned[]] | length')" "${p#*:}"
+done
+# names without case, a rule over midnight, a window that never opens
+echo '{"deny":[{"days":["fri"],"from":"22:00","to":"06:00","projects":["SHOP"]}]}' > "$DEPLOYS_CONFIG/window.json"
+n="$(cli calendar --month 2027-05 --project shop --json)"
+expect "month: the morning after a rule over midnight" "$(jq -c '.days[7].closed | map([.from,.to])' <<<"$n")" '[["00:00","06:00"]]'
+expect "month: its evening, the name in another case" "$(jq -c '.days[6].closed | map([.from,.to])' <<<"$n")" '[["22:00","24:00"]]'
+rm -f "$DEPLOYS_CONFIG/window.json" "$DEPLOYS_CONFIG/deploy-at.json" "$DEPLOYS_CONFIG/team-repos"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+has "month: an empty month says so" "$(cli calendar --month 2027-02)" "Nothing closed or planned in this month."
+expect "month: February has 28 days" "$(cli calendar --month 2027-02 --json | jq '.days | length')" "28"
+for bad in "--month 2027-13" "--month may" "--month --days 3" "--project shop-web"; do
+  cli calendar $bad >/dev/null 2>&1; expect "month: usage error for $bad" "$?" "2"
+done
 exit "$fails"
