@@ -211,6 +211,47 @@ enum DiskText {
         }
     }
 
+    /// What a step of `disk free` takes, for the question before it, in the app's language. The script's `what` is
+    /// English: only its numbers are taken over; a step the app does not know shows it as it is.
+    static func stepWhat(_ id: String, _ what: String?) -> String {
+        let text = what ?? ""
+        func number(_ unit: String) -> String? { text.range(of: "[0-9]+(?= \(unit))", options: .regularExpression).map { String(text[$0]) } }
+        /// " (12 folders)", or nothing when the script names no number.
+        func count(_ unit: String, _ en: String, _ de: String) -> String { number(unit).map { L(" (\($0) \(en))", " (\($0) \(de))") } ?? "" }
+        let days = number("days")
+        let older = days.map { L("\($0) days", "\($0) Tagen") } ?? L("the set days", "den eingestellten Tagen")
+        switch id {
+        case "clean": return L("Build folders of old worktrees, merged worktrees without changes (branches stay), Docker's build cache older than 3 days and dangling images.",
+                               "Build-Ordner alter Worktrees, gemergte Worktrees ohne Änderungen (Branches bleiben), Dockers Build-Cache älter als 3 Tage und hängende Images.")
+        case "npm": return L("npm's download cache. Packages are downloaded again when needed.", "Der Download-Cache von npm. Pakete werden bei Bedarf neu geladen.")
+        case "pnpm": return L("Packages in the pnpm store that no project uses any more (up to the size shown).", "Pakete im pnpm-Speicher, die kein Projekt mehr nutzt (höchstens die angezeigte Größe).")
+        case "yarn": return L("Yarn's global download cache. A project's own cache stays.", "Der globale Download-Cache von Yarn. Der eigene Cache eines Projekts bleibt.")
+        case "brew": return L("Old Homebrew downloads and versions (brew cleanup -s).", "Alte Downloads und Versionen von Homebrew (brew cleanup -s).")
+        case "xcode": return L("Xcode DerivedData older than 7 days; the next build makes it again.", "Xcode DerivedData älter als 7 Tage; der nächste Build legt sie neu an.") + count("folders", "folders", "Ordner")
+        case "tmp":
+            if text.contains("lsof failed") { return L("Temporary files stay: which ones are in use could not be checked.", "Temporäre Dateien bleiben: Welche in Benutzung sind, ließ sich nicht prüfen.") }
+            return L("Temporary files older than 3 days that no program uses.", "Temporäre Dateien älter als 3 Tage, die kein Programm nutzt.") + count("entries", "entries", "Einträge")
+        case "own-temp": return L("Temporary folders Deploy Center left behind.", "Temporäre Ordner, die Deploy Center liegen gelassen hat.")
+        case "node-cache": return L("Entries of Node's compile cache unused for a day.", "Einträge im Compile-Cache von Node, die einen Tag nicht benutzt wurden.")
+        case "scan-mirrors": return L("Scan copies of repositories not fetched for 14 days; cloned again when needed.", "Scan-Kopien von Repos, die 14 Tage nicht geholt wurden; sie werden bei Bedarf neu geklont.")
+        case "scratch-dirs": return L("Your scratch folders (scratchDirs) unused for \(older).", "Deine Arbeitsordner (scratchDirs), seit \(older) unbenutzt.") + count("folders", "folders", "Ordner")
+        case "deps": return L("node_modules and build output of projects unchanged for \(older). npm install or the next build brings them back.",
+                              "node_modules und Build-Ausgaben von Projekten, seit \(older) unverändert. npm install oder der nächste Build bringt sie zurück.") + count("folders", "folders", "Ordner")
+        case "worktrees-old": return L("Claude worktrees unused for \(older) and held by no open session. Changes are backed up first; branches stay.",
+                                       "Claude-Worktrees, seit \(older) unbenutzt und von keiner offenen Session gehalten. Änderungen werden vorher gesichert; Branches bleiben.")
+        case "worktrees-done": return L("Finished Claude worktrees: PR merged on GitHub, no changes, not in use. Branches stay.",
+                                        "Fertige Claude-Worktrees: PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung. Branches bleiben.") + count("folders", "folders", "Ordner")
+        case "transcripts": return L("Claude Code transcripts older than \(older). Kept packed for 7 days, then those sessions can no longer be resumed.",
+                                     "Claude-Code-Verläufe, älter als \(older). Sie bleiben 7 Tage gepackt erhalten, danach lassen sich diese Sessions nicht mehr fortsetzen.") + count("sessions", "sessions", "Sessions")
+        case "simulators": return L("Unavailable iOS simulators and Xcode's test devices (not while Xcode runs).", "Nicht verfügbare iOS-Simulatoren und Xcodes Testgeräte (nicht, solange Xcode läuft).")
+        case "wt-deps":
+            if text.contains("moved aside") { return L("node_modules that a stopped run had moved aside go back into their worktrees.", "node_modules, die ein abgebrochener Lauf beiseitegelegt hat, kommen in ihre Worktrees zurück.") }
+            return L("node_modules of Claude worktrees become APFS clones of the main checkout's (same lockfile); every file stays.",
+                     "node_modules von Claude-Worktrees werden APFS-Klone derer im Haupt-Checkout (gleiche Lockdatei); jede Datei bleibt.") + count("worktrees", "worktrees", "Worktrees")
+        default: return text
+        }
+    }
+
     /// ", 1 step failed: npm cache": how many and which, empty when all went.
     static func failedSteps(_ r: DiskFreeResult) -> String {
         let n = r.failed ?? 0
@@ -751,9 +792,18 @@ struct DiskFreeConfirm: View {
                    "Was beim nächsten Installieren oder Bauen wiederkommt, dazu Claude-Code-Verläufe älter als \(disk.transcriptDays) Tage (diese Sessions lassen sich nicht mehr fortsetzen). Papierkorb, Docker-Volumes, Claude-Memory und dein Code bleiben."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = disk.error { Text(e).font(.callout).foregroundStyle(Color.dangerText).fixedSize(horizontal: false, vertical: true) }
-            ForEach(disk.plan?.steps ?? []) { s in
-                HStack { Text(DiskText.name(s.id)); Text(s.what ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1); Spacer(); Text(s.sizeUnknown == true ? DiskText.unknown : DiskText.gb(s.kb ?? 0)).monospacedDigit() }
+            // Many steps with their full text are taller than a small screen: the list scrolls, the buttons stay.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(disk.plan?.steps ?? []) { s in
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack { Text(DiskText.name(s.id)); Spacer(); Text(s.sizeUnknown == true ? DiskText.unknown : DiskText.gb(s.kb ?? 0)).monospacedDigit() }
+                            Text(DiskText.stepWhat(s.id, s.what)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
             }
+            .frame(minHeight: 160, maxHeight: 360)
             Divider()
             HStack { Text(L("About", "Etwa")).bold(); Spacer(); Text(DiskText.gb(disk.plan?.estimateKB ?? 0)).bold().monospacedDigit() }
             HStack {
