@@ -77,6 +77,6 @@ x_actions_secrets_main() {
   rm -f "$err"
   out="$(asec_from "$rows" "$now" "$days" "$all")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else asec_print "$out"; fi
-  # the app and the MCP server read --json and take a non-zero exit as "could not read": only the text exits 1
-  [ "$zero" = 1 ] || [ "${json:-0}" = 1 ] || [ "$(jq .old <<<"$out")" = 0 ] || return 1
+  # exit 1 while a secret is old, with --json as in the text; a reader that only wants the answer passes --exit-zero
+  [ "$zero" = 1 ] || [ "$(jq .old <<<"$out")" = 0 ] || return 1
 }
