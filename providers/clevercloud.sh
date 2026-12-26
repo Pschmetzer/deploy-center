@@ -77,7 +77,7 @@ CLEVERCLOUD_JQ='
 '
 
 clevercloud_meta() {
-  printf '{"id":"clevercloud","label":"Clever Cloud","noun":"application","defaultOn":false,"keyEnv":["CC_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":false,"logs":false,"preview":false}}\n' "$CLEVERCLOUD_KEYCHAIN"
+  printf '{"id":"clevercloud","label":"Clever Cloud","noun":"application","deployMeans":"build","defaultOn":false,"keyEnv":["CC_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":false,"logs":false,"preview":false}}\n' "$CLEVERCLOUD_KEYCHAIN"
 }
 
 clevercloud_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && clevercloud_key >/dev/null 2>&1; }

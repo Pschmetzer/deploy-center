@@ -21,7 +21,7 @@
 
 # Run on its own, without deploys: lib/http.sh's helper for how many reads run at once (deploys has the full one).
 # shellcheck source=../lib/http.sh
-declare -F http_paginate >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || { . "$_do_h"; unset -f http_call; }; unset _do_h; }  # only the helpers: its own call stays (see digitalocean_call)
+declare -F http_numbered_pages >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || { . "$_do_h"; unset -f http_call; }; unset _do_h; }  # only the helpers: its own call stays (see digitalocean_call)
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
 # shellcheck source=../lib/http.sh
 declare -F http_soft >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || . "$_do_h"; unset _do_h; }
@@ -112,7 +112,7 @@ digitalocean_fetch() {
 
 # Every app, all pages (links.pages.next is set while there are more).
 digitalocean_apps() {
-  http_paginate DigitalOcean apps 'if type == "object" then .apps // [] else null end' '.links.pages.next' digitalocean_apps_page
+  http_numbered_pages DigitalOcean apps 'if type == "object" then .apps // [] else null end' '.links.pages.next' digitalocean_apps_page
 }
 digitalocean_apps_page() { digitalocean_call GET "/v2/apps?page=$1&per_page=100"; }
 
@@ -194,7 +194,7 @@ digitalocean_app() { digitalocean_call GET "/v2/apps/$1"; }
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 digitalocean_meta() {
-  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"componentLogs":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
+  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","deployMeans":"build","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"componentLogs":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against DigitalOcean).

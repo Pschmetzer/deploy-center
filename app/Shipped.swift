@@ -107,6 +107,8 @@ struct ShippedSection: View {
         VStack(alignment: .leading, spacing: 0) {
             if !waiting.isEmpty || !entries.isEmpty {
                 DisclosureGroup(isExpanded: $open) {
+                    // Bounded: a long list made the sheet taller than the screen, its header with "Close" out of reach.
+                    ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         if !waiting.isEmpty {
                             Text(L("These PRs go live with the next deploy", "Diese PRs gehen beim nächsten Deploy live"))
@@ -122,7 +124,10 @@ struct ShippedSection: View {
                         }
                         commentControls
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
+                    }
+                    .frame(height: listHeight)
                 } label: {
                     Text(waiting.isEmpty ? L("Pull requests that went live", "Live gegangene Pull Requests")
                                          : L("Pull requests: \(item.pendingPRs ?? waiting.count) waiting", "Pull Requests: \(item.pendingPRs ?? waiting.count) wartend"))
@@ -134,6 +139,13 @@ struct ShippedSection: View {
         .task(id: item.id) { load() }
         .onDisappear { loading?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in load() }
+    }
+
+    /// Roughly one line per PR and heading, at most 220 points; beyond that the list scrolls.
+    private var listHeight: CGFloat {
+        let waiting = min(item.pendingList?.count ?? 0, 30)
+        let lines = entries.reduce(waiting + 1) { $0 + min($1.prs?.count ?? 0, 30) + 1 }
+        return min(CGFloat(lines) * 22 + (commentable ? 30 : 0), 220)
     }
 
     /// "Live" comments only for a deploy the journal says went live; the newest deploy is the one `comment-live` reads.

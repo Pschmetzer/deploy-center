@@ -11,6 +11,7 @@
 #               xcodebuild or the Simulator runs)
 #   pnpm        `pnpm store prune` (packages no project links to)
 #   npm         `npm cache verify` (garbage-collects the cache, keeps what is valid; not a full clean)
+#   uv          `uv cache prune` (cache entries nothing uses any more; not a full clean)
 #   brew        `brew cleanup --prune=30` (old versions and downloads; no update)
 #   git         core.untrackedCache and index version 4 for repos over 200 MB that lack them (lib/x-gittune.sh)
 #   claude      Claude Code's own leftovers older than 30 days (claudeDays): ~/.claude/debug logs, shell-snapshots,
@@ -33,6 +34,9 @@ perf_maint_conf() {
     claudeDays: (($m.claudeDays // 30) | if type == "number" and . >= 7 then floor else 30 end)}'
 }
 perf_maint_has() { command -v "$1" >/dev/null 2>&1; }
+# Every docker call goes through disk_limit (lib/diskbound.sh): docker ignores the SIGALRM of `alarm` and `exec`, so a
+# hung engine held the upkeep and its lock, and no later upkeep started.
+declare -F disk_docker_last >/dev/null || . "${BASH_SOURCE[0]%/*}/diskbound.sh"
 
 # Docker or OrbStack is up when its engine process runs: a docker call alone could start OrbStack.
 perf_maint_engine() {
@@ -73,14 +77,20 @@ perf_maint_claude_old() {
 # One built on this Mac has no RepoDigest and stays. Docker's containerd image store gives built images a digest too:
 # there none is named.
 perf_maint_pulled() {  # perf_maint_pulled <docker> <days>
-  local d="$1" used ids cut
-  ! perl -e 'alarm 20; exec @ARGV' "$d" info --format '{{json .DriverStatus}}' 2>/dev/null | grep -q 'containerd\.snapshotter' || return 0
-  used="$(perl -e 'alarm 60; exec @ARGV' "$d" ps -aq 2>/dev/null)" || return 1
-  [ -z "$used" ] || used="$(xargs perl -e 'alarm 60; exec @ARGV' "$d" inspect --format '{{.Image}}' <<<"$used" 2>/dev/null)" || return 1
-  ids="$(perl -e 'alarm 60; exec @ARGV' "$d" image ls -q --no-trunc --filter dangling=false 2>/dev/null | sort -u)" || return 1
+  local d="$1" store used ids cut l a=()
+  # No answer: it cannot be told which store it is, so no image is named.
+  store="$(disk_limit 20 "$d" info --format '{{json .DriverStatus}}' 2>/dev/null)" || return 1
+  case "$store" in *containerd.snapshotter*) return 0 ;; esac
+  used="$(disk_limit 60 "$d" ps -aq 2>/dev/null)" || return 1
+  if [ -n "$used" ]; then
+    while IFS= read -r l; do a+=("$l"); done <<<"$used"
+    used="$(disk_limit 60 "$d" inspect --format '{{.Image}}' "${a[@]}" 2>/dev/null)" || return 1
+  fi
+  ids="$(disk_limit 60 "$d" image ls -q --no-trunc --filter dangling=false 2>/dev/null | sort -u)" || return 1
   [ -n "$ids" ] || return 0
   cut="$(date -u -v-"$2"d '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%dT%H:%M:%S')"
-  xargs perl -e 'alarm 120; exec @ARGV' "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' <<<"$ids" 2>/dev/null |
+  a=(); while IFS= read -r l; do a+=("$l"); done <<<"$ids"
+  disk_limit 120 "$d" image inspect --format '{{.Id}}|{{.Created}}|{{len .RepoDigests}}|{{join .RepoTags " "}}' "${a[@]}" 2>/dev/null |
     USED="$used" awk -F'|' -v cut="$cut" 'BEGIN { n = split(ENVIRON["USED"], u, "\n"); for (i = 1; i <= n; i++) x[u[i]] = 1 }
       $3 > 0 && substr($2, 1, 19) < cut && !($1 in x) { print ($4 == "" ? $1 : $4) }'
 }
@@ -102,6 +112,7 @@ perf_maint_plan() {
   [ "$n" = 0 ] || printf 'claude\t%s Claude Code debug logs, shell snapshots, todos and rewind checkpoints older than %s days\n' "$n" "$(jq -r .claudeDays <<<"$c")"
   ! perf_maint_has pnpm || printf 'pnpm\tpnpm store prune\n'
   ! perf_maint_has npm || printf 'npm\tnpm cache verify\n'
+  ! perf_maint_has uv || printf 'uv\tuv cache prune\n'
   ! perf_maint_has brew || printf 'brew\tbrew cleanup --prune=30\n'
   ! declare -F gittune_list >/dev/null || [ -z "$(gittune_list)" ] || printf 'git\tfaster git status in big repos (core.untrackedCache, index version 4)\n'
   ! perf_maint_has tmutil || printf 'backup\tTime Machine leaves out node_modules, build folders and caches\n'
@@ -114,13 +125,13 @@ perf_maint_step() {  # perf_maint_step <id>
     logs) while IFS= read -r f; do mv -f "$f" "$f.1" || rc=1; done < <(perf_maint_logs) ;;
     docker)
       c="$(perf_maint_conf)"; d="${DEPLOYS_DOCKER_BIN:-docker}"
-      perl -e 'alarm 20; exec @ARGV' "$d" info >/dev/null 2>&1 || { echo "the engine does not answer: left alone"; return 0; }
-      echo "context: $(perl -e 'alarm 10; exec @ARGV' "$d" context show 2>/dev/null || echo default)"
-      perl -e 'alarm 600; exec @ARGV' "$d" builder prune -f --filter until=168h 2>&1 | tail -n 1 || rc=1
-      perl -e 'alarm 600; exec @ARGV' "$d" image prune -f 2>&1 | tail -n 1 || rc=1
+      disk_limit 20 "$d" info >/dev/null 2>&1 || { echo "the engine does not answer: left alone"; return 0; }
+      echo "context: $(disk_limit 10 "$d" context show 2>/dev/null || echo default)"
+      disk_docker_last "$d" builder prune -f --filter until=168h || rc=1
+      disk_docker_last "$d" image prune -f || rc=1
       l="$(perf_maint_pulled "$d" "$(jq -r .dockerImageDays <<<"$c")")" || rc=1
       while read -r -a refs; do
-        [ "${#refs[@]}" = 0 ] || perl -e 'alarm 600; exec @ARGV' "$d" rmi "${refs[@]}" >/dev/null 2>&1 || echo "kept: ${refs[*]}"
+        [ "${#refs[@]}" = 0 ] || disk_limit 600 "$d" rmi "${refs[@]}" >/dev/null 2>&1 || echo "kept: ${refs[*]}"
       done <<<"$l" ;;
     xcode)
       if { declare -F disk_xcode_busy >/dev/null && disk_xcode_busy; } || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then
@@ -133,6 +144,7 @@ perf_maint_step() {  # perf_maint_step <id>
     claude) while IFS= read -r f; do rm -rf -- "$f" || rc=1; done < <(perf_maint_claude_old) ;;
     pnpm) pnpm store prune || rc=1 ;;
     npm) npm cache verify >/dev/null || rc=1 ;;
+    uv) disk_limit 600 uv cache prune || rc=1 ;;  # it waits for a running uv's lock on the cache
     git) gittune_apply <<<"$(gittune_list)" || rc=1 ;;
     backup) perf_maint_backup ;;
     brew) HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew cleanup --prune=30 >/dev/null || rc=1 ;;

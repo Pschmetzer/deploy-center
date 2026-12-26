@@ -288,6 +288,7 @@ allow_main() {
   else
     echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
   fi
+  ! declare -F event_add >/dev/null || event_add "$plat" "$name" allow "Auto-deploy allowed $(if [ "$once" = 1 ]; then echo "for one build"; elif [ "$until" = "$ALLOW_FOREVER" ]; then echo "until revoked"; else echo "for $hours h"; fi)$([ "$bad" = 0 ] || echo " ($bad could not be switched on)")"
   echo "Every push (and every merged fix PR) now builds and costs money. Undo: deploys autodeploy revoke $1 ${2}"
   [ "$bad" = 0 ] || die "$bad could not be turned on (see above)"
 }

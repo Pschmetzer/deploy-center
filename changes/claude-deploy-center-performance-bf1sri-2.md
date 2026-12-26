@@ -1,0 +1,1 @@
+- The weekly upkeep (`deploys perf maint`) also runs `uv cache prune`, which removes only cache entries nothing uses any more.

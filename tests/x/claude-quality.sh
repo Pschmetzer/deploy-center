@@ -71,6 +71,26 @@ j2="$(run --json 2>/dev/null)"
 expect "a second run: the same answer" "$(jq -c '.models' <<<"$j2")" "$(jq -c '.models' <<<"$j")"
 expect "a second run reads commits only of the open one" "$(grep -c '/commits?per_page' "$tmp/gh/calls")" "1"
 has "the revert search reads every page of commits" "$(grep 'web/commits?since' "$tmp/gh/calls" | head -n 1)" "--paginate"
+# --sessions: by the Claude-Session line, with live and rolled back from the journal and the build time per delivered change
+cp "$DEPLOYS_JOURNAL" "$tmp/journal.keep"
+cat >> "$DEPLOYS_JOURNAL" <<'J'
+{"at":"2026-09-10T12:10:00Z","platform":"Vercel","name":"shop","result":"other","detail":"Started","repo":"acme/web","sha":"aaaaaaa1111","prs":[{"n":1,"title":"Fix the cart total"}]}
+{"at":"2026-09-10T12:14:00Z","platform":"Vercel","name":"shop","result":"live","seconds":120}
+{"at":"2026-09-11T12:10:00Z","platform":"Vercel","name":"shop","result":"other","detail":"Started","repo":"acme/web","sha":"bbbbbbb2222","prs":[{"n":2,"title":"Add dark mode"}]}
+{"at":"2026-09-11T12:14:00Z","platform":"Vercel","name":"shop","result":"live","seconds":180}
+{"at":"2026-09-11T13:00:00Z","platform":"Vercel","name":"shop","result":"rollback","detail":"Rolled back from the terminal"}
+J
+for n in 1 2; do jq '.[0].commit.message += "\nClaude-Session: https://claude.ai/code/session_A"' "$tmp/gh/c$n.json" > "$tmp/c" && mv "$tmp/c" "$tmp/gh/c$n.json"; done
+rm -f "$DEPLOYS_CONFIG/claude-quality-cache.json"
+j3="$(run --sessions --json 2>/dev/null)"
+expect "sessions: merged, live, rolled back, delivered" "$(jq -c '.sessions[] | select(.session != null) | [.session, .prs, .merged, .live, .rolledBack, .delivered]' <<<"$j3")" \
+  '["https://claude.ai/code/session_A",2,2,2,1,0]'
+expect "sessions: the rest together, the build time counted" "$(jq -c '.sessions[] | select(.session == null) | [.prs, .delivered, .minutes, .minutesPerDelivered]' <<<"$j3")" '[3,1,4,4]'
+o3="$(run --sessions 2>/dev/null)"
+has "sessions: text" "$o3" "per delivered change 4 min"
+has "sessions: nothing delivered" "$o3" "builds 5 min · nothing delivered"
+cp "$tmp/journal.keep" "$DEPLOYS_JOURNAL"; rm -f "$DEPLOYS_CONFIG/claude-quality-cache.json"
+
 o="$(run --prs 2>/dev/null)"
 has "text: heading" "$o" "Claude pull requests, last 30 days (acme/web): 5, 3 merged, 1 closed, 1 open"
 has "text: model line" "$o" "Sonnet 5.5"

@@ -8,9 +8,16 @@ Der Knopf **Chat** im Hauptfenster oder **Alle Sitzungen …** im Menü. In dies
 
 Der Chat braucht das Claude Code CLI und mindestens ein gespeichertes, angemeldetes Claude-Konto (`deploys prs claude add arbeit`, siehe [PRS.de.md](PRS.de.md)). Die eigene Anmeldung des CLI allein wird nicht benutzt.
 
+## Tasten
+
+- Return sendet, ⇧Return beginnt eine neue Zeile.
+- Esc oder der Stopp-Knopf beendet die laufende Antwort.
+- ⌘N öffnet einen neuen Chat.
+- Dateien, die du auf das Feld ziehst, kommen als Pfade hinein. Der Chat selbst kann sie nicht lesen.
+
 ## Modell
 
-Das Menü **Modell** unter dem Chat bietet Haiku, Sonnet (Standard) und Opus. Deine Wahl antwortet im Chat und geht an die Sitzungen mit, die er startet. Nennt deine Nachricht ein anderes Modell, soll der Chat dieses für die Sitzungen nehmen. Eine Sitzung, die über eine [Claude-Routine](TASKS.de.md) startet, läuft mit dem Modell dieser Routine.
+Das Menü **Modell** im Eingabefeld bietet Haiku, Sonnet (Standard) und Opus. Deine Wahl antwortet im Chat und geht an die Sitzungen mit, die er startet. Nennt deine Nachricht ein anderes Modell, soll der Chat dieses für die Sitzungen nehmen. Eine Sitzung, die über eine [Claude-Routine](TASKS.de.md) startet, läuft mit dem Modell dieser Routine.
 
 ## Mehrere Claude-Konten
 

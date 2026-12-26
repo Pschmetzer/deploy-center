@@ -75,6 +75,7 @@ struct ClientOverview: View {
                                 // Taking the protection off asks as opening does.
                                 if !on, !(await store.authenticate(L("Show \(g.name) without Face ID", "\(g.name) ohne Face ID zeigen"))) { return }
                                 Tenants.setSensitive(g.name, on); sensitive = Tenants.sensitive()
+                                Spotlight.index(store.projects, demo: store.demo)
                             }
                         } label: {
                             sensitive.contains(g.name.lowercased())
@@ -101,14 +102,15 @@ struct ClientOverview: View {
 /// The project menu's "Client …": a label kept on this iPhone only, never sent anywhere.
 struct ClientLabelEditor: ViewModifier {
     @Binding var project: PhoneProject?
+    let store: PhoneStore
     @State private var text = ""
 
     func body(content: Content) -> some View {
         content
             .alert(L("Client", "Kunde"), isPresented: Binding(get: { project != nil }, set: { if !$0 { project = nil } })) {
                 TextField(L("Client, e.g. North", "Kunde, z. B. Nord"), text: $text)
-                Button(L("Save", "Sichern")) { if let p = project { Tenants.set(text, for: p.key) }; project = nil }
-                Button(L("Remove", "Entfernen"), role: .destructive) { if let p = project { Tenants.set(nil, for: p.key) }; project = nil }
+                Button(L("Save", "Sichern")) { if let p = project { Tenants.set(text, for: p.key); Spotlight.index(store.projects, demo: store.demo) }; project = nil }
+                Button(L("Remove", "Entfernen"), role: .destructive) { if let p = project { Tenants.set(nil, for: p.key); Spotlight.index(store.projects, demo: store.demo) }; project = nil }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { project = nil }
             } message: {
                 Text(L("Kept on this iPhone only. Without a label, the project's cost center from the Mac is its client.",

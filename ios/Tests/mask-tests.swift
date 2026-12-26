@@ -69,6 +69,9 @@ expect("render: reversed to oldest first", r.first ?? "", "==> Running build com
 expect("render: colours removed", r[1], "npm ERR! missing script: build")
 expect("render: the first error line", LogMask.excerpt(r).errorAt ?? -1, 1)
 expect("render: not JSON is no lines", LogMask.renderLines("nope").count, 0)
+let app = try? JSONSerialization.jsonObject(with: Data(#"{"logs":[{"message":"GET /user/7","labels":[{"name":"instance","value":"i1"}]},{"message":"migration failed","labels":[{"name":"type","value":"app"}]}]}"#.utf8))
+expect("render: a running instance's lines are left out", LogMask.renderLines(app, instanceLines: false), ["migration failed"])
+expect("render: kept unless asked", LogMask.renderLines(app), ["migration failed", "GET /user/7"])
 
 // Emails always, IP addresses with the option: the fixture deploys checks with DEPLOYS_MASK_IPS=1 (IDEEN-74 J756–J760).
 let piiIn = LogMask.lines(trimmed(fixture("pii-in.txt")))

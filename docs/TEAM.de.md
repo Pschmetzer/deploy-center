@@ -196,7 +196,7 @@ ein Produktions-Deploy abgelehnt, wenn die Datei im Repo des Projekts liegt oder
 
 Die Deploy-Gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) lesen nur diese geteilten Dateien, nie eine `deploy-center.json` aus dem Ordner, in dem du `deploys` startest: Sonst könnte ein Checkout des zu deployenden Codes seine eigenen Regeln abschalten. `deploys team whoami` und die übrigen Identity-Befehle nehmen weiter eine Datei im aktuellen Ordner. Bei mehreren geteilten Dateien kann eine nicht abschalten, was eine andere verlangt: Jede Datei kann signierte Commits oder ein Ticket fordern, der längste Cooldown zählt, und `--force` nimmt `breakGlassTeams` aus der Datei des deployten Repos, sonst musst du jede Datei mit dieser Liste erfüllen.
 
-`deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
+`deploys team explain <Schlüssel>` sagt, was ein Schlüssel bedeutet und was er annimmt (`iphone.allowDeploy` für einen verschachtelten; ohne Schlüssel alle), aus den Beschreibungen im Schema (englisch). `deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt. Kennt der Computer zwei Projekte mit einem Namen (Vercel und Render oder zwei Render-Workspaces), weist `validate` außerdem darauf hin, dass der Eintrag der Datei für beide gilt.
 
 **Die Datei festhalten.** `deploys team pin owner/repo` liest die `deploy-center.json` dieses Repos aus einem Commit (dem
 gerade neuesten auf dem Default-Branch oder dem Hash, den du angibst) statt vom Kopf des Branches. Ein späterer Push ändert
@@ -278,10 +278,17 @@ deploy-center.json    @your-org/deploy-admins
 .deploy-center.json   @your-org/deploy-admins
 ```
 
-Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` sagt,
+Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` weist
+auch auf riskante Einstellungen hin: ein Projekt, das ohne Freigabe nach Production geht, während andere eine brauchen,
+und eine Datei mit Freezes, von denen keiner das kommende Jahresende (24. Dezember bis 1. Januar) abdeckt. Er sagt,
 wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Datei abdeckt (`--json` für Skripte). Ein Pull Request, der die Datei ändert, lässt sich in CI mit `deploys team validate` prüfen
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 zeigt, was die Änderung für welches Projekt bedeutet.
+
+Jeder Mac sagt außerdem einmal, wenn eine neuere Fassung der Datei weniger verlangt als die zuvor gelesene (weniger
+Freigaben, ein Beobachter oder das Deploy-Fenster weg oder geändert, ein Projekt neu ignoriert, die Datei entfernt);
+`deploys team doctor` behält die letzten zehn davon. Es ist nur ein Hinweis, damit niemand überrascht wird: es gelten die
+Regeln der neuen Datei.
 
 ### iPhone und Mac: wer liest was
 

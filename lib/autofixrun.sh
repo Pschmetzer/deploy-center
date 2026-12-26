@@ -127,12 +127,13 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         --arg ek "${akind:-}" '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt} + $v.kept + (if $ek == "" then {} else {errorKind:$ek} end)]' | af_mark "$did" "$att" "$c")"
     echo "$st" | af_save
     # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
-    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; day_count=$((day_count + 1)); continue; fi
+    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; ! declare -F event_add >/dev/null || event_add "$plat" "$p" handover "Failed build ${sha:0:7} handed to Claude on this Mac"; day_count=$((day_count + 1)); continue; fi
     resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
     case "$code" in
       2*) local url; url="$(echo "$resp" | jq -r '.claude_code_session_url // empty' 2>/dev/null)"
           st="$(echo "$st" | jq --arg d "$did" --arg u "$url" '(.fires[] | select(.deployId == $d)) |= . + {status:"fired", session:$u}')"
-          af_notify "Autofix: $p failed to build; a Claude session is fixing it. ${url}" ;;
+          af_notify "Autofix: $p failed to build; a Claude session is fixing it. ${url}"
+          ! declare -F event_add >/dev/null || event_add "$plat" "$p" handover "Failed build ${sha:0:7} handed to a Claude session" ;;
       429) st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)).status = "ratelimited"')"
           echo "autofix: rate limited; $p is tried again on the next run."; [ -z "$oname" ] || out=1 ;;
       *)  st="$(echo "$st" | jq --arg d "$did" --arg e "HTTP $code: $resp" '(.fires[] | select(.deployId == $d)) |= . + {status:"failed", error:$e}')"

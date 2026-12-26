@@ -2,17 +2,26 @@
 # lib/cmd-deploy.sh — `deploys deploy <project>|<group>`: one project, or a group in its order.
 # Sourced by deploys only for this command; it gets the arguments of the command line.
 
+# What `deploy` does on a host (<p>_meta deployMeans), said in --dry-run when it is not a new build.
+deploy_means_note() {
+  case "$1" in
+    rebuild) echo " (rebuilds what is already defined there; your newest commit may not be in it)" ;;
+    restart) echo " (restarts only: nothing is built, your newest commit does not go live)" ;;
+    release) echo " (releases an existing version: nothing is built)" ;;
+  esac
+}
+
 cmd_deploy() {
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""; yes=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; vfy=""; force=""; dry=""; wto=""; ref=""; yes=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
-        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
+        --preview) pv=1;; --wait) wait_=1;; --verify) vfy=1; wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
@@ -20,13 +29,14 @@ cmd_deploy() {
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
-        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
+        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--verify] [--dry-run] [--force \"reason\"]";;
       esac; shift
     done
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
     [ -z "$wto" ] || duration_s "$wto" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
     [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
     [ -z "$sha" ] || [ -z "$ref" ] || die_usage "--sha or --ref, not both. Nothing was started."
+    [ -z "$vfy" ] || [ -z "$pv" ] || die_usage "--verify asks the production site; it does not go with --preview or --env. Nothing was started."
     [ -n "$dry" ] || confirm_live "$(go_question deploy "$name")" "$yes" "deploys deploy $name" || exit 1
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
@@ -71,11 +81,12 @@ cmd_deploy() {
       DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"; park_note "$plat" "${p#*:}" "$sha" "$pv" >&2   # a parked commit (lib/x-park.sh)
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
-        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
-          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl}')"
+        dm="$(meta_str "$plat" deployMeans)" || dm=""  # optional: a provider of your own need not say
+        dj="$(jq -nc --arg m "$dm" --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
+          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl} + (if $m == "" then {} else {deployMeans:$m} end)')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}$(deploy_means_note "$dm"). Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
@@ -86,8 +97,8 @@ cmd_deploy() {
       journal_forced "$plat" "${p#*:}"
       did="$(echo "$out" | jq -r '.id // empty')"
       if [ "$json" = 1 ]; then
-        if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$out" | jq -c --arg p "$plat" --argjson a "$GROUP_STARTS" '$a + [. + {platform:$p}]')"
-        else echo "$out" | jq -c --arg p "$plat" '. + {platform:$p}'; fi
+        if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$out" | jq -c --arg p "$plat" --arg m "$(meta_str "$plat" deployMeans)" --argjson a "$GROUP_STARTS" '$a + [. + {platform:$p} + (if $m == "" then {} else {deployMeans:$m} end)]')"
+        else echo "$out" | jq -c --arg p "$plat" --arg m "$(meta_str "$plat" deployMeans)" '. + {platform:$p} + (if $m == "" then {} else {deployMeans:$m} end)'; fi
       else
         echo "$out" | jq -r --arg l "$label" --arg p "${p#*:}" '"\($l): \($p) started " + (if .url then "-> \(.url) " else "" end) + "(\(.id // "no id"), \(.state))"'
         # Without --wait: how to follow it.
@@ -108,7 +119,8 @@ cmd_deploy() {
       fi
       # FEA-072: a group with "checks": true asks each member's site (deploys verify, never a
       # rollback) once it is live; with "stopOnFail": true a failed check stops the rest.
-      if [ -z "$pv" ] && [ "$(echo "$gopts" | jq -r '.checks')" = true ]; then
+      if [ -n "$vfy" ]; then group_verify "$p" "$count" "$i"
+      elif [ -z "$pv" ] && [ "$(echo "$gopts" | jq -r '.checks')" = true ]; then
         if [ "$json" = 1 ]; then vout=2; else vout=1; fi
         if ! "$SELF" verify "$p" --no-rollback >&"$vout"; then
           if [ "$(echo "$gopts" | jq -r '.stopOnFail')" = true ] && [ "$i" -lt "$count" ]; then

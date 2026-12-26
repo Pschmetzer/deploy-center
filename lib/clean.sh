@@ -231,8 +231,8 @@ clean_docker() {
   local d="${DEPLOYS_DOCKER_BIN:-docker}"
   command -v "$d" >/dev/null 2>&1 && disk_limit 15 "$d" info >/dev/null 2>&1 || { echo "Docker does not run: its cache was left alone."; return 0; }
   # A prune that fails (one already running, no permission) must not end the clean before its journal line and report.
-  "$d" builder prune -f --filter until=72h 2>/dev/null | tail -n 1 | sed 's/^/Docker build cache: /' || echo "Docker build cache: not pruned this time."
-  "$d" image prune -f 2>/dev/null | tail -n 1 | sed 's/^/Docker dangling images: /' || echo "Docker dangling images: not pruned this time."
+  disk_docker_last "$d" builder prune -f --filter until=72h | sed 's/^/Docker build cache: /' || echo "Docker build cache: not pruned this time."
+  disk_docker_last "$d" image prune -f | sed 's/^/Docker dangling images: /' || echo "Docker dangling images: not pruned this time."
 }
 
 CLEAN_LABEL="com.deploycenter.clean"

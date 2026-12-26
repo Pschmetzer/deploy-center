@@ -18,6 +18,8 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# shellcheck source=lib/teamloosened.sh
+. "${BASH_SOURCE[0]%/*}/teamloosened.sh"  # a shared file that asks less than before
 # shellcheck source=lib/teamreport.sh
 . "${BASH_SOURCE[0]%/*}/teamreport.sh"  # team_report (deploys config --report)
 
@@ -68,7 +70,7 @@ team_fetch_one() {
           {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now} + (if $pin == "" then {} else {pinned:$pin} end)
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
-        > "$f.$$" 2>/dev/null && [ "$(team_pin_of "${dir%/*}" "$repo")" = "$pin" ] && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
+        > "$f.$$" 2>/dev/null && [ "$(team_pin_of "${dir%/*}" "$repo")" = "$pin" ] && team_keep_good "$f" "$f.$$" && { team_note_loosened "$f" "$f.$$" || true; } && mv "$f.$$" "$f" && rm -f "$f.err"
       rm -f "$f.$$" "$err"; return 0
     fi
     grep -q 'HTTP 404' "$err" || break
@@ -77,7 +79,7 @@ team_fetch_one() {
     # two requests for a repo without the file instead of three.
     if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents$q" 2>/dev/null)" \
        && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
-      printf '{"repo":"%s","none":true,"fetchedAt":%s%s}\n' "$repo" "$now" "${pin:+,\"pinned\":\"$pin\"}" > "$f"; rm -f "$f.err" "$err"; return 0
+      printf '{"repo":"%s","none":true,"fetchedAt":%s%s}\n' "$repo" "$now" "${pin:+,\"pinned\":\"$pin\"}" > "$f.$$"; team_note_loosened "$f" "$f.$$" || true; mv "$f.$$" "$f"; rm -f "$f.err" "$err"; return 0
     fi
   done
   if [ -s "$err" ]; then
@@ -95,11 +97,11 @@ team_fetch_one() {
     # A commit that is gone (a rewritten history) answers 404 too: "no file" would drop every rule.
     echo "the pinned commit ${pin:0:12} cannot be read: deploys team pin $repo (or --remove)" > "$f.err"
   else
-    printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err"
+    printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f.$$"; team_note_loosened "$f" "$f.$$" || true; mv "$f.$$" "$f"; rm -f "$f.err"
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_keep_good team_get team_pin_of cache_name cache_name_v
+par_fn team_fetch_one team_keep_good team_get team_pin_of team_loosened team_note_loosened cache_name cache_name_v
 
 # team_pin_of and `deploys team pin`.
 # shellcheck source=lib/teampin.sh
@@ -145,6 +147,7 @@ team_sources() {
   if [ -n "$list" ]; then
     printf '%s\n' "$list" | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'team_fetch_one "$4" "$1" "$2" "$3"' _ "$TEAM_CACHE" "$ttl" "$only" 2>/dev/null || true
   fi
+  team_say_loosened "$list"
   {
     while IFS= read -r r; do
       [ -n "$r" ] || continue
@@ -302,6 +305,16 @@ if type != "object" then "the file must be a JSON object" else
      (select(has("projects")) | .projects | list("releaseTrain.projects"; str("releaseTrain.projects"))) end)
 end'
 
+# Entry names that mean several projects here (Vercel and Render, two workspaces): the rules apply to each. Only a note.
+team_validate_names() {  # stdin: the config
+  [ -s "$CONFIG_DIR/names.json" ] || { cat >/dev/null; return 0; }   # read on: the writer must not get SIGPIPE; CI has no names.json
+  jq -r --slurpfile n "$CONFIG_DIR/names.json" '(.projects // {}) | objects | to_entries[]
+    | .key as $name | (.value | objects | .platform // null) as $p
+    | [$n[0][]? | objects | select(.name == $name and (.platform | IN("vercel","render")) and ($p == null or .platform == $p))]
+    | unique_by([.platform, .id]) | select(length > 1)
+    | "note: projects.\($name) applies to each of the \(length) projects named \"\($name)\" here (\(map("\(.platform) \(.id)") | join(", "))). " + (if (map(.platform) | unique | length) > 1 then "Set \"platform\" to mean one of them." else "Rename one to give it rules of its own." end)' >&2 2>/dev/null || true
+}
+
 # team_validate <file>: the problems of a deploy-center.json, before it is committed. Exit 1 when there are any.
 team_validate() {
   local f="$1" out row
@@ -316,11 +329,13 @@ team_validate() {
     fi
     out="$(jq -c .config <<< "$row" | jq -r "$TEAM_VALIDATE" 2>&1)" || die "$f could not be checked: $(printf '%s' "$out" | head -n 1)"
     f="$f:$(jq -r '.path // "deploy-center.json"' <<< "$row")"
+    jq -c .config <<< "$row" | team_validate_names
     if [ -z "$out" ]; then echo "$f: ok"; return 0; fi
     printf '%s\n' "$out" | sed "s|^|$f: |"
     return 1
   fi
   out="$(jq -r "$TEAM_VALIDATE" "$f" 2>&1)" || die "$f is not valid JSON: $(printf '%s' "$out" | head -n 1)"
+  team_validate_names < "$f"
   if [ -z "$out" ]; then echo "$f: ok"; return 0; fi
   printf '%s\n' "$out" | sed "s|^|$f: |"
   return 1
@@ -341,6 +356,7 @@ team_doctor() {
     # A name that is not read (a GitLab path) is no problem of the setup.
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
+    team_loosened_lines "$(jq -r .repo <<< "$r")"   # what the file gave up lately
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
 }
@@ -492,50 +508,6 @@ def resolve($n):
                         found:(.config != null), stale, error:(.error // null)}],
    configDir:$dir}'
 
-# The effective config as JSON. Arguments: extra "name=owner/repo@branch@platform" entries for
-# projects this Mac knows only from the platform (a Render service), for one deploy.
-# One merge per process: repos_json, team_ignored, team_group and the rest each asked for the whole merge again. Most of
-# them run in $(...), where a variable set inside is lost, so the first plain call (no extra projects) writes it to
-# team-cache/eff.<pid> ($$ is the same in every subshell, a child process has its own), with the environment it was made
-# in as the first line; a call in another environment merges anew. Writing team or readonly config calls
-# team_eff_forget; deploys removes the file on exit, and leftovers go after an hour.
-# The pid alone is not enough: a later run may get the same pid and find an old file. The token
-# is made once per process (subshells share it, a child process makes its own).
-TEAM_EFF_TOKEN="$$.$RANDOM.${EPOCHSECONDS:-$(date +%s)}"   # EPOCHSECONDS (bash 5): no date process
-team_eff_file() { echo "$TEAM_CACHE/eff.$TEAM_EFF_TOKEN"; }
-team_eff_key() { printf '%s|%s|%s|%s' "${DEPLOYS_NO_GITHUB:-}" "${DEPLOYS_TEAM_REFRESH:-}" "${DEPLOYS_READONLY-unset}" "$CONFIG_DIR"; }
-team_eff_forget() { rm -f "$(team_eff_file)"; }
-team_effective() {
-  local f k out rc=0
-  if [ $# = 0 ]; then
-    f="$(team_eff_file)"; k="$(team_eff_key)"
-    if [ -s "$f" ] && [ "$(head -n 1 "$f")" = "$k" ]; then tail -n +2 "$f"; return 0; fi
-    out="$(team_merge)" || rc=$?
-    if [ "$rc" = 0 ] && [ -n "$out" ] && mkdir -p "$TEAM_CACHE" 2>/dev/null; then
-      find "$TEAM_CACHE" -name 'eff.*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
-      local t="$f.$RANDOM.t"; printf '%s\n%s\n' "$k" "$out" > "$t" 2>/dev/null && mv -f "$t" "$f" 2>/dev/null || rm -f "$t"
-    fi
-    [ -z "$out" ] || printf '%s\n' "$out"
-    return "$rc"
-  fi
-  team_merge "$@"
-}
-# What this Mac sets differently from the shared files: [{project, key, shared, here, from}]. The same merge, once with
-# and once without the files of this Mac; a looser local value that does not count is no difference.
-team_config_diff() {
-  local all shared
-  all="$(team_effective)" && shared="$(TEAM_SHARED_ONLY=1 team_merge)" || return 1
-  jq -n --argjson a "$all" --argjson s "$shared" '[$a.projects | to_entries[] | .key as $p | .value | to_entries[]
-    | ($s.projects[$p][.key].value) as $was | select(.value.value != $was)
-    | {project:$p, key, shared:$was, here:.value.value, from:.value.from}]'
-}
-team_config_diff_show() {   # $1 = 1: JSON
-  local diff; diff="$(team_config_diff)" || die "Could not work out the team config (see above)"
-  if [ "$1" = 1 ]; then echo "$diff"; return 0; fi
-  if [ "$diff" = "[]" ]; then echo "This Mac changes nothing in the shared files."; return 0; fi
-  jq -r 'def v: if . == null then "-" elif type == "string" then . else tojson end; .[] | [.project, .key, (.shared | v), (.here | v), .from] | @tsv' <<< "$diff" \
-    | (printf 'PROJECT\tKEY\tSHARED\tHERE\tFROM\n'; cat) | table
-}
 team_merge() {
   local extra='{}' e n rest repos=()
   for e in "$@"; do
@@ -622,18 +594,6 @@ rule_trace() {
 # Whether <project> may go live, and with which commit. Prints the commit to deploy (pinned, so
 # what was approved is what goes live), or nothing when no approval is needed; stops with what
 # is missing otherwise. DEPLOYS_FORCE_REASON skips a missing approval and is journaled.
-# team_expire <effective> <project> <approvals>: with approvalsValidHours, the approvals older than that move
-# from .have to .expired (with ageHours), and those whose time is not known (ageHours null).
-team_expire() {
-  local valid; valid="$(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.value // empty' <<< "$1")"
-  [ -n "$valid" ] || { printf '%s\n' "$3"; return 0; }
-  case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $2 is \"$valid\" ($(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.from' <<< "$1")): it must be a whole number of hours (1 or more). Fix the file; until then $2 is not deployed." ;; esac
-  jq -c --argjson now "$(team_now)" --argjson h "$valid" '
-    def age: (.at | strings | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null | numbers | $now - .) // null;
-    .validHours = $h | .expired = [.have[] | age as $a | select($a == null or $a > $h * 3600) | . + {ageHours:($a | if . then . / 3600 | floor else null end)}]
-    | .have = [.have[] | age as $a | select($a != null and $a <= $h * 3600)]' <<< "$3"
-}
-
 # team_ask <project> [json]: what a production deploy of <project> still needs, to send to the people who
 # can approve it (integrations/notify/notify.sh --ask posts it, with the pull request as the button).
 # The branch head is the commit asked about; the ask is written to the team journal (not with --no-journal, a look
@@ -662,18 +622,24 @@ team_ask() {
     else echo "$p needs no approval."; team_phone_line "$phone"; fi
     return 0
   fi
-  type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
-  [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
-  me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
-  sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
+  [ -n "$repo" ] || repo="$(team_gitlab_of "$plat" "$p")"
+  [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub or GitLab repo is known for it"
+  if team_is_gitlab "$repo"; then
+    me="$(team_gl_me "$repo")"; [ -n "$me" ] || die "GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"
+    sha="$(team_gl_head "$repo" "$ref")"
+  else
+    type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
+    me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
+    sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
+  fi
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
-  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
+  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "$(team_hostname "$repo") could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
-  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
+  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
@@ -779,9 +745,17 @@ team_gate() {
   [ "$((10#$fg))" -le "$((10#$need))" ] || { need="$((10#$fg))"; from="$from, approvalsFromGroups"; }
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
-  type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
-  [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub repo is known for it (approvals are read from GitHub; a GitLab repo cannot have them yet)"
-  [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
+  [ -n "$repo" ] || repo="$(team_gitlab_of "$plat" "$p")"
+  [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub or GitLab repo is known for it (approvals are read from there)"
+  if team_is_gitlab "$repo"; then
+    me="$(team_gl_me "$repo")"
+    [ -n "$me" ] || die "$p needs $need approval(s) ($from), but GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"
+    [ -n "$sha" ] || sha="$(team_gl_head "$repo" "${ref:-main}")"
+    [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
+  else
+    type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
+    [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
+  fi
   if [ -z "$sha" ]; then
     sha="$(gh api "repos/$repo/commits/$(ref_enc "${ref:-main}")" --jq .sha 2>/dev/null | head -n 1)"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
@@ -791,12 +765,12 @@ team_gate() {
     "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
   local gherr; gherr="$(jq -r '.error // empty' <<< "$a")"
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
-    die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
+    die "$p needs $need approval(s) ($from), but $(team_hostname "$repo") could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
   fi
   # approvalsValidHours: an approval older than that no longer counts (one without a time neither).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
-  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
+  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
   local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
