@@ -1,0 +1,1 @@
+- Website: the shut-off scripts note the old auto-deploy setting on every host, also "off", and an undo script without that note changes nothing instead of turning auto-deploy on.

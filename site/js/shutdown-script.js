@@ -2,10 +2,12 @@
 // It writes two bash scripts for the host you pick: one that stops builds on push, one that undoes it.
 // No key is typed in: the scripts read it from an environment variable. Every typed value is checked
 // against a short list of allowed characters before it goes into a script, so it cannot add a command.
+// tests/site/shutdown-script.mjs runs what it writes, against a stand-in for curl.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  if (!$('host')) return;
-  var de = (document.documentElement.lang || 'en').slice(0, 2) === 'de';
+  var test = typeof module !== 'undefined' && !!module.exports;
+  if (!test && !$('host')) return;
+  var de = !test && (document.documentElement.lang || 'en').slice(0, 2) === 'de';
   var T = de ? {
     bad: 'enthält Zeichen, die hier nicht erlaubt sind', need: 'fehlt', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', copy: 'Kopieren',
     ready: 'Skripte für diesen Host sind bereit.', fix: 'Bitte prüfen: ', saved: 'Datei speichern'
@@ -15,7 +17,6 @@
   };
 
   var NAME = /^[A-Za-z0-9._-]{1,100}$/;
-  var SLUG = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/;
   var ID = /^[A-Za-z0-9_-]{1,64}$/;
   var BRANCH = /^[A-Za-z0-9._\/-]{1,100}$/;
   var URLRE = /^https:\/\/[A-Za-z0-9.-]{1,100}(:[0-9]{1,5})?$/;
@@ -25,40 +26,44 @@
     return '#!/usr/bin/env bash\n# ' + what + '\n# Nothing here deploys or deletes anything; it changes one switch.\nset -euo pipefail\n';
   };
 
+  // The off scripts note the old value once (also "off"); an undo script without that note changes nothing.
+  var KEEP_NOW = '[ -f "$BACKUP" ] || echo "$now" > "$BACKUP"\n';
+  var NEED_BACKUP = '[ -f "$BACKUP" ] || { echo "$BACKUP is missing: nothing changed. Run the off script first, in this folder, or set it in the host\'s settings." >&2; exit 1; }\n';
+
   var HOSTS = {
     vercel: {
       label: 'Vercel',
       fields: [
         { id: 'name', label: L('Project name', 'Projektname'), re: NAME, req: true, ph: 'my-shop' },
-        { id: 'repo', label: L('GitHub repo to reconnect (owner/repo; GitHub only)', 'GitHub-Repo zum Wiederverbinden (owner/repo; nur GitHub)'), re: SLUG, req: true, ph: 'my-org/my-shop' },
         { id: 'team', label: L('Team ID (optional, team_…)', 'Team-ID (optional, team_…)'), re: ID, req: false, ph: 'team_abc123' }
       ],
       off: function (v) {
-        return head('Vercel: stop deploying on push by disconnecting the Git repo of ' + v.name) +
-          ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
-          "NAME='" + v.name + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
-          '# The undo script connects the repo you typed again.\n' +
-          'echo "Disconnecting $NAME from ' + v.repo + ' (undo: connect it again with the other script)"\n' +
-          'curl -sS -f -X DELETE "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN"\necho\necho "$NAME no longer deploys on push. Deploy by hand with: vercel deploy --prod"\n';
+        return head('Vercel: stop deploying on push by disconnecting the Git repo of ' + v.name) + vercelCommon(v) +
+          '# The repo is read from Vercel and kept in a file, so the undo script connects exactly that one again.\n' +
+          'info="$(curl -sS -f "https://api.vercel.com/v9/projects/$NAME$QS" -H "Authorization: Bearer $VERCEL_TOKEN")"\n' +
+          'if [ "$(echo "$info" | jq \'.link == null\')" = true ]; then echo "$NAME is not connected to a Git repo: nothing changed."; exit 0; fi\n' +
+          'link="$(echo "$info" | jq -c \'.link | select(.type == "github" and .org and .repo) | {type, repo: "\\(.org)/\\(.repo)"}\')"\n' +
+          '[ -n "$link" ] || { echo "$NAME is not connected to a GitHub repo this script can connect again: nothing changed. Use Settings > Git in Vercel." >&2; exit 1; }\n' +
+          'echo "$link" > "$BACKUP"\n' +
+          'curl -sS -f -X DELETE "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN"\necho\necho "$NAME no longer deploys on push. The repo is noted in $BACKUP. Deploy by hand with: vercel deploy --prod"\n';
       },
       undo: function (v) {
-        return head('Vercel: connect ' + v.name + ' to ' + v.repo + ' again, so every push deploys') +
-          ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
-          "NAME='" + v.name + "'\nREPO='" + v.repo + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
-          'curl -sS -f -X POST "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d "{\\"type\\":\\"github\\",\\"repo\\":\\"$REPO\\"}"\necho\necho "$NAME deploys on push again."\n';
+        return head('Vercel: connect the Git repo of ' + v.name + ' again, so every push deploys') + vercelCommon(v) +
+          '[ -f "$BACKUP" ] || { echo "$BACKUP is missing: run the off script first, in this folder (or connect the repo under Settings > Git in Vercel)." >&2; exit 1; }\n' +
+          'curl -sS -f -X POST "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d @"$BACKUP"\necho\necho "$NAME deploys on push again."\nrm "$BACKUP"\n';
       }
     },
     render: {
       label: 'Render',
       fields: [{ id: 'name', label: L('Service name', 'Service-Name'), re: NAME, req: true, ph: 'api' }],
       off: function (v) { return render(v, 'off', 'turn auto-deploy off'); },
-      undo: function (v) { return render(v, 'commit', 'turn auto-deploy on again (every commit)'); }
+      undo: function (v) { return render(v, 'undo', 'put auto-deploy back to what it was'); }
     },
     netlify: {
       label: 'Netlify',
       fields: [{ id: 'name', label: L('Project ID (Project configuration → General)', 'Projekt-ID (Project configuration → General)'), re: ID, req: true, ph: '1a2b3c4d-…' }],
-      off: function (v) { return netlify(v, 'true', 'stop builds on push'); },
-      undo: function (v) { return netlify(v, 'false', 'start building on push again'); }
+      off: function (v) { return netlify(v, true, 'stop builds on push'); },
+      undo: function (v) { return netlify(v, false, 'put builds on push back to what they were'); }
     },
     cloudflare: {
       label: 'Cloudflare Pages',
@@ -77,14 +82,13 @@
       },
       undo: function (v) {
         return head('Cloudflare Pages: build ' + v.name + ' on push again') + cfCommon(v) +
-          '# The settings the off script kept; without that file: production on, previews on every branch.\n' +
-          'before=\'{"production_deployments_enabled":true,"preview_deployment_setting":"all"}\'\n' +
-          'BACKUP="cloudflare-$CLOUDFLARE_ACCOUNT_ID-$NAME.before.json"\n' +
-          '[ -f "$BACKUP" ] && before="$(cat "$BACKUP")"\n' +
+          '# The settings the off script kept.\n' +
+          'BACKUP="cloudflare-$CLOUDFLARE_ACCOUNT_ID-$NAME.before.json"\n' + NEED_BACKUP +
+          'before="$(cat "$BACKUP")"\n' +
           'info="$(curl -sS -f "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"\n' +
           'body="$(echo "$info" | jq -c --argjson b "$before" \'{source:{type:.result.source.type, config:(.result.source.config + $b)}}\')"\n' +
           'curl -sS -f -X PATCH "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d "$body" >/dev/null\n' +
-          '[ -f "$BACKUP" ] && rm "$BACKUP"\n' +
+          'rm "$BACKUP"\n' +
           'echo "$NAME builds on push again."\n';
       }
     },
@@ -96,15 +100,19 @@
       ],
       off: function (v) {
         return head('AWS Amplify: stop auto-build for branch ' + v.branch + ' of app ' + v.name) +
-          "APP_ID='" + v.name + "'\nBRANCH='" + v.branch + "'\n" +
+          amplifyCommon(v) +
+          'now="$(aws amplify get-branch --app-id "$APP_ID" --branch-name "$BRANCH" --query branch.enableAutoBuild --output json)"\n' +
+          KEEP_NOW +
           'aws amplify update-branch --app-id "$APP_ID" --branch-name "$BRANCH" --no-enable-auto-build\n' +
           'echo "$BRANCH no longer builds on push. Build by hand with: aws amplify start-job --app-id $APP_ID --branch-name $BRANCH --job-type RELEASE"\n';
       },
       undo: function (v) {
-        return head('AWS Amplify: build branch ' + v.branch + ' of app ' + v.name + ' on push again') +
-          "APP_ID='" + v.name + "'\nBRANCH='" + v.branch + "'\n" +
-          'aws amplify update-branch --app-id "$APP_ID" --branch-name "$BRANCH" --enable-auto-build\n' +
-          'echo "$BRANCH builds on push again."\n';
+        return head('AWS Amplify: put auto-build of branch ' + v.branch + ' of app ' + v.name + ' back to what it was') +
+          amplifyCommon(v) + NEED_BACKUP +
+          'if [ "$(cat "$BACKUP")" = true ]; then FLAG=--enable-auto-build; else FLAG=--no-enable-auto-build; fi\n' +
+          'aws amplify update-branch --app-id "$APP_ID" --branch-name "$BRANCH" "$FLAG"\n' +
+          'echo "Done: auto-build of $BRANCH is as before ($(cat "$BACKUP"))."\n' +
+          'rm "$BACKUP"\n';
       }
     },
     digitalocean: {
@@ -145,11 +153,16 @@
         { id: 'url', label: L('Coolify address', 'Coolify-Adresse'), re: URLRE, req: true, ph: 'https://coolify.example.com' },
         { id: 'name', label: L('Application UUID', 'Application-UUID'), re: ID, req: true, ph: 'abc123def456' }
       ],
-      off: function (v) { return coolify(v, 'false', 'turn Auto Deploy off'); },
-      undo: function (v) { return coolify(v, 'true', 'turn Auto Deploy on again'); }
+      off: function (v) { return coolify(v, true, 'turn Auto Deploy off'); },
+      undo: function (v) { return coolify(v, false, 'put Auto Deploy back to what it was'); }
     }
   };
 
+  function vercelCommon(v) {
+    return ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
+      "NAME='" + v.name + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
+      'BACKUP="vercel-' + (v.team ? v.team + '-' : '') + '$NAME.before.json"\n';
+  }
   function render(v, mode, what) {
     var off = mode === 'off';
     return head('Render: ' + what + ' for the service named ' + v.name) +
@@ -160,35 +173,50 @@
       'ID="$(echo "$svc" | jq -r .id)"\n' +
       'BACKUP="render-$ID.before.txt"\n' +
       (off
-        ? '# What the service did before (commit, checksPass), kept once: an existing file is the first, true state.\n' +
+        ? '# What the service did before (commit, checksPass or off), kept once: an existing file is the first, true state.\n' +
           'now="$(echo "$svc" | jq -r \'.autoDeployTrigger // (if .autoDeploy == "yes" then "commit" else "off" end)\')"\n' +
-          '[ -f "$BACKUP" ] || { [ "$now" = off ] || echo "$now" > "$BACKUP"; }\n' +
-          'MODE=off\n'
-        : '# The setting the off script kept; without that file: commit (every commit).\n' +
-          'MODE=commit\n[ -f "$BACKUP" ] && MODE="$(cat "$BACKUP")"\n') +
+          KEEP_NOW + 'MODE=off\n'
+        : '# The setting the off script kept.\n' + NEED_BACKUP + 'MODE="$(cat "$BACKUP")"\n') +
       'curl -sS -f -X PATCH "https://api.render.com/v1/services/$ID" \\\n  -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \\\n  -d "{\\"autoDeployTrigger\\":\\"$MODE\\"}" >/dev/null\n' +
-      (off ? '' : 'rm -f "$BACKUP"\n') +
+      (off ? '' : 'rm "$BACKUP"\n') +
       'echo "Done: autoDeployTrigger of $NAME is $MODE."\n';
   }
-  function netlify(v, flag, what) {
+  function netlify(v, off, what) {
     return head('Netlify: ' + what + ' for site ' + v.name) +
       ': "${NETLIFY_AUTH_TOKEN:?set NETLIFY_AUTH_TOKEN to a personal access token}"\n' +
-      "SITE_ID='" + v.name + "'\n" +
-      'curl -sS -f -X PATCH "https://api.netlify.com/api/v1/sites/$SITE_ID" \\\n  -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" -H "Content-Type: application/json" \\\n  -d \'{"build_settings":{"stop_builds":' + flag + '}}\' >/dev/null\n' +
-      'echo "Done: stop_builds of $SITE_ID is ' + flag + '."\n';
+      "SITE_ID='" + v.name + "'\nAPI=\"https://api.netlify.com/api/v1/sites/$SITE_ID\"\n" +
+      'BACKUP="netlify-$SITE_ID.before.txt"\n' +
+      (off
+        ? 'now="$(curl -sS -f "$API" -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" | jq \'.build_settings.stop_builds == true\')"\n' +
+          KEEP_NOW + 'STOP=true\n'
+        : NEED_BACKUP + 'STOP="$(cat "$BACKUP")"\n') +
+      'curl -sS -f -X PATCH "$API" \\\n  -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" -H "Content-Type: application/json" \\\n  -d "{\\"build_settings\\":{\\"stop_builds\\":$STOP}}" >/dev/null\n' +
+      (off ? '' : 'rm "$BACKUP"\n') +
+      'echo "Done: stop_builds of $SITE_ID is $STOP."\n';
   }
   function cfCommon(v) {
     return ': "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (permission: Cloudflare Pages, Edit)}"\n' +
       ': "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID}"\n' +
       "NAME='" + v.name + "'\nAPI=\"https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$NAME\"\n";
   }
-  function coolify(v, flag, what) {
+  function coolify(v, off, what) {
     return head('Coolify: ' + what + ' for application ' + v.name) +
       ': "${COOLIFY_TOKEN:?set COOLIFY_TOKEN to an API token}"\n' +
-      "COOLIFY_URL='" + v.url + "'\nAPP_UUID='" + v.name + "'\n" +
-      'curl -sS -f -X PATCH "$COOLIFY_URL/api/v1/applications/$APP_UUID" \\\n  -H "Authorization: Bearer $COOLIFY_TOKEN" -H "Content-Type: application/json" \\\n  -d \'{"is_auto_deploy_enabled": ' + flag + '}\' >/dev/null\n' +
-      'echo "Done: is_auto_deploy_enabled of $APP_UUID is ' + flag + '."\n';
+      "COOLIFY_URL='" + v.url + "'\nAPP_UUID='" + v.name + "'\nAPI=\"$COOLIFY_URL/api/v1/applications/$APP_UUID\"\n" +
+      'BACKUP="coolify-$APP_UUID.before.txt"\n' +
+      (off
+        ? 'now="$(curl -sS -f "$API" -H "Authorization: Bearer $COOLIFY_TOKEN" | jq \'.settings.is_auto_deploy_enabled != false\')"\n' +
+          KEEP_NOW + 'AUTO=false\n'
+        : NEED_BACKUP + 'AUTO="$(cat "$BACKUP")"\n') +
+      'curl -sS -f -X PATCH "$API" \\\n  -H "Authorization: Bearer $COOLIFY_TOKEN" -H "Content-Type: application/json" \\\n  -d "{\\"is_auto_deploy_enabled\\": $AUTO}" >/dev/null\n' +
+      (off ? '' : 'rm "$BACKUP"\n') +
+      'echo "Done: is_auto_deploy_enabled of $APP_UUID is $AUTO."\n';
   }
+  function amplifyCommon(v) {
+    return "APP_ID='" + v.name + "'\nBRANCH='" + v.branch + "'\n" + 'BACKUP="amplify-$APP_ID-${BRANCH//\\//%}.before.txt"\n';
+  }
+
+  if (test) { module.exports = HOSTS; return; }
 
   var sel = $('host'), box = $('fields'), msg = $('gen-msg');
   Object.keys(HOSTS).forEach(function (k) {

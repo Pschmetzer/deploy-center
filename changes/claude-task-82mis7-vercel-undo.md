@@ -1,0 +1,1 @@
+- Website: the shut-off script for Vercel reads the connected GitHub repo before it disconnects it, and the undo script connects exactly that one; you no longer type the repo.
