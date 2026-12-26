@@ -118,7 +118,8 @@ case "\$*" in
   "notes broken") printf '\033[31mpartial notes\033[0m\n'; echo "Error: GitHub rate limit" >&2; exit 1 ;;
   "notes "*) exit 1 ;;
   "simulate --days "*" --json") jq --argjson d "\$3" '.days = \$d' "$here/../tests/fixtures/savings/simulate-report.json" ;;
-  "plan --json") echo '{"estimate":true,"total":{"builds":2,"usd":1.2,"unpriced":0,"minutes":6},"projects":[{"platform":"vercel","name":"app-web","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"would-deploy","usd":0.4},{"platform":"vercel","name":"site","action":"would-skip","usd":null}]}' ;;
+  "plan --json") if [ -n "\${FAKE_PLAN:-}" ]; then [ "\$FAKE_PLAN" != none ] || exit 1; echo "\$FAKE_PLAN"; exit 0; fi
+    echo '{"estimate":true,"total":{"builds":2,"usd":1.2,"unpriced":0,"minutes":6},"projects":[{"platform":"vercel","name":"app-web","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"would-deploy","usd":0.4},{"platform":"vercel","name":"site","action":"would-skip","usd":null}]}' ;;
   "repos last --json") echo '{"ranAt":"2026-01-01T00:00:00Z","applied":true,"repos":[],"summary":{"repos":2,"updated":1,"needsHand":1,"unmerged":0,"worktrees":0}}' ;;
   "control send "*) echo '{"sent":true}' ;;
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
@@ -1616,12 +1617,18 @@ if command -v ruby >/dev/null; then
   FAKE_LEVEL=red FAKE_RISKTEXT=$'<img src=x> [a](https://x.test)\n## b' run_step changed.sh
   expect "action risk: commit texts cannot add HTML, links or lines to the summary" "$(grep -c 'risk red: &lt;img src=x> \[a\] (https://x.test) ## b' "$tmp/sum")" 1
   FAKE_LEVEL=red FAIL_ON_RISK=red run_step changed.sh; expect "action risk: red fails fail-on-risk: red" "$?" 1
-  FAKE_LEVEL=yellow FAIL_ON_RISK=red run_step changed.sh; expect "action risk: yellow passes fail-on-risk: red" "$?" 0
+  FAKE_LEVEL=yellow ONLY=app-web FAIL_ON_RISK=red run_step changed.sh; expect "action risk: yellow passes fail-on-risk: red" "$?" 0
   FAKE_LEVEL=yellow FAIL_ON_RISK=yellow run_step changed.sh; expect "action risk: yellow fails fail-on-risk: yellow" "$?" 1
-  FAIL_ON_RISK=red run_step changed.sh; expect "action risk: no risk known passes" "$?:$(grep '^risk=' "$tmp/out")" "0:risk="
+  run_step changed.sh; expect "action risk: no risk known, without the gate, only reports" "$?:$(grep -E '^(risk|unchecked)=' "$tmp/out" | tr '\n' ' ')" "0:risk= unchecked=app-web,api "
+  expect "action risk: not checked is said in the summary" "$(grep -c 'api\*\*:.*risk not checked' "$tmp/sum")" 1
+  FAIL_ON_RISK=red run_step changed.sh; expect "action risk: a risk that was not checked fails the gate" "$?" 1
+  ONLY=app-web FAKE_LEVEL=green FAKE_RC=1 FAIL_ON_RISK=red run_step changed.sh; expect "action risk: an unread project fails the gate" "$?" 1
   FAIL_ON_RISK=orange run_step changed.sh; expect "action risk: an unknown level is refused" "$?" 1
   MAX_COST=1 run_step changed.sh; expect "action max-cost: an estimate above the limit fails" "$?" 1
   MAX_COST=5 run_step changed.sh; expect "action max-cost: an estimate below the limit passes" "$?" 0
+  MAX_COST=5 FAKE_PLAN=none run_step changed.sh; expect "action max-cost: no plan fails" "$?" 1
+  MAX_COST=5 FAKE_PLAN='{"total":{"builds":2,"usd":0,"unpriced":2}}' run_step changed.sh; expect "action max-cost: a build without a price fails" "$?" 1
+  MAX_COST=5 FAKE_RC=1 run_step changed.sh; expect "action max-cost: an unread project fails" "$?" 1
   MAX_COST=abc run_step changed.sh; expect "action max-cost: a limit that is no number is refused" "$?" 1
   # "True" reaches the deploy step (if: ignores case), so it must stop here; so must a switch that would be ignored.
   DEPLOY_IN=True run_step changed.sh; expect "action inputs: deploy: True is refused" "$?" 1

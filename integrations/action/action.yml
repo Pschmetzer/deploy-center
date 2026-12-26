@@ -71,14 +71,16 @@ inputs:
     description: >-
       "red" (or "yellow") fails the action, before anything is deployed, when a project with
       changes has that risk or a higher one (migrations, lockfiles, config, size: deploys risk).
-      Empty: the risk is only reported.
+      It also fails when a project's risk was not checked (nothing to compare with) or its state
+      could not be read (output unchecked). Empty: the risk is only reported.
     required: false
     default: ""
   max-cost:
     description: >-
       A number of US dollars: fails the action, before anything is deployed, when the estimate of
       what the next deploy would start (deploys plan --json, total.usd) is higher. An estimate, not
-      a bill. When the CLI cannot price the plan, the action warns and goes on. Empty: no limit.
+      a bill. It also fails when the limit cannot be checked: no plan, a build without a price, or a
+      project whose state could not be read. Empty: no limit.
     required: false
     default: ""
   when-green:
@@ -205,6 +207,9 @@ outputs:
   risky:
     description: The projects whose risk is yellow or red, comma-separated.
     value: ${{ steps.changed.outputs.risky }}
+  unchecked:
+    description: The projects with changes whose risk was not checked, comma-separated. fail-on-risk fails on them.
+    value: ${{ steps.changed.outputs.unchecked }}
   plan:
     description: 'With deploy: dry-run: what would be started, as a JSON array ({platform, name, action}) from deploys deploy-changed --json. Nothing was started.'
     value: ${{ steps.plan.outputs.plan }}
@@ -339,6 +344,7 @@ runs:
         rc=0; list="$(${T[@]+"${T[@]}"} "$DEPLOYS" changed --json </dev/null)" || rc=$?
         echo "$list" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "::error::deploys changed --json did not answer a list"; exit 1; }
         [ "$rc" = 0 ] || echo "::warning::deploys could not read every project; those are left out (see the log above)."
+        unread="$rc"
         # only / exclude: the projects left out go to ignored.json in this run's own config folder,
         # so deploy-changed leaves them out too.
         names() { printf '%s\n' "$1" | tr ', ' '\n' | sed '/^$/d'; }
@@ -380,18 +386,21 @@ runs:
         # The risk of what waits (deploys changed --json carries it): the highest one, and who has it.
         rank='{"green":1,"yellow":2,"red":3}'
         risk="$(echo "$list" | jq -r --argjson r "$rank" '[.[].risk.level // empty | select($r[.])] | max_by($r[.]) // ""')"
+        # No level means not checked, which is not the same as green.
+        unchecked="$(echo "$list" | jq -r --argjson r "$rank" '[.[] | select($r[.risk.level // ""] == null) | .name] | join(", ")')"
         {
           echo "count=$count"
           echo "names=$(echo "$list" | jq -r 'map(.name) | join(",")')"
           echo "risk=$risk"
           echo "skipped=$([ "${ONLY_CHANGED:-}" = true ] && [ "$count" = 0 ] && echo true || echo false)"
           echo "risky=$(echo "$list" | jq -r 'map(select(.risk.level == "red" or .risk.level == "yellow") | .name) | join(",")')"
+          echo "unchecked=${unchecked//, /,}"
           d="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
           echo "projects<<$d"; echo "$list" | jq -c .; echo "$d"
         } >> "$GITHUB_OUTPUT"
         {
           if [ "${ONLY_CHANGED:-}" = true ] && [ "$count" = 0 ]; then echo "### Nothing waiting (only-changed: no report)"; else echo "### Projects with changes: $count"; fi
-          echo "$list" | jq -r 'def clean: gsub("[\r\n]+"; " ") | gsub("<"; "&lt;") | gsub("\\]\\("; "] ("); .[] | "- \(.platform) **\(.name | clean)**: \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text | clean)) | join("; ")) else "" end)" else "" end)"'
+          echo "$list" | jq -r 'def clean: gsub("[\r\n]+"; " ") | gsub("<"; "&lt;") | gsub("\\]\\("; "] ("); .[] | "- \(.platform) **\(.name | clean)**: \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text | clean)) | join("; ")) else "" end)" else ", risk not checked" end)"'
         } >> "$GITHUB_STEP_SUMMARY"
         # fail-on-risk: the gate. Fails before the deploy step, so nothing starts.
         case "${FAIL_ON_RISK:-}" in
@@ -400,22 +409,42 @@ runs:
             if [ -n "$risk" ] && [ "$(echo "$rank" | jq --arg a "$risk" '.[$a]')" -ge "$(echo "$rank" | jq --arg a "$FAIL_ON_RISK" '.[$a]')" ]; then
               echo "::error::risk $risk is at or above fail-on-risk ($FAIL_ON_RISK): $(echo "$list" | jq -r --arg l "$FAIL_ON_RISK" 'map(select(.risk.level == "red" or ($l == "yellow" and .risk.level == "yellow")) | .name) | join(", ")'). Nothing was deployed."
               exit 1
+            fi
+            if [ -n "$unchecked" ]; then
+              echo "::error::fail-on-risk ($FAIL_ON_RISK): the risk was not checked for: $unchecked (nothing to compare with; see deploys risk). Nothing was deployed."
+              exit 1
+            fi
+            if [ "$unread" != 0 ]; then
+              echo "::error::fail-on-risk ($FAIL_ON_RISK): not every project could be read, so not every risk was checked (see the log above). Nothing was deployed."
+              exit 1
             fi ;;
           *) echo "::error::fail-on-risk must be red, yellow or empty"; exit 1 ;;
         esac
         # max-cost: a cost gate, also before anything starts. The estimate is the CLI's (deploys plan).
         if [ -n "${MAX_COST:-}" ]; then
           [[ "$MAX_COST" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "::error::max-cost must be a number of US dollars, like 5 or 2.50"; exit 1; }
-          # deploys plan reads ignored.json too (only/exclude/repo), so it prices this run's projects.
-          plan_cost="$("$DEPLOYS" plan --json </dev/null)" || true
-          usd="$(echo "$plan_cost" | jq -r '.total.usd // empty' 2>/dev/null)" || usd=""
-          if [ -z "$usd" ]; then
-            echo "::warning::max-cost: the next deploy could not be priced (deploys plan --json); the limit was not checked."
-          elif awk -v u="$usd" -v m="$MAX_COST" 'BEGIN { exit !(u > m) }'; then
-            echo "::error::the next deploy is estimated at \$$usd, above max-cost \$$MAX_COST (an estimate, see deploys plan). Nothing was deployed."
+          if [ "$unread" != 0 ]; then
+            echo "::error::max-cost: not every project could be read, so the limit was not checked (see the log above). Nothing was deployed."
             exit 1
-          else
-            echo "Estimated cost of the next deploy: \$$usd (max-cost \$$MAX_COST)."
+          fi
+          # With nothing waiting there is nothing to price, and the deploy step does not run.
+          if [ "$count" != 0 ]; then
+            # deploys plan reads ignored.json too (only/exclude/repo), so it prices this run's projects.
+            plan_cost="$("$DEPLOYS" plan --json </dev/null)" || plan_cost=""
+            usd="$(echo "$plan_cost" | jq -r '.total.usd // empty' 2>/dev/null)" || usd=""
+            unpriced="$(echo "$plan_cost" | jq -r '.total.unpriced // 0' 2>/dev/null)" || unpriced=""
+            if [ -z "$usd" ]; then
+              echo "::error::max-cost: the next deploy could not be priced (deploys plan --json), so the limit was not checked. Nothing was deployed."
+              exit 1
+            elif awk -v u="$usd" -v m="$MAX_COST" 'BEGIN { exit !(u > m) }'; then
+              echo "::error::the next deploy is estimated at \$$usd, above max-cost \$$MAX_COST (an estimate, see deploys plan). Nothing was deployed."
+              exit 1
+            elif [ "$unpriced" != 0 ]; then
+              echo "::error::max-cost: $unpriced build(s) of the next deploy have no price, so the limit was not checked. Set DEPLOYS_<PROVIDER>_USD_PER_MIN in the job's env (see deploys plan). Nothing was deployed."
+              exit 1
+            else
+              echo "Estimated cost of the next deploy: \$$usd (max-cost \$$MAX_COST)."
+            fi
           fi
         fi
 
