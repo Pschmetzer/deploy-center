@@ -30,10 +30,10 @@ failing_from() {
 }
 
 failing_print() {
-  jq -r '
+  jq -r "${CLAIM_UNTIL_JQ:-def claim_until: strflocaltime(\"%H:%M\");}"'
     def dur: if . < 48 then "\(.) h" else "\((. / 24 * 10 | floor) / 10) days" end;
     if .failing == 0 then "Nothing fails (the newest start or failure of every project in the journal worked)."
-    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .needsHuman == true then "  NEEDS YOU: \(.fix)" else "" end)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | strflocaltime("%H:%M")))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
+    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .needsHuman == true then "  NEEDS YOU: \(.fix)" else "" end)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | claim_until))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
       (if .onCall then "On call today: \(.onCall)" else empty end) end,
     (if ((.gone // []) | length) > 0 then "Left out, no longer at their host: \(.gone | join(", ")) (--all shows them)" else empty end)'
 }

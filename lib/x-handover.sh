@@ -89,7 +89,7 @@ handover_owners() {
 }
 
 handover_print() {
-  jq -r '
+  jq -r "${CLAIM_UNTIL_JQ:-def claim_until: strflocaltime(\"%H:%M\");}"'
     "Handover, the last \(.hours) hours (UTC)",
     (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)") end),
     (if (.notes | length) == 0 then "  Notes: none" else "  Notes:", (.notes[] | "    \(.at)  \(.project): \(.text)") end),
@@ -101,7 +101,7 @@ handover_print() {
           else "; opens \(.window.next.at)" end) end),
     (if .onCall == null then empty
      else "  On call: \(.onCall.now // "nobody")\(if .onCall.next then "; next: \(.onCall.next.name) from \(.onCall.next.from)" else "" end)" end),
-    (if (.claims // []) == [] then empty else "  Claimed:", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") end),
+    (if (.claims // []) == [] then empty else "  Claimed:", (.claims[] | "    \(.name): \(.note) (until \(.until | claim_until))") end),
     (if (.held // []) == [] then empty else "  Held back:", (.held[] | "    \(.project)  \(.kind)\(if .why then ": \(.why)" else "" end)\(if .until then " (until \(.until))" else "" end)") end),
     (if .budget == null or .budget.warning == null then empty
      else "  Budget: \(if .budget.warning == "over" then "OVER" else "near the end" end): the month ends at about $\(.budget.projectedUsd) of the $\(.budget.limitUsd) budget, $\(.budget.spentUsd) spent (deploys forecast)" end)'
