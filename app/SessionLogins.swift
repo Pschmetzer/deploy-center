@@ -109,16 +109,22 @@ enum SessionAccess {
     const shown = e => vis(e) && e.getBoundingClientRect().width > 8 && !e.closest('[aria-hidden=true]') && (!e.checkVisibility || e.checkVisibility({opacityProperty: true}));
     const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
     const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
-    const inputs = [...document.querySelectorAll('input,textarea')].filter(e => !e.disabled && !e.readOnly && vis(e)
+    // Also inside open shadow roots (web components). `up` crosses their border and slots, so "inside" means what is drawn inside.
+    const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+    const every$ = deep(document);
+    const up = n => n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+    const holds = (a, b) => { for (let n = b; n; n = up(n)) if (n === a) return true; return false; };
+    const formOf = e => { if (e.form) return e.form; for (let n = e; n; n = up(n)) if (n.tagName === 'FORM') return n; return null; };
+    const inputs = every$.filter(e => e.matches('input,textarea') && !e.disabled && !e.readOnly && vis(e)
       && (e.tagName === 'TEXTAREA' || /^(text|email|tel|search|url|number|date|)$/.test(e.type)));
     const names = e => [e.getAttribute('aria-label'), ...[...(e.labels || [])].map(l => l.innerText), e.placeholder, e.name, e.id].map(norm).filter(Boolean);
     const closed = e => /one-time-code|^cc-|password/i.test(e.autocomplete || '')
       || names(e).some(n => /otp|one.?time|2fa|mfa|totp|passcode|passwor|kennwort|\\bpin\\b|\\bcode\\b|verif|cvc|cvv|iban|card.?number|kartennummer/i.test(n));
-    const secret = () => document.querySelector('input[type=password]') !== null;
+    const secret = () => every$.some(e => e.matches('input[type=password]'));
     // Fields that are never filled or named, seen or not: passwords, codes, cards, tokens, keys.
     const isSecret = e => (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.type !== 'hidden' && (e.type === 'password' || closed(e)
       || names(e).some(n => /token|secret|api.?key|access.?key|private.?key|schlüssel|credential/i.test(n)));
-    const secrets = [...document.querySelectorAll('input,textarea')].filter(isSecret);
+    const secrets = every$.filter(isSecret);
 
     """
 
@@ -127,53 +133,60 @@ enum SessionAccess {
     static let guardActs = """
     const person = /\\b(log[-_ ]?in|sign[-_ ]?(in|up)|regist|oauth|auth\\b|sso\\b|passwor|kennwort|anmeld|checkout|payment|billing|zahlung|kasse\\b)/i;
     const closedPage = () => secrets.length > 0 && (person.test(location.pathname + location.hash)
-      || [document.title, ...[...document.querySelectorAll('h1,h2,legend')].filter(vis).map(h => h.innerText)].some(t => person.test(norm(t)))
+      || [document.title, ...every$.filter(e => e.matches('h1,h2,legend') && vis(e)).map(h => h.innerText)].some(t => person.test(norm(t)))
       || secrets.some(s => /current-password|one-time-code|^cc-/i.test(s.autocomplete || ''))
-      || !!document.querySelector('iframe[src*="stripe.com"],iframe[src*="paypal.com"],iframe[src*="adyen.com"],iframe[src*="braintree"]')
+      || every$.some(e => e.matches('iframe[src*="stripe.com"],iframe[src*="paypal.com"],iframe[src*="adyen.com"],iframe[src*="braintree"]'))
       // A few fields with a user name and a password are a sign-in form, whatever the page calls itself.
       || secrets.some(s => { if (s.type !== 'password' || !shown(s)) return false;
-          const near = [...(s.form || document).querySelectorAll('input')].filter(i => shown(i) && !/^(hidden|submit|button|checkbox|radio)$/.test(i.type));
+          const near = (s.form ? [...s.form.elements] : every$).filter(e => e.tagName === 'INPUT').filter(i => shown(i) && !/^(hidden|submit|button|checkbox|radio)$/.test(i.type));
           return near.length <= 3 && near.some(i => /^(email)$/.test(i.type) || /username|email/i.test(i.autocomplete || '') || names(i).some(n => /user|e-?mail|benutzer/i.test(n))); }));
     if (closedPage()) return {result: 'password-page'};
     const area = 'section,fieldset,article,form,dialog,[role=region],[role=dialog]';
     // True when nothing secret belongs to what `e` sends or changes.
-    const apart = e => { const form = e.form || e.closest('form'); return secrets.every(s => {
+    const apart = e => { const form = formOf(e); return secrets.every(s => {
       if (s === e) return false;
-      const other = s.form || s.closest('form');
-      if (form) return other !== form && !form.contains(s) && !(other && other.contains(e));
-      if (other && other.contains(e)) return false;
+      const other = formOf(s);
+      if (form) return other !== form && !holds(form, s) && !(other && holds(other, e));
+      if (other && holds(other, e)) return false;
       // A field or a real link outside a form sends nothing of another form by itself.
       if (other && (e.tagName === 'INPUT' && !/^(button|submit)$/.test(e.type) || e.tagName === 'TEXTAREA'
           || e.tagName === 'A' && /^(https?:|\\/)/.test(e.getAttribute('href') || ''))) return true;
-      let top = e; while (top && !top.contains(s)) top = top.parentElement;
-      const branch = x => { while (x.parentElement && x.parentElement !== top) x = x.parentElement; return x; };
+      let top = e; while (top && !holds(top, s)) top = up(top);
+      const branch = x => { while (up(x) && up(x) !== top) x = up(x); return x; };
       return !!top && top !== e && branch(e).matches(area) && branch(s).matches(area);
     }); };
+    // Nothing found: say when parts of the page are out of reach (frames, components that keep their content closed).
+    const missing = () => ({result: every$.some(e => vis(e) && (e.tagName === 'IFRAME'
+      || e.tagName.includes('-') && !e.shadowRoot && !e.children.length && !norm(e.textContent))) ? 'out-of-reach' : 'not-found'});
 
     """
 
     /// The visible text of the page, the names of its fields (never their values) and of its buttons without a text (icons, switches),
     /// also those in web components: `innerText` has neither.
     static let read = common + """
-    const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
-    const icons = deep(document).filter(e => e.matches('button,summary,[role=button],[role=switch]') && vis(e) && !norm(e.innerText))
+    const inside = every$.filter(e => e.matches('button,[role=button]') && vis(e) && e.getRootNode() !== document)
+      .map(e => norm(e.innerText || [...e.querySelectorAll('slot')].map(s => s.assignedNodes({flatten: true}).map(n => n.textContent).join(' ')).join(' ')))
+      .filter(n => n && n.length <= 80);
+    const icons = every$.filter(e => e.matches('button,summary,[role=button],[role=switch]') && vis(e) && !norm(e.innerText))
       .map(e => norm(e.getAttribute('aria-label') || e.title)).filter(n => n && n.length <= 80);
     return {result: 'ok', url: location.href, title: document.title, text: (document.body && document.body.innerText) || '',
       fields: inputs.filter(e => !isSecret(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100),
-      buttons: [...new Set(icons)].slice(0, 100), signIn: secret()};
+      buttons: [...new Set(icons)].slice(0, 100), componentButtons: [...new Set(inside)].slice(0, 100), signIn: secret()};
     """
 
     /// Finds the one element with that text (with `row`: the one whose own row also has that text as a line); clicks it only when `expected` is what was found (and approved) before.
     static let click = common + guardActs + """
-    const words = e => [e.innerText, e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label'), e.title].map(norm).filter(Boolean);
-    const all = [...document.querySelectorAll('a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],'
-      + '[role=option],input[type=submit],input[type=button],input[type=checkbox],input[type=radio]')].filter(e => !e.disabled && vis(e))
+    // A component's button shows the text its host was given (a slot), which `innerText` of the button does not have.
+    const slotted = e => [...e.querySelectorAll('slot')].map(s => s.assignedNodes({flatten: true}).map(n => n.textContent).join(' ')).join(' ');
+    const words = e => [e.innerText, slotted(e), e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label'), e.title].map(norm).filter(Boolean);
+    const all = every$.filter(e => e.matches('a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],'
+      + '[role=option],input[type=submit],input[type=button],input[type=checkbox],input[type=radio]') && !e.disabled && vis(e))
       .map(e => ({e, w: [...words(e), ...(e.tagName === 'INPUT' ? names(e) : [])]})).filter(x => x.w.some(w => same(w, wanted)));
-    const every = all.filter(x => !all.some(y => y !== x && x.e.contains(y.e)));
+    const every = all.filter(x => !all.some(y => y !== x && holds(x.e, y.e)));
     // A row is the largest part of the page around an element that holds no other element of that name.
-    const around = x => { let r = x.e; while (r.parentElement && !every.some(y => y !== x && r.parentElement.contains(y.e))) r = r.parentElement; return r; };
+    const around = x => { let r = x.e; while (up(r) && !every.some(y => y !== x && holds(up(r), y.e))) r = up(r); return r; };
     const hits = row === '' ? every : every.filter(x => (around(x).innerText || '').split('\\n').some(l => same(l, row)));
-    if (hits.length !== 1) return {result: hits.length ? 'several' : 'not-found'};
+    if (hits.length !== 1) return hits.length ? {result: 'several'} : missing();
     if (!apart(hits[0].e)) return {result: 'secret-form'};
     const e = hits[0].e, label = [...new Set(hits[0].w)].join(' · ') + (e.href ? ' → ' + e.href.split(/[?#]/)[0] : '') + (row === '' ? '' : ' (' + norm(row) + ')');
     if (expected === '') return {result: 'found', label};
@@ -185,7 +198,7 @@ enum SessionAccess {
     /// Types into the one field with that name; password, code and card fields are refused. Never submits.
     static let type = common + guardActs + """
     const hits = inputs.filter(e => names(e).some(n => same(n, wanted)));
-    if (hits.length !== 1) return {result: hits.length ? 'several' : 'not-found'};
+    if (hits.length !== 1) return hits.length ? {result: 'several'} : missing();
     const e = hits[0];
     if (isSecret(e)) return {result: 'closed-field'};
     if (!apart(e)) return {result: 'secret-form'};
@@ -210,6 +223,7 @@ enum SessionAccess {
         case "host": return "the page is on another host now; nothing was read or done there"
         case "no-page": return "open the page first: deploys logins page <id>"
         case "password-page": return "a sign-in, password or payment page: only the person acts here"
+        case "out-of-reach": return "not found; parts of this page are in frames or closed components a session cannot reach"
         case "secret-form": return "that belongs to a form or area with a password, code or token field (or it is not clear that it does not): only the person acts there"
         case "closed-field": return "password, code, card and token fields stay with the person"
         case "several": return "several elements have that text; nothing was done"
@@ -803,7 +817,8 @@ struct SessionAskForm: View {
         return ["ok": true, "result": "ok", "url": LogTools.maskSecrets(HostBrowser.plain(r["url"] as? String)), "title": LogTools.maskSecrets(r["title"] as? String ?? ""),
                 "text": String(LogTools.maskSecrets(text).prefix(SessionAccess.textLimit)), "truncated": text.count > SessionAccess.textLimit,
                 "fields": (r["fields"] as? [String] ?? []).map(LogTools.maskSecrets),
-                "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
+                "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets),
+                "componentButtons": (r["componentButtons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
     }
 
     private func click(_ text: String, row: String, _ host: String, _ session: String) async -> String {

@@ -134,4 +134,18 @@ import AppKit
     expectSame("per form: without a form and unclear, closed", [await type("Name"), await click("Apply")], ["secret-form", "secret-form"])
     await load(#"<div><section><input aria-label="Name"><button>Apply</button></section><section><input aria-label="Token"></section></div>"#)
     expectSame("per form: without a form, sections of their own", [await type("Name"), await click("Apply")], ["ok", "found"])
+
+    // Web components: an open shadow root is looked into, with the same locks.
+    func component(_ inner: String, _ light: String = "") -> String {
+        "<div id=host>\(light)</div><script>document.getElementById('host').attachShadow({mode: 'open'}).innerHTML = '\(inner)'</script>"
+    }
+    await load(component("<div><button><slot></slot></button></div>", "Save rate"))
+    expectSame("shadow: a component's button is found by its text", await click("Save rate"), "found")
+    await load("<input aria-label=Search>" + component("<form><input aria-label=Name><input type=password aria-label=Secret><button>Store</button></form>"))
+    expectSame("shadow: a password in a component locks its form, not the page", [await click("Store"), await type("Name"), await type("Search")],
+               ["secret-form", "secret-form", "ok"])
+    await load("<form><input type=password aria-label=Secret>" + component("<button>Go</button>") + "</form>")
+    expectSame("shadow: a component inside the form belongs to it", await click("Go"), "secret-form")
+    await load("<iframe width=200 height=100></iframe>")
+    expectSame("shadow: says when the page has parts out of reach", await click("Save"), "out-of-reach")
 }

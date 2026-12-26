@@ -158,7 +158,7 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
   esac
   [ -n "$url" ] || url="$(logins_url "$id")"
   [ -n "$url" ] || die "No login entry '$id'. See: deploys logins list"
-  [ -z "$path" ] || url="$(logins_origin "$url")$path"
+  [ -z "$path" ] || url="$(logins_join "$url" "$path")"
   [ -n "$who" ] || who="$(basename "$PWD")"
   acc="$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .role // ""][0] // ""')"
   req="$(jq -nc --arg a "$acc" --arg c "login-$sub" --arg u "$url" --arg s "$who" --arg t "$text" --arg f "$field" --argjson r "$([ -n "$path" ] && echo true || echo false)" --argjson p "$new" \
@@ -178,7 +178,7 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
     request) if [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = signed-in ]; then echo "Signed in. See the page: deploys logins page $id"
              elif [ "$(jq -r .result <<<"$XCLAUDE_OUT")" = filled-user ]; then echo "Filled in the user name; there is no password field on that page yet. The person goes on in Deploy Center."
              else echo "Filled in. The person presses the sign-in button themselves."; fi ;;
-    page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: its form is for the person only)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)\(if (.buttons // [] | length) > 0 then "\n\nButtons without a text: " + (.buttons | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
+    page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: its form is for the person only)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)\(if (.buttons // [] | length) > 0 then "\n\nButtons without a text: " + (.buttons | join(" | ")) else "" end)\(if (.componentButtons // [] | length) > 0 then "\n\nButtons in components: " + (.componentButtons | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
     click) echo "Clicked. See the page: deploys logins page $id" ;;
     type) echo "Typed. Nothing was submitted." ;;
   esac
@@ -202,7 +202,7 @@ logins_handover() {  # <from id> </path> <to id> </path> --show T --field T --sa
   require_write "logins handover"
   from="$(logins_url "${args[0]}")"; [ -n "$from" ] || die "No login entry '${args[0]}'. See: deploys logins list"
   to="$(logins_url "${args[2]}")"; [ -n "$to" ] || die "No login entry '${args[2]}'. See: deploys logins list"
-  req="$(jq -nc --arg u "$(logins_origin "$from")${args[1]}" --arg t "$(logins_origin "$to")${args[3]}" --arg s "${who:-$(basename "$PWD")}" --arg b "$show" --arg f "$field" --arg v "$save" \
+  req="$(jq -nc --arg u "$(logins_join "$from" "${args[1]}")" --arg t "$(logins_join "$to" "${args[3]}")" --arg s "${who:-$(basename "$PWD")}" --arg b "$show" --arg f "$field" --arg v "$save" \
     '{cmd: "login-handover", url: $u, to: $t, session: $s, show: $b, field: $f, save: $v}')"
   xclaude_ask 720 "$req" || return 1
   if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; jq -e '.ok' >/dev/null <<<"$XCLAUDE_OUT"; return $?; fi
@@ -211,6 +211,14 @@ logins_handover() {  # <from id> </path> <to id> </path> --show T --field T --sa
 }
 
 logins_url() { logins_entries | jq -r --arg i "$1" '[.[] | select(.id == $i) | .url][0] // ""'; }  # <id>
+# <entry url> </path>: the address of that path. An entry that names one shop (/store/<id>) keeps it for a path without /store/:
+# the bare address would open whichever shop was used last.
+logins_join() {
+  local origin base=""
+  origin="$(logins_origin "$1")"
+  case "$2" in /store/*) ;; *) base="$(sed -n 's|^[a-z]*://[^/?#]*\(/store/[^/?#]*\).*|\1|p' <<<"$1")" ;; esac
+  printf '%s%s%s\n' "$origin" "$base" "$2"
+}
 logins_origin() { sed 's|^\([a-z]*://[^/?#]*\).*|\1|' <<<"$1"; }  # <url>
 
 logins_accounts() {  # <entries JSON>: one line per entry with an account or a note

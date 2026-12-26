@@ -87,6 +87,12 @@ expect "access: yes from the app" "$(cli logins list --json | jq -r '.[]|select(
 out="$(cli logins request crm 2>&1)"; expect "request: a no fails" "$?" "1"; has "request: says why" "$out" "the person said no"
 out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out" "Hello"; has "page: fields" "$out" "Fields: Search"; has "page: icon buttons" "$out" "Buttons without a text: Show key"
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
+echo '[{"id":"crm","url":"https://crm.example.test/start"},{"id":"shop-a","url":"https://admin.example.test/store/shop-a"}]' > "$DEPLOYS_CONFIG/logins.json"
+cli logins page shop-a /settings/shipping >/dev/null 2>&1
+expect "page: a path stays in the entry's shop" "$(jq -r .url "$tmp/asked-login-page.json")" "https://admin.example.test/store/shop-a/settings/shipping"
+cli logins page shop-a /store/shop-b/x >/dev/null 2>&1
+expect "page: a path that names a shop is taken as it is" "$(jq -r .url "$tmp/asked-login-page.json")" "https://admin.example.test/store/shop-b/x"
+echo '[{"id":"crm","url":"https://crm.example.test/start"}]' > "$DEPLOYS_CONFIG/logins.json"
 cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
 cli logins click crm More "Order paid" >/dev/null 2>&1

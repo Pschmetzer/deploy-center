@@ -883,6 +883,8 @@ deploys logins account shop-a -                                 # forget it
 
 `deploys logins request <id> [/path]` asks you, in Deploy Center, to let it fill in a sign-in; `page <id> [/path]` reads a page of that app in the built-in browser, `click <id> <text> [<row>]` (`<row>`: another text in the same row, when several buttons have the same name) and `type <id> <field> <text>` use it. The app has to run and asks you first ([SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own)). `--session NAME` is the name shown to you (default: the folder). `request` also takes an address (`https://shop.example.com`): a site not listed yet becomes an entry and the app asks you for its login once; what you discard is not proposed again. On sites chosen for the automatic sign-in nothing is asked. The column ACCESS in `deploys logins list` says whether a login is stored in the keychain: yes, no, or unknown while the app is closed. The addresses of your apps go into `~/.config/deploys/logins.json`.
 
+When a login entry's address names one shop (`/store/<id>`), a path without `/store/` is opened in that shop.
+
 `deploys logins handover <from> </path> <to> </path> --show <button> --field <field> --save <button>` lets the app take a key from one signed-in page to another, for example a webhook secret from a shop into your own tool. A window shows both addresses, you confirm every handover with Touch ID, and Deploy Center presses the button that shows the key, puts it into the password field of the second page and saves. The session learns only whether it worked; the key is never in its output, the clipboard, a file or the log.
 
 ### Test logins
