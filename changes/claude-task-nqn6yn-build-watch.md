@@ -1,0 +1,1 @@
+- Claude Code build monitor: a build that fails between two looks (30 s) is now reported too.
