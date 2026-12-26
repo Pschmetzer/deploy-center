@@ -96,7 +96,7 @@ cmd_deploy() {
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
       # Production waits for its approvals on every host (Vercel and Render ask in their own start). msha: the approved
       # commit of this member, never carried on to the next one of a group.
-      msha="$sha"
+      msha="$sha"; began=$SECONDS
       { [ -n "$pv" ] || ! team_on || msha="$(DEPLOYS_FORCE_REASON="$force" team_gate_start "$plat" "${p#*:}" "$pid" "$sha")"; } &&
       out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${msha:+--sha "$msha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
       ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
@@ -119,6 +119,8 @@ cmd_deploy() {
         wrc=0; [ -n "$did" ] || { group_json_out "$count"; echo "${ERED}Error:${EPLAIN} could not follow $p: the platform named no deploy id$([ "$i" -ge "$count" ] || echo "; the rest of the group was not started")" >&2; exit 3; }
         if [ "$json" = 1 ]; then "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} >&2 || wrc=$?
         else "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} || wrc=$?; fi
+        # The journal says how a waited production deploy ended, with its time (journal_finish, lib/locking.sh).
+        [ -n "$pv" ] || journal_finish "$plat" "${p#*:}" "$wrc" "$((SECONDS - began))" "$did" "${msha:-$(printf '%s' "$ex" | jq -r '.sha // empty' 2>/dev/null)}" "$pid"
         if [ "$wrc" != 0 ]; then
           group_json_out "$count"
           rest=""; [ "$i" -ge "$count" ] || rest="; the rest of the group was not started"
