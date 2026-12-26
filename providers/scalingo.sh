@@ -253,7 +253,7 @@ scalingo_deploy_json() {
   branch="$(printf '%s' "$link" | jq -r '.branch // empty')"
   [ -n "$branch" ] || { rm -f "$lock"; die "Scalingo: $id has no linked repository branch: deploy it with git push"; }
   if ! out="$(start_post scalingo_call POST "/apps/$id/scm_repo_link/manual_deploy" "$(jq -nc --arg b "$branch" '{branch:$b}')" 2>&1)"; then
-    start_unlock "$lock"; die "Scalingo: deploying $id failed: $out $(start_note "$out")"
+    start_unlock "$lock"; die "Scalingo: deploying $id failed: $out"
   fi
   printf '%s' "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || die "Scalingo answered without a deployment for $id"
   printf '%s' "$out" | jq -c "$SCALINGO_JQ"'.deployment | {id:.id, url:null, state:(.status // "queued"), phase:((.status // "queued") | phase)}'

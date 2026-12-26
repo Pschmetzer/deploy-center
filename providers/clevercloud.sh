@@ -226,7 +226,7 @@ clevercloud_deploy_json() {
   # Read the application first: a missing id or a rate limit ends here, before anything is sent.
   base="$(clevercloud_base "$id" 2>&1)" || { rm -f "$lock"; die "Clever Cloud: could not read application $id: $base"; }
   if ! out="$(start_post clevercloud_call POST "$base/instances${q:+?$q}" 2>&1)"; then
-    start_unlock "$lock"; die "Clever Cloud: deploying $id failed: $out $(start_note "$out")"
+    start_unlock "$lock"; die "Clever Cloud: deploying $id failed: $out"
   fi
   printf '%s' "$out" | jq -e '.deploymentId | type == "string"' >/dev/null 2>&1 || die "Clever Cloud answered without a deployment for $id"
   printf '%s' "$out" | jq -c '{id:.deploymentId, url:null, state:"WIP", phase:"queued"}'

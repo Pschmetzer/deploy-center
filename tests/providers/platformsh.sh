@@ -46,6 +46,9 @@ printf '{}\n502\n' > "$pg/platformsh/POST_projects_alpha_environments_main_redep
 # The locks are the CLI's own, so this one goes through deploys.
 cli() { DEPLOYS_LIB=1 HOME="$tmp" NO_COLOR=1 /bin/bash -c '. ./deploys; set +e; platformsh_deploy_json alpha' >/dev/null 2>&1; }
 rm -rf "$DEPLOYS_CONFIG"; mkdir -p "$DEPLOYS_CONFIG"; cp "$pg/platformsh/config/providers.json" "$DEPLOYS_CONFIG/"
+msg="$(FIXTURES="$pg" DEPLOYS_LIB=1 HOME="$tmp" NO_COLOR=1 /bin/bash -c '. ./deploys; set +e; platformsh_deploy_json alpha' 2>&1)"
+expect "deploy: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
+rm -rf "$DEPLOYS_CONFIG/locks"
 FIXTURES="$pg" cli
 : > "$CALLS"; cli; rc=$?
 expect "deploy: after an unclear failure a second start is refused, nothing sent" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"

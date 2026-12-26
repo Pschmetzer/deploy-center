@@ -72,6 +72,7 @@ printf '#!/bin/bash\ncase "$*" in *manual_deploy*) cat >/dev/null; printf "{}\\n
 fresh; msg="$(DEPLOYS_LIB=1 bash -c '. ./deploys; set +e; (scalingo_deploy_json alpha)' 2>&1)"; rc=$?
 expect "deploy: an unclear failure keeps the start lock" "$rc:$(find "$tmp/config/locks" -type f 2>/dev/null | grep -c .)" "1:1"
 has "deploy: says it may have started" "$msg" "may have started"
+expect "deploy: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
 cp "$tmp/curl.fake" "$tmp/bin/curl"
 # The log address comes from the API: the bearer token goes nowhere else.
 mkdir -p "$tmp/fx"; cp -R tests/fixtures/scalingo "$tmp/fx/scalingo"

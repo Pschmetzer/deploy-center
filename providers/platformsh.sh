@@ -331,7 +331,7 @@ platformsh_deploy_json() {
   href="$(platformsh_path "$href")" || { rm -f "$lock"; die "Platform.sh: odd redeploy link for $id"; }
   echo "Note: Platform.sh redeploys what is already there and builds nothing: your newest commit does not go live." >&2
   if ! out="$(start_post platformsh_call POST "$href" 2>&1)"; then
-    start_unlock "$lock"; die "Platform.sh: redeploying $id failed: $out $(start_note "$out")"
+    start_unlock "$lock"; die "Platform.sh: redeploying $id failed: $out"
   fi
   printf '%s' "$out" | jq -e '._embedded.activities[0].id | type == "string"' >/dev/null 2>&1 || die "Platform.sh answered without an activity for the redeploy of $id"
   printf '%s' "$out" | jq -c "$PLATFORMSH_JQ"'._embedded.activities[0] | (.state //= "pending") | {id:.id, url:null, state:raw, phase:phase}'

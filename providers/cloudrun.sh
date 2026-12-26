@@ -263,7 +263,7 @@ cloudrun_deploy_json() {
   url="$(printf '%s' "$svc" | jq -r '.uri // ""')"
   echo "Note: Cloud Run redeploys what is already there and builds nothing: your newest commit does not go live." >&2
   if ! out="$(start_post cloudrun_patch "$path?updateMask=template&forceNewRevision=true" "$body" 2>&1)"; then
-    start_unlock "$lock"; die "Cloud Run: redeploying $id failed: $out $(start_note "$out")"
+    start_unlock "$lock"; die "Cloud Run: redeploying $id failed: $out"
   fi
   cloudrun_operation "$out" "$url" || die "Cloud Run answered without an operation for the redeploy of $id"
 }
@@ -315,7 +315,7 @@ cloudrun_rollback() {  # cloudrun_rollback <service id> [revision]
         + [.traffic[]? | select((.tag // "") != "") | .percent = 0])}
     | if .etag == null then del(.etag) else . end')"
   if ! out="$(start_post cloudrun_patch "$path?updateMask=traffic" "$body" 2>&1)"; then
-    start_unlock "$lock"; die "Cloud Run: rolling $id back failed: $out $(start_note "$out")"
+    start_unlock "$lock"; die "Cloud Run: rolling $id back failed: $out"
   fi
   cloudrun_operation "$out" "" "Cloud Run: all traffic goes to $rev; it stays pinned until you send it to the latest revision again" \
     || die "Cloud Run answered without an operation for the rollback of $id"
