@@ -538,6 +538,13 @@ if [ "$install" = 1 ]; then
   was_running=0
   # The installed app only: a shell whose command line mentions the path is not it, nor the iPhone app in the Simulator.
   running() { pgrep -fq "^$dest/Contents/MacOS/DeployCenter"; }
+  # A sign-in the person is in the middle of (SessionLogins writes until when, 15 minutes at most): wait, its tab would be lost.
+  held="$HOME/Library/Application Support/app.deploycenter.mac/signin-open"
+  said=0
+  while running && [ -f "$held" ] && [ "$(date +%s)" -lt "$(head -n 1 "$held" | tr -dc '0-9' | grep . || echo 0)" ]; do
+    [ "$said" = 1 ] || echo "Waiting: a sign-in is open in Deploy Center (15 minutes at most)."
+    said=1; sleep 10
+  done
   if running; then
     was_running=1
     osascript -e 'tell application id "app.deploycenter.mac" to quit' >/dev/null 2>&1 || true

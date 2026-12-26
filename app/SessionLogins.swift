@@ -69,6 +69,12 @@ enum SessionAccess {
         !reload && !automatic && current != nil && current == central(for: host)
     }
 
+    /// How long an open sign-in holds off a restart: long enough to confirm on the phone, short enough for a forgotten tab.
+    static let signInHold: TimeInterval = 15 * 60
+    static func busyUntil(_ since: [Date], now: Date = Date()) -> Date? {
+        since.map { $0.addingTimeInterval(signInHold) }.filter { $0 > now }.max()
+    }
+
     /// The name a notification gives a site.
     static func siteName(_ host: String) -> String {
         WebPolicy.under(host, "google.com") ? "Google" : WebPolicy.under(host, "shopify.com") ? "Shopify" : host
@@ -520,7 +526,8 @@ struct SessionAskForm: View {
     @Published private(set) var stuck: [String: String] = [:]
     private var signingIn: [String: Task<String, Never>] = [:]
     /// Sites whose tab waits for the person (second factor, a confirmation, a button to press), and the address it waited at.
-    @Published private(set) var waiting: [String: String] = [:]
+    @Published private(set) var waiting: [String: String] = [:] { didSet { noteOpenSignIns() } }
+    private var waitingSince: [String: Date] = [:]
     private var watcher: Task<Void, Never>?
     /// Hosts found signed in without a cookie, and when. Counts for a day, then the page is looked at again.
     private var storageSeen: [String: Date] = [:]
@@ -626,6 +633,48 @@ struct SessionAskForm: View {
     }
 
     // MARK: waiting for the person
+
+    /// Read by build.sh --install, which waits until that time; the hosts are opened again after a restart.
+    private func noteOpenSignIns() {
+        waitingSince = waitingSince.filter { waiting[$0.key] != nil }
+        for h in waiting.keys where waitingSince[h] == nil { waitingSince[h] = Date() }
+        let file = AppDirs.support.appendingPathComponent("signin-open")
+        if let until = SessionAccess.busyUntil(Array(waitingSince.values)) {
+            try? FileManager.default.createDirectory(at: AppDirs.support, withIntermediateDirectories: true)
+            try? "\(Int(until.timeIntervalSince1970))\n".write(to: file, atomically: true, encoding: .utf8)
+        } else {
+            try? FileManager.default.removeItem(at: file)
+        }
+        UserDefaults.standard.set(waitingSince.mapValues(\.timeIntervalSince1970), forKey: "loginsOpen")
+    }
+
+    /// A sign-in runs, a window asks for a login, or a tab has waited for the person for less than `signInHold`.
+    var signInOpen: Bool {
+        !signingIn.isEmpty || SessionAsks.shared.queue.contains { $0.isStore || $0.kind == .signIn }
+            || SessionAccess.busyUntil(Array(waitingSince.values)) != nil
+    }
+
+    /// Quitting or restarting would close the tab the person is confirming in; true when the app may go.
+    func confirmQuit(restart: Bool) -> Bool {
+        guard signInOpen else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = L("A sign-in is still open", "Eine Anmeldung ist noch offen")
+        a.informativeText = L("Its tab closes and you start over.", "Ihr Tab wird geschlossen und du beginnst von vorn.")
+        a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
+        a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    /// After a restart: the sites whose sign-in was open a short while ago, on their front page again.
+    func reopenSignIns() {
+        let kept = UserDefaults.standard.dictionary(forKey: "loginsOpen") as? [String: Double] ?? [:]
+        UserDefaults.standard.removeObject(forKey: "loginsOpen")
+        for (host, since) in kept where SessionAccess.busyUntil([Date(timeIntervalSince1970: since)]) != nil {
+            guard let url = SessionAccess.target("https://" + host)?.url, let t = tab(host, load: url) else { continue }
+            Task { await settle(t.web); if await asks(host, t.web) == true || SessionAccess.isCentral(BrowserCredentials.host(t.web.url?.absoluteString ?? "") ?? "") { needsPerson(host) } }
+        }
+    }
 
     private var pages: [(id: UUID, host: String?)] {
         AppBrowser.shared.tabs.map { ($0.id, BrowserCredentials.host($0.web.url?.absoluteString ?? "")) }

@@ -41,6 +41,10 @@ func suite_session_logins() {
     expectSame("no account asked, or a page of its own: as before", usable("accounts.google.com", "") + usable("shop.example.com", "two@example.com"),
                ["one@example.com", "u"])
 
+    let t0 = Date(timeIntervalSince1970: 100_000)
+    expect("open sign-in: holds 15 minutes from the last one", SessionAccess.busyUntil([t0, t0 - 3600], now: t0 + 60) == t0 + 900, true)
+    expect("open sign-in: a forgotten tab holds nothing", SessionAccess.busyUntil([t0], now: t0 + 901) == nil && SessionAccess.busyUntil([], now: t0) == nil, true)
+
     let app = UUID(), google = UUID(), other = UUID()
     let pages: [(id: UUID, host: String?)] = [(app, "accounts.google.com"), (google, "accounts.google.com"), (other, "shop.example.com")]
     func shown(_ host: String, _ own: [String: UUID]) -> UUID? { SessionAccess.shownTab(host, own: own, pages: pages) }
