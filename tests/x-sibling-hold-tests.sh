@@ -31,7 +31,7 @@ expect "no state is unknown" "$(lib sibling_verdict '')" unknown
 out="$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-sibling-hold.sh
   safe_name() { :; }; resolve() { export PNAME="$1" PID=p1 PLAT=fake; }
   printf '#!/bin/bash\necho \047[{"id":"p1","name":"api","latestState":"CANCELED","phase":"canceled"}]\047\n' > "$tmp/self"
-  chmod +x "$tmp/self"; export SELF="$tmp/self"; x_sibling_hold_main api web; echo "rc=$?") )"
+  chmod +x "$tmp/self"; export SELF="$tmp/self"; x_sibling_hold_main api web || echo "rc=$?") )"
 expect "canceled says why and exits 2" "$out" "Unknown: the newest build of api was canceled or skipped, so the backend may still be the old one.
 rc=2"
 exit "$fails"
