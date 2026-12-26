@@ -1,0 +1,1 @@
+- Mac panel: a process that is in use (a running test or dev server) now stands apart in orange, and its button says "Stop anyway" instead of looking like the one for a hung or orphaned run.

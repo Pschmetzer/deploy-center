@@ -1,0 +1,1 @@
+- Settings › iPhone has a list "What does my iPhone have?": for each key the day it was saved on this Mac and a link that revokes it at Vercel, Render or GitHub.

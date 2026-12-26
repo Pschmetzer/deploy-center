@@ -1,0 +1,1 @@
+- Mac app: the deploy window's "Only these projects" field accepts a second project name; the comma no longer disappears while typing.

@@ -162,8 +162,8 @@ enum TeamRules {
                     guard let list = v as? [Any] else { f.problems.append("approverGroups.\(name): must be a list"); continue }
                     var logins: [String] = []
                     for item in list {
-                        if let s = item as? String, s.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil { logins.append(s) }
-                        else { f.problems.append("approverGroups.\(name): \(item) is not a GitHub login") }
+                        if let s = item as? String, s.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil || isTeamName(s) { logins.append(s) }
+                        else { f.problems.append("approverGroups.\(name): \(item) is not a GitHub login or @org/team") }
                     }
                     f.approverGroups[name] = logins
                 }
@@ -188,6 +188,9 @@ enum TeamRules {
                     else if let d = item as? [String: Any], let s = d["login"] as? String, !s.isEmpty {
                         f.observers.append(Observer(login: s, until: d["until"].map { "\($0)" }))
                     } else { f.problems.append("observers: each must be a login or {\"login\", \"until\"}") }
+                }
+                for o in f.observers where o.login.hasPrefix("@") && !isTeamName(o.login) {
+                    f.problems.append("observers: \"\(o.login)\" is not an @org/team")
                 }
             } else { f.problems.append("observers: must be a list") }
         }
@@ -402,11 +405,27 @@ enum TeamRules {
         return TimeZone(identifier: id)
     }
 
+    // MARK: GitHub teams in "observers" and "approverGroups"
+
+    /// "@org/slug" (lowercased) → the logins in it (lowercased). A team that is missing could not be read.
+    typealias Members = [String: [String]]
+
+    static func isTeamName(_ s: String) -> Bool { s.range(of: "^@[A-Za-z0-9-]+/[A-Za-z0-9_-]+$", options: .regularExpression) != nil }
+
+    /// The teams whose members a decision under <r> needs.
+    static func teamsNamed(_ r: Rules) -> [String] {
+        let names = r.observers.map(\.login) + r.approverGroups.values.flatMap { $0 }
+        return Set(names.filter(isTeamName).map { $0.lowercased() }).sorted()
+    }
+
     // MARK: Observers
 
-    static func isObserver(_ login: String, _ observers: [Observer], now: Date) -> Bool {
+    static func isObserver(_ login: String, _ observers: [Observer], now: Date, members: Members = [:]) -> Bool {
         observers.contains { o in
-            guard o.login.lowercased() == login.lowercased() else { return false }
+            let name = o.login.lowercased()
+            // A team that could not be read counts as if the login were in it: nobody can tell that it is not.
+            let named = name.hasPrefix("@") ? members[name]?.contains(login.lowercased()) ?? true : name == login.lowercased()
+            guard named else { return false }
             guard let u = o.until else { return true }
             return now < (end(of: u) ?? .distantFuture)   // a date that cannot be read keeps it counting
         }
@@ -587,9 +606,20 @@ enum TeamRules {
     }
 
     /// The groups of approverGroups that one of <have> belongs to (logins in any case), sorted.
-    static func groupsCovered(_ have: [Approval], groups: [String: [String]]) -> [String] {
+    static func groupsCovered(_ have: [Approval], groups: [String: [String]], members: Members = [:]) -> [String] {
+        let all = groups.mapValues { list in Set(list.flatMap { name -> [String] in
+            let n = name.lowercased()
+            return n.hasPrefix("@") ? members[n] ?? [] : [n]
+        }) }
+        // One person covers one group, also when teams put them in several: those in the fewest groups are placed first.
         let who = Set(have.map { $0.user.lowercased() })
-        return groups.filter { $0.value.contains { who.contains($0.lowercased()) } }.keys.sorted()
+            .map { u in (user: u, groups: all.filter { $0.value.contains(u) }.keys.sorted()) }
+            .sorted { ($0.groups.count, $0.user) < ($1.groups.count, $1.user) }
+        var covered = Set<String>()
+        for person in who {
+            if let free = person.groups.first(where: { !covered.contains($0) }) { covered.insert(free) }
+        }
+        return covered.sorted()
     }
 
     /// With approvalsValidHours, approvals older than that no longer count, and one whose time is not known (nil hours) neither.
@@ -635,10 +665,10 @@ enum TeamRules {
     /// not known). Order as on the Mac: observer, then (production deploys only) the file's problems, the "iphone" rules
     /// (which only this app reads), freeze, window and approvals. A rollback and a cancel are refused only for observers: they are how a bad deploy is undone.
     static func decide(_ action: Action, project: String, rules: Rules, login: String?, approvals: ApprovalAnswer?, now: Date,
-                       local: TimeZone = .current, changesRequested: [Approval] = []) -> Decision {
+                       local: TimeZone = .current, changesRequested: [Approval] = [], members: Members = [:]) -> Decision {
         var d = Decision(allowed: true, codes: [], reasons: [])
         func refuse(_ code: String, _ why: String) { d.allowed = false; d.codes.append(code); d.reasons.append(why) }
-        if let login, isObserver(login, rules.observers, now: now) {
+        if let login, isObserver(login, rules.observers, now: now, members: members) {
             refuse("observer", L("\(login) is an observer in deploy-center.json: observers can look, not deploy.",
                                  "\(login) ist Beobachter in deploy-center.json: Beobachter können schauen, nicht deployen."))
             return d
@@ -702,7 +732,7 @@ enum TeamRules {
                 return d
             }
             d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \(ageText($0.1)))" }
-            if rules.approvalsFromGroups > 0 { d.groups = groupsCovered(e.have, groups: rules.approverGroups) }
+            if rules.approvalsFromGroups > 0 { d.groups = groupsCovered(e.have, groups: rules.approverGroups, members: members) }
             if e.have.count < need {
                 var why = L("\(project) needs \(need) approval(s) from someone other than you; found \(e.have.count).",
                             "\(project) braucht \(need) Freigabe(n) von jemand anderem als dir; gefunden: \(e.have.count).")
