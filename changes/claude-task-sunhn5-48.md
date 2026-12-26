@@ -1,0 +1,1 @@
+- The menu bar's "Deploy …" and "Repeat the last deploy run" now warn like the window's question: the red risk reasons and a time you marked as risky.

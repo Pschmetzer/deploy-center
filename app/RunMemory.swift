@@ -60,7 +60,7 @@ extension Store {
         let marks = confirmMarks(live)
         a.informativeText = lines.joined(separator: "\n")
             + (jobs.count > 12 ? "\n" + L("and \(jobs.count - 12) more", "und \(jobs.count - 12) weitere") : "")
-            + "\n\n" + DeployConfirm.newest + marks
+            + "\n\n" + DeployConfirm.newest + DeployConfirm.warnings(live) + marks
         let deploy = a.addButton(withTitle: L("Deploy", "Deployen"))
         let cancel = a.addButton(withTitle: L("Cancel", "Abbrechen"))
         // The same rule as the deploy question: then Return cancels and going live takes ⌘D.

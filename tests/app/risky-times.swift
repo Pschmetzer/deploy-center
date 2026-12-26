@@ -22,6 +22,12 @@ func suite_risky_times() {
     let clock24 = Locale(identifier: "de_DE")
     expect("risky: the hint names the moment", RiskyTimes.hint("fri 15:00-24:00", at: fri, local: utc, locale: clock24)?.contains("16:40") ?? false, true)
 
+    // The alerts (menu bar, repeat the last run) say it too, for what goes live only.
+    let live = [item(.vercel)]
+    expect("risky: the alert names the marked time", DeployConfirm.warnings(live, riskyTimes: "fri 15:00-24:00", at: fri, local: utc).hasSuffix(RiskyTimes.hint("fri 15:00-24:00", at: fri, local: utc) ?? "-"), true)
+    expect("risky: the alert outside it says nothing", DeployConfirm.warnings(live, riskyTimes: "fri 15:00-24:00", at: monday, local: utc), DeployConfirm.riskNote(live))
+    expect("risky: previews alone are not warned about", DeployConfirm.warnings([], riskyTimes: "fri 15:00-24:00", at: fri, local: utc), "")
+
     // The app's language with the Mac's clock, whatever the clock of the Mac that runs this.
     var us24 = Locale.Components(identifier: "de_DE"); us24.hourCycle = .zeroToTwentyThree
     var de12 = Locale.Components(identifier: "de_DE"); de12.hourCycle = .oneToTwelve

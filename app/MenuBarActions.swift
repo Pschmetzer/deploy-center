@@ -42,7 +42,7 @@ struct MenuBarProjectActions: View {
 
     /// One question, then the same way a row deploys (owner check, deploy window, typed name).
     private func deploy(_ i: Item) {
-        let text = DeployConfirm.message([i], platforms: false) + DeployConfirm.headNote([i]) + DeployConfirm.riskNote([i])
+        let text = DeployConfirm.message([i], platforms: false) + DeployConfirm.headNote([i]) + DeployConfirm.warnings([i])
             + store.confirmMarks([i])
         guard SafeAlert.confirm(L("Put \(Demo.mask(i.name)) live now?", "\(Demo.mask(i.name)) jetzt live schalten?"), text,
                                 action: Wording.goLive) else { return }
