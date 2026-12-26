@@ -97,6 +97,7 @@ struct ContentView: View {
     @State var linkRepoError: String?
     @State private var showShortcuts = false
     @State private var showPreviews = false
+    @State private var showShipRound = false
     @State var pathItem: Item?
     @State var budgetItem: Item?
     @State var budgetText = ""
@@ -583,7 +584,7 @@ struct ContentView: View {
             }
         }
         // Not while a sheet is open: there ⌘F belongs to the build log's find bar.
-        .focusedSceneValue(\.windowActions, logItem != nil || detailItem != nil || showJournal || showCosts || showShortcuts || showPreviews ? nil
+        .focusedSceneValue(\.windowActions, logItem != nil || detailItem != nil || showJournal || showCosts || showShortcuts || showPreviews || showShipRound ? nil
                            : WindowActions(tabs: tabCommands, search: { searchFocused = true },
                                            history: { showJournal = true },
                                            costs: store.costs == nil ? nil : { showCosts = true },
@@ -617,6 +618,7 @@ struct ContentView: View {
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
         .sheet(isPresented: $showJournal, onDismiss: { journalKind = nil }) { JournalView(costs: store.costs, initialKind: journalKind) }
         .sheet(isPresented: $showShortcuts) { ShortcutSheet() }.sheet(isPresented: $showPreviews) { PreviewsSheet() }
+        .sheet(isPresented: $showShipRound) { ShipRoundView(store: store) }
         .sheet(item: $linkRepoItem) { i in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Link \(Demo.mask(i.name)) to a repo", "\(Demo.mask(i.name)) mit einem Repo verknüpfen")).font(.headline)
@@ -791,6 +793,7 @@ struct ContentView: View {
                 } else { store.openSettings(.platforms) }
             case "shortcuts", "previews": if req.kind == "shortcuts" { showShortcuts = true } else { showPreviews = true }
             case "journal": showJournal = true
+            case "shipRound": showShipRound = true
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")

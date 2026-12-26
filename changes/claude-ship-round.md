@@ -1,0 +1,1 @@
+- Mac app: "Ship round" in the command palette goes through the waiting projects one card at a time, riskiest first: L asks to go live, P previews, S puts off, N goes on; at the end it lists what went live.

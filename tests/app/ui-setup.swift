@@ -57,6 +57,16 @@ func suite_ui_setup() {
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
+    // The ship round: riskiest first, each card passed once, nothing marked by itself.
+    let order = ShipRoundState.ordered([(key: "a", score: 1), (key: "b", score: 101), (key: "c", score: 1)])
+    expect("ship round: riskiest first, equals keep their order", order, ["b", "a", "c"])
+    var ship = ShipRoundState(order: order)
+    expect("ship round: starts at the first with no marks", "\(ship.current ?? "-") \(ship.marks.count)", "b 0")
+    ship.pass(.deploy); ship.pass(.later); ship.pass(.next)
+    expect("ship round: marks by card", "\(ship.keys(.deploy)) \(ship.keys(.later)) \(ship.keys(.next)) \(ship.current ?? "-")", "[\"b\"] [\"a\"] [\"c\"] -")
+    ship.pass(.deploy)
+    expect("ship round: nothing after the last card", ship.keys(.deploy), ["b"])
+
     // The first start's button per platform opens that platform, not always the first one.
     expect("setup target: the asked platform", Connection.setupTarget("connect-render", both, none)?.cli ?? "-", "render")
     expect("setup target: else the first not connected", Connection.setupTarget("connect", both, vercelOnly)?.cli ?? "-", "render")
