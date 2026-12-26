@@ -1,0 +1,1 @@
+- `deploys deploy-at <project> --after-pr owner/repo#1,owner/repo#2 --yes` deploys once, when all named pull requests are merged. It shows the other waiting commits first; a later commit that belongs to none of them, or a pull request closed without a merge, stops it and tells you.
