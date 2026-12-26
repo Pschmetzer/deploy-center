@@ -1755,7 +1755,8 @@ expect "curl: every call goes to that host's API" \
 expect "curl: the token is never in argv" "$(grep '^argv ' "$CALLS" | grep -c SECRET)" "0"
 expect "curl: the token goes in on stdin" "$(grep -c '^stdin header = "PRIVATE-TOKEN: glpat-SECRET"' "$CALLS")" "$(grep -c '^argv ' "$CALLS")"
 : > "$CALLS"
-PATH="$gl/curl:$PATH" DEPLOYS_GITLAB_CURL=1 GITLAB_HOST=git.example.com GITLAB_TOKEN=glpat-SECRET \
+# Without the five-minute cache: the glab run above has asked the same question, and no call would be made.
+DEPLOYS_GITLAB_CACHE_SECS=0 PATH="$gl/curl:$PATH" DEPLOYS_GITLAB_CURL=1 GITLAB_HOST=git.example.com GITLAB_TOKEN=glpat-SECRET \
   gitlab_open_prs_of gitlab.com/me/app "$gpd"
 expect "curl: the token is not sent to another host" "$(grep -c 'https://gitlab.com/api/v4/' "$CALLS"):$(grep -c SECRET "$CALLS")" "1:0"
 
@@ -2262,7 +2263,7 @@ expect "CLI-030: no launchd: a cron line, no job file" "$( (PATH="$tmp/nolc"; DE
 hp="$(mktemp -d)"; mkdir -p "$hp/hooks.d"
 printf '#!/bin/sh\necho "own=${DEPLOYS_ROUTINE_TOKEN:-none} host=${VERCEL_TOKEN:-none} mine=${MY_HOOK_VAR:-none}"\n' > "$hp/hooks.d/pre-deploy-env"; chmod 700 "$hp/hooks.d" "$hp/hooks.d/pre-deploy-env"
 hrun() { DEPLOYS_CONFIG="$hp" DEPLOYS_ROUTINE_TOKEN=r1 VERCEL_TOKEN=v1 MY_HOOK_VAR=m1 DEPLOYS_LIB=1 bash -c '. ./deploys; hook_run pre-deploy vercel web abc' 2>&1; }
-expect "hooks.d: deploys' own keys are not passed on" "$(hrun)" "own=none host=v1 mine=m1"
+expect "hooks.d: deploys' own keys and the hosts' tokens are not passed on" "$(hrun)" "own=none host=none mine=m1"
 expect "hooks.d: DEPLOYS_HOOK_ENV=minimal drops the rest" "$(DEPLOYS_HOOK_ENV=minimal hrun)" "own=none host=none mine=none"
 expect "hooks.d: DEPLOYS_HOOK_KEEP keeps a name" "$(DEPLOYS_HOOK_ENV=minimal DEPLOYS_HOOK_KEEP=MY_HOOK_VAR hrun)" "own=none host=none mine=m1"
 printf '#!/bin/sh\nexit 1\n' > "$hp/hooks.d/pre-deploy-env"
