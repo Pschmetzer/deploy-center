@@ -1,0 +1,1 @@
+- `opus-saver`, `cloud-move` and `idle-archive` refuse `--yes` together with `--json` (exit 2). Before, they only listed and did nothing, without saying so.

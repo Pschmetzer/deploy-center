@@ -76,4 +76,6 @@ dd="$(lib_text() { DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; '"$1
 expect "default: not 'turned on by the user'" "$(grep -c "turned on by the user" <<<"$dd") $(grep -c "default setting, switch off with deploys opus-saver off" <<<"$dd")" "0 1"
 echo '{"opusSaver":true}' > "$tmp/ds.json"
 expect "explicit true: says the user" "$(DSESS_CONF="$tmp/ds.json" DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; DSESS_CONF="'"$tmp"'/ds.json"; opussaver_text_down' | grep -c "turned on by the user")" 1
+# --json only lists: with --yes it is refused, not silently ignored
+rc=0; run --yes --json >/dev/null 2>&1 || rc=$?; expect "--yes with --json is refused" "$rc" 2
 exit "$fails"

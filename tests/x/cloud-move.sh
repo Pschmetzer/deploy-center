@@ -16,4 +16,6 @@ run --yes >/dev/null 2>&1
 expect "the message is waiting for it" "$(ls "$DEPLOYS_CONFIG/control/inbox")" aaa.jsonl
 expect "asked only once" "$(run --json | jq '.sessions|length')" 0
 run on >/dev/null; expect "switch" "$(run status)" on
+# --json only lists: with --yes it is refused, not silently ignored
+rc=0; run --yes --json >/dev/null 2>&1 || rc=$?; expect "--yes with --json is refused" "$rc" 2
 exit "$fails"

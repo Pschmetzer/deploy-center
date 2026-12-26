@@ -72,4 +72,7 @@ expect "queued as duplicate" "$(jq -r '[.queue[]|.title+":"+.why]|join(",")' "$D
 expect "the one that stays is told" "$(jq -r '.text | test("s2.*halfway there")' "$DEPLOYS_CONFIG/control/inbox/keeper.jsonl")" true
 expect "the handed-over answer is no nudge: it is not dropped when old" "$(jq -r .from "$DEPLOYS_CONFIG/control/inbox/keeper.jsonl")" deploy-center
 cli idle-archive duplicates on >/dev/null; expect "switch" "$(cli idle-archive duplicates status)" "on (10 min)"
+# --json only lists: with --yes it is refused, not silently ignored
+rc=0; cli idle-archive --yes --json >/dev/null 2>&1 || rc=$?; expect "--yes with --json is refused" "$rc" 2
+rc=0; cli idle-archive duplicates --yes --json >/dev/null 2>&1 || rc=$?; expect "duplicates --yes with --json is refused" "$rc" 2
 exit "$fails"
