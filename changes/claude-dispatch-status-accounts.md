@@ -1,0 +1,1 @@
+- `deploys dispatch status` names each account at its limit and when it is free again (also in `--json`, as `limited`).
