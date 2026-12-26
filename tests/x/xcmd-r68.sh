@@ -13,11 +13,12 @@ i=0; while [ $i -lt 3000 ]; do : > "$tmp/many/untracked-file-with-a-long-name-$i
 o="$(strict 'repos_one "$1" 0 0' "$tmp/many" 2>&1)"
 has "repos: many untracked files are uncommitted changes" "$o" "3000 untracked: untracked-file-with-a-long-name-"
 
-# perf: a duration like 1.5h is no number, not the end of deploys.
-expect "perf_dur 1.5h fails" "$(strict 'perf_dur 1.5h || echo failed' 2>/dev/null)" "failed"
+# perf: a duration is a number with s, m or h, a decimal too; anything else is no number, not the end of deploys.
+expect "perf_dur 1.5h" "$(strict 'perf_dur 1.5h || echo failed' 2>/dev/null)" "5400"
+expect "perf_dur 1.5.0h fails" "$(strict 'perf_dur 1.5.0h || echo failed' 2>/dev/null)" "failed"
 expect "perf_dur 10m" "$(strict 'perf_dur 10m')" "600"
-o="$(strict 'perf_main brake pause 1.5h' 2>&1)"; rc=$?
-expect "perf brake pause 1.5h: a usage error" "$rc" "2"
+o="$(strict 'perf_main brake pause 1.5.0h' 2>&1)"; rc=$?
+expect "perf brake pause 1.5.0h: a usage error" "$rc" "2"
 
 # perf finished: a server with no port keeps its folder and its command line apart.
 printf '1\tarchived\t100\t50\t1,2\t-\t/work/proj\tnodemon worker.js\n' > "$tmp/shed.tsv"

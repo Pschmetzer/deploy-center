@@ -33,15 +33,15 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
     /// Which group a job is listed under in Settings: (sort order, title). A job this app does not know yet goes to "Other".
     var group: (order: Int, title: String) {
         switch name {
-        case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "loadguard", "guard", "env-diff":
+        case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "todo-auto", "loadguard", "guard", "env-diff":
             return (0, L("Deploy", "Deploy"))
         case let n where n.hasPrefix("deploy-daily-"):
             return (0, L("Deploy", "Deploy"))
-        case "prs", "prs-cloud", "autofix", "autofix-persist":
+        case "prs", "prs-cloud", "autofix", "autofix-persist", "live-errors-fix":
             return (1, L("Pull requests and fixes", "Pull Requests und Fixes"))
         case "repos", "repos-clean", "rescue", "clean", "clean-worktrees", "disk", "disk-daily", "settings-backup":
             return (2, L("Cleanup and backup", "Aufräumen und Sichern"))
-        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive", "night-queue", "logins-watch", "balances-watch":
+        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive", "night-queue", "logins-watch", "balances-watch", "live-errors", "site-walk":
             return (3, L("Reports and checks", "Berichte und Prüfungen"))
         case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex", "dispatch":
             return (4, "Claude")
@@ -74,6 +74,10 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "prs": return L("Pull requests: resolve and merge every 5 minutes", "Pull Requests: alle 5 Minuten lösen und mergen")
         case "autofix": return L("Autofix: hand failed builds to Claude", "Autofix: fehlgeschlagene Builds an Claude geben")
         case "tasks": return L("Scheduled Claude tasks", "Geplante Claude-Aufgaben")
+        case "todo-auto": return L("Auto Claude: work through your open points", "Auto Claude: offene Punkte abarbeiten")
+        case "live-errors": return L("Read the live errors every 15 minutes", "Live-Fehler alle 15 Minuten lesen")
+        case "live-errors-fix": return L("Hand open live errors to Claude every hour", "Offene Live-Fehler jede Stunde an Claude geben")
+        case "site-walk": return L("Walk every live site once a day", "Jede Live-Seite einmal am Tag durchgehen")
         case "guard": return L("Auto-deploy guard every 30 minutes", "Auto-Deploy-Wächter alle 30 Minuten")
         case "nightly": return L("Nightly check of every repo", "Nächtliche Prüfung aller Repos")
         case "morning": return L("Morning report", "Morgenbericht")

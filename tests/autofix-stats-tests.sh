@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # `deploys autofix stats` from a made-up autofix.json: merged and deployed fixes and their times.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 

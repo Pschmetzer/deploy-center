@@ -314,11 +314,11 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     zfl=""; bfl=""
     # --no-cache is a flag of `deploys <provider> deploy` only; `deploys deploy` rejects it (Unknown option).
     zfl="    [[ \$cmd != deploy && \$words[sub+1] == deploy ]] && [[ \$PREFIX == --n* ]] && compadd -- --no-cache"$'\n'
-    bfl="    [ \"\$cmd\" != deploy ] && [ \"\${COMP_WORDS[sub+1]}\" = deploy ] && case \"\$cur\" in --n*) COMPREPLY=(--no-cache); return ;; esac"$'\n'
+    bfl="    [ \"\$cmd\" != deploy ] && [ \"\${COMP_WORDS[sub+1]-}\" = deploy ] && case \"\$cur\" in --n*) COMPREPLY=(--no-cache); return ;; esac"$'\n'
     while IFS=: read -r _c _w; do
       [ -n "$_w" ] || continue
       zfl="$zfl    [[ \$cmd == $_c || \$words[sub+1] == $_c || \$words[sub+2] == $_c ]] && { compadd -- $_w; return; }"$'\n'
-      bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
+      bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]-}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]-}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
     done <<< "$flags_table"
     zvl=""; bvl=""
     while IFS=: read -r _f _w; do
@@ -400,8 +400,8 @@ _deploys() {
   [ "\$cur" = : ] && { cur=""; colon=1; }
   _deploys_fresh
   $bpre
-  local pj=\${COMP_WORDS[sub+1]}; case \$cmd in rollback|logs|watch|verify) ;; *) pj=\$cmd:\${COMP_WORDS[sub+2]} ;; esac
-  if { [ "\$prev" = --to ] && { [ "\$cmd" = rollback ] || [ "\${COMP_WORDS[sub+1]}" = rollback ]; }; } || { [ "\$prev" = --id ] && { [ "\$cmd" = logs ] || [ "\${COMP_WORDS[sub+1]}" = logs ]; }; } || { [ "\$cmd" = watch ] && [ \$pos -eq 3 ] && [[ \$cur != -* ]]; }; then
+  local pj=\${COMP_WORDS[sub+1]-}; case \$cmd in rollback|logs|watch|verify) ;; *) pj=\$cmd:\${COMP_WORDS[sub+2]-} ;; esac
+  if { [ "\$prev" = --to ] && { [ "\$cmd" = rollback ] || [ "\${COMP_WORDS[sub+1]-}" = rollback ]; }; } || { [ "\$prev" = --id ] && { [ "\$cmd" = logs ] || [ "\${COMP_WORDS[sub+1]-}" = logs ]; }; } || { [ "\$cmd" = watch ] && [ \$pos -eq 3 ] && [[ \$cur != -* ]]; }; then
     COMPREPLY=(\$(compgen -W "\$(command deploys completion values ids "\$pj" 2>/dev/null)" -- "\$cur")); return
   elif [ "\$prev" = --path ] && [ "\$cmd" = verify ]; then
     COMPREPLY=(\$(compgen -W "\$(command deploys completion values paths "\$pj" 2>/dev/null)" -- "\$cur")); return

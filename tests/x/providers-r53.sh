@@ -1,5 +1,5 @@
 #!/bin/bash
-# Round 53 (docs/IDEEN-53.md): Cloudflare preview vs production, Deno past 20 previews, GitHub Pages
+# Round 53 (docs/IDEEN-53.md): Cloudflare preview vs production, Deno past 20 revisions, GitHub Pages
 # without a recent success, headers-check status line. Stand-in calls only, no network.
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 set +e
@@ -13,13 +13,13 @@ out="$(bash -c 'set -euo pipefail; . providers/cloudflare.sh
   cloudflare_json' 2>&1)"
 expect "cloudflare: a preview is not the production state" "$(jq -c '.[0] | [.phase, .latestId, .latestSha, .lastSha]' <<<"$out")" '["ready","d-live","aaa","aaa"]'
 
-# Deno: 20 preview deployments in a row; the production one is found in the larger page.
-out="$(bash -c 'set -euo pipefail; . providers/deno.sh
-  deno_branches() { echo "{}"; }
-  deno_deployments() { echo "n=${2:-20}" >&2
-    jq -nc --argjson n "${2:-20}" "[range(\$n) as \$i | {id:\"d\(\$i)\", createdAt:\"2026-01-01T00:00:00Z\", status:(if \$i == 25 then \"success\" else \"failed\" end), relatedCommit:{branch:(if \$i == 25 then \"main\" else \"feat\" end), hash:\"h\(\$i)\"}}]"; }
-  deno_deployments_prod alpha | jq -c --argjson br "{}" "$DENO_JQ prod(\$br.alpha) | map(.id)"' 2>&1)"
-expect "deno: past 20 previews" "$out" "$(printf 'n=20\nn=100\n["d25"]')"
+# Deno: its v2 API names no branch (docs/providers/deno.md), so there is no production revision to look for. A build
+# with more than 20 newer ones is still found, in the larger page, when it is to be canceled.
+out="$(bash -c 'set -euo pipefail; die() { echo "$*"; exit 1; }; . providers/deno.sh
+  deno_revisions() { echo "n=${2:-20}" >&2; jq -nc --argjson n "${2:-20}" "[range(\$n) as \$i | {id:\"d\(\$i)\"}]"; }
+  deno_call() { echo "$1 $2" >&2; echo "{\"id\":\"d25\"}"; }
+  deno_cancel alpha d25' 2>&1)"
+expect "deno: past 20 newer revisions" "$out" "$(printf 'n=100\nPOST /revisions/d25/cancel\nDeno Deploy: cancel of revision d25 requested')"
 
 # headers-check: a header value with 405 in it is no refused HEAD.
 mkdir -p "$tmp/bin"

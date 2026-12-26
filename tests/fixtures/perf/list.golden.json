@@ -23,6 +23,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": [],
     "pendingCommits": 2,
     "pendingList": [
       {
@@ -46,7 +47,8 @@
       "level": "green",
       "lines": 0,
       "partial": false,
-      "reasons": []
+      "reasons": [],
+      "sized": 0
     }
   },
   {
@@ -73,6 +75,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": [],
     "pendingCommits": 2,
     "pendingList": [
       {
@@ -96,7 +99,8 @@
       "level": "green",
       "lines": 0,
       "partial": false,
-      "reasons": []
+      "reasons": [],
+      "sized": 0
     }
   },
   {
@@ -123,6 +127,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": null,
     "pendingCommits": 0,
     "pendingList": null,
     "pendingPRs": 0,
@@ -157,6 +162,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": [],
     "pendingCommits": 2,
     "pendingList": [
       {
@@ -176,7 +182,8 @@
       "level": "green",
       "lines": 0,
       "partial": false,
-      "reasons": []
+      "reasons": [],
+      "sized": 0
     }
   },
   {
@@ -203,6 +210,7 @@
     "openPRs": null,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": null,
     "pendingCommits": null,
     "pendingList": null,
     "pendingPRs": null,
@@ -237,6 +245,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": [],
     "pendingCommits": 2,
     "pendingList": [
       {
@@ -260,7 +269,8 @@
       "level": "green",
       "lines": 0,
       "partial": false,
-      "reasons": []
+      "reasons": [],
+      "sized": 0
     }
   },
   {
@@ -287,6 +297,7 @@
     "openPRs": null,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": null,
     "pendingCommits": null,
     "pendingList": null,
     "pendingPRs": null,
@@ -321,6 +332,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": null,
     "pendingCommits": null,
     "pendingList": null,
     "pendingPRs": null,
@@ -355,6 +367,7 @@
     "openPRs": 2,
     "openPartial": false,
     "paused": false,
+    "pendingAuthors": [],
     "pendingCommits": 2,
     "pendingList": [
       {
@@ -378,7 +391,8 @@
       "level": "green",
       "lines": 0,
       "partial": false,
-      "reasons": []
+      "reasons": [],
+      "sized": 0
     }
   }
 ]

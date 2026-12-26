@@ -6,13 +6,14 @@ export DEPLOYS_NOW=1790000000
 cat > "$tmp/self" <<'S'
 #!/bin/bash
 case "$1 ${2:-} ${3:-}" in
-  "list --json ") echo '[{"platform":"Vercel","name":"shop"},{"platform":"vercel","name":"blog"},{"platform":"render","name":"api"},{"platform":"vercel","name":"broken"}]' ;;
+  "list --json ") echo '[{"platform":"Vercel","name":"shop"},{"platform":"vercel","name":"blog"},{"platform":"render","name":"api"},{"platform":"vercel","name":"broken"},{"platform":"fly","name":"worker"}]' ;;
   "vercel previews shop") echo '[{"id":"d3","pr":"42","branch":"feat-cart","url":"https://shop-feat-cart.example.dev","phase":"ready","at":1789996400},
     {"id":"d2","pr":"41","branch":"fix-tax","url":"https://shop-fix-tax.example.dev","phase":"failed","at":1789999000},
     {"id":"d1","pr":"40","branch":"old","url":"https://shop-old.example.dev","phase":"ready","at":1789000000}]' ;;
   "vercel previews blog") echo '[{"id":"b1","pr":42,"branch":"feat-cart","url":"https://blog-feat-cart.example.dev","phase":"building","at":1789999800}]' ;;
   "vercel previews broken") echo 'not json' ;;
-  "render previews api") echo 'render has no previews: must not be asked' >&2; exit 9 ;;
+  "render previews api") echo '[]' ;;
+  "fly previews worker") : > "${0%/*}/asked-fly"; exit 9 ;;   # Fly has no previews: must not be asked
 esac
 S
 chmod +x "$tmp/self"
@@ -26,7 +27,8 @@ expect "--all: every ready one" "$(run 1 --all 2>/dev/null | jq -c 'map(.url)')"
 expect "--project" "$(run 1 --project vercel:blog --pr 42 2>/dev/null | jq -c 'map(.project)')" '["blog"]'
 has "--count-unreadable counts it for the app" "$(run 1 --count-unreadable 2>/dev/null)" '"unreadable":1'
 has "an unreadable answer is said" "$(run 1 2>&1 >/dev/null)" "Could not read the previews of vercel:broken"
-case "$(run 1 2>&1)" in *"must not be asked"*) fail "render was asked" ;; *) ok "render was not asked" ;; esac
+# A file, not a message: preview-links throws the stand-in's stderr away.
+if [ -e "$tmp/asked-fly" ]; then fail "a host without previews was asked"; else ok "a host without previews was not asked"; fi
 o="$(run 0 --pr 42 2>/dev/null)"
 has "text: heading" "$o" "Previews of PR #42 (2):"
 has "text: phase and age" "$o" "blog (vercel)  PR #42  feat-cart  [building]  3m ago"

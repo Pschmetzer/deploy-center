@@ -163,8 +163,10 @@ expect "volume.set" "$(mk id-000907 $((now+26)) volume.set '{"level":"40"}' | ru
 expect "mac.restart goes with --yes" "$(mk id-000908 $((now+27)) mac.restart '{}' | run --dry-run | jq -c .argv)" '["mac","restart","--yes"]'
 o="$(DEPLOYS_MAC_DRY=1 cli mac restart --yes)"; has "mac restart (dry) runs one fixed command" "$o" "would run: osascript"
 has "mac restart needs --yes" "$(DEPLOYS_MAC_DRY=1 cli mac restart 2>&1)" "needs --yes"
-# awake: only ever our own caffeinate. The stand-in carries its name, as ps shows it.
-mkdir -p "$tmp/awake"; printf '#!/bin/bash\nexec -a caffeinate sleep 30\n' > "$tmp/awake/caffeinate"; chmod +x "$tmp/awake/caffeinate"
+# awake: only ever our own caffeinate. The stand-in carries its name, as ps shows it: the file
+# name of what was run (Linux takes no `exec -a` there), so it goes through a link to sleep that is named like it.
+mkdir -p "$tmp/awake/bin"; ln -sf "$(command -v sleep)" "$tmp/awake/bin/caffeinate"
+printf '#!/bin/bash\nexec "%s" 30\n' "$tmp/awake/bin/caffeinate" > "$tmp/awake/caffeinate"; chmod +x "$tmp/awake/caffeinate"
 awake() { PATH="$tmp/awake:$PATH" cli mac awake "$@"; }
 # pmset is a stand-in too: this Mac's own app may be keeping it awake while the tests run.
 printf '#!/bin/bash\ncat "%s" 2>/dev/null\n' "$tmp/assertions" > "$tmp/awake/pmset"; chmod +x "$tmp/awake/pmset"
@@ -178,9 +180,9 @@ expect "awake status: another program with that number is not us" "$(awake statu
 awake off >/dev/null; expect "awake off leaves it running" "$(kill -0 "$other" 2>/dev/null && echo runs)" "runs"
 kill "$other"; wait "$other" 2>/dev/null
 awake on >/dev/null; sleep 1; first="$(cat "$DEPLOYS_CONFIG/mac-awake.pid")"; expect "awake on" "$(awake status)" "on"
-awake on >/dev/null; sleep 1; expect "a second on ends the first caffeinate" "$(kill -0 "$first" 2>/dev/null && echo runs)" ""
+awake on >/dev/null; sleep 1; expect "a second on ends the first caffeinate" "$(pid_alive "$first" && echo runs)" ""
 second="$(cat "$DEPLOYS_CONFIG/mac-awake.pid")"; awake off >/dev/null; sleep 1
-expect "awake off ends it" "$(kill -0 "$second" 2>/dev/null && echo runs)" ""
+expect "awake off ends it" "$(pid_alive "$second" && echo runs)" ""
 has "mac refuses an app name with a shell character" "$(DEPLOYS_MAC_DRY=1 cli mac open 'a;b' 2>&1)" "letters, digits"
 # --- clipboard, files, screenshot, system, shortcuts, panic ---
 cli remote classes set files on >/dev/null; cli remote classes set screen on >/dev/null
@@ -212,7 +214,17 @@ expect "clip.set reaches stdin of the Mac action" "$(mk id-000923 $((now+43)) cl
 expect "proc.kill refuses a low pid" "$(mk id-000924 $((now+44)) proc.kill '{"pid":"1"}' | run | st)" "rejected:argument pid has no valid value"
 expect "screenshot is class screen" "$(cli remote verbs --json | jq -r '[.[] | select(.verb == "screenshot") | .class] | .[0]')" "screen"
 expect "panic needs no other class" "$(mk id-000925 $((now+45)) panic '{}' | run --dry-run | jq -c .argv)" '["mac","panic","--yes"]'
-has "sys.stats has the fields" "$(cli mac stats | jq -r 'keys | join(",")')" "cpuPercent"
+# Where the Mac's tools are missing (Linux), stand-ins answer in their format.
+stats="$tmp/stats"; mkdir -p "$stats"
+if ! command -v vm_stat >/dev/null 2>&1; then
+  printf '#!/bin/sh\necho "CPU usage: 3.0%% user, 2.0%% sys, 95.0%% idle"\n' > "$stats/top"
+  printf '#!/bin/sh\ncase "$2" in hw.memsize) echo 17179869184 ;; hw.pagesize) echo 16384 ;; vm.swapusage) echo "total = 0.00M" ;; esac\n' > "$stats/sysctl"
+  printf '#!/bin/sh\necho "Pages active: 1000."\n' > "$stats/vm_stat"
+  printf '#!/bin/sh\necho "  101  1.5 2048 /usr/bin/thing"\n' > "$stats/ps"
+  printf '#!/bin/sh\necho "Now drawing from AC Power"\n' > "$stats/pmset"
+  chmod +x "$stats"/*
+fi
+has "sys.stats has the fields" "$(PATH="$stats:$PATH" cli mac stats | jq -r 'keys | join(",")')" "cpuPercent"
 expect "session.stopall is one fixed command" "$(mk id-000926 $((now+46)) session.stopall '{}' | run --dry-run | jq -c .argv)" '["mac","stopall"]'
 expect "wolinfo is JSON" "$(DEPLOYS_MAC_DRY=1 cli mac wolinfo | jq -r .mac)" "aa:bb:cc:dd:ee:ff"
 cli remote classes set screen off >/dev/null

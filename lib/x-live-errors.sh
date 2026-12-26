@@ -16,7 +16,7 @@
 # for a message can hold a customer's data and is partly written by strangers. The text of a browser error can be written by
 # anyone, so Claude gets it only when it is a message of the JavaScript engine (LE_JQ engine).
 # `deploys site-walk` (lib/x-site-walk.sh) puts what it sees on the pages into the same list.
-# Sourced by deploys; uses SELF, af_mask, af_notify, job_on, job_off, job_lock(_wait), atomic_write, ng_scan, ng_max_scans, sc_state.
+# Sourced by deploys; uses SELF, require_write, af_mask, af_notify, job_on, job_off, job_lock(_wait), atomic_write, ng_scan, ng_max_scans, sc_state.
 # x-command: live-errors | errors of the running sites as issues: list, resolve, regressions, fixes by Claude | deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]
 
 LE_FILE="$CONFIG_DIR/live-errors.json"   # {next, lastRun, projects:{<key>:{readTo, at, error}}, issues:[…]}
@@ -242,7 +242,7 @@ x_live_errors_main() {
     reopen) le_set "${2:-}" open ;;
     check) le_check "${2:-}" "${3:-}" "${4:-}" ;;
     run) le_run ;;
-    fix-run) le_fix_run ;;
+    fix-run) require_write "live-errors fix"; le_fix_run ;;
     schedule)
       case "${2:-}" in
         on) job_on "$LE_LABEL" 900 DeployCenter-live-errors live-errors run; echo "The live logs are read every 15 minutes." ;;
@@ -252,7 +252,7 @@ x_live_errors_main() {
       esac ;;
     fix)
       case "${2:-}" in
-        on) job_on "$LE_FIX_LABEL" 3600 DeployCenter-live-errors-fix live-errors fix-run; echo "Every hour open live errors go to a Claude bug scan. It opens PRs, never merges or deploys." ;;
+        on) require_write "live-errors fix"; job_on "$LE_FIX_LABEL" 3600 DeployCenter-live-errors-fix live-errors fix-run; echo "Every hour open live errors go to a Claude bug scan. It opens PRs, never merges or deploys." ;;
         off) job_off "$LE_FIX_LABEL"; echo "Live errors are only listed." ;;
         "") le_job "$LE_FIX_LABEL" ;;
         *) die_usage "Usage: deploys live-errors fix [on|off]" ;;

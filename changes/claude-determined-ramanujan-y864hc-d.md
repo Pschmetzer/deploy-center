@@ -1,0 +1,2 @@
+- The Claude Code gate now asks before `deploys todo auto on` or `run --yes`.
+- Notifications: LINE broadcast works again without `DEPLOYS_LINE_TO`, and a Markdown link in a commit title is no link in Mattermost or Zulip.

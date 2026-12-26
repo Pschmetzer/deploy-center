@@ -40,6 +40,8 @@ git -C "$repo" remote add origin "$tmp/origin.git"; git -C "$repo" push -q origi
 g -C "$repo" worktree add -q --detach "$tmp/wt4" main; echo x > "$tmp/wt4/x"; g -C "$tmp/wt4" add x; g -C "$tmp/wt4" commit -qm x
 g -C "$tmp/wt4" revert -n HEAD >/dev/null; g -C "$tmp/wt4" commit -qm undo
 g -C "$repo" worktree add -q --detach "$tmp/wt5" main
+# GNU find's `-mtime -0` still matches what was written within the last second (BSD find's matches nothing).
+sleep 2
 cli clean --root "$tmp/code" --days 0 --worktrees --yes >/dev/null 2>&1
 expect "detached with its own commits: stays" "$([ -d "$tmp/wt4" ] && echo there || echo gone)" "there"
 expect "detached on main: goes" "$([ -d "$tmp/wt5" ] && echo there || echo gone)" "gone"

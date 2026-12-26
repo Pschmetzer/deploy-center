@@ -43,7 +43,7 @@ x_error_watch_main() {
   rounds=$(( minutes * 60 / every )); [ "$rounds" -ge 1 ] || rounds=1
   seen="$(mktemp)" || die "Could not make a temp file"
   # Errors muted for the live commit (deploys mute-error) are skipped and counted; an unknown commit mutes nothing.
-  sigs="$( ( resolve "$p" >/dev/null 2>&1 && mute_error_sigs "$p" "$PLAT" "$PNAME" ) 2>/dev/null )"; [ -n "$sigs" ] || sigs="[]"
+  sigs="$( ( resolve "$p" >/dev/null 2>&1 && mute_error_sigs "$p" "$PLAT" "$PNAME" ) 2>/dev/null )" || sigs=""; [ -n "$sigs" ] || sigs="[]"
   while [ "$i" -le "$rounds" ]; do
     if log="$("$SELF" logs "$p" 200 --runtime 2>/dev/null)"; then log="$(printf '%s\n' "$log" | af_mask)" || log=""
     else

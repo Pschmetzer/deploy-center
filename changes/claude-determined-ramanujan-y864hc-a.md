@@ -1,0 +1,6 @@
+- Observer mode now also refuses `deploys live-errors fix on` and its hourly run, which hands errors to Claude and opens pull requests.
+- "Restore the last backup" of Claude's configuration and the deploy window hint now show up again in the Mac app.
+- Hooks no longer get the tokens of Argo CD, Azure, Clever Cloud, Cloud Run, Platform.sh, Scalingo, Upsun or Bitbucket in their environment.
+- `deploys jobs` and Settings now list the live-errors, site walk and Auto Claude background jobs, so each can be switched off there.
+- Bash completion no longer stops with "unbound variable" in a shell that runs with `set -u`.
+- The status page has a "Skip to content" link for keyboard and screen reader users.

@@ -107,7 +107,9 @@ has "retention: lists the import" "$(cli audit retention --days 36500)" "entries
 expect "retention: pure, an old one" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; audit_retention_from "$1" 1798761600 30' _ '[{"file":"a.jsonl","entries":2,"from":"2026-01-01T00:00:00Z","to":"2026-01-02T00:00:00.5Z"},{"file":"b.jsonl","entries":1,"from":"","to":""}]' | jq -c 'map([.ageDays,.old])')" '[[364,true],[null,false]]'
 cli audit retention --prune >/dev/null 2>&1; expect "retention: --prune without --yes: exit 2" "$?" "2"
 has "retention: a long period keeps it" "$(cli audit retention --days 36500 --prune --yes)" "Deleted 0"
-has "retention: --prune keeps a log whose newest entry is young" "$(cli audit retention --days 1 --prune --yes; cli audit imports)" ".jsonl  5 entries"
+# "young" counted from today: the fixture's dates are fixed, so a fixed --days would turn it old.
+young="$(jq -rs 'map(.at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) | max as $t | [((now - $t) / 86400 | floor) + 1, 1] | max' "$fx")"
+has "retention: --prune keeps a log whose newest entry is young" "$(cli audit retention --days "$young" --prune --yes; cli audit imports)" ".jsonl  5 entries"
 # IDEEN-74 287: an export for an auditor, with a head that names the period.
 o="$(cli audit export --from 2026-12-01 --to 2026-12-31)"
 expect "export: three # lines, then the CSV header" "$(printf '%s\n' "$o" | sed -n 4p)" "at,source,by,project,platform,action,outcome,event,detail,origin"

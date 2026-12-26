@@ -41,6 +41,7 @@ struct ClaudeBackupButton: View {
                 if failed { ErrorText(message) } else { Text(message).font(.caption).foregroundStyle(.secondary) }
             }
         }
+        .alwaysThere()
         .task { backup = ClaudeConfig.latestBackup(of: ClaudeEnv.desktopConfig) }
     }
 

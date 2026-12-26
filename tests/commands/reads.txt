@@ -21,6 +21,7 @@ best-account
 besttime
 beta-invite
 bot-prs
+branch-cost
 branch-protection
 brief
 budget
@@ -127,6 +128,7 @@ forecast
 freeze-breaches
 gh-token
 git-tune
+github
 github-budget
 gitlab
 group
@@ -262,6 +264,7 @@ render-cost
 render-expiry
 render-failures
 render-maintenance
+render-usage
 repeat-failures
 repo-access
 repo-check
@@ -305,6 +308,7 @@ simulate
 since
 since-incident
 site-check
+site-walk
 sitemap-check
 siteshot
 sleep-session

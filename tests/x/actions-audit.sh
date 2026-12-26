@@ -82,7 +82,8 @@ expect "no workflows folder" "$(jq -c '.repos[2].workflows' <<<"$j")" '[]'
 expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["acme/gone"]'
 expect "totals" "$(jq -c '[.problems, .warnings]' <<<"$j")" '[4,3]'
 expect "exit 1 on a problem" "$rc" "1"
-expect "the cache keeps findings per content" "$(jq -c 'keys' "$DEPLOYS_CONFIG/actions-audit-cache.json")" '["acme/shop@s-ci","acme/shop@s-greet","acme/web@s-deploy"]'
+# The key is repo@content@rules: after an update with new rules, an unchanged file is read again.
+expect "the cache keeps findings per content and rules" "$(jq -c 'keys | [map(sub("@[0-9]+$"; "")), all(.[]; test("@[^@]+@[0-9]+$"))]' "$DEPLOYS_CONFIG/actions-audit-cache.json")" '[["acme/shop@s-ci","acme/shop@s-greet","acme/web@s-deploy"],true]'
 : > "$GH_LOG"
 expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
 expect "an unchanged file is not read again" "$(grep -c 'workflows/' "$GH_LOG")" "0"

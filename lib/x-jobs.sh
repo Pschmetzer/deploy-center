@@ -19,12 +19,16 @@ deploy-daily|app.deploycenter.daily|d|schedule daily 09:00|schedule off|deploy-c
 prepare|app.deploycenter.prepare|d|prepare on|prepare off|gets a deploy ready every morning; starts it only when set up with --yes
 autoship|app.deploycenter.autoship|d|autoship on|autoship off|deploys the projects and commit patterns set in autoship.json
 speed|app.deploycenter.speed|d|speed on|speed off|the speed mode: parallel PR rounds without a pause, then autofix; deploys only with speed set deploy on (deploys speed)
+todo-auto|app.deploycenter.todo-auto|d|todo auto on|todo auto off|Claude works through your open points every 10 minutes; merges or deploys only where your CLAUDE.md allows
 loadguard|cfg:speed.json:loadGuard||speed set loadguard on|speed set loadguard off|steps back while deploys perf says RED: fewer speed workers, conflicts and checks to the cloud or paused
 prs|app.deploycenter.prs|m|prs schedule on|prs schedule off|resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
 prs-cloud|cfg:prs.json:cloudResolve||prs set cloudResolve on|prs set cloudResolve off|conflicts deploys prs cannot resolve on this Mac go to your Claude routine, which merges the base and pushes
 autofix|app.deploycenter.autofix||autofix schedule on|autofix schedule off|hands failed builds to your Claude routine, which opens a fix pull request
 autofix-persist|cfg:autofix-persist.json:on||autofix persist on|autofix persist off|autofix hands a build over again while no fix pull request came in 90 minutes, until it is green
 tasks|app.deploycenter.tasks||tasks schedule on|tasks schedule off|sends your scheduled prompts to a Claude routine
+live-errors|app.deploycenter.live-errors||live-errors schedule on|live-errors schedule off|reads the live logs every 15 minutes and lists the errors
+live-errors-fix|app.deploycenter.live-errors-fix||live-errors fix on|live-errors fix off|hands open live errors to a Claude bug scan every hour, which opens a pull request
+site-walk|app.deploycenter.site-walk||site-walk schedule on|site-walk schedule off|opens every page of the live sites once a day and lists what is broken
 guard|app.deploycenter.guard||guard schedule on|guard schedule off|checks every 30 minutes that auto-deploy stays off on the hosts
 nightly|app.deploycenter.nightly||nightly schedule on|nightly schedule off|the security check and bug scan on every repo, every night
 morning|app.deploycenter.morning||morning schedule on|morning schedule off|the morning report: what was deployed, failed and merged overnight

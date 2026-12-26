@@ -138,6 +138,18 @@ jobs:
         run: /bin/bash tests/team-tests.sh
       - name: Policy rules tests
         run: /bin/bash tests/policy-rules-tests.sh
+      - name: Autofix stats tests
+        run: /bin/bash tests/autofix-stats-tests.sh
+      - name: Bitbucket tests
+        run: /bin/bash tests/bitbucket-tests.sh
+      - name: Capabilities tests
+        run: /bin/bash tests/cli-capabilities-tests.sh
+      - name: Ignore expiry tests
+        run: /bin/bash tests/ignore-expiry-tests.sh
+      - name: Provider rollback tests
+        run: /bin/bash tests/provider-rollback-tests.sh
+      - name: Practice tests
+        run: /bin/bash tests/x-practice-tests.sh
       - name: Install tests (install.sh, release tarball, Homebrew formula)
         run: /bin/bash tests/install-tests.sh
       - name: Release tests (release gate, bump.sh, site checks, check-public, Homebrew cask)
@@ -672,6 +684,18 @@ jobs:
         run: bash tests/team-tests.sh
       - name: Policy rules tests
         run: bash tests/policy-rules-tests.sh
+      - name: Autofix stats tests
+        run: bash tests/autofix-stats-tests.sh
+      - name: Bitbucket tests
+        run: bash tests/bitbucket-tests.sh
+      - name: Capabilities tests
+        run: bash tests/cli-capabilities-tests.sh
+      - name: Ignore expiry tests
+        run: bash tests/ignore-expiry-tests.sh
+      - name: Provider rollback tests
+        run: bash tests/provider-rollback-tests.sh
+      - name: Practice tests
+        run: bash tests/x-practice-tests.sh
       - name: Release tests
         run: bash tests/release-tests.sh
       - name: Check script tests

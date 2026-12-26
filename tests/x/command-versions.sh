@@ -1,5 +1,6 @@
 #!/bin/bash
 # scripts/command-versions.py reads from the release tags which release brought a command. Runs in a made-up clone.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 fail=0

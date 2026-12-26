@@ -4,7 +4,9 @@ integrations/alfred/test.sh 34
 integrations/tests/run.sh 1301
 tests/agents-tests.sh 40
 tests/apple-tests.sh 8
+tests/autofix-stats-tests.sh 1
 tests/autoship-tests.sh 50
+tests/bitbucket-tests.sh 8
 tests/bughunt-tests.sh 32
 tests/buildcache-tests.sh 26
 tests/checks-tests.sh 178
@@ -76,6 +78,7 @@ tests/hardening-tests.sh 36
 tests/health-tests.sh 37
 tests/ideas-cli-tests.sh 4
 tests/ideas-cli2-tests.sh 35
+tests/ignore-expiry-tests.sh 13
 tests/insights-tests.sh 88
 tests/install-tests.sh 148
 tests/ios-rule-tests.sh 11
@@ -111,6 +114,7 @@ tests/perf-warn-tests.sh 36
 tests/pgidle-tests.sh 4
 tests/policy-rules-tests.sh 91
 tests/preview-tests.sh 135
+tests/provider-rollback-tests.sh 5
 tests/prs-tests.sh 169
 tests/prscheck-groups-tests.sh 44
 tests/prscheck-merge-tests.sh 20
@@ -179,6 +183,7 @@ tests/x-new-errors-tests.sh 4
 tests/x-on-this-day-tests.sh 1
 tests/x-park-tests.sh 10
 tests/x-ports-tests.sh 1
+tests/x-practice-tests.sh 12
 tests/x-price-radar-tests.sh 11
 tests/x-promise-tests.sh 3
 tests/x-prompt-stats-tests.sh 1
@@ -212,4 +217,3 @@ tests/x-uptime-badge-tests.sh 6
 tests/x-user-view-tests.sh 4
 tests/x-webhook-check-tests.sh 3
 tests/x-whose-tests.sh 2
-tests/render-blueprints-tests.sh 10

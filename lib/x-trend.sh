@@ -46,7 +46,9 @@ x_trend_main() {
     shift
   done
   [ "$days" -le 366 ] || die_usage "--days: 366 at most"
-  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
+  # DEPLOYS_NOW stands in for tests, as in lib/x-since.sh.
+  if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then now="$DEPLOYS_NOW"; else now="$(date +%s)"; fi
   if [ "${json:-0}" = 1 ]; then trend_from "$now" "$days" "$project" < "$jf" | jq .
   else trend_from "$now" "$days" "$project" < "$jf" | trend_print; fi
 }

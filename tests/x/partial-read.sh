@@ -8,7 +8,8 @@ fake_ready() { return 0; }
 fake_json() { echo "Error: HTTP 500" >&2; return 1; }
 fake_has() { return 1; }
 P
-for t in gh curl security; do printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/$t"; chmod +x "$tmp/bin/$t"; done
+# dig too: dns-check needs it to be there (no Linux container has to have it), and no test asks a real resolver.
+for t in gh curl security dig; do printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/$t"; chmod +x "$tmp/bin/$t"; done
 export PATH="$tmp/bin:$PATH"
 printf '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 c() { bash "$inst/deploys" "$@" 2>"$tmp/err"; }

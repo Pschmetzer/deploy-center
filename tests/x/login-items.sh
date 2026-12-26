@@ -2,6 +2,12 @@
 # deploys login-items with made-up plists: what is listed, what can be switched, and the way back.
 . "$(dirname "$0")/lib.sh"
 set +e
+# No plutil (Linux): read the one-line plists written below; a key that is not there fails, as plutil does.
+if ! command -v plutil >/dev/null 2>&1; then
+  mkdir -p "$tmp/bin"
+  printf '#!/bin/sh\nv="$(grep -o "<key>$2</key><string>[^<]*" "$6" 2>/dev/null)" || exit 1\nprintf "%%s\\n" "${v##*<string>}"\n' > "$tmp/bin/plutil"
+  chmod +x "$tmp/bin/plutil"; export PATH="$tmp/bin:$PATH"
+fi
 fx="$tmp/fx"; mkdir -p "$fx/user" "$fx/daemons" "$fx/apps/Tool.app/Contents/Library/LaunchAgents"
 export DEPLOYS_LOGINITEMS_FIXTURE="$fx"
 pl() { printf '<?xml version="1.0"?><plist version="1.0"><dict><key>Label</key><string>%s</string><key>Program</key><string>%s</string></dict></plist>\n' "$2" "$3" > "$1"; }
