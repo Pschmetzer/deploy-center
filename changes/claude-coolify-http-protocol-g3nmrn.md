@@ -1,0 +1,1 @@
+- Coolify: `DEPLOYS_COOLIFY_ALLOW_HTTP=1` now allows plain http for Coolify calls only; before, it also did for every other host's API.
