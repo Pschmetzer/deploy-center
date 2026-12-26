@@ -11,8 +11,16 @@ x_todo_main add "Enter SMTP_PASS" --project ads >/dev/null
 expect "add: the same open point twice is one" "$(n '[.open, .items[0].id, .items[0].url]')" '[1,"1","https://example.com/env"]'
 expect "add: a key never gets into the list" "$(x_todo_main add "use sk-ant-api03-abcdefghijklmnop1234" >/dev/null; n '[.items[] | select(.text | test("abcdefgh"))] | length')" "0"
 expect "add: only https addresses" "$( (x_todo_main add x --url javascript:1) >/dev/null 2>&1; echo $?)" "2"
+x_todo_main add "Set the DNS record" --step "Open the DNS page" --step "Add a CNAME" --copy "Domain=www.example.com" --copy "Variable=SMTP_PASS" >/dev/null
+expect "add: steps and values to copy" "$(n '.items[] | select(.text == "Set the DNS record") | [.steps, [.copy[] | .value]]')" '[["Open the DNS page","Add a CNAME"],["www.example.com","SMTP_PASS"]]'
+has "list: the steps and the values" "$(x_todo_main list)" "2. Add a CNAME"
+has "list: the value with its label" "$(x_todo_main list)" "Domain: www.example.com"
+expect "copy: a key is refused" "$( (x_todo_main add y --copy "Value=sk-ant-api03-abcdefghijklmnop1234") >/dev/null 2>&1; echo $?)" "2"
+expect "copy: under a password label only a name" "$( (x_todo_main add y --copy "Password=hunter2") >/dev/null 2>&1; echo $?)" "2"
+expect "copy: nothing of the refused points is kept" "$(n '[.items[] | select(.text == "y")] | length')" "0"
+x_todo_main tick 3 >/dev/null
 x_todo_main tick 2 >/dev/null; x_todo_main tick 1 >/dev/null
-expect "tick: off the list, kept under --all" "$(n .open):$(x_todo_main list --all --json | jq '.items | length')" "0:2"
+expect "tick: off the list, kept under --all" "$(n .open):$(x_todo_main list --all --json | jq '.items | length')" "0:3"
 x_todo_main undo 1 >/dev/null
 expect "undo: back again" "$(n .open)" "1"
 expect "tick: an unknown id is said" "$( (x_todo_main tick 99) >/dev/null 2>&1; echo $?)" "1"

@@ -11,6 +11,10 @@ struct TodoList: Decodable {
         let project: String?
         let url: String?
         let note: String?
+        /// The way there, one step each, and values to copy (`--step`, `--copy`; never a secret).
+        struct Copy: Decodable { let label: String; let value: String }
+        let steps: [String]?
+        let copy: [Copy]?
         let at: Double
         let done: Double?
         /// What Auto Claude made of it: running, solved, needs_you, failed.
@@ -156,6 +160,15 @@ struct TodoView: View {
                 let about = [Self.kind(i.kind), i.project].compactMap { $0 }.joined(separator: " · ")
                 if !about.isEmpty { Text(verbatim: about).font(.caption).foregroundStyle(.secondary) }
                 if let n = i.note, i.done == nil { Text(verbatim: n).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                if i.done == nil {
+                    ForEach(Array((i.steps ?? []).enumerated()), id: \.offset) { n, step in
+                        Text(verbatim: "\(n + 1). \(step)").font(.callout).textSelection(.enabled)
+                    }
+                    ForEach(Array((i.copy ?? []).enumerated()), id: \.offset) { _, c in
+                        Button { Pasteboard.copy(c.value) } label: { Label(L("Copy \(c.label): \(c.value)", "\(c.label) kopieren: \(c.value)"), systemImage: "doc.on.doc").lineLimit(1) }
+                            .controlSize(.small)
+                    }
+                }
                 if let c = i.claude.flatMap({ Self.claude($0, running: todo.list?.auto?.running == true) }) {
                     Label { Text(verbatim: c).textSelection(.enabled) } icon: { Image(systemName: "sparkles") }.font(.caption).foregroundStyle(Color.accentColor)
                 }
