@@ -70,7 +70,7 @@ case "$cmd" in
     n="$(seconds "${len:-15m}")"
     plans="$("$DEPLOYS" deploy-at list --json </dev/null)" && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$plans" \
       || { echo "The planned deploys could not be read; $config is left as it is." >&2; exit 1; }
-    [ -n "$title" ] || title="$(jq -r 'if .lang == "de" then "Kurze Aktualisierung" else "Short update" end' "$config")"
+    [ -n "$title" ] || title="$(jq -r 'if (.lang | if type == "array" then .[0] else . end) == "de" then "Kurze Aktualisierung" else "Short update" end' "$config")"
     # Only what the page shows, under the name it shows (the label). A window that has begun stays until its end, although
     # its plan is off the list by then; the ones that ended stay a week, as statuspage.sh lists them.
     edit '

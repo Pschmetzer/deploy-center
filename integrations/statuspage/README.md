@@ -150,7 +150,7 @@ The name in an id is the project's `label` when you set one: changing a label ch
 | `historyDays` | `30` | Days in the bar of each project (0 to 90; 0: no bar). From the same journal, or the platforms' history without one. |
 | `certs` | `false` | `true`: each card with a `url` shows the days left on that address's TLS certificate (`deploys certs`; only the host of the `url`, never the platform's other addresses). Not read with `--no-check`. |
 | `uptimeDays` | `90` | Days of site checks kept in `checks.jsonl` for the uptime on each card (0 to 365; 0: none kept). |
-| `lang` | `en` | `en` or `de`: the page's texts, the feed's titles and "Updated" in `status.json`. |
+| `lang` | `en` | `en` or `de`: the page's texts, the feed's titles and "Updated" in `status.json`. A list, `["en", "de"]`, makes both from the same checks: the first as above, each other one with its own page, feeds and `status.json` in a folder of its name (`de/index.html`), and the pages link to each other. Your own words (`title`, `description`, `texts`, notes, maintenance titles) are the same on both. A language you take out again leaves its old folder behind: delete it. |
 | `staleHours` | `48` | When the page is older than this (the job that makes it may have stopped), a red line on the page says how old it is. Needs scripts in the browser. |
 | `journal` | the app's | Path to a `journal.jsonl`. `DEPLOYS_JOURNAL` overrides it. Without a journal (in CI, on another machine) the timeline comes from each platform's history, when the CLI has `deploys history --json`. |
 

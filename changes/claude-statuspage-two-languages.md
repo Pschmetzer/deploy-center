@@ -1,0 +1,1 @@
+- Status page: `"lang": ["en", "de"]` makes an English and a German page with a language switch from the same checks, so one job is enough.
