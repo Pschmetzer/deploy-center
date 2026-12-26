@@ -205,9 +205,11 @@ struct StoreLoginButton: View {
     func update() async {
         let cookies = await SessionLogins.cookies(), stored = Self.storedHosts(), skip = unneeded
         var seen = Self.seen
+        let kept = SessionLogins.checkedKept
         let new = Row.merged(entries.compactMap { e -> Row? in
             guard !skip.contains(e.id), let (url, host) = SessionAccess.target(e.url) else { return nil }
-            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host), inStorage: SessionLogins.shared.inStorage(host))
+            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host), inStorage: SessionLogins.shared.inStorage(host),
+                                        checked: SessionAccess.checked(kept, host, cookies))
             // "missing" only: a site that was signed in once has a sign-in, whatever its code looks like
             if s == "missing", noLogin.contains(e.id) { return nil }
             if s == "connected" || s == "expiring" { seen.insert(host) }

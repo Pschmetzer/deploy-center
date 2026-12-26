@@ -110,12 +110,38 @@ enum SessionAccess {
     /// The sign-in state of a host, from cookie names and expiry dates alone: a hint, not proof (the site may have ended the session).
     /// connected | expiring (within 3 days) | expired (was connected before) | missing
     /// `inStorage`: the site was found signed in without a cookie (SessionLogins.inStorage).
-    static func state(host: String, cookies: [(name: String, domain: String, expires: Date?)], seenBefore: Bool, inStorage: Bool = false, now: Date = Date()) -> String {
+    static func state(host: String, cookies: [(name: String, domain: String, expires: Date?)], seenBefore: Bool, inStorage: Bool = false,
+                      checked: String? = nil, now: Date = Date()) -> String {
+        // What a page really showed beats the guess from cookie names.
+        if let checked { return checked == "signed-in" ? "connected" : seenBefore ? "expired" : "missing" }
         if inStorage { return "connected" }
         let ends = cookies.filter { covers($0.domain, host) && looksLikeLogin($0.name) }.map { $0.expires ?? .distantFuture }
         guard let end = ends.max(), end > now else { return seenBefore ? "expired" : "missing" }
         return end.timeIntervalSince(now) > 3 * 86_400 ? "connected" : "expiring"
     }
+
+    /// The login cookies of a host, by name, domain and day of expiry: it changes with a new sign-in. No values.
+    static func fingerprint(_ host: String, _ cookies: [(name: String, domain: String, expires: Date?)]) -> String {
+        cookies.filter { covers($0.domain, host) && looksLikeLogin($0.name) }
+            .map { "\($0.name) \($0.domain) \($0.expires.map { Int($0.timeIntervalSince1970 / 86_400) } ?? 0)" }.sorted().joined(separator: "\n")
+    }
+
+    /// The last real look at a host (signed-in | signed-out | needs-person), while its login cookies are still those of then.
+    static func checked(_ kept: [String: [String]], _ host: String, _ cookies: [(name: String, domain: String, expires: Date?)]) -> String? {
+        kept[host].flatMap { $0.count == 2 && $0[1] == fingerprint(host, cookies) ? $0[0] : nil }
+    }
+
+    /// A sign-in page that asks for a passkey or security key, which this browser cannot give.
+    static func wantsPasskey(url: String, text: String) -> Bool {
+        guard url.range(of: "sign.?in|log.?in|challenge|auth", options: [.regularExpression, .caseInsensitive]) != nil else { return false }
+        return url.contains("/challenge/pk")
+            || text.range(of: "(use|verwende|nutze)[^.\n]{0,40}(passkey|security key|hauptschlüssel|sicherheitsschlüssel)|(passkey|hauptschlüssel) (to confirm|verwenden)",
+                          options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    static let passkeyTodo = (en: "This page wants a passkey, which this browser cannot give. Click “Try another way” and confirm by phone or code.",
+                              de: "Diese Seite will einen Passkey, den kann dieser Browser nicht. Klick auf „Andere Option wählen“ und bestätige per Handy oder Code.")
+
 
     static func covers(_ domain: String, _ host: String) -> Bool {
         let d = domain.lowercased()
@@ -533,6 +559,15 @@ struct SessionAskForm: View {
     /// Hosts found signed in without a cookie, and when. Counts for a day, then the page is looked at again.
     private var storageSeen: [String: Date] = [:]
 
+    static var checkedKept: [String: [String]] { UserDefaults.standard.dictionary(forKey: "loginsChecked") as? [String: [String]] ?? [:] }
+
+    /// Keeps what a page showed; nil: forget it, the guess counts again.
+    private func keep(_ verdict: String?, _ host: String) async {
+        var all = Self.checkedKept
+        all[host] = if let verdict { [verdict, SessionAccess.fingerprint(host, await Self.cookies())] } else { nil }
+        UserDefaults.standard.set(all, forKey: "loginsChecked")
+    }
+
     func inStorage(_ host: String) -> Bool { storageSeen[host].map { $0 > Date().addingTimeInterval(-86_400) } ?? false }
 
     private func lookInStorage(_ host: String, _ web: WKWebView) async -> Bool {
@@ -576,12 +611,18 @@ struct SessionAskForm: View {
         if cmd == "login-stored" { return await stored(req["entries"] as? [[String: Any]] ?? []) }
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
         lastUse[host] = Date()
-        let session = SessionAccess.name(req["session"] as? String), answer: [String: Any]
+        let session = SessionAccess.name(req["session"] as? String)
+        var answer: [String: Any]
         let account = SessionAccess.name(req["account"] as? String, empty: "")
         switch cmd {
         case "login-request": answer = Self.result(await request(url, SessionAccess.central(for: host) ?? host, session, proposed: req["proposed"] as? Bool ?? false,
                                                                   account: account))
-        case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false, account: account)
+        case "login-page":
+            answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false, account: account)
+            if answer["result"] as? String == "ok" {
+                // Only a site with a central sign-in page surely leaves for it when signed out.
+                await keep(answer["signInForm"] as? Bool == true ? "signed-out" : SessionAccess.central(for: host) == nil ? nil : "signed-in", host)
+            }
         case "login-show":
             guard show(host) else { return Self.result("no-page") }
             // A notification only while the tab really asks for something.
@@ -590,11 +631,17 @@ struct SessionAskForm: View {
                 if SessionAccess.isCentral(on) || asks { needsPerson(host) }
             }
             return Self.result("ok")
+        // Only says whether the site is signed in: nothing of the page, no question, not logged (it is polled).
+        case "login-check": return Self.result(await check(url, host))
         case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", row: req["field"] as? String ?? "", host, session))
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
         }
         lastUse[host] = Date()
+        if let r = answer["result"] as? String, ["signed-in", "signed-out", "needs-person"].contains(r) { await keep(r, host) }
+        if answer["result"] as? String == "needs-person", stuck[host] == "passkey" || SessionAccess.central(for: host).map({ stuck[$0] }) == "passkey" {
+            answer["error"] = SessionAccess.passkeyTodo.en
+        }
         AutoLogins.log(host, "\(cmd.dropFirst(6)): \(answer["result"] as? String ?? "failed")", session: session)
         return answer
     }
@@ -606,13 +653,15 @@ struct SessionAskForm: View {
     /// Yes or no per entry, and the sign-in state of this browser. Never a user name or a value.
     private func stored(_ entries: [[String: Any]]) async -> [String: Any] {
         let hosts = Set(BrowserLogins.store.list().map(\.host)), cookies = await Self.cookies(), seen = LoginsOverview.seen
-        var have: [String: Bool] = [:], state: [String: String] = [:]
+        var have: [String: Bool] = [:], state: [String: String] = [:], checked: [String: String] = [:]
+        let kept = Self.checkedKept
         for e in entries {
             guard let id = e["id"] as? String, let (_, h) = SessionAccess.target(e["url"] as? String) else { continue }
             have[id] = hosts.contains(h) || SessionAccess.central(for: h).map(hosts.contains) == true
-            state[id] = SessionAccess.state(host: h, cookies: cookies, seenBefore: seen.contains(h), inStorage: inStorage(h))
+            checked[id] = SessionAccess.checked(kept, h, cookies)
+            state[id] = SessionAccess.state(host: h, cookies: cookies, seenBefore: seen.contains(h), inStorage: inStorage(h), checked: checked[id])
         }
-        return ["ok": true, "stored": have, "browser": state]
+        return ["ok": true, "stored": have, "browser": state, "checked": checked]
     }
 
     /// Names, domains and expiry dates of the browser's own store; the values stay where they are.
@@ -694,7 +743,8 @@ struct SessionAskForm: View {
         if new {
             NotifyRouter.shared.onLogin = { [weak self] h in _ = self?.show(h) }
             let site = Demo.mask(SessionAccess.siteName(host))
-            Notify.loginNeeds(L("\(site) needs you for a moment", "\(site) braucht dich kurz"), L("Confirm the account", "Konto bestätigen"), host: host)
+            Notify.loginNeeds(L("\(site) needs you for a moment", "\(site) braucht dich kurz"), stuck[host] == "passkey" ? L(SessionAccess.passkeyTodo.en, SessionAccess.passkeyTodo.de)
+                : L("Confirm the account", "Konto bestätigen"), host: host)
         }
         guard watcher == nil else { return }
         watcher = Task { [weak self] in
@@ -855,14 +905,20 @@ struct SessionAskForm: View {
             let had = tab(host, load: nil) != nil
             guard let t = tab(host, load: url) else { return "failed" }
             await settle(t.web)
-            let r = await signIn(host, t.web, central: SessionAccess.isCentral(host) && BrowserCredentials.host(url.absoluteString) != host)
+            var r = await signIn(host, t.web, central: SessionAccess.isCentral(host) && BrowserCredentials.host(url.absoluteString) != host)
+            if r != "signed-in", let page = t.web.url, let on = BrowserCredentials.host(page.absoluteString) {
+                let seen = await run(SessionAccess.look, ["host": on], in: t.web)
+                if SessionAccess.wantsPasskey(url: page.absoluteString, text: seen["text"] as? String ?? "") { r = "passkey" }
+            }
             AutoLogins.log(host, "sign-in: \(r)", session: "Deploy Center")
+            if r == "signed-in" { await keep(r, host) }
             if AutoLogins.todo(r) == nil {
                 if background, !had { AppBrowser.shared.close(t.id) }
                 return r == "none" ? "no-form" : r
             }
             stuck[host] = r
             needsPerson(host)
+            await keep("needs-person", host)
             if !background { AppBrowser.shared.open(); AppBrowser.shared.current = t.id }
             return "needs-person"
         }
@@ -972,6 +1028,47 @@ struct SessionAskForm: View {
             await settle(web)
             if SessionAccess.isCentral(BrowserCredentials.host(web.url?.absoluteString ?? "") ?? "") { needsPerson(host) }
         }
+    }
+
+    /// signed-in | signed-out | needs-person. Looks at tabs that are open already and never loads them again, so a confirmation
+    /// the person is in the middle of stays. Without one, the site's front page is opened in the background.
+    private func check(_ url: URL, _ host: String) async -> String {
+        let central = SessionAccess.central(for: host), hosts = [host, central].compactMap { $0 }
+        var open = AppBrowser.shared.tabs.filter { t in tabs.contains { hosts.contains($0.key) && $0.value == t.id }
+            || BrowserCredentials.host(t.web.url?.absoluteString ?? "").map(hosts.contains) == true }
+        if open.isEmpty {
+            var root = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            root?.path = "/"; root?.query = nil; root?.fragment = nil
+            guard let front = root?.url, let t = tab(host, load: front) else { return "failed" }
+            await settle(t.web)
+            open = [t]
+        }
+        let cookies = await Self.cookies()
+        var verdict = "signed-out"
+        for t in open {
+            if t.web.isLoading { await settle(t.web) }
+            hosts.forEach { lastUse[$0] = Date() }
+            guard let on = BrowserCredentials.host(t.web.url?.absoluteString ?? ""), hosts.contains(on) else { continue }
+            let r = await run(SessionAccess.look, ["host": on], in: t.web)
+            guard r["result"] as? String == "ok" else { continue }
+            if SessionAccess.wantsPasskey(url: r["url"] as? String ?? "", text: r["text"] as? String ?? "") {
+                stuck[on] = "passkey"; verdict = "needs-person"
+            } else if r["code"] as? Bool == true || (r["password"] as? Bool == false && (r["url"] as? String ?? "").contains("/challenge/")) {
+                verdict = "needs-person"
+            } else if on == host, r["password"] as? Bool == false {
+                var kept = ["connected", "expiring"].contains(SessionAccess.state(host: host, cookies: cookies, seenBefore: false))
+                if !kept, central == nil { kept = await lookInStorage(host, t.web) }
+                if kept || central != nil {
+                    hosts.forEach { stuck[$0] = nil }
+                    await keep("signed-in", host)
+                    return "signed-in"
+                }
+            }
+        }
+        if hosts.contains(where: { stuck[$0] != nil }) { verdict = "needs-person" }
+        await keep(verdict, host)
+        if verdict == "needs-person" { needsPerson(host) }
+        return verdict
     }
 
     private func click(_ text: String, row: String, _ host: String, _ session: String) async -> String {

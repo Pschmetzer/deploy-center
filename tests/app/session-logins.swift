@@ -58,6 +58,21 @@ func suite_session_logins() {
     expect("sign-in under way: a tab on the central page is not loaded over", underWay("accounts.google.com"), true)
     expect("sign-in under way: not with a path, the automatic sign-in, another page or no tab",
            underWay("accounts.google.com", reload: true) || underWay("accounts.google.com", automatic: true) || underWay("ads.google.com") || underWay(nil), false)
+    let then = [(name: "SID", domain: ".example.com", expires: Date(timeIntervalSince1970: 9_000_000) as Date?)]
+    let later = [(name: "SID", domain: ".example.com", expires: Date(timeIntervalSince1970: 9_900_000) as Date?)]
+    let kept = ["shop.example.com": ["signed-out", SessionAccess.fingerprint("shop.example.com", then)]]
+    expectSame("checked: beats the guess while the login cookies are those of then", SessionAccess.checked(kept, "shop.example.com", then), "signed-out")
+    expectSame("checked: a new sign-in ends it", SessionAccess.checked(kept, "shop.example.com", later), nil)
+    func seen(_ checked: String?) -> String {
+        SessionAccess.state(host: "shop.example.com", cookies: then, seenBefore: true, checked: checked, now: Date(timeIntervalSince1970: 0))
+    }
+    expectSame("checked: state", [seen(nil), seen("signed-out"), seen("needs-person"), seen("signed-in")], ["connected", "expired", "expired", "connected"])
+    expect("passkey: Google's page, also in German", SessionAccess.wantsPasskey(url: "https://accounts.google.com/v3/signin/challenge/pk", text: "")
+        && SessionAccess.wantsPasskey(url: "https://accounts.example.com/signin", text: "Use your passkey to confirm it’s really you")
+        && SessionAccess.wantsPasskey(url: "https://accounts.example.com/signin", text: "Verwende deinen Passkey"), true)
+    expect("passkey: not a settings page that names passkeys, not another second factor",
+           SessionAccess.wantsPasskey(url: "https://shop.example.com/settings", text: "Use a passkey")
+        || SessionAccess.wantsPasskey(url: "https://accounts.example.com/signin", text: "Enter the code we sent"), false)
 
     func always(_ kind: SessionAsk.Kind, _ host: String) -> Bool { SessionAsk(kind: kind, host: host, session: "s").canBeAlways }
     expect("always: reading and clicking", always(.read, "admin.shopify.com") && always(.act, "ads.example.com"), true)

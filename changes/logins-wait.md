@@ -1,0 +1,1 @@
+- New: `deploys logins wait <id>` waits until a site is signed in. What a page really showed now counts more in Logins than the guess from cookies, and a sign-in page that wants a passkey says what to do.

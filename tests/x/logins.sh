@@ -71,19 +71,31 @@ mkdir -p "$tmp/cb/inbox" "$tmp/cb/outbox"
 ( while [ -d "$tmp" ]; do for f in "$tmp"/cb/inbox/*.json; do [ -f "$f" ] || continue
     id="$(basename "$f" .json)"; c="$(jq -r .cmd "$f")"; mv "$f" "$tmp/asked-$c.json"
     case "$c" in
-      login-stored) a='{"ok":true,"stored":{"crm":true},"browser":{"crm":"connected"}}' ;;
+      login-stored) a='{"ok":true,"stored":{"crm":true},"browser":{"crm":"connected"}}'; [ ! -f "$tmp/stored" ] || a="$(cat "$tmp/stored")" ;;
       login-request) a='{"ok":false,"result":"denied","error":"the person said no"}'
         case "$(jq -r .url "$tmp/asked-$c.json")" in
           *[Nn]ew.example.test*) a='{"ok":true,"result":"signed-in"}' ;;
           *junk.example.test*) a='{"ok":false,"result":"discarded","error":"not wanted"}' ;;
           *closed.example.test*) a='{"ok":false,"result":"refused","error":"closed"}' ;;
         esac ;;
+      login-check) a='{"ok":false,"result":"signed-out"}'; [ ! -f "$tmp/check" ] || a="$(cat "$tmp/check")" ;;
       login-page) a='{"ok":true,"result":"ok","url":"https://crm.example.test/x","title":"CRM","text":"Hello","truncated":false,"fields":["Search"],"buttons":["Show key"],"signInForm":false}' ;;
       *) a='{"ok":true,"result":"ok"}' ;;
     esac
     printf '%s' "$a" > "$tmp/cb/outbox/.$id"; mv "$tmp/cb/outbox/.$id" "$tmp/cb/outbox/$id.json"
   done; sleep 0.1; done ) & app=$!
 expect "access: yes from the app" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.access+"/"+.browser')" "yes/connected"
+echo '{"ok":true,"stored":{},"browser":{},"checked":{"crm":"signed-out"}}' > "$tmp/stored"
+expect "list: what the page showed beats the guess" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.state+"/"+.checked')" "expired/signed-out"
+rm -f "$tmp/stored"
+out="$(cli logins wait crm --timeout 30 2>&1)"; expect "wait: a no ends it" "$?" "1"; has "wait: says why" "$out" "the person said no"
+rm -f "$tmp/asked-login-request.json"
+echo '{"ok":false,"result":"needs-person"}' > "$tmp/check"
+out="$(DEPLOYS_LOGIN_POLL=1 cli logins wait crm --timeout 2 2>&1)"; expect "wait: timeout has a code of its own" "$?" "3"; has "wait: says so" "$out" "not signed in after 2 seconds"
+expect "wait: a page that waits for the person is not asked for again" "$([ -f "$tmp/asked-login-request.json" ] && echo asked || echo no)" "no"
+echo '{"ok":true,"result":"signed-in"}' > "$tmp/check"
+expect "wait: signed in" "$(cli logins wait crm)" "Signed in: crm"
+rm -f "$tmp/check"
 out="$(cli logins request crm 2>&1)"; expect "request: a no fails" "$?" "1"; has "request: says why" "$out" "the person said no"
 out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out" "Hello"; has "page: fields" "$out" "Fields: Search"; has "page: icon buttons" "$out" "Buttons without a text: Show key"
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"

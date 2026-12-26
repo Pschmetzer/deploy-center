@@ -73,6 +73,12 @@ errors that came before and what fixed them, and the user's rules; the plugin sh
 information, not a gate. When you decide something the next session should know, add one line:
 `deploys state <project> add decision "…"`. Add a rule only when the user said it.
 
+## Signed-in pages
+
+Check a sign-in yourself: `deploys logins page <id>` reads the page, `deploys logins wait <id> [--timeout SEC]` waits
+until it is signed in. Never ask the user whether they are signed in. Only a second factor, a passkey or a CAPTCHA is theirs:
+say what the command says, then keep waiting with `logins wait`.
+
 ## Why auto-deploy is off
 
 If the user asks why a push did not go live, or wants auto-deploy back: every push to a
