@@ -71,6 +71,20 @@ extension Store {
         return items.compactMap { Preflight.address(for: Self.key($0), own: s.own, global: s.global) }
     }
 
+    /// True: an address is set, so this row waits for its answer; `then` deploys it if the check lets it through.
+    func heldForPreflight(_ item: Item, then deploy: @escaping @MainActor () -> Void) -> Bool {
+        guard !observer, !preflightAddresses([item]).isEmpty else { return false }
+        // A second click while the address is still being asked does nothing.
+        let key = Self.key(item)
+        guard preflighting.insert(key).inserted else { return true }
+        Task { [weak self] in
+            let ok = await self?.preflightOK([item]) ?? false
+            self?.preflighting.remove(key)
+            if ok { deploy() }
+        }
+        return true
+    }
+
     /// Before a live deploy: true when no check is set, every address answered 200, or the person goes on anyway.
     func preflightOK(_ items: [Item]) async -> Bool {
         let addresses = preflightAddresses(items)

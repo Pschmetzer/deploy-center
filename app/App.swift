@@ -141,7 +141,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: tab) {
-            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store); if !store.observer && !Demo.on { PracticeSection(store: store) } }
+            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); HeadphoneTalkSettings(); StartupItemsCard(); SettingsTransferSection(store: store); if !store.observer && !Demo.on { PracticeSection(store: store) } }
             page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store).id("certs"); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard().id("previews"); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard().id("siteChecks");RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings().id("siteShot") }
             page(.deploy) { _ in
@@ -166,7 +166,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings(); RemoteSettings(); AppleSetupSettings().id("apple") }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
+            page(.help) { _ in PersonalStepsSection(store: store); SetupChecklistSection(); helpSection; shortcutsSection }
         }
         // Never taller than the screen (screen zoom): the form scrolls.
         .frame(minWidth: 560, minHeight: min(SettingsTab.resolve(tabRaw).height, Double(NSScreen.main?.visibleFrame.height ?? 900) - 80))
@@ -725,6 +725,7 @@ struct SettingsView: View {
             CopyButton(title: L("Copy diagnostics", "Diagnose kopieren")) { diagnosticsText() }
             Button(L("Show the first-start guide again", "Erststart-Anleitung wieder zeigen")) {
                 UserDefaults.standard.set(false, forKey: FirstStart.key)
+                UserDefaults.standard.removeObject(forKey: FirstStartPlan.claudeKey)
                 MainWindowFront.bringUp(openWindow)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { PaletteCenter.shared.ask("firstStart") }
             }
@@ -804,6 +805,7 @@ struct SettingsView: View {
         SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start(); SelfWatch.start()
         ScheduledExports.shared.watch()
         KeepAwake.shared.start()
+        HeadphoneTalk.shared.update()
     }
 
     func attach(_ s: Store) {

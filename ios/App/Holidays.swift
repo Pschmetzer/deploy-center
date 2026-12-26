@@ -90,6 +90,15 @@ enum Holidays {
         return days(y, country, region: region).first { $0.date == day }
     }
 
+    /// freeze {"holidays": "DE-BY"} of a team file: every holiday of the year before <now> to the year after, as
+    /// `deploys` expands it (lib/teamholidays.sh); nil: not DE, DE-<Land>, AT, CH or US.
+    static func freezeDays(_ spec: String, now: Date, yearsBack: Int = 1) -> [Day]? {
+        let p = spec.uppercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard let country = Country(rawValue: p[0]), p.count == 1 || (p.count == 2 && country == .DE && regions.contains(p[1])),
+              let y = Int(iso(now).prefix(4)) else { return nil }
+        return (y - yearsBack ... y + 1).flatMap { days($0, country, region: p.count == 2 ? p[1] : nil) }
+    }
+
     static func name(_ id: String) -> String {
         switch id {
         case "new-year": return L("New Year's Day", "Neujahr")

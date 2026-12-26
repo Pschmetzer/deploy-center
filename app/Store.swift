@@ -586,8 +586,12 @@ final class Store: ObservableObject {
         }
     }
 
-    /// A merged fix ticks its row once, so deploying it is one click; unticking is respected.
-    func preselectMergedFixes() {
+    /// Rows whose tick by a fix was taken back because it was no longer safe: ticked again once it is.
+    var heldFixTicks: Set<String> = []
+
+    /// A merged fix ticks its row once, so deploying it is one click; unticking is respected. Not before `fixMayTick`,
+    /// and such a tick goes again when a later read says otherwise. The person's own ticks are left alone.
+    func preselectMergedFixes(rolledBack: Data? = try? Data(contentsOf: RolledBack.url)) {
         guard !observer else { return }   // nothing to deploy from this Mac
         let d = UserDefaults.standard
         let before = d.stringArray(forKey: "autofixPreselected") ?? []
@@ -597,14 +601,20 @@ final class Store: ObservableObject {
             var rows = items[p] ?? []   // changed locally, written back once
             var touched = false
             for k in rows.indices {
-                let i = rows[k]
+                let i = rows[k], rowKey = Self.key(i)
+                let safe = Self.fixMayTick(i, rolledBack: rolledBack)
+                if i.tickedByFix, !safe { rows[k].selected = false; touched = true; heldFixTicks.insert(rowKey) }
                 guard case .merged(let sha, _, _)? = autofixState(i), i.deployable, !i.state.isActive, !isHidden(i) else { continue }
                 let key = RowAutofix.preselectKey(i, sha: sha)
                 current.insert(key)
-                if seen.contains(key) { continue }
-                seen.append(key); rows[k].selected = true; touched = true
+                let new = !seen.contains(key)
+                guard safe, new || heldFixTicks.contains(rowKey) else { continue }
+                heldFixTicks.remove(rowKey)
+                if !rows[k].selected { rows[k].selected = true; rows[k].tickedByFix = true; touched = true }
+                guard new else { continue }
+                seen.append(key)
                 Notify.remind(L("\(Demo.mask(i.name)): fix merged", "\(Demo.mask(i.name)): Fix gemergt"),
-                              L("It is ticked; deploy it now?", "Er ist angehakt; jetzt deployen?"), id: "fixmerged-" + Self.key(i))
+                              L("It is ticked; deploy it now?", "Er ist angehakt; jetzt deployen?"), id: "fixmerged-" + rowKey)
             }
             if touched { items[p] = rows }
         }
@@ -730,7 +740,7 @@ final class Store: ObservableObject {
                 try? FileManager.default.removeItem(at: cacheURL(p))
                 continue
             }
-            items[p] = SelectionMemory.restore(list, remembered: SelectionMemory.load(p))
+            items[p] = SelectionMemory.restore(list, remembered: SelectionMemory.load(p), byFix: SelectionMemory.byFix(p))
             fromCache.insert(p)
             loadedAt[p] = (try? FileManager.default.attributesOfItem(atPath: cacheURL(p).path)[.modificationDate]) as? Date
         }
@@ -1081,7 +1091,8 @@ final class Store: ObservableObject {
                   let at = list.firstIndex(where: { $0.id == item.id }) else { return }
             var row = n
             let o = list[at]
-            row.selected = o.selected && n.deployable
+            row.selected = o.selected && n.releasable
+            row.tickedByFix = o.tickedByFix && row.selected
             if row.repo == nil, let linked = repoLinks[Self.key(row)] { row.repo = linked }
             if Self.keepsState(old: o, fresh: n) {
                 row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack; row.rolledBackNote = o.rolledBackNote
@@ -1090,6 +1101,7 @@ final class Store: ObservableObject {
             let again = Self.autoOnAgain(old: [o], fresh: [row]).filter { allowance($0) == nil }
             list[at] = row
             items[p] = list
+            preselectMergedFixes()
             for i in again { autoBackOn(i) }
             writeSnapshot()
         } catch {
@@ -1245,12 +1257,13 @@ final class Store: ObservableObject {
         let had = items[p] ?? []
         let old = Dictionary(had.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // The first read of a run brings back the ticks of the last one.
-        let fresh = had.isEmpty ? SelectionMemory.restore(fresh, remembered: SelectionMemory.load(p)) : fresh
+        let fresh = had.isEmpty ? SelectionMemory.restore(fresh, remembered: SelectionMemory.load(p), byFix: SelectionMemory.byFix(p)) : fresh
         items[p] = fresh.map { n in
             var n = n
             if n.repo == nil, let linked = repoLinks[Self.key(n)] { n.repo = linked }
             if let o = old[n.id] {
-                n.selected = o.selected && n.deployable
+                n.selected = o.selected && n.releasable
+                n.tickedByFix = o.tickedByFix && n.selected
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
                     n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack; n.rolledBackNote = o.rolledBackNote
@@ -1264,6 +1277,7 @@ final class Store: ObservableObject {
             return n
         }
         announcePaused(Self.newlyPaused(old: had, fresh: fresh))
+        preselectMergedFixes()
     }
 
     /// A word and, outside observer mode, "Turn off" in the toast and the notification; one click,
@@ -1398,13 +1412,14 @@ final class Store: ObservableObject {
     func changedCount(_ p: Platform) -> Int { waiting(for: [p]).projects }
 
     func toggle(_ p: Platform, _ id: String) {
-        guard let i = items[p]?.firstIndex(where: { $0.id == id }), items[p]![i].deployable else { return }
+        guard let i = items[p]?.firstIndex(where: { $0.id == id }), items[p]![i].releasable else { return }
         items[p]![i].selected.toggle()
+        heldFixTicks.remove(Self.key(items[p]![i]))
     }
 
     func clearSelection(_ p: Platform) {
         guard var rows = items[p], rows.contains(where: \.selected) else { return }
-        for i in rows.indices { rows[i].selected = false }
+        for i in rows.indices { rows[i].selected = false; heldFixTicks.remove(Self.key(rows[i])) }
         items[p] = rows
     }
 
@@ -1416,7 +1431,7 @@ final class Store: ObservableObject {
         let back = try? Data(contentsOf: RolledBack.url)
         for i in rows.indices where isWaiting(rows[i]) && (keys?.contains(Self.key(rows[i])) ?? true) {
             if RolledBack.holds(back, platform: p.cli, name: rows[i].name, head: rows[i].headSha) { held.append(rows[i].name); continue }
-            rows[i].selected = true; touched = true
+            rows[i].selected = true; rows[i].tickedByFix = false; touched = true
         }
         if touched { items[p] = rows }
         if !held.isEmpty {
@@ -1887,18 +1902,9 @@ final class Store: ObservableObject {
             }
             return
         }
-        if !preview, !preflightChecked, !observer, !preflightAddresses([item]).isEmpty {
-            // A second click while the address is still being asked does nothing.
-            let key = Self.key(item)
-            guard preflighting.insert(key).inserted else { return }
-            Task { [weak self] in
-                let ok = await self?.preflightOK([item]) ?? false
-                self?.preflighting.remove(key)
-                guard ok else { return }
-                self?.deployOne(item, preview: false, sha: sha, clearCache: clearCache, force: force, windowChecked: windowChecked, ownerChecked: true, preflightChecked: true)
-            }
-            return
-        }
+        if !preview, !preflightChecked, heldForPreflight(item, then: { [weak self] in
+            self?.deployOne(item, preview: false, sha: sha, clearCache: clearCache, force: force, windowChecked: windowChecked, ownerChecked: true, preflightChecked: true)
+        }) { return }
         let job = Job(item: item, preview: preview, sha: sha, clearCache: clearCache, force: force)
         // A preview is never held by the deploy window. A live deploy from a row, the details or the
         // palette is: the script would refuse it anyway, so say why here instead of a failed row.
@@ -1929,7 +1935,7 @@ final class Store: ObservableObject {
     }
     /// Rows whose deploy-window check from `deployOne` is still running.
     private var checkingDeploy: Set<String> = []
-    private var preflighting: Set<String> = []
+    var preflighting: Set<String> = []
     /// Set by the palette: one project to deploy; the window asks about the deploy window like for a row.
     @Published var pendingDeploy: Item?
     /// A notification's "Retry …": the window asks first, like the row's Deploy.

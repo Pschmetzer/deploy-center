@@ -12,6 +12,8 @@ enum GateCache {
     nonisolated(unsafe) static var team: [String: (at: Date, read: DeployGate.TeamRead)] = [:]
     nonisolated(unsafe) static var login: (token: String, login: String)?
     nonisolated(unsafe) static var teams: (token: String, cache: Roles.TeamCache)?
+    /// The members of the team file's teams, each kept an hour; a team that could not be read is asked again.
+    nonisolated(unsafe) static var members: [String: (at: Date, logins: [String])] = [:]
     /// Whether the last reading of each file said who or what may change (roles, phoneUsers, requireSignedCommits).
     nonisolated(unsafe) static var restricted: [String: Bool] = [:]
     /// A cached reading counts this long for a cancel; a deploy or rollback always reads again.
@@ -19,6 +21,18 @@ enum GateCache {
 }
 
 extension PhoneStore {
+    /// The members of the teams in "observers" and "approverGroups" of <i>'s team file, from the last hour or GitHub.
+    private func teamMembers(_ gh: GitHub, token: String, _ i: DeployGate.Input) async -> TeamRules.Members {
+        var out: TeamRules.Members = [:]
+        guard !token.isEmpty, let r = DeployGate.rules(i).rules else { return out }
+        for t in TeamRules.teamsNamed(r) {
+            let key = token + "\n" + t
+            if let c = GateCache.members[key], Date().timeIntervalSince(c.at) < GateCache.maxAge { out[t] = c.logins }
+            else if let l = await ApprovalFetch.members(gh, team: t) { GateCache.members[key] = (Date(), l); out[t] = l }
+        }
+        return out
+    }
+
     /// The gate's input for <p>: the managed configuration, the commit, this device's passcode.
     private func gateInput(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?) -> DeployGate.Input {
         var i = DeployGate.Input(kind: kind, project: p.name, sha: sha, managed: .current)
@@ -33,10 +47,13 @@ extension PhoneStore {
     }
 
     /// Where the team file is read from: the managed configuration's teamFileRepo, else the project's GitHub repository.
-    private func teamRepo(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo ?? (p.foreignRepo ? nil : p.repo) }
+    private func teamPlace(_ p: PhoneProject) -> (repo: String, folder: String?)? {
+        TeamRules.place(central: ManagedConfig.current.teamFileRepo, repo: p.foreignRepo ? nil : p.repo, rootDirectory: p.rootDir)
+    }
+    private func teamRepo(_ p: PhoneProject) -> String? { teamPlace(p)?.repo }
 
     /// The project's folder in that repository. A central teamFileRepo has no such folder: only its root is read.
-    private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
+    private func teamFolder(_ p: PhoneProject) -> String? { teamPlace(p)?.folder }
 
     /// The team's freeze times of the file as last read for this project: no request, nothing written; empty when unread.
     func cachedTeamFreezes(_ p: PhoneProject) -> [TeamRules.Freeze] {
@@ -97,6 +114,7 @@ extension PhoneStore {
                 GateCache.teams = (token, .init(login: login, teams: t, fetched: Date())); i.teams = t
             }
         }
+        i.teamMembers = await teamMembers(gh, token: token, i)
         let ready = i
         return await DeployGate.run(gh, team: team, repo: repo, input: ready)
     }
@@ -110,7 +128,9 @@ extension PhoneStore {
             i.team = .found(Data(DemoEnterprise.teamFile.utf8))
             i.login = "dev-one"; i.teams = ["@example/release"]
         } else if let t = teamRepo(p) {
-            i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t, rootDirectory: teamFolder(p))
+            let token = token(.github) ?? ""
+            i.team = await ApprovalFetch.teamFile(GitHub(token: token), repo: t, rootDirectory: teamFolder(p))
+            i.teamMembers = await teamMembers(GitHub(token: token), token: token, i)
             noteProfiles(p, i.team)
         }
         return i

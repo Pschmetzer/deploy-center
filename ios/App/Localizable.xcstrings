@@ -2,6 +2,7 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "Talk to Claude": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Mit Claude sprechen"}}}},
     "How is the Mac": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wie geht es dem Mac"}}}},
     "Asks your Mac how full it is (load, memory, swap).": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Fragt deinen Mac, wie voll er ist (Last, Speicher, Swap)."}}}},
     "Stop all sessions": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Alle Sitzungen anhalten"}}}},

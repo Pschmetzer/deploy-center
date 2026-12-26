@@ -14,6 +14,15 @@ import Foundation
 @MainActor func suite_r8d() {
     var keys = LinkedKeys(); keys.vercel = "x"
     expect("iPhone: which keys were sent", PhoneLinkModel.sentLine(keys), "Vercel ✓  Render –  GitHub –")
+    let made = Date(timeIntervalSince1970: 1_000_000)
+    let rows = PhoneLinkModel.keyRows(hasVercel: true, vercel: made, render: nil, github: .gh, githubSaved: nil)
+    expect("iPhone: a row per provider", rows.map(\.name), ["Vercel", "Render", "GitHub"])
+    expect("iPhone: the date it was saved", rows[0].state.contains("1970"), true)
+    expect("iPhone: no key here, still listed", rows[1].state, L("Not saved on this Mac", "Auf diesem Mac nicht gespeichert"))
+    expect("iPhone: revoke pages", rows.map(\.revoke.absoluteString),
+           ["https://vercel.com/account/tokens", "https://dashboard.render.com/u/settings#api-keys", "https://github.com/settings/applications"])
+    expect("iPhone: an own GitHub token is revoked among the tokens",
+           PhoneLinkModel.keyRows(hasVercel: false, vercel: nil, render: nil, github: .own, githubSaved: nil)[2].revoke.path, "/settings/personal-access-tokens")
     expect("token check: the account", (try? VercelTokenCheck.name(status: 200, body: Data(#"{"user":{"username":"acme"}}"#.utf8))) ?? "-", "acme")
     expect("token check: refused", (try? VercelTokenCheck.name(status: 403, body: Data("{}".utf8))) ?? "-", "-")
 

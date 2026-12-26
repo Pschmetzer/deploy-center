@@ -212,16 +212,20 @@ x_deploy_at_main() {
     cancel)
       [ -n "${2:-}" ] || die_usage "Usage: deploys deploy-at cancel <project>"
       require_write "deploy-at cancel $2"
-      local c="$2" before after
-      before="$(deployat_load | jq length)"
+      local c="$2" f cur new both=""
+      # One lock around look and write: the list changing meanwhile must not read as "cancelled".
+      f="$(deployat_file)"; config_lock "$f"
+      cur="$(deployat_load)"
       case "$c" in *:*) ;; *)
-        [ "$(deployat_load | jq --arg c "$c" '[.[] | select(.name == $c) | .platform] | unique | length')" -le 1 ] ||
-          die "\"$c\" is planned on more than one platform: name it as platform:name ($(deployat_load | jq -r --arg c "$c" '[.[] | select(.name == $c) | "\(.platform):\(.name)"] | unique | join(", ")'))" ;;
+        both="$(jq -r --arg c "$c" '[.[] | select(.name == $c) | "\(.platform):\(.name)"] | unique | if length > 1 then join(", ") else empty end' <<<"$cur")" ;;
       esac
-      deployat_edit '[.[] | select(.name != $c and "\(.platform):\(.name)" != $c)]' --arg c "$c" || die "Could not write $(deployat_file)"
-      after="$(deployat_load | jq length)"
-      [ "$before" != "$after" ] || die "No deploy of \"$c\" is planned (deploys deploy-at list)"
-      [ "$after" != 0 ] || job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true
+      [ -z "$both" ] || { file_unlock "$f"; die "\"$c\" is planned on more than one platform: name it as platform:name ($both)"; }
+      new="$(jq -c --arg c "$c" '[.[] | select(.name != $c and "\(.platform):\(.name)" != $c)]' <<<"$cur")" || { file_unlock "$f"; die "Could not read $f"; }
+      [ "$(jq length <<<"$cur")" != "$(jq length <<<"$new")" ] || { file_unlock "$f"; die "No deploy of \"$c\" is planned (deploys deploy-at list)"; }
+      printf '%s\n' "$new" | atomic_write "$f" || { file_unlock "$f"; die "Could not write $f"; }
+      # Still under the lock: a plan added meanwhile must not lose its job.
+      [ "$(jq length <<<"$new")" != 0 ] || job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true
+      file_unlock "$f"
       echo "Cancelled: $c is no longer planned." ;;
     *) deployat_plan "$@" ;;
   esac

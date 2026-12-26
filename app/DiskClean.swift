@@ -213,6 +213,7 @@ struct DiskCleanView: View {
     private func clean() async {
         busy = true; error = nil; defer { busy = false }
         step = L("Checking again …", "Prüfe neu …")
+        var failure: String?
         do {
             // Look again first: what was confirmed must still be what goes (a worktree may have got changes since).
             let fresh = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800))
@@ -229,7 +230,7 @@ struct DiskCleanView: View {
                 return
             }
             step = L("Deleting …", "Lösche …")
-            let r = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args(["--yes"]), timeout: 3600))
+            let r = try await PartialReport.run(CleanReport.self, args(["--yes"]), timeout: 3600)
             // Counts in "freed this month" and marks the history chart, like the cleanups of the disk panel.
             if let freed = r.freedKB, freed > 0 {
                 CleanupLog.record(id: "worktrees", kb: freed)
@@ -239,10 +240,15 @@ struct DiskCleanView: View {
             }
             done = L("Freed \(Self.gb(r.freedKB ?? 0))", "\(Self.gb(r.freedKB ?? 0)) freigegeben") + ((r.failed ?? 0) > 0 ? L(", \(r.failed!) not removed", ", \(r.failed!) nicht entfernt") : "")
                 + (saved.map { L(". .env files of \($0.count) worktrees saved in Application Support/clean-backup.", ". .env-Dateien von \($0.count) Worktrees gesichert in Application Support/clean-backup.") } ?? "")
-        } catch { self.error = "\(error.localizedDescription)" }
+        } catch { failure = "\(error.localizedDescription)" }
         busy = false
         await load()
+        // Set after the new look: load() starts with a clean slate and would drop it at once.
+        error = Self.errorToShow(deleting: failure, looking: error)
     }
+
+    /// Why deleting failed stays on screen; else what the look afterwards said.
+    nonisolated static func errorToShow(deleting: String?, looking: String?) -> String? { deleting ?? looking }
 }
 
 /// Deploy menu → "Free Disk Space …".

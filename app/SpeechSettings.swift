@@ -13,10 +13,10 @@ enum SpeechPrefs {
         return min(max(Float(stored), AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate)
     }
 
-    /// The picked voice when it is still installed and speaks this language, else the system's for it.
+    /// The picked voice when it is still installed and speaks this language, else the most natural one installed for it.
     static func voice(language: String, _ d: UserDefaults = .standard) -> AVSpeechSynthesisVoice? {
         if let id = d.string(forKey: voiceKey), let v = AVSpeechSynthesisVoice(identifier: id), v.language.hasPrefix(language.prefix(2)) { return v }
-        return AVSpeechSynthesisVoice(language: language) ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+        return TalkVoice.best(language) ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
     }
 }
 

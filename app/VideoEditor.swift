@@ -556,6 +556,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         }
         let lay = await laySound(comp, clips: at, total: t, held: &held)
         seconds.merge(lay.seconds) { $1 }
+        missing += lay.missing
         // An empty track plays, but every export with one fails (clips without sound, a file that cannot be read).
         for tr in comp.tracks(withMediaType: .audio) where tr.segments.isEmpty { comp.removeTrack(tr) }
         // A missing clip at the end inserted nothing: black through the intended end, so preview and export are as long as the timeline.
@@ -639,7 +640,7 @@ struct VideoEditorView: View {
             .onDeleteCommand { p.remove(p.chosen(selected)) }
             .onChange(of: selected) { if selected.map({ !p.picked.contains($0) }) ?? true { p.picked = selected.map { [$0] } ?? [] } }
             ForEach(p.remarks, id: \.self) { r in Label(r, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
-            if !p.missing.isEmpty { Text(L("Not found (shown black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
+            if !p.missing.isEmpty { Text(L("Not found (black or silent): ", "Nicht gefunden (schwarz oder ohne Ton): ") + p.missing.joined(separator: ", ")).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8) }
             VideoClaudeBar(p: p)
             ExportBar(p: p)
         }

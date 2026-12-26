@@ -1,0 +1,1 @@
+- Mac app: talk to Deploy Center with the play button of your headphones. Press and speak: the chat answers aloud, hands work to cloud sessions, and puts a project live or rolls it back after one more press. Notifications can be read out too. Off by default, in Settings → General.
