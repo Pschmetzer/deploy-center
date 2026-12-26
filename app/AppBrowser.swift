@@ -529,6 +529,7 @@ struct BrowserToolbar: View {
         logins = BrowserLogins.store.list()
     }
     @State private var importNote: String?
+    @ObservedObject private var chrome = ChromeSignIn.shared
 
     private func importCookies(_ p: ChromeProfile, _ t: ChromeCookieImport.Target, account: String?) async {
         let store: WKWebsiteDataStore?
@@ -596,16 +597,17 @@ struct BrowserToolbar: View {
             Menu {
                 let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
                 if tab.storeKey.hasPrefix(AppBrowser.balanceKey), tab.web.url?.host == BillingPage.keys.host {
-                    ForEach(ChromeCookieImport.profiles()) { p in
+                    ForEach(chrome.chromeProfiles) { p in
                         Button(L("This page ← ", "Diese Seite ← ") + p.title) { Task { await importCookies(p, .console, account: nil) } }
                     }
                     Divider()
                 }
-                ForEach(ChromeCookieImport.profiles()) { p in
+                ForEach(chrome.chromeProfiles) { p in
                     Button(L("Claude ← ", "Claude ← ") + p.title) { Task { await importCookies(p, .claude, account: acct) } }
                     Button(L("ChatGPT ← ", "ChatGPT ← ") + p.title) { Task { await importCookies(p, .chatgpt, account: nil) } }
                 }
             } label: { Label(L("Sign in from Chrome", "Aus Chrome anmelden"), systemImage: "person.badge.key") }
+                .task { await chrome.loadProfiles() }
                 .help(L("Copies your existing Chrome sign-in (cookies of that site only) into this browser. The keychain asks first.", "Übernimmt deine bestehende Chrome-Anmeldung (nur Cookies dieser Seite) in diesen Browser. Der Schlüsselbund fragt vorher."))
                 .alert(importNote ?? "", isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {}
             Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }

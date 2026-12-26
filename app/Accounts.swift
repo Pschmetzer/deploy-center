@@ -243,6 +243,33 @@ struct VercelTeamMenu: View {
     }
 }
 
+/// What the accounts card shows of one host. Read once, not while the card draws: a locked or slow keychain would stall the window.
+struct AccountsSnapshot {
+    var names: [String] = []
+    var active: String?
+    var stale: String?
+    var lastActive: [String: Date] = [:]
+    /// Accounts whose key the keychain does not hold any more.
+    var keyMissing: Set<String> = []
+    /// Days the active account's key is in use (the age is recorded per host); nil when unknown.
+    var keyDays: Int?
+
+    static func read(hosts: [String], _ d: UserDefaults = .standard, seen: [String: Double] = TokenAge.load(), now: Date = Date(),
+                     hasKey: (String, String) -> Bool = { KeychainSecrets().exists(service: $0, account: $1) }) -> [String: AccountsSnapshot] {
+        var out: [String: AccountsSnapshot] = [:]
+        for h in hosts {
+            var s = AccountsSnapshot(names: Accounts.names(h, d), active: Accounts.active(h, d), stale: Accounts.stale(h, d))
+            for n in s.names {
+                s.lastActive[n] = Accounts.lastActive(host: h, label: n, d)
+                if !hasKey(Accounts.service(h), n) { s.keyMissing.insert(n) }
+            }
+            s.keyDays = TokenAge.days(seen, id: h, now: now)
+            out[h] = s
+        }
+        return out
+    }
+}
+
 /// In Settings → Platforms: the accounts of each host that works with a key, and the switch.
 struct AccountsCard: View {
     @ObservedObject var store: Store
@@ -251,6 +278,7 @@ struct AccountsCard: View {
     @State private var key = ""
     @State private var message: String?
     @State private var tick = 0
+    @State private var snapshots: [String: AccountsSnapshot] = [:]
     @State private var removing: RemoveAsk?
     @State private var renaming: RemoveAsk?
     @State private var newName = ""
@@ -265,7 +293,8 @@ struct AccountsCard: View {
         if !hosts.isEmpty {
             Section(L("Accounts", "Konten")) {
                 ForEach(hosts) { h in
-                    let names = Accounts.names(h.id), active = Accounts.active(h.id)
+                    let shown = snapshots[h.id] ?? AccountsSnapshot()
+                    let names = shown.names, active = shown.active
                     VStack(alignment: .leading, spacing: 4) {
                         Text(h.label).font(.callout.weight(.semibold))
                         if h.id == "vercel" { VercelTeamMenu(store: store) }
@@ -273,7 +302,7 @@ struct AccountsCard: View {
                             Text(L("A switched account’s token replaces the Vercel CLI login.", "Das Token eines gewählten Kontos ersetzt die Anmeldung der Vercel-CLI."))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        if let gone = Accounts.stale(h.id) {
+                        if let gone = shown.stale {
                             Text(L("The key of the removed account \(gone) is still in use until you switch to another one.",
                                    "Der Schlüssel des entfernten Kontos \(gone) wird weiter genutzt, bis du zu einem anderen wechselst."))
                                 .font(.caption).foregroundStyle(Color.warningText)
@@ -285,16 +314,16 @@ struct AccountsCard: View {
                                     // The check mark is hidden from VoiceOver: say "active" in words.
                                     .accessibilityValue(n == active ? L("active", "aktiv") : "")
                                 // The age is recorded per host, so it is the active account's key that it describes.
-                                if n == active, let days = TokenAge.days(TokenAge.load(), id: h.id, now: Date()) {
+                                if n == active, let days = shown.keyDays {
                                     Text(days == 1 ? L("key in use for 1 day", "Schlüssel seit 1 Tag genutzt") : L("key in use for \(days) days", "Schlüssel seit \(days) Tagen genutzt"))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
-                                if n != active, let last = Accounts.lastActive(host: h.id, label: n) {
+                                if n != active, let last = shown.lastActive[n] {
                                     Text(L("last active \(uiDate(last))", "zuletzt aktiv \(uiDate(last))"))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 // The name is kept in the app's settings, the key in the keychain: after a keychain reset only the name is left.
-                                if !KeychainSecrets().exists(service: Accounts.service(h.id), account: n) {
+                                if shown.keyMissing.contains(n) {
                                     Text(L("key missing: remove and add again", "Schlüssel fehlt: entfernen und neu hinzufügen")).font(.caption).foregroundStyle(Color.warningText)
                                 }
                                 Spacer()
@@ -355,6 +384,12 @@ struct AccountsCard: View {
                 Text(L("Keys stay in the macOS keychain. Switching saves the key for the script, which tries it first.",
                        "Schlüssel bleiben im macOS-Schlüsselbund. Beim Wechsel wird der Schlüssel fürs Skript gespeichert; es prüft ihn zuerst."))
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            // Again after every change made here (tick); the keychain is asked off the main thread.
+            .task(id: hosts.map(\.id).joined(separator: ",") + "/\(tick)") {
+                let ids = hosts.map(\.id)
+                let read = await Task.detached { AccountsSnapshot.read(hosts: ids) }.value
+                if !Task.isCancelled { snapshots = read }
             }
             .alert(L("Rename account", "Konto umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { r in
                 TextField(L("Name", "Name"), text: $newName)
