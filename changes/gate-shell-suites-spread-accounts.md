@@ -1,2 +1,0 @@
-- The load brake knows shell test suites (`scripts/precheck.sh`, `scripts/ci-local.sh`, `tests/all.sh`, `tests/<name>-tests.sh`): they wait for room like tsc or vitest and count as heavy checks. Several at once could fill the Mac unseen before.
-- `deploys dispatch` shares cloud sessions out over your Claude accounts that have a routine: the one with the fewest sessions out gets the next bundle.

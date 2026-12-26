@@ -1,1 +1,0 @@
-- Video editor: Save, Export and Subtitles stay visible at the usual window size; Reload and Show in Finder are in the Files menu.

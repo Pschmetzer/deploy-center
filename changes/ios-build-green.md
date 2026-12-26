@@ -1,0 +1,1 @@
+- The iPhone app builds again: two types shared one name, and two expressions were too long for the Swift compiler.

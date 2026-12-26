@@ -1,1 +1,0 @@
-- Fix: the providers lock added with `providers enable|disable` used a variable that was not set at top level; it now really locks.

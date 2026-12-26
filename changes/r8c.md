@@ -1,6 +1,0 @@
-- "Cancel all" no longer stops builds that already run, and a finished countdown leaves no dead "Cancel" behind.
-- A Render deploy replaced by a newer one is no longer shown as failed; the history names the commit that was tried.
-- "Check the site now" asks the same paths and text as the check after a deploy. Missing text no longer offers a rollback, and query strings are hidden.
-- A site that could not be reached while the Mac was offline is checked again once it is back.
-- Build log: VoiceOver rotor for errors and "Show in log" on search hits. Mac widgets say when their numbers are out of date.
-- More daily tips. iPhone Spotlight keeps its entries and leaves hidden projects out.

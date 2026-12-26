@@ -189,7 +189,7 @@
 <h2 id="branch">1. Branch on the result</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Branch on the result"><code class="language-bash">deploys window || { echo "window closed"; exit 0; }
 deploys ci example-org/shop-web || exit 1      # 0 green, 1 red, 2 pending
-deploys deploy shop-web --wait
+deploys deploy shop-web --wait --yes
 case $? in
   0) echo "live" ;;
   1) echo "failed or canceled" ;;

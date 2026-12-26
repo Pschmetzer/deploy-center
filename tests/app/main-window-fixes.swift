@@ -15,4 +15,21 @@ import AppKit
     expect("both tools named", both.contains("curl") && both.contains("perl"), true)
     expect("only curl", MainTexts.missingTools(["curl"]).contains("perl"), false)
     expect("nothing to add to the question", MainTexts.confirmNote(sha: nil, clearCache: false), "")
+
+    // "Preview this commit" builds the chosen commit, not the newest one.
+    let oldUndo = UserDefaults.standard.object(forKey: "undoSeconds")
+    UserDefaults.standard.set(60, forKey: "undoSeconds")   // the job waits in the queue, nothing starts
+    Tool.testRunner = { _ in throw ToolError(message: "not in this test") }
+    let st = Store()
+    let p = item()
+    st.items[.vercel] = [p]
+    ContentView(store: st).deployOne(p, preview: true, sha: "abc1234", clearCache: true)
+    if case .deploy(let j)? = st.lastAttempts[Store.key(p)] {
+        expect("preview of a commit keeps the commit", "\(j.preview) \(j.sha ?? "newest") \(j.clearCache)", "true abc1234 true")
+    } else {
+        expect("preview of a commit is queued", false, true)
+    }
+    st.cancelAll()
+    Tool.testRunner = nil
+    if let oldUndo { UserDefaults.standard.set(oldUndo, forKey: "undoSeconds") } else { UserDefaults.standard.removeObject(forKey: "undoSeconds") }
 }

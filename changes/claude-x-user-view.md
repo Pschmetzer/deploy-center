@@ -1,1 +1,0 @@
-- New: `deploys user-view` turns waiting commit subjects into at most three sentences of "what your user will notice" and leaves out the invisible ones (chore, docs, ci, tests, dependency bumps).

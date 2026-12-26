@@ -45,9 +45,11 @@ verify_pd_key() {
 verify_alert() {
   local act="$1" key="$2" p="$3" codes="$4" u="${5%%[?#]*}"
   case "$u" in *://*@*) u="${u%%://*}://${u##*@}" ;; esac   # a user:password in --url stays here
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
   WEBHOOK_BODY="$(jq -nc --arg a "$act" --arg p "$p" --arg c "$codes" --arg u "$u" '{event_action:$a, dedup_key:"deploy-center/\($p)"}
     + (if $a == "trigger" then {payload:{summary:("\($p) fails its check (\($c) from \($u))" | .[0:1024]), source:"deploy-center", component:$p, severity:"error"}} else {} end)')"
-  WEBHOOK_TYPE="application/json"; WEBHOOK_LINK=""; WEBHOOK_EVENT=deploy
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
+  { WEBHOOK_TYPE="application/json"; WEBHOOK_LINK=""; WEBHOOK_EVENT=deploy; }
   DEPLOYS_PAGERDUTY_KEY="$key" webhook_send "${DEPLOYS_PAGERDUTY_URL:-https://events.pagerduty.com/v2/enqueue}" pagerduty >&2 \
     || echo "verify: PagerDuty was not told ($act); the result of the check is unchanged." >&2
 }

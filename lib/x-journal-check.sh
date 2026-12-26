@@ -11,7 +11,7 @@
 
 # The results the app (Journal.swift, Kind) and the CLI write.
 JOURNAL_RESULTS='["live","preview","rollback","forced","failed","skipped","cancelled","other","note","ack","locked","unlocked","shed",
-"ok","ended","check-removed","migration-resolved","merged","resolved","updated","fixed","passed","handed","done","red","started","stalled"]'
+"ok","ended","check-removed","migration-resolved","migration","merged","resolved","updated","fixed","passed","handed","done","red","started","stalled"]'
 
 # journal_check_from <now> <limit>: stdin is the journal.
 journal_check_from() {

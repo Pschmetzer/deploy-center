@@ -1,2 +1,0 @@
-- `deploys` checks approvals with less traffic: it asks GitHub only for open issues that carry a `deploy-approved-by:` label, not for every open issue with its text. Who counts stays the same.
-- DigitalOcean: more than 50 pages of apps are read to the end, and a host that repeats a page ends the list with a reason instead of apps listed twice.

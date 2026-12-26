@@ -1,1 +1,0 @@
-- `deploys verify`: when the network of this Mac drops while names are still cached, every check times out; this no longer rolls back a healthy site. Before any rollback without a single answer, it asks whether this Mac is online.

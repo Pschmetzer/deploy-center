@@ -1,1 +1,0 @@
-- Shortcuts: "How busy is my Mac?" reads aloud how full the Mac is: level, load, swap, temperature and the waiting checks. It gives the level to the next action.

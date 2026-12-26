@@ -1,1 +1,0 @@
-- Sessions window: a new Board view next to the list, with the columns needs you, working, ready to review and done today.

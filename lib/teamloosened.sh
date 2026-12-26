@@ -66,6 +66,7 @@ TEAM_EFF_TOKEN="$$.$RANDOM.${EPOCHSECONDS:-$(date +%s)}"   # EPOCHSECONDS (bash 
 team_eff_file() { echo "$TEAM_CACHE/eff.$TEAM_EFF_TOKEN"; }
 team_eff_key() { printf '%s|%s|%s|%s|%s' "$(team_central)" "${DEPLOYS_NO_GITHUB:-}" "${DEPLOYS_TEAM_REFRESH:-}" "${DEPLOYS_READONLY-unset}" "$CONFIG_DIR"; }
 team_eff_forget() { rm -f "$(team_eff_file)"; }
+# shellcheck disable=SC2120  # the argument is optional; other files pass it
 team_effective() {
   local f k out rc=0
   if [ $# = 0 ]; then

@@ -1,1 +1,0 @@
-- New: `deploys webhook-check <domain>` sends one unsigned POST to each webhook path and reports whether it was refused; a 2xx answer is an alarm.

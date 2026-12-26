@@ -194,9 +194,9 @@
 
 <h2 id="preview">1. See where it goes</h2>
 <pre tabindex="0" role="region" aria-label="Code example: See where it goes"><code class="language-bash">deploys rollback shop-web --dry-run         # which deploy it goes back to, and what is live now
-deploys rollback shop-web                   # rolls back now: typing it is the yes
+deploys rollback shop-web                   # asks [y/N], then rolls back
 deploys rollback shop-web &lt;deploy-id&gt;       # back to that one instead</code></pre>
-<p>The dry run shows the id, commit and age of the target and what is live now. It is allowed in observer mode. The command without <code>--dry-run</code> rolls back at once, so run the dry run first. In the Mac app, <b>Roll back production …</b> asks before it starts.</p>
+<p>The dry run shows the id, commit and age of the target and what is live now. It is allowed in observer mode. Without <code>--dry-run</code> the command asks [y/N] in a terminal before it rolls back; without a terminal (a script, cron, CI) it stops unless you pass <code>--yes</code>. Run the dry run first. In the Mac app, <b>Roll back production …</b> asks before it starts.</p>
 <h2 id="hosts">2. What each host does</h2>
 <ul>
   <li><b>Netlify</b>: restores the newest ready production deploy older than the live one. Netlify still has its files, so it is live at once and nothing builds.</li>

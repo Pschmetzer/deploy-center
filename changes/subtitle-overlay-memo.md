@@ -1,1 +1,0 @@
-- Playing a video with subtitles no longer works out the whole subtitle list thirty times a second: the editor keeps it until the cuts, the project file or the clip lengths change.

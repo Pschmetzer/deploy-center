@@ -446,7 +446,7 @@ enum Tool {
     /// `status` is nil when it could not start or ran out of time.
     /// Without `env`, the program gets the filtered environment (see `execEnvironment`), not the app's own.
     static func exec(_ exe: String, _ args: [String], env: [String: String]? = nil, cwd: URL? = nil,
-                     mergeStderr: Bool = false, timeout: Double = 30, running: Running? = nil,
+                     mergeStderr: Bool = false, timeout: Double = 30, running: Running? = nil, stdin: FileHandle? = nil,
                      onOutput: (@Sendable (Data) -> Void)? = nil) async -> (status: Int32?, out: Data) {
         await withCheckedContinuation { cont in
             let p = Process()
@@ -457,7 +457,7 @@ enum Tool {
             let pipe = Pipe()
             p.standardOutput = pipe
             p.standardError = mergeStderr ? pipe : FileHandle.nullDevice
-            p.standardInput = FileHandle.nullDevice
+            p.standardInput = stdin ?? FileHandle.nullDevice
             let c = Collect { _ in }
             let done: @Sendable (Bool) -> Void = { force in
                 c.lock.lock()

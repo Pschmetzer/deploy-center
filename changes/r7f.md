@@ -1,1 +1,0 @@
-- "Cancel all" now appears at once, even while another Undo message is on screen, so it is not offered only after the builds have started.

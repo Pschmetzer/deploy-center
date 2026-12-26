@@ -1,0 +1,1 @@
+- GitHub Action: `only` and `exclude` now also take `platform:name` (`vercel:web`); before, such an entry or a typo left nothing out and the project was deployed. An entry that matches no project now fails the step before anything is deployed.

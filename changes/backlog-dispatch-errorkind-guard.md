@@ -1,1 +1,0 @@
-- `dispatch tick` puts the date and time on its first line, `error-kind --failing` skips GitHub entries and asks for logs as `platform:name`, and `guard status` names every enabled host that has no off switch and how many of its projects build on push.

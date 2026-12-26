@@ -264,6 +264,7 @@ new=turn-off-auto-deploy-on-example-host
 cp -R "$repo/site/compare" "$ng/site/"; cp -R "$repo/site/de/vergleich" "$ng/site/de/"
 sed -e 's/^section: guides/section: compare/' -e 's/^slug: .*/slug: example-compared/' -e 's/^slug-de: .*/slug-de: beispiel-vergleich/' "$repo/examples/guide-template.md" > "$tmp/cmp.md"
 python3 "$ng/scripts/new-guide.py" "$tmp/cmp.md" >/dev/null
+# shellcheck disable=SC2010  # fixed folder names
 expect "new-guide: a comparison goes under /compare/ in both languages" "$(ls "$ng/site/compare/example-compared" "$ng/site/de/vergleich/beispiel-vergleich" | grep -c index.html):$(grep -c '/compare/example-compared/' "$ng/site/compare/index.html")" "2:2"
 expect "new-guide: a comparison is listed under Comparisons" "$(awk '/^## /{h=$0} /example-compared/{print h}' "$ng/site/llms.txt")" "## Comparisons"
 expect "new-guide: one card and one list entry, also after a second run" "$(grep -c "$new" "$ng/site/guides/index.html")" 2

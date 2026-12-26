@@ -798,6 +798,18 @@ cli disk restore widget-copy >/dev/null 2>&1
 expect "repo-copies: restore brings the local commits back" "$(git -C "$R/code/old/widget-copy" rev-parse HEAD 2>/dev/null) $(git -C "$R/code/old/widget-copy" log -1 --format=%s side 2>/dev/null) $(cat "$R/code/old/widget-copy/.env" 2>/dev/null)" "$head_main side work TOKEN=made-up"
 expect "repo-copies: the restored copy is new, so it stays" "$(json=1 cli disk clear repo-copies --json | jq .count)" 0
 rm -rf "$R/code/old/widget-copy"
+# A submodule keeps work no check or bundle of the clone sees: such a copy stays and says so, a plain one still goes.
+for c in widget-sub widget-mods widget-plain; do git -C "$R/code/old" clone -q "$R/remotes/widget.git" "$c" 2>/dev/null; done
+git -C "$R/code/old/widget-sub" -c protocol.file.allow=always submodule add -q "$R/remotes/widget.git" vendor 2>/dev/null
+git -C "$R/code/old/widget-sub" -c user.email=t@t -c user.name=t commit -q -m "add submodule"
+git -C "$R/code/old/widget-sub/vendor" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "only here"
+git -C "$R/code/old/widget-sub" add vendor; git -C "$R/code/old/widget-sub" -c user.email=t@t -c user.name=t commit -q -m "move submodule"
+mkdir -p "$R/code/old/widget-mods/.git/modules/gone"   # a submodule removed from .gitmodules leaves its repository there
+for c in widget-sub widget-mods widget-plain; do find "$R/code/old/$c" -exec touch -t 202001020304 {} +; done
+res="$(json=1 cli disk clear repo-copies --yes --json)"
+expect "repo-copies: clones with submodules stay, a plain one goes" "$(echo "$res" | jq -c '{ok, count}') $(ls "$R/code/old" | grep -E 'widget-(sub|mods|plain)' | tr '\n' ' ')" '{"ok":true,"count":1} widget-mods widget-sub '
+expect "repo-copies: the plan says why it keeps one" "$(cli disk clear repo-copies 2>&1 | grep -cE '^kept .*/widget-(sub|mods): submodules$')" 2
+rm -rf "$R/code/old/widget-sub" "$R/code/old/widget-mods"
 expect "repo-copies: bad flag refused" "$(cli disk clear repo-copies --nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 mkdir -p "$R/code/OldBuilds/Gadget 1.0.app/Contents/MacOS" "$R/code/OldBuilds/Gadget 1.1.app/Contents/MacOS" "$R/code/mixed/Gadget.app/Contents" "$R/code/running/Tool.app/Contents/MacOS" "$R/code/fresh/Fresh.app/Contents"

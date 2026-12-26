@@ -363,6 +363,8 @@ autoship on|autoship on
 autoship run --yes|autoship run --yes
 balances key|balances key openai web
 build-cache $to|build-cache on o/r;build-cache off --all
+bitbucket forget-token|bitbucket forget-token
+bitbucket set-token|bitbucket set-token
 build-cache set-token|build-cache set-token
 build-cache setup|build-cache setup vercel --team acme
 check|check run
@@ -429,6 +431,8 @@ prs run|prs run --yes
 prune --yes|prune web --yes
 purge|purge web;purge --type cdn web
 redeploy $name|redeploy web --yes
+practice|practice my-shop --yes
+render blueprint-off|render blueprint-off web --yes
 render $what|render restart web --yes;render suspend web --yes;render resume web --yes;render run-cron web --yes
 render-job|render-job web "npm run seed"
 render-scale|render-scale web 3
