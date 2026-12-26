@@ -101,6 +101,20 @@ done
 # A German page says the words in German.
 jq '. + {lang:"de"}' "$fx/statuspage-ops.json" > "$tmp/sp-de.json"
 SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW=1799618700 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$tmp/sp-de.json" --out "$tmp/spde" --no-notes >/dev/null
+# Two languages from one run: index.html and de/index.html, each linking the other, the same checks.
+jq '. + {lang:["en","de"], baseUrl:"https://status.example.com"}' "$fx/statuspage-ops.json" > "$tmp/sp-two.json"
+rm -rf "$tmp/sptwo"; : > "$tmp/curl.log"
+SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW=1799618700 STATUSPAGE_RETRY_WAIT=0 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$tmp/sp-two.json" --out "$tmp/sptwo" --no-notes >/dev/null
+two_calls="$(wc -l < "$tmp/curl.log")"; : > "$tmp/curl.log"
+SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW=1799618700 STATUSPAGE_RETRY_WAIT=0 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$tmp/sp-de.json" --out "$tmp/spone" --no-notes >/dev/null
+expect "statuspage two languages: the sites are checked once, not once per language" "$two_calls" "$(wc -l < "$tmp/curl.log")"
+contains "statuspage two languages: the first page is English and links the German one" "$(cat "$tmp/sptwo/index.html")" '<a href="de/index.html" hreflang="de" lang="de">Deutsch</a>'
+contains "statuspage two languages: the German page links back" "$(cat "$tmp/sptwo/de/index.html")" '<a href="../index.html" hreflang="en" lang="en">English</a>'
+contains "statuspage two languages: the German page is German" "$(cat "$tmp/sptwo/de/index.html")" 'Wartung'
+contains "statuspage two languages: the German feed has its own address" "$(cat "$tmp/sptwo/de/feed.xml")" 'https://status.example.com/de/feed.xml'
+expect "statuspage two languages: the same results in both" "$(jq -c '[.lang, [.projects[] | [.name, .state, .check]]]' "$tmp/sptwo/de/status.json")" "$(jq -c '["de", [.projects[] | [.name, .state, .check]]]' "$tmp/sptwo/status.json")"
+expect "statuspage two languages: one checks.jsonl, beside the first page" "$(ls "$tmp/sptwo/de/checks.jsonl" 2>/dev/null)" ""
+
 # maintenance.sh: windows by command, and from the planned deploys (a stand-in list, nothing is deployed).
 mt="$here/statuspage/maintenance.sh"; mc="$tmp/mt.json"
 echo '{"projects":["app-web",{"name":"api","platform":"render","label":"API"}],"maintenance":[{"id":"mine","title":"Mine","start":"2027-01-10T22:00:00Z","end":"2027-01-10T23:00:00Z"}]}' > "$mc"; chmod 640 "$mc"

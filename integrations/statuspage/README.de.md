@@ -151,7 +151,7 @@ verlinken auf `baseUrl` (die `feed_url` des JSON-Feeds ist `<baseUrl>feed.json`)
 | `historyDays` | `30` | Tage im Balken jedes Projekts (0 bis 90; 0: kein Balken). Aus demselben Journal, oder ohne eines aus dem Verlauf der Plattformen. |
 | `certs` | `false` | `true`: Jede Karte mit `url` zeigt, wie viele Tage das TLS-Zertifikat dieser Adresse noch gilt (`deploys certs`; nur der Host der `url`, nie andere Adressen der Plattform). Mit `--no-check` nicht gelesen. |
 | `uptimeDays` | `90` | Tage an Seitenprüfungen, die `checks.jsonl` für die Verfügbarkeit je Karte behält (0 bis 365; 0: keine). |
-| `lang` | `en` | `en` oder `de`: die Texte der Seite, die Titel des Feeds und „Updated“ in `status.json`. |
+| `lang` | `en` | `en` oder `de`: die Texte der Seite, die Titel des Feeds und „Updated“ in `status.json`. Eine Liste, `["en", "de"]`, erzeugt beide aus denselben Prüfungen: die erste wie oben, jede weitere mit eigener Seite, eigenen Feeds und eigener `status.json` in einem Ordner mit ihrem Namen (`de/index.html`); die Seiten verlinken sich gegenseitig. Deine eigenen Worte (`title`, `description`, `texts`, Notizen, Wartungstitel) sind auf beiden gleich. Nimmst du eine Sprache wieder heraus, bleibt ihr alter Ordner liegen: lösch ihn. |
 | `staleHours` | `48` | Ist die Seite älter als das (der Job, der sie macht, hat vielleicht aufgehört), sagt eine rote Zeile auf der Seite, wie alt sie ist. Braucht Skripte im Browser. |
 | `journal` | das der App | Pfad zu einer `journal.jsonl`. `DEPLOYS_JOURNAL` geht vor. Ohne Journal (in CI, auf einem anderen Rechner) kommt die Zeitleiste aus dem Verlauf jeder Plattform, wenn die CLI `deploys history --json` hat. |
 

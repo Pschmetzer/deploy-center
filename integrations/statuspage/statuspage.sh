@@ -54,8 +54,10 @@ cfg="$(jq -c '
      timelinePerProject: (.timelinePerProject // 10),
      # A bar of the last days per project from the same entries (each day: deploys and failures), 0 for none; 90 at most.
      historyDays: ((.historyDays // 30) | if type == "number" and . >= 0 and . <= 90 then floor else error("historyDays must be a number from 0 to 90") end),
-     # The language of the page: its texts, the feed titles and "Updated" in status.json.
-     lang: ((.lang // "en") | if . == "en" or . == "de" then . else error("lang must be en or de") end),
+     # The language of the page: its texts, the feed titles and "Updated" in status.json. A list (["en", "de"])
+     # makes one page each from the same checks: the first beside the others, each other one in a folder of its name.
+     lang: ((.lang // "en") | if type == "array" then . else [.] end
+       | if length > 0 and all(.[]; . == "en" or . == "de") and (unique | length) == length then . else error("lang must be en, de or a list of them, each once") end),
      # Your own wording for any text of the page (keys as in the text table below, e.g. "live", "failed",
      # "recent", "noDeploys"): replaces the text of the chosen language. Plain strings only.
      texts: ((.texts // {}) | if type == "object" and all(.[]; type == "string") then . else error("texts must map text keys to strings") end),
@@ -381,8 +383,6 @@ texts='{
         "staleDays":"Diese Seite wurde vor {n} Tagen zuletzt erstellt und ist vielleicht nicht aktuell.",
         "historyOf":"Die letzten {n} Tage","historyFailed":"An {k} von {n} Tagen ein fehlgeschlagener Deploy","historyClean":"Kein fehlgeschlagener Deploy in {n} Tagen",
         "dayDeploys":"Deploys","dayFailed":"fehlgeschlagen","dayNone":"kein Deploy"}}'
-L="$(jq -c --arg l "$(jq -r .lang <<<"$cfg")" --argjson o "$(jq -c .texts <<<"$cfg")" '.[$l] + $o' <<<"$texts")"
-
 mkdir -p "$out"
 # Uptime: every run adds its site checks (one line per project with a url) to checks.jsonl beside the page and keeps
 # uptimeDays of them; each card then says how often its site was up over 30 and 90 days, and when it was last down.
@@ -400,6 +400,11 @@ fi
 # server never serves a half-written page, and a step that fails leaves the old page as it was.
 stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage" "$checks"' EXIT
 [ "$udays" = 0 ] || jq -c '.[]' <<<"$uhist" > "$stage/checks.jsonl"
+# render <folder> <config for this language> <links to the other pages>: status.json, the page and the feeds.
+render() {
+local dir="$1" cfg="$2" other="$3" L
+L="$(jq -c --argjson o "$(jq -c .texts <<<"$cfg")" --arg l "$(jq -r .lang <<<"$cfg")" '.[$l] + $o' <<<"$texts")"
+mkdir -p "$dir"
 # status.json is the source for the page and the feed.
 jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --slurpfile uh "$([ "$udays" = 0 ] && echo /dev/null || echo "$stage/checks.jsonl")" --argjson certdays "$certdays" '
   def updated: $L.updated;
@@ -448,10 +453,10 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
              deployDays: ([$bars[] | select(.live > 0)] | length), bars: $bars} end)}],
    maintenance: [$maint[] | . as $m | {id: (.id // ((.title | slug) + "-" + (.start | strftime("%Y%m%d")))), title, note, start, end, state,
                   projects: [$p[] | . as $pv | select($m | concerns($pv)) | .label]}],
-   timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$stage/status.json"
+   timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$dir/status.json"
 
 # --- index.html: one file, no external assets, light and dark, readable on a phone ---
-jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .lang <<<"$cfg")" '
+jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .lang <<<"$cfg")" --argjson other "$other" '
   def h: tostring | @html;
   # 99.5 on an English page, 99,5 on a German one
   def pct: tostring | if $lang == "de" then sub("\\."; ",") else . end;
@@ -472,7 +477,7 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .
   "<style>\($css)</style></head><body><main>",
   "<header><h1>\(.title | h)</h1>",
   (if .description != "" then "<p class=\"lead\">\(.description | h)</p>" else empty end),
-  "<p class=\"meta\">\($L.updated | h) \(.generatedAt | when) · <a href=\"feed.xml\">\($L.feed | h)</a> · <a href=\"feed.json\">\($L.jsonFeed | h)</a> · <a href=\"status.json\">JSON</a></p>",
+  "<p class=\"meta\">\($L.updated | h) \(.generatedAt | when) · <a href=\"feed.xml\">\($L.feed | h)</a> · <a href=\"feed.json\">\($L.jsonFeed | h)</a> · <a href=\"status.json\">JSON</a>" + ($other | map(" · <a href=\"\(.href)\" hreflang=\"\(.lang)\" lang=\"\(.lang)\">\(.name)</a>") | join("")) + "</p>",
   # Shown by the script below when the page is older than staleHours (the job that makes it may have stopped).
   "<p class=\"stale\" role=\"alert\" hidden data-generated=\"\(.generatedAt)\" data-hours=\"\(.staleHours)\" data-text=\"\($L.stale | h)\" data-text-days=\"\($L.staleDays | h)\"></p></header>",
   (if (.maintenance | length) > 0 then
@@ -528,14 +533,14 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .
   # Local time where scripts run; the UTC text stays where they do not.
   "<script>for(const t of document.querySelectorAll(\"time\")){const d=new Date(t.dateTime);if(!isNaN(d))t.textContent=d.toLocaleString([], {dateStyle:\"medium\",timeStyle:\"short\"})}document.querySelector(\"footer\").textContent=\($L.footer | tojson | gsub("<"; "\\u003c"));"
     + "const s=document.querySelector(\".stale\");if(s){const h=(Date.now()/1000-Number(s.dataset.generated))/3600;if(h>=Number(s.dataset.hours)){s.textContent=(h>=48?s.dataset.textDays:s.dataset.text).replace(\"{n}\",String(Math.floor(h>=48?h/24:h)));s.hidden=false}}</script>",
-  "</body></html>"' "$stage/status.json" > "$stage/index.html"
+  "</body></html>"' "$dir/status.json" > "$dir/index.html"
 
 # strict: the script moves into status.js, and the page says what it may load. Not used when strict is off.
 if [ "$(jq -r '.strict' <<<"$cfg")" = true ]; then
-  sed -n 's#.*<script>\(.*\)</script>.*#\1#p' "$stage/index.html" > "$stage/status.js"
+  sed -n 's#.*<script>\(.*\)</script>.*#\1#p' "$dir/index.html" > "$dir/status.js"
   sed -e 's#<script>.*</script>#<script src="status.js"></script>#' \
       -e "s#<meta charset=\"utf-8\">#<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'\"><meta name=\"robots\" content=\"noindex\">#" \
-      "$stage/index.html" > "$stage/index.html.tmp" && mv "$stage/index.html.tmp" "$stage/index.html"
+      "$dir/index.html" > "$dir/index.html.tmp" && mv "$dir/index.html.tmp" "$dir/index.html"
 fi
 
 # --- the feeds: one list of entries, written as Atom (feed.xml) and as JSON Feed 1.1 (feed.json) ---
@@ -568,10 +573,12 @@ entries_jq='
   );'
 
 # --- feed.xml: Atom ---
-jq -r --argjson L "$L" "$entries_jq"'
+# Without a baseUrl the feed's id comes from the title: the other languages add theirs, so the two feeds stay apart.
+idsuffix=""; [ "$other" = '[]' ] || [ "$dir" = "$stage" ] || idsuffix=":$(jq -r .lang <<<"$cfg")"
+jq -r --argjson L "$L" --arg idsuffix "$idsuffix" "$entries_jq"'
   def x: tostring | @html;
   . as $s | ($s.url // "") as $link | [entries($L)] as $e |
-  (if $link != "" then $link else "urn:deploy-center:statuspage:" + ($s.title | @uri) end) as $id |
+  (if $link != "" then $link else "urn:deploy-center:statuspage:" + ($s.title | @uri) + $idsuffix end) as $id |
   "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
   "<feed xmlns=\"http://www.w3.org/2005/Atom\">",
   "  <title>\($s.title | x)</title>",
@@ -589,7 +596,7 @@ jq -r --argjson L "$L" "$entries_jq"'
     "    <summary type=\"text\">\(.summary | x)</summary>",
     (if $link != "" then "    <link href=\"\($link | x)\"/>" else empty end),
     "  </entry>"),
-  "</feed>"' "$stage/status.json" > "$stage/feed.xml"
+  "</feed>"' "$dir/status.json" > "$dir/feed.xml"
 
 # --- feed.json: JSON Feed 1.1 (https://jsonfeed.org/version/1.1), the same entries and ids ---
 jq --argjson L "$L" "$entries_jq"'
@@ -599,8 +606,26 @@ jq --argjson L "$L" "$entries_jq"'
   + (if $link != "" then {home_page_url: $link, feed_url: ($link + "feed.json")} else {} end)
   + {items: ([entries($L)] | sort_by(-.updated) | map({id, title, content_text: .summary,
        date_published: (.published | todate), date_modified: (.updated | todate), tags: [.tag]}
-       + (if $link != "" then {url: $link} else {} end)))}' "$stage/status.json" > "$stage/feed.json"
+       + (if $link != "" then {url: $link} else {} end)))}' "$dir/status.json" > "$dir/feed.json"
+}
 
-# status.json first (the page's source), the page last; status.js before the page that loads it.
+# One language after the other, from the same checks, times and journal.
+langs="$(jq -r '.lang[]' <<<"$cfg")"; first="${langs%%$'\n'*}"
+for l in $langs; do
+  dir="$stage"; [ "$l" = "$first" ] || dir="$stage/$l"
+  render "$dir" "$(jq -c --arg l "$l" --arg f "$first" '.lang = $l
+      | if $l != $f and .baseUrl != "" then .baseUrl |= (rtrimstr("/") + "/" + $l + "/") else . end' <<<"$cfg")" \
+    "$(jq -c --arg l "$l" --arg f "$first" '[.lang[] | select(. != $l)
+      | {lang: ., name: (if . == "de" then "Deutsch" else "English" end),
+         href: ((if $l == $f then "" else "../" end) + (if . == $f then "" else . + "/" end) + "index.html")}]' <<<"$cfg")"
+done
+
+# status.json first (the page's source), the page last; status.js before the page that loads it. The other
+# languages' folders first, so the main page never links to a page that is not there yet.
+for l in $langs; do
+  [ "$l" != "$first" ] || continue
+  mkdir -p "$out/$l"
+  for f in status.json feed.xml feed.json status.js index.html; do [ ! -f "$stage/$l/$f" ] || mv -f "$stage/$l/$f" "$out/$l/$f"; done
+done
 for f in checks.jsonl status.json feed.xml feed.json status.js index.html; do [ ! -f "$stage/$f" ] || mv -f "$stage/$f" "$out/$f"; done
 echo "$(jq '.projects | length' "$out/status.json") project(s), $(jq '.timeline | length' "$out/status.json") deploy(s) in $out/"
