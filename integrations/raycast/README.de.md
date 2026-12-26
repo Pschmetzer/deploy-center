@@ -60,13 +60,16 @@ wieder öffnest.
 
 ### Raycast AI
 
-Mit Raycast AI kannst du `@deploy-center` fragen, zum Beispiel „Was wartet?“. Es hat drei Werkzeuge:
+Mit Raycast AI kannst du `@deploy-center` fragen, zum Beispiel „Was wartet?“. Es hat fünf Werkzeuge:
 
 - **Get Waiting Deploys** und **Get Deploy Status** lesen nur.
+- **Get Why It Is Not Live** sagt, was ein Projekt aufhält; ist der neueste Deploy gescheitert, kommt der erste Fehler
+  aus dem Build-Log dazu, Schlüssel und Tokens maskiert. **Get Rollback Preview** sagt, auf welchen Deploy die
+  Produktion zurückginge. Beide lesen nur; kein Werkzeug kann zurückrollen.
 - **Deploy a Waiting Project** deployt ein wartendes Projekt in die Produktion. Raycast fragt dich vorher und zeigt das
   Projekt, den Commit und was wartet. Hat der Branch dann einen neueren Commit oder wartet das Projekt nicht, startet nichts.
 
-Was die Werkzeuge liefern (Projektnamen, Commit-Nachrichten), geht an das KI-Modell, das du in Raycast gewählt hast.
+Was die Werkzeuge liefern (Projektnamen, Commit-Nachrichten, Zeilen aus dem Build-Log), geht an das KI-Modell, das du in Raycast gewählt hast.
 
 ## Voraussetzungen
 

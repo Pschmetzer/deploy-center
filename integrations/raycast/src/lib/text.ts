@@ -115,6 +115,30 @@ export function pickWaiting(
   return { project: hits[0] };
 }
 
+// The one project an AI asked about, as get-waiting or get-status named it; platform:name works for every project.
+export function pickProject<T extends { name: string; platform: string; projectRef: string }>(
+  list: T[],
+  project: string,
+): { project: T } | { problem: string } {
+  const hits = list.filter((p) => p.projectRef === project || `${p.platform}:${p.name}` === project);
+  if (hits.length !== 1)
+    return { problem: "No project, or more than one, has that name. Call get-status and use its \"project\"." };
+  return { project: hits[0] };
+}
+
+// What get-rollback-preview answers, chosen as the Rollback Preview view chooses: the deploy the platform named,
+// otherwise a guess from the history.
+export function rollbackAnswer(history: HistoryEntry[], dry: RollbackDry | null) {
+  const { current, target } = rollbackPreview(history);
+  const named = dry?.known ? dry : null;
+  return {
+    live: current ? historyLine(current) : null,
+    wouldGoBackTo: named ? rollbackDryLine(named) : target ? historyLine(target) : null,
+    source: named ? "named by the platform" : target ? "a guess from the history" : null,
+    ...(named?.wasLive === false ? { neverLive: true } : {}),
+  };
+}
+
 // One project as `deploys <platform> json --one <name>` answered it just now.
 export type FreshRow = ChangedProject & { changed?: boolean; fetchError?: string | null; headError?: string | null };
 
