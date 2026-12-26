@@ -605,6 +605,8 @@ hook_cancel() { die "Deploy hook cannot cancel a build: there is no API behind i
 hook_rollback() { die "Deploy hook cannot roll back: there is no API behind it. Roll back at the host."; }
 hook_logs() { die "Deploy hook cannot show logs: there is no API behind it. The build log is at the host."; }
 
+# A hook has no dashboard: hook_url is the site itself, which is not where its log is.
+hook_log_url() { return 1; }
 hook_url() {
   local n="${1:-}" s; hook_known "$n" || die "No hook named \"$n\""
   s="$(hook_entry "$n" | jq -r '.site // empty')"

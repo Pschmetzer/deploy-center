@@ -168,7 +168,7 @@ firebase_json() {
 
 firebase_off() { die "Firebase Hosting cannot turn auto-deploy off: it deploys only when you or your CI run \`firebase deploy\`"; }
 firebase_cancel() { die "Firebase Hosting cannot cancel a release from here"; }
-firebase_logs() { die "Firebase Hosting cannot show logs from here: the deploy log is in your CI or \`firebase deploy\`"; }
+firebase_logs() { die "Firebase Hosting cannot show logs from here: the deploy log is in your CI or \`firebase deploy\`$(log_page firebase "${1:-}")"; }
 
 # Make a version live: POST to the releases of the live channel.
 firebase_release() {  # firebase_release <site> <version name: sites/<s>/versions/<v>>

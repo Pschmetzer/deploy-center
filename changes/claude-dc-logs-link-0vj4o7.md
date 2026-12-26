@@ -1,0 +1,1 @@
+- When `deploys logs` cannot read a host's log (Cloud Run, Argo CD, Azure Static Web Apps, Clever Cloud, Firebase, Fly.io, Netlify), the message now names the log page or dashboard of that project.

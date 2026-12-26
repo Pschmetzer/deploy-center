@@ -199,7 +199,7 @@ azureswa_off() { die "Azure Static Web Apps cannot turn auto-deploy off from her
 azureswa_deploy_json() { die "Azure Static Web Apps cannot deploy from here: push to the site's branch, or run its workflow"; }
 azureswa_cancel() { die "Azure Static Web Apps cannot cancel a deployment from here: cancel the workflow run"; }
 azureswa_rollback() { die "Azure Static Web Apps cannot roll back from here: revert the commit and let the workflow deploy it"; }
-azureswa_logs() { die "Azure Static Web Apps cannot show logs from here: the build log is in the workflow run"; }
+azureswa_logs() { die "Azure Static Web Apps cannot show logs from here: the build log is in the workflow run$(log_page azureswa "${1:-}")"; }
 
 # One TSV line from a build (or null): <environment> <phase> <state>.
 azureswa_tsv() {  # azureswa_tsv <environment>

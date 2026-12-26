@@ -248,6 +248,7 @@ for f in off cancel rollback logs; do
   out="$("hook_$f" site 2>&1)"; expect "hook_$f dies" "$?" "1"
 done
 expect "off says to do it at the host" "$(hook_off site 2>&1 | grep -c 'setting at the host')" "1"
+expect "logs: the site is not named as the log page" "$(log_page hook site)" ""
 expect "url is the site, not the hook" "$(hook_url site)" "https://example.com"
 
 # --- doctor masks ---

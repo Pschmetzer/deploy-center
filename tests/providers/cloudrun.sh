@@ -82,5 +82,10 @@ expect "a bad id never reaches the API" "$(: > "$CALLS"; (cloudrun_deploy_json '
 expect "a bad region is refused" "$(CLOUDRUN_REGIONS='x/y' cloudrun_services 2>&1 | grep -c 'is not a region')" "1"
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 cloudrun_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
+# deploys logs cannot read this host's log: it says where to read it.
+mkdir -p "$tmp/logs"; DEPLOYS_CONFIG="$tmp/logs" bash ./deploys providers enable cloudrun >/dev/null 2>&1
+msg="$(DEPLOYS_LIB='' DEPLOYS_CONFIG="$tmp/logs" bash ./deploys cloudrun logs alpha 2>&1)"; rc=$?
+expect "cli logs: refused, with the address" "$rc:$(printf '%s' "$msg" | grep -cF '. Log page: https://')" "1:1"
+expect "cli logs: the address" "$(printf '%s' "$msg" | grep -cF 'https://console.cloud.google.com/run/detail/europe-west1/alpha/logs?project=example')" "1"
 echo
 [ "$fails" = 0 ] && echo "All Cloud Run tests passed." || { echo "$fails failed."; exit 1; }
