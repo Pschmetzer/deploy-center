@@ -156,7 +156,7 @@ extension PhoneStore {
             // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
             let typical = BuildTime.typical((await past) ?? [])
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
-            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical, stage: rollback ? nil : DeployStage.of(s))
+            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical, stage: rollback ? nil : DeployStep.of(s))
             if ["ready", "live", "succeeded"].contains(s) {
                 // After an Instant Rollback a ready deploy keeps no domain until one is promoted (Vercel docs).
                 if !rollback, p.provider == .vercel, await stagedOnly(id) {
@@ -249,7 +249,7 @@ extension PhoneStore {
     func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {
         running[p.key] = "building"; say(start)
         let live = activity(p, rollback: false)
-        live?.update(PhoneProject.stateWord("building"), stage: DeployStage.of("building"))
+        live?.update(PhoneProject.stateWord("building"), stage: DeployStep.of("building"))
         try? await Task.sleep(for: .seconds(3))
         live?.finish(.live, L("Live (demo)", "Live (Demo)"))
         batchEnded(p.key, ok: true)

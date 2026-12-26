@@ -6,7 +6,7 @@
 #   deploys disk clear app-copies [--yes] [--json]    folders (depth 1 and 2) that hold only .app bundles; to the Trash
 #
 # repo-copies: a copy goes when nobody touched it for DEPLOYS_COPIES_DAYS (14) days, no process works in it, nothing is
-# uncommitted or untracked, there is no stash (a stash blocks: a bundle would keep only its newest entry), no other
+# uncommitted or untracked, it has no submodules, there is no stash (a stash blocks: a bundle would keep only its newest entry), no other
 # worktree and no unfinished merge or rebase. Commits on no remote branch do not block: origin is fetched (--prune),
 # then `git bundle create <config>/disk/backup/<name>-<date>.bundle <branches, tags, refs/deploy-center> --not
 # --remotes` writes them, `git bundle verify` checks it, and the copy stays when either fails. Ignored files outside
@@ -23,7 +23,7 @@ disk_copies_days() { printf '%s' "${DEPLOYS_COPIES_DAYS:-14}"; }
 
 disk_copies_what() {
   case "$1" in
-    repo-copies) echo "extra clones of a repository under your project folders, untouched for $(disk_copies_days) days, without changes, stash or worktrees; the newest-touched copy stays. Commits on no remote branch go into a verified git bundle first, .env into the backup folder; deploys disk restore <name> brings one back" ;;
+    repo-copies) echo "extra clones of a repository under your project folders, untouched for $(disk_copies_days) days, without changes, stash, submodules or worktrees; the newest-touched copy stays. Commits on no remote branch go into a verified git bundle first, .env into the backup folder; deploys disk restore <name> brings one back" ;;
     app-copies) echo "folders under your project folders that hold only .app bundles (old app versions kept as a backup), untouched for $(disk_copies_days) days and not running; they go to the Trash" ;;
   esac
 }
@@ -66,6 +66,8 @@ disk_copies_checkouts() {
 disk_copies_block() {  # disk_copies_block <repo>
   local r="$1" gd
   gd="$(git -C "$r" rev-parse --absolute-git-dir 2>/dev/null)" || { echo "not a git checkout"; return; }
+  # A submodule keeps its own commits, branches and stash, which no check or bundle here sees (as disk_archive_block).
+  [ ! -f "$r/.gitmodules" ] && [ ! -d "$gd/modules" ] || { echo "submodules"; return; }
   [ -z "$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 1)" ] || { echo "uncommitted changes"; return; }
   ! git_hidden_changes "$r" || { echo "changes git status does not show (skip-worktree, assume-unchanged)"; return; }
   ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || { echo "a stash"; return; }
@@ -78,7 +80,7 @@ disk_copies_block() {  # disk_copies_block <repo>
 
 # The copies that may go: "<kb>\t<path>\t<main copy>".
 disk_copies_repo_list() {
-  local all days cwds t p u mp other
+  local all days cwds t p u mp other why
   days="$(disk_copies_days)"
   all="$(disk_copies_checkouts | sort -u -t$'\t' -k2,2)"
   [ -n "$all" ] || return 0
@@ -94,7 +96,9 @@ disk_copies_repo_list() {
     [ -z "$other" ] || continue
     case "$mp/" in "$p"/*) continue ;; esac
     clean_recent "$p" "$days" && continue
-    [ -z "$(disk_copies_block "$p")" ] || continue
+    why="$(disk_copies_block "$p")"
+    [ "$why" != submodules ] || echo "kept $p: $why" >&2   # said aloud: such a copy looks clean and pushed
+    [ -z "$why" ] || continue
     grep -qxF "$p" <<<"$cwds" && continue
     grep -qF "$p/" <<<"$cwds" && continue
     printf '%s\t%s\t%s\n' "$(disk_kb "$p")" "$p" "$mp"

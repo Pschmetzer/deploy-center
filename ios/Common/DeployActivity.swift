@@ -16,7 +16,7 @@ struct DeployActivity: ActivityAttributes {
         /// The usual build time of the project in seconds, from its history: the lock screen draws a bar over it.
         /// Nil: not known (older app, or less than three builds read).
         var expected: TimeInterval? = nil
-        /// Queue, build or going live (DeployStage); nil for a rollback, a batch, an ended run or an older app.
+        /// Queue, build or going live (DeployStep); nil for a rollback, a batch, an ended run or an older app.
         var stage: Int? = nil
     }
     let project: String

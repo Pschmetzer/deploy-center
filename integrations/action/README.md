@@ -29,8 +29,8 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: a wrong Ren
 | Input | Default | |
 |---|---|---|
 | `deploy` | `false` | `true` starts the deploys. `dry-run` writes what would be deployed to the job summary and starts nothing. `setup` only sets up `$DEPLOYS` (and the vercel CLI) for later steps and asks nothing. Any other value only reports. |
-| `only` | none | Comma-separated names: only these projects count and deploy. |
-| `exclude` | none | Comma-separated names to leave out, also of the deploy. |
+| `only` | none | Comma-separated names or `platform:name` (`vercel:web`): only these projects count and deploy. An entry that matches no project fails the step before anything is deployed. |
+| `exclude` | none | Comma-separated names or `platform:name` to leave out, also of the deploy. A plain name leaves it out on every host. An entry that matches no project fails the step. |
 | `repo` | `github.repository` | With `deploy: true`, only projects whose repo is this one are started (`owner/name`, or `host/group/name` for GitLab; case does not matter). From an "ops" repo, name the app repo here. `*` starts every changed project in every repo (what `deploy: true` did in 0.9.1 and earlier). |
 | `vercel-token` | none | Read by the Vercel CLI (`VERCEL_TOKEN`). Leave it empty if you have no Vercel projects. |
 | `vercel-team` | none | The team id, if the token sees several teams. |
