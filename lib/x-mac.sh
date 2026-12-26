@@ -132,7 +132,7 @@ x_mac_main() {
       f="$(mac_path "$arg")" || die "That path is not in a shared folder."
       [ ! -e "$f" ] || die "That file exists already; nothing is overwritten."
       data="$(head -c 8200 | tr -d '\n ')"; [[ "$data" =~ ^[A-Za-z0-9+/=]+$ ]] && [ "${#data}" -le 8000 ] || die "The data is not base64 up to 8000 characters (6 KB)."
-      if mac_dry; then echo "would write $f"; else printf '%s' "$data" | base64 -D > "$f" && echo "Wrote $((${#data} * 3 / 4)) bytes."; fi ;;
+      if mac_dry; then echo "would write $f"; else printf '%s' "$data" | b64d > "$f" && echo "Wrote $((${#data} * 3 / 4)) bytes."; fi ;;
     screenshot)
       t="$(mktemp -d)" || die "No temp folder."; trap 'rm -rf "$t"' RETURN
       if mac_dry; then echo "would run: screencapture -x -t jpg"; else

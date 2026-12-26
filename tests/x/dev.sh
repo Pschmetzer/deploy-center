@@ -22,7 +22,7 @@ pid="$(jq -r .pid <<<"$j")"
 has "start: twice is refused" "$(cli dev start shop "$wt" 2>&1)" "already runs"
 expect "list" "$(cli dev list --json | jq -c '[.[].project]')" '["shop"]'
 has "stop: by folder" "$(cli dev stop "$wt")" "Stopped shop"
-expect "stop: the process is gone" "$(kill -0 "$pid" 2>/dev/null && echo runs || echo gone)" "gone"
+expect "stop: the process is gone" "$(pid_alive "$pid" && echo runs || echo gone)" "gone"
 
 out="$(cd "$wt" && bash "$OLDPWD/deploys" dev start dies 2>&1)"; has "a command that ends shows its output" "$out" "boom"
 expect "no record is left" "$(cli dev list --json)" "[]"

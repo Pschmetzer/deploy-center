@@ -131,7 +131,7 @@ expect "closed site: no entry" "$(jq '[.[]|select(.id=="closed.example.test")]|l
 for u in http://new.example.test https://me:pw@new.example.test https://new.example.test:8443 https://localhost "https://a.example.test/x y" "https://"; do
   has "address refused: $u" "$(cli logins request "$u" 2>&1)" "Only a plain https address"
 done
-expect "logins.json stays private" "$(stat -f %Lp "$f" 2>/dev/null || stat -c %a "$f")" "600"
+expect "logins.json stays private" "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")" "600"
 echo '{broken' > "$f"; has "damaged file: nothing written" "$(cli logins request https://new.example.test 2>&1)" "damaged JSON"; expect "damaged file kept" "$(cat "$f")" "{broken"
 kill "$app" 2>/dev/null
 [ "$fails" = 0 ]
