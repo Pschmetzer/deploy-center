@@ -138,3 +138,93 @@ x_site_check_main() {
   [ "$(jq .problems <<<"$out")" = 0 ] || return 1
   [ "$(jq '.failed | length' <<<"$out")" = 0 ] || return 3
 }
+
+# --- deploys check <url|project>: the same run as one list, the most urgent first --------------------------------------
+# `deploys check start|run|show` stay the repo scan (deploys); every other `deploys check …` comes here.
+
+# check_urgent <site-check JSON> <group: all|security|seo> <["platform:name"] or [] for every project>: {findings:
+# [{urgency (1 now, 2 soon, 3 later), check, site, text}], failed}. Pure.
+check_urgent() {
+  jq -c --arg g "$2" --argjson p "$3" '
+    def names: [$p[] | sub("^[^:]*:"; "")];
+    def site: .project // (if .platform and .name then "\(.platform):\(.name)" else .host // .name end);
+    def mine: ($p | length) == 0 or (if .projects then any(.projects[]; . as $x | $p | index($x))
+      else site as $s | ($p | index($s)) or (names | index($s)) end);
+    def said: if type == "array" then [.[] | if type == "string" then . else (.url // tostring) end] | join("; ") else "\(.) to fix" end;
+    def rows($c; $u; $a; bad; txt): $a[]? | select(mine and bad) | {urgency: $u, check: $c, site: site, text: txt};
+    . as $r
+    | {security: ["dns-check", "headers-check", "redirect-check", "mixed-content", "cookie-check", "tls-check", "security-txt"],
+       seo: ["dns-check", "seo-check", "redirect-check", "meta-check", "notfound-check", "sitemap-check"]}[$g] as $want
+    | def on($c): $want == null or ($want | index($c));
+      [ rows("dns-check"; 1; $r.dns.domains; .state == "elsewhere" or .state == "none"; "DNS does not point at its host"),
+        rows("seo-check"; 1; $r.seo.sites; .state == "hidden"; "hidden from search engines: \(.hidden | said)"),
+        rows("seo-check"; 1; $r.seo.sites; .state == "down"; "did not answer"),
+        rows("headers-check"; 1; $r.headers.sites; .state == "down"; "did not answer"),
+        rows("mixed-content"; 1; $r.mixed.sites; (.blocked // [] | length) > 0; "\(.blocked | length) http:// resources the browser blocks"),
+        rows("tls-check"; 2; $r.tls.sites; (.problems | length) > 0; .problems | said),
+        rows("headers-check"; 2; $r.headers.sites; .state == "weak"; "weak security headers (grade \(.grade))"),
+        rows("cookie-check"; 2; $r.cookies.sites; (.weak // 0) > 0; "\(.weak) cookie(s) without Secure, HttpOnly or SameSite"),
+        rows("redirect-check"; 2; $r.redirects.domains; .state == "problem"; "does not redirect to one https address"),
+        rows("notfound-check"; 2; $r.notfound.sites; (.problems | length) > 0; .problems | said),
+        rows("sitemap-check"; 2; $r.sitemap.sites; (.problems | length) > 0; .problems | said),
+        rows("mixed-content"; 3; $r.mixed.sites; (.warned // [] | length) > 0 and (.blocked // [] | length) == 0; "\(.warned | length) http:// resources the browser warns about"),
+        rows("cache-check"; 3; $r.cache.sites; (.problems // 0) > 0; "\(.problems) cached too long for a deploy to arrive"),
+        rows("compress-check"; 3; $r.compression.sites; (.problems // 0) > 0; "\(.problems) sent uncompressed"),
+        rows("meta-check"; 3; $r.meta.sites; (.problems | length) > 0; .problems | said),
+        rows("image-check"; 3; $r.images.sites; (.problems // 0) > 0; "\(.problems) image(s) to fix"),
+        rows("security-txt"; 3; $r.securitytxt.sites; (.problems | length) > 0; .problems | said),
+        rows("access-check"; 3; $r.a11y.sites; (.problems | length) > 0; .problems | said) ]
+      | {findings: ([.[] | select(.check as $c | on($c))] | sort_by(.urgency, .site, .check)),
+         failed: [($r.failed // [])[] | select(. as $c | on($c))]}' <<<"$1"
+}
+
+check_urgent_print() {
+  jq -r '(.findings[] | "\({"1": "now  ", "2": "soon ", "3": "later"}[.urgency | tostring])  \(.site)  \(.check): \(.text)"),
+    (.failed[] | "?      could not run: deploys \(.)"),
+    (if (.findings | length) == 0 and (.failed | length) == 0 then "Nothing to fix." else empty end)' <<<"$1"
+}
+
+# check_target <url|project> <projects JSON>: ["platform:name"] of the projects meant; fails when none.
+check_target() {
+  local want="$1"
+  jq -ce --arg w "$want" 'def host: sub("^[a-z]+://"; "") | sub("[/?#:].*$"; "") | ascii_downcase;
+    [ .[] | select(.name == $w or "\(.platform):\(.name)" == $w
+        or ([.domain, .url] | any(. != null and . != "" and (host == ($w | host))))) | "\(.platform):\(.name)" ]
+    | unique | select(length > 0)' <<<"$2"
+}
+
+x_check_target_main() {
+  local zero=0 group=all targets=() t all one only='[]' out rc=0 usage="Usage: deploys check <url|project>... [--security|--seo|--all] [--exit-zero] [--json]"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --security|--sicherheit) group=security ;;
+      --seo) group=seo ;;
+      --all|--alles) group=all ;;
+      --exit-zero) zero=1 ;;
+      --json) json=1 ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      -*) die_usage "Unknown option $1. $usage" ;;
+      *) targets+=("$1") ;;
+    esac
+    shift
+  done
+  [ "${#targets[@]}" -gt 0 ] || [ "$group" != all ] || die_usage "$usage"
+  if [ "${#targets[@]}" -gt 0 ]; then
+    all="$(x_all_json)" || true
+    jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
+    for t in "${targets[@]}"; do
+      one="$(check_target "$t" "$all")" || die "No project of yours is $t or serves it. The projects: deploys list"
+      only="$(jq -c --argjson o "$one" '. + $o | unique' <<<"$only")"
+    done
+  fi
+  local names=() n
+  while IFS= read -r n; do [ -n "$n" ] && names+=("$n"); done < <(jq -r '.[]' <<<"$only")
+  # site-check says itself on stderr which check gave no answer or which platform was not read.
+  out="$("$SELF" site-check ${names[@]+"${names[@]}"} --json --exit-zero)" || rc=$?
+  jq -e 'has("problems")' <<<"$out" >/dev/null 2>&1 || die "The site checks gave no answer (deploys site-check)"
+  out="$(check_urgent "$out" "$group" "$only")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; else check_urgent_print "$out"; fi
+  [ "$zero" = 1 ] && return 0
+  [ "$(jq '.findings | length' <<<"$out")" = 0 ] || return 1
+  { [ "$(jq '.failed | length' <<<"$out")" = 0 ] && [ "$rc" = 0 ]; } || return 3
+}

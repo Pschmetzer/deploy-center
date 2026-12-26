@@ -844,6 +844,7 @@ deploys nightly history [--limit N]      # the last runs: when, repos, new findi
 deploys nightly schedule on [HH:MM]     # the check on every repo each night, only new findings count; `nightly fix on`: Claude opens fix PRs (SCAN.md)
 deploys nightly-tests on <owner/repo> | --all   # every night one cloud session per repo tests its branch fully (lint, typecheck, test, build), fixes real failures and opens a PR; times spread over 00:00-06:00 (`window`), sent by `deploys tasks` with the Claude account in use (list, sync, off, prompt, status --json; also `deploys nightly tests`)
 deploys check show <id>                 # the findings, secrets redacted
+deploys check <url|project>... [--security|--seo] [--exit-zero] [--json]   # the site checks (site-check) of those sites as one list, the most urgent first (now, soon, later); --security or --seo shows that group only; a group alone takes every project. Exit 1: something to fix, 3: a check could not run. Reads only
 deploys check-sarif <id> [--out f.sarif] # the same as SARIF 2.1.0 for GitHub code scanning; the places of leaked keys only with --with-secrets. Sends nothing
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
 deploys overview refresh                # saves a new look: first what is on this Mac, then the pull requests; one at a time

@@ -224,6 +224,7 @@ No key is ever printed.
   deploys scan status [\-\-json] | list | log <id>   the newest scans, their PRs and reports
   deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only; GitLab: <host>/<group>/<name>)
   deploys check show <id>                   the findings of one check (secrets redacted)
+  deploys check <url|project>... [\-\-security|\-\-seo]  the site checks of production as one list, the most urgent first
   deploys nightly schedule on [HH:MM]|off   every night: the check on every repo, only new findings count (off by default)
   deploys nightly backlog on|off | limit <N>|off   with fix on: also the findings from before; scans one night may start
   deploys nightly fix on|off | review on [1\-7]|off | skip|unskip <owner/repo> | list | start | status [\-\-json]   new findings to a Claude bug scan (off by default)

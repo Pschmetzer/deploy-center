@@ -806,6 +806,7 @@ deploys nightly history [--limit N]   # die letzten Läufe: wann, Repos, neue Fu
 deploys nightly schedule on [HH:MM]   # der Check über jedes Repo jede Nacht, nur neue Funde zählen; `nightly fix on`: Claude öffnet Fix-PRs (SCAN.de.md)
 deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
 deploys check show <id>   # die Funde, Geheimnisse geschwärzt
+deploys check <url|projekt>... [--sicherheit|--seo] [--exit-zero] [--json]   # die Seiten-Checks (site-check) dieser Seiten als eine Liste, das Dringendste zuerst (now, soon, later); --sicherheit oder --seo zeigt nur diese Gruppe; eine Gruppe allein nimmt alle Projekte. Exit 1: etwas zu tun, 3: ein Check lief nicht. Nur lesend
 deploys check-sarif <id> [--out f.sarif] # dasselbe als SARIF 2.1.0 für GitHub Code Scanning; die Stellen geleakter Schlüssel nur mit --with-secrets. Sendet nichts
 deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und die Fix-Pull-Requests (nur lesend)
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
