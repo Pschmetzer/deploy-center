@@ -284,7 +284,7 @@ struct ProjectList: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { options(shown) }
         }
-        .modifier(ClientLabelEditor(project: $clientFor))
+        .modifier(ClientLabelEditor(project: $clientFor, store: store))
         .sheet(item: $sheet, onDismiss: {
             hidden = Snooze.active(); pins = Pins.all()
             // One project gets its own question, with its summary and warnings.

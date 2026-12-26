@@ -15,6 +15,11 @@ enum AdaptiveLayout {
     /// Side margins that keep a list's lines readable on a wide screen; nil keeps the system's own.
     static func readableMargin(_ width: CGFloat) -> CGFloat? { width > 740 ? (width - 700) / 2 : nil }
 
+    /// Whether a wide window starts with all three columns (groups, list, project), while the person has not chosen: from
+    /// 1100 pt the groups fit beside a readable list and project (an iPad on its side). Never at accessibility sizes,
+    /// where a column needs the room itself.
+    static func allColumns(width: CGFloat, scale: TextScale) -> Bool { width >= 1100 && !scale.isAccessibility }
+
     /// The four numbers above the list.
     enum SummaryStyle: Int, Comparable {
         case row, grid, column   // four in a row, two rows of two, one column

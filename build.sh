@@ -75,7 +75,7 @@ if [ "$install" = 1 ] && [ "$widgets" = 0 ] && { [ -n "${DEVELOPER_ID:-}" ] || [
   widgets=1
   echo "build.sh: --install builds the widgets too (the installed copy keeps them)." >&2
 fi
-for tool in swiftc lipo ditto codesign plutil; do
+for tool in swiftc lipo ditto codesign plutil strip; do
   command -v "$tool" >/dev/null || die "$tool is missing; install Xcode or run: xcode-select --install"
 done
 # Only for what was asked: notarizing needs xcrun, --install quits a running copy with pgrep and osascript.
@@ -143,13 +143,15 @@ if [ "$typecheck" = 1 ]; then
 fi
 
 mkdir -p build
-rm -rf "$BUILD" "$ZIP" build/notarize.zip build/DeployCenter-arm64 build/DeployCenter-x86_64
+rm -rf "$BUILD" "$ZIP" build/notarize.zip build/DeployCenter-arm64 build/DeployCenter-x86_64 build/dSYM
 mkdir -p "$BUILD/Contents/MacOS" "$BUILD/Contents/Resources"
 
 # Universal binary: Apple silicon and Intel. macOS 15 is the floor; the app checks for jq itself.
 if [ "$fast" = 1 ]; then archs="$(uname -m)"; else archs="arm64 x86_64"; fi
 # A development build (--fast) is not optimized: much quicker to compile.
 if [ "$fast" = 1 ]; then OPT=-Onone; else OPT=-O; fi
+# A full build keeps debug symbols (build/dSYM, see scripts/dsym.sh); the binary itself is stripped of them again.
+DEBUG=(); [ "$fast" = 1 ] || DEBUG=(-g)
 # The compiled SDK modules are the same for every worktree of this Mac: one cache for all of them.
 MODULES="${DC_MODULE_CACHE:-$HOME/Library/Caches/deploy-center-build}"
 mkdir -p "$MODULES" 2>/dev/null && [ -w "$MODULES" ] || MODULES="build"
@@ -195,12 +197,22 @@ intents() {
   [ ! -d "$out/Metadata.appintents" ] || { rm -rf "build/intents-cache/$module-"*; mkdir -p "$cache"; cp -R "$out/Metadata.appintents" "$cache/"; }
 }
 
+# symbols <name>: after lipo, the slices' dSYMs become build/dSYM/<name>.dSYM and the binary loses its debug map (it
+# names this Mac's folders). Missing symbols are said, never a reason to fail the build.
+symbols() {  # symbols <name> <binary>
+  [ "$fast" != 1 ] || return 0
+  scripts/dsym.sh merge "$1" build/dSYM "${slices[@]}" || echo "build.sh: no debug symbols for $1; going on" >&2
+  strip -S "$2"
+  rm -rf "${slices[@]/%/.dSYM}"
+}
+
 # -module-name: the App Intents metadata (scripts/intents-metadata.sh) names the types by module.
 build_app() {
-  build_slices DeployCenter "$OPT" -parse-as-library -swift-version 5 -module-name DeployCenter \
+  build_slices DeployCenter "$OPT" ${DEBUG[@]+"${DEBUG[@]}"} -parse-as-library -swift-version 5 -module-name DeployCenter \
     -F "$SPARKLE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     app/*.swift shared/*.swift
   lipo -create "${slices[@]}" -output "$BUILD/Contents/MacOS/DeployCenter"
+  symbols DeployCenter "$BUILD/Contents/MacOS/DeployCenter"
   rm -f "${slices[@]}"
   # The binary must hold every architecture asked for (a slice that went missing would ship as a half universal app).
   local have_archs want_archs
@@ -215,9 +227,10 @@ build_app() {
 # Widgets (opt-in): a WidgetKit extension in Contents/PlugIns, built with swiftc like the app.
 build_widgets() {
   mkdir -p "$APPEX/Contents/MacOS"
-  build_slices DeployCenterWidgets "$OPT" -parse-as-library -application-extension -swift-version 5 -module-name DeployCenterWidgets \
+  build_slices DeployCenterWidgets "$OPT" ${DEBUG[@]+"${DEBUG[@]}"} -parse-as-library -application-extension -swift-version 5 -module-name DeployCenterWidgets \
     widgets/*.swift shared/*.swift
   lipo -create "${slices[@]}" -output "$APPEX/Contents/MacOS/DeployCenterWidgets"
+  symbols DeployCenterWidgets "$APPEX/Contents/MacOS/DeployCenterWidgets"
   rm -f "${slices[@]}"
   # The widget settings (FilterIntent) need the App Intents metadata too.
   mkdir -p "$APPEX/Contents/Resources"

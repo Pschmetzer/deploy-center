@@ -470,6 +470,7 @@ tasks schedule|tasks schedule on
 tasks set-token|tasks set-token
 tasks template add|tasks template add n
 ticket-status|ticket-status web --yes
+autofix merge|autofix merge vercel web
 vercel promote|vercel promote web
 vercel unpause|vercel unpause web
 vercel-budget --set|vercel-budget --set 20;vercel-budget web --set 5 --yes

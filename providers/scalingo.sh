@@ -92,7 +92,7 @@ SCALINGO_JQ='
 '
 
 scalingo_meta() {
-  printf '{"id":"scalingo","label":"Scalingo","noun":"app","defaultOn":false,"keyEnv":["SCALINGO_API_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":false,"rollback":false,"logs":true,"preview":false}}\n' "$SCALINGO_KEYCHAIN"
+  printf '{"id":"scalingo","label":"Scalingo","noun":"app","deployMeans":"build","defaultOn":false,"keyEnv":["SCALINGO_API_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":false,"rollback":false,"logs":true,"preview":false}}\n' "$SCALINGO_KEYCHAIN"
 }
 
 scalingo_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && scalingo_key >/dev/null 2>&1; }

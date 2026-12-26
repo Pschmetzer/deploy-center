@@ -113,6 +113,8 @@ enum DeployGate {
         if let f = i.feed, f.closed(at: i.now) == true {
             c.macFreezeUntil = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture
         }
+        // Observer mode on the Mac, as long as the feed that says so is from today.
+        if let f = i.feed, f.fresh(now: i.now) { c.macObserver = f.readonly?.on == true }
         if case .found(let data) = i.team { c.macOnly = TeamPolicy.macOnly(data, project: i.project) }
         c.lastLive = i.lastLive
         c.teams = i.teams.map(Set.init); c.verified = i.verified

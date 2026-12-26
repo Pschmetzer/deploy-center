@@ -82,7 +82,8 @@ task whose progress the system shows); neither is promised, so the end also come
 A failed project offers **Start an incident** in its details: a timeline (rollbacks, deploys, notes, severity, host
 outage), texts to share (escalation, status page draft, summary, postmortem) and an end with impact and cause. The
 runbook, monitoring and incident tool links of the team file sit next to it. **Roll back …** on a failure note opens the
-rollback question. **I am on call** in Settings lets production failures through mutes, the quiet hours and a Focus. See
+rollback question. After a rollback without an open incident, the project's details offer **Share a postmortem
+template** for a week. **I am on call** in Settings lets production failures through mutes, the quiet hours and a Focus. See
 [Team mode, Incidents](TEAM.md#incidents).
 
 ## Notifications, widgets and Siri
@@ -124,6 +125,7 @@ rollback question. **I am on call** in Settings lets production failures through
      nothing starts until you confirm with Face ID.
   4. *Only failures while I work:* Settings → Focus → a Focus (Work, Sleep …) → Focus filters → "Deploy Center
      notifications" → "Only failures". While that Focus is on, the background check reports failed builds only.
+     "Only pinned projects" holds notes about your other projects back; they stay in the notification history.
   5. *An NFC tag at the desk:* Personal Automation "NFC" with the tag, then "Is a project live?" for one project; it
      returns yes or no, so "If … is false" can follow with "Open a project". It needs the phone unlocked.
   6. *The status in the company chat every morning:* Personal Automation "Time of day" 8:30, then "Deploy status as JSON"
@@ -138,7 +140,8 @@ rollback question. **I am on call** in Settings lets production failures through
   clients on, a row above the list counts each one, with the clients that failed first; a tap or `client:north` shows
   one client only, and a client can ask for Face ID first. See [Agencies and clients](TEAM.md#agencies-and-clients).
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
-  removes them; demo projects are never added.
+  removes them; demo projects are never added. A project with a client label is found by it too, unless that client asks
+  for Face ID first.
 
 ## Keys and privacy
 
@@ -212,6 +215,9 @@ The app reads one key per host. A Vercel key reads the team set next to it (or t
 hands over its team, and a Mac that reads several teams can hand over the list. A project is told apart by the host's
 own id (`Vercel/prj_…`), so two projects called `shop` in two teams never share a pin, a mute or a note.
 
+**Settings › Who am I where** shows for each host who the key belongs to, the team or workspaces and, for Vercel, the
+role in the team, with the role of this iPhone, to share with an admin. It only reads and never shows a key.
+
 Several accounts per host (a label such as "Client North", a colour, pause, remove) are prepared in the app's logic and
 come to the settings in a later version. What is already fixed for them:
 
@@ -240,6 +246,9 @@ your organization's MDM (`role`: `viewer`, `deployer` or `admin`); without one t
 rollback, cancel and Render service action asks it before Face ID, and a refusal says which role and where it came from.
 In Settings you can also make this iPhone look only ("Look only (observer)"): on at once, off again only after Face ID.
 The buttons are gone, and a line above the list says so.
+While your Mac is in observer mode (`deploys readonly on`, `DEPLOYS_READONLY`, `deploys vacation` or the team's observer
+list) and the iPhone is linked to it, the phone refuses deploys, rollbacks and cancels too. The Mac's word counts for
+a day; turn the mode off on the Mac and pull to refresh.
 When the phone reads `deploy-center.json` and offers a role in its settings, the strictest of them will win: each can
 only take rights away.
 

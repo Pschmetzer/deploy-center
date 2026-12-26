@@ -134,5 +134,13 @@ reset; bash "$app/deploys" deploy shop --dry-run >/dev/null 2>&1 </dev/null; exp
 reset; bash "$app/deploys" deploy shop --yes >/dev/null 2>&1 </dev/null; expect "--yes: the start happens" "$(calls)" "deploy p1 "
 reset; bash "$app/deploys" cancel shop dpl_p1 --yes >/dev/null 2>&1 </dev/null; expect "--yes: the cancel happens" "$(calls)" "cancel p1 dpl_p1 "
 
+# --- changed for one project of one platform (the MCP server's question): no other host is read ---
+sed 's/zfake/zother/g; s/zother_json() {/zother_json() { : > "$CALLS.other-read";/' "$app/providers/zfake.sh" > "$app/providers/zother.sh"
+printf '{"enabled":["zfake","zother"]}' > "$DEPLOYS_CONFIG/providers.json"; printf 'kept\t1\n' > "$DEPLOYS_CONFIG/waiting"; rm -f "$CALLS.other-read"
+out="$(bash "$app/deploys" changed --json --platform zfake --one shop 2>/dev/null | jq -r '[.[] | "\(.platform):\(.name)"] | join(" ")')"
+expect "changed --platform --one: that project only" "$out" "zfake:shop"
+[ ! -e "$CALLS.other-read" ] && ok "changed --platform --one: the other platform is not read" || fail "changed --platform --one: the other platform is not read" "it was"
+expect "changed --platform --one: the list of what waits is left as it was" "$(cat "$DEPLOYS_CONFIG/waiting")" "$(printf 'kept\t1')"
+
 echo; [ "$fails" = 0 ] && echo "cli-deploy-safety: all passed" || echo "cli-deploy-safety: $fails failed"
 [ "$fails" = 0 ]

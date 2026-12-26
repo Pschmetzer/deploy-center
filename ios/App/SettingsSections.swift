@@ -447,6 +447,9 @@ extension SettingsView {
             }
             // A history that cannot be read shows "–", not a calm 0 (IDEEN-74 ui 1249).
             .badge(unreadBadge)
+            if FocusNotes.pinnedOnly() {
+                Text(L("A Focus is on that reports pinned projects only (set in iOS Focus settings).", "Ein Fokus ist an, der nur angeheftete Projekte meldet (in den iOS-Fokus-Einstellungen)."))
+            }
             if FocusNotes.failuresOnly() {
                 Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
             }
@@ -530,6 +533,8 @@ extension SettingsView {
                     Text(L("Limits and keys", "Limits und Schlüssel"))
                 }
             }
+            NavigationLink(L("Who am I where", "Wer bin ich wo")) { WhoAmIView(store: store) }
+                .disabled(store.demo || !store.hasAccount)
             NavigationLink(L("Mac remote", "Mac fernsteuern")) { RemoteView() }
             // The size at a glance, without opening the page (IDEEN-74 ui 1175).
             NavigationLink { AppDataView() } label: {

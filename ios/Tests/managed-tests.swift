@@ -52,6 +52,9 @@ func runManagedConfigTests() {
     // Accounts and repos
     check(strict.providerAllowed("Vercel") && !strict.providerAllowed("render") && none.providerAllowed("render"), "managed: allowed providers")
     check(strict.teamAllowed("team_acme") && !strict.teamAllowed("team_other"), "managed: Vercel teams")
+    var two = ManagedConfig(); two.vercelTeamIds = ["team_a", "team_b"]
+    var one = ManagedConfig(); one.vercelTeamIds = ["team_a"]
+    check(one.presetVercelTeam == "team_a" && two.presetVercelTeam == nil && ManagedConfig().presetVercelTeam == nil, "managed: one listed team is preset")
     check(strict.repoAllowed("ACME/shop") && !strict.repoAllowed("someone/shop") && none.repoAllowed("x/y"), "managed: GitHub owners")
 
     // Versions

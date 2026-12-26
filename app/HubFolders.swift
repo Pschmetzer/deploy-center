@@ -119,13 +119,17 @@ struct HubEntryRow: View {
     let ask: (HubNaming) -> Void
     let delete: (UUID) -> Void
     @ObservedObject private var store = HubShelfStore.shared
+    @ObservedObject private var chats = DeployChatStore.shared
 
     var body: some View {
         let mark = store.shelf.marks[entry.id]
         Group {
             switch entry.what {
             case .chat(let t):
-                Label { Text(Demo.mask(mark?.name ?? t.title)).lineLimit(1) } icon: { Image(systemName: "bubble.left").foregroundStyle(.secondary) }
+                HStack {
+                    Text(Demo.mask(mark?.name ?? t.title)).lineLimit(1)
+                    if chats.busy.contains(t.id) { Spacer(minLength: 4); ProgressView().controlSize(.mini) }
+                }
             case .session(var s):
                 HubRow(s: { s.name = mark?.name ?? s.name; return s }(), unread: unread)
             }

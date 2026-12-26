@@ -10,6 +10,9 @@ func runTenantsTests() {
     d.removePersistentDomain(forName: "tenants-tests")
     Tenants.set("Nord", for: "vercel/a", d); Tenants.set("Süd", for: "render/b", d); Tenants.set("", for: "render/b", d)
     check(Tenants.labels(d) == ["vercel/a": "Nord"], "tenants: a label is kept, an empty one removes it")
+    check(Tenants.spotlightLabel(key: "vercel/a", labels: ["vercel/a": "Nord"], sensitive: []) == "Nord"
+          && Tenants.spotlightLabel(key: "vercel/a", labels: ["vercel/a": "Nord"], sensitive: ["nord"]) == nil
+          && Tenants.spotlightLabel(key: "vercel/x", labels: [:], sensitive: []) == nil, "tenants: Spotlight shows a client label, never a sensitive one")
     check(Tenants.client(key: "vercel/a", labels: ["vercel/a": "Nord"], center: "Marketing") == "Nord"
           && Tenants.client(key: "vercel/x", labels: [:], center: "Marketing") == "Marketing" && Tenants.client(key: "vercel/x", labels: [:], center: nil) == nil,
           "tenants: the label wins, else the cost center")
