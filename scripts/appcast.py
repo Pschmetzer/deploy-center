@@ -9,8 +9,11 @@
     scripts/appcast.py --appcast site/appcast.xml --remove 0.9.0     take a bad release out of the feed again
     scripts/appcast.py --appcast site/appcast.xml --prune 5          keep only the five newest releases (the feed is read by every check)
 
---short-notes (with a release): when the notes have a "### Highlights" section, the feed carries only its first block of bullets (up to a blank line) and a link to the
-full notes (--release-page); one release with a long list of changes weighed 75 KB, and every installation downloads the whole feed.
+--short-notes (with a release): the feed carries only the first block of bullets of the "### Highlights" section (up to a blank line), or without
+that section the first ten bullets, and a link to the full notes (--release-page); one release with a long list of changes weighed 75 KB,
+and every installation downloads the whole feed.
+
+    scripts/appcast.py --appcast site/appcast.xml --short-notes     shorten the notes of the releases already in the feed
 
 With --zip, the app's LSMinimumSystemVersion is read from the zip and must equal --min-os (without --min-os it is
 taken from there): Sparkle must not offer an update to a Mac the app no longer starts on.
@@ -28,6 +31,7 @@ import xml.etree.ElementTree as ET
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 ET.register_namespace("sparkle", SPARKLE)
 S = "{%s}" % SPARKLE
+SHORT_BULLETS = 10  # what --short-notes keeps of notes without a Highlights section
 
 EMPTY = f"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="{SPARKLE}">
@@ -105,15 +109,44 @@ def prune(a):
 
 
 def short_notes(notes, release_page):
-    """The first block of bullets under "### Highlights" and a link to the rest; the notes as they are when there is none."""
+    """The first block of bullets under "### Highlights", or without one the first ten bullets, and a link to the rest.
+    Notes with no Highlights and at most ten bullets stay as they are. Shortening short notes again changes nothing."""
     m = re.search(r"^###\s+Highlights\s*$(.*?)(?=^#{1,3}\s|\Z)", notes, re.M | re.S)
-    if not m or not m.group(1).strip():
-        return notes
-    # Up to the first blank line: a long section may go on with more bullets and no heading of their own.
-    out = "### Highlights\n\n" + re.split(r"\n[ \t]*\n", m.group(1).strip())[0]
+    if m and m.group(1).strip():
+        # Up to the first blank line: a long section may go on with more bullets and no heading of their own.
+        out = "### Highlights\n\n" + re.split(r"\n[ \t]*\n", m.group(1).strip())[0]
+    else:
+        # A bullet is its "- " line and the indented lines that go on with it.
+        bullets = re.findall(r"^[-*] .*(?:\n[ \t]+\S.*)*", notes, re.M)
+        if len(bullets) <= SHORT_BULLETS:
+            return notes
+        out = "\n".join(bullets[:SHORT_BULLETS])
     if release_page:
         out += f"\n\n[All changes]({release_page})"
     return out
+
+
+def shorten_feed(a):
+    """--short-notes alone: the notes of every release already in the feed are shortened the same way. An item without a
+    fullReleaseNotesLink keeps its notes: there would be nowhere to read the rest."""
+    if not os.path.exists(a.appcast):
+        sys.exit(f"appcast.py: no {a.appcast}")
+    tree = ET.parse(a.appcast)
+    channel = tree.getroot().find("channel")
+    if channel is None:
+        sys.exit(f"appcast.py: {a.appcast} has no <channel>")
+    changed = 0
+    for item in channel.findall("item"):
+        desc, page = item.find("description"), item.findtext(S + "fullReleaseNotesLink")
+        if desc is None or not desc.text or not page or desc.get(S + "format") != "markdown":
+            continue
+        short = short_notes(desc.text.strip(), page)
+        if short != desc.text.strip():
+            desc.text = short
+            changed += 1
+    if changed:
+        write(tree, a.appcast)
+    print(f"appcast: {changed} release(s) with shorter notes in {a.appcast}")
 
 
 def write(tree, path):
@@ -130,7 +163,7 @@ def main(argv=None):
     p.add_argument("--appcast", required=True)
     p.add_argument("--remove", default="", metavar="VERSION", help="take this version out of the feed (nothing else is changed)")
     p.add_argument("--prune", type=int, default=None, metavar="N", help="keep only the N newest releases in the feed (nothing else is changed)")
-    p.add_argument("--short-notes", action="store_true", help="only the Highlights section of the notes, with a link to the full notes")
+    p.add_argument("--short-notes", action="store_true", help="only the Highlights (or the first ten bullets) of the notes, with a link; without --version: of every release in the feed")
     p.add_argument("--version")
     p.add_argument("--url")
     p.add_argument("--length", type=int)
@@ -151,6 +184,8 @@ def main(argv=None):
         return remove(a)
     if a.prune is not None:
         return prune(a)
+    if a.short_notes and a.version is None:
+        return shorten_feed(a)
     for need in ("version", "url", "length", "signature", "notes"):
         if getattr(a, need) is None:
             p.error(f"--{need} is required (or --remove <version>)")

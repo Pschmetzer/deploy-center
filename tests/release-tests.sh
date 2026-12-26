@@ -604,6 +604,18 @@ python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url http
 feed="$(cat "$tmp/ac.xml")"
 contains "appcast: --short-notes keeps the whole first block" "$feed" "another"
 case "$feed" in *"a small thing"*) fail "appcast: --short-notes stops at the first blank line" "still there" ;; *) ok "appcast: --short-notes stops at the first blank line" ;; esac
+# Without Highlights: the first ten bullets (with the lines that go on) and the link; --short-notes alone does the same
+# to a feed that has long notes already, and a second run changes nothing.
+{ printf -- '- point 1\n  goes on\n'; for i in $(seq 2 12); do printf -- '- point %s\n' "$i"; done; } > "$tmp/long-notes.md"
+rm -f "$tmp/ac.xml"
+python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/rel.zip --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/long-notes.md" --release-page https://example.com/page >/dev/null 2>&1
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --short-notes 2>&1)"; expect "appcast: --short-notes alone shortens the feed" "$out" "appcast: 1 release(s) with shorter notes in $tmp/ac.xml"
+feed="$(cat "$tmp/ac.xml")"
+contains "appcast: without Highlights ten bullets stay" "$feed" "- point 10"
+contains "appcast: a bullet keeps the line that goes on" "$feed" "goes on"
+contains "appcast: and the link to all" "$feed" "[All changes](https://example.com/page)"
+case "$feed" in *"point 11"*) fail "appcast: the eleventh bullet is left out" "still there" ;; *) ok "appcast: the eleventh bullet is left out" ;; esac
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --short-notes 2>&1)"; expect "appcast: shortening twice changes nothing" "$out" "appcast: 0 release(s) with shorter notes in $tmp/ac.xml"
 rm -f "$tmp/ac.xml"
 
 # release.sh notes_cap: a GitHub release text stays under the limit, cut between lines, with a link to the rest.
