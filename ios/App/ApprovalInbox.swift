@@ -105,6 +105,36 @@ enum ApprovalInbox {
         onlyMine ? list.filter { isMine($0, clients: clients) } : list
     }
 
+    // MARK: A row's words ("Hide names": the screen can be shown to others, so no repository, person, team or client)
+
+    /// The line under the title.
+    static func byline(_ p: Approvals.PullRequest, hideNames: Bool) -> String {
+        hideNames ? L("Author hidden", "Autor verborgen") : "\(p.repo) #\(p.number) · \(p.author)"
+    }
+
+    static func asks(_ why: Approvals.Why, hideNames: Bool) -> String {
+        switch why {
+        case .named: L("Asks you", "Fragt dich")
+        case .team(let t): hideNames ? L("Asks your team", "Fragt dein Team") : L("Asks your team \(t)", "Fragt dein Team \(t)")
+        }
+    }
+
+    /// The clients in a row's detail line: one stand-in for all of them while hidden, nothing when none is known.
+    static func clientParts(_ clients: [String], hideNames: Bool) -> [String] {
+        hideNames ? (clients.isEmpty ? [] : [L("Client hidden", "Kunde verborgen")]) : clients
+    }
+
+    /// One entry of the menu "Pick my clients"; the stand-in is its place in the list, so the entries stay apart.
+    static func clientChoice(_ client: String, at index: Int, hideNames: Bool) -> String {
+        hideNames ? L("Client \(index + 1)", "Kunde \(index + 1)") : client
+    }
+
+    /// The menu's label once clients are picked.
+    static func myClientsLabel(_ mine: [String], hideNames: Bool) -> String {
+        let list = hideNames ? "\(mine.count)" : mine.joined(separator: ", ")
+        return L("My clients: \(list)", "Meine Kunden: \(list)")
+    }
+
     // MARK: As text
 
     /// For the shortcut "My approvals": one line per request. With names hidden only the number is said. <partial>: the

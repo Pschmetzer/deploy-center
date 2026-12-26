@@ -215,14 +215,14 @@ struct ApprovalInboxView: View {
         Toggle(L("Only my clients and teams", "Nur meine Kunden und Teams"), isOn: $onlyMine)
         if !knownClients.isEmpty {
             Menu {
-                ForEach(knownClients, id: \.self) { c in
-                    Toggle(c, isOn: Binding(get: { myClients.contains(c) }, set: { on in
+                ForEach(Array(knownClients.enumerated()), id: \.element) { i, c in
+                    Toggle(ApprovalInbox.clientChoice(c, at: i, hideNames: NameMask.on), isOn: Binding(get: { myClients.contains(c) }, set: { on in
                         myClientLines = (on ? myClients + [c] : myClients.filter { $0 != c }).joined(separator: "\n")
                     }))
                 }
             } label: {
                 Label(myClients.isEmpty ? L("Pick my clients", "Meine Kunden wählen")
-                                        : L("My clients: \(myClients.joined(separator: ", "))", "Meine Kunden: \(myClients.joined(separator: ", "))"),
+                                        : ApprovalInbox.myClientsLabel(myClients, hideNames: NameMask.on),
                       systemImage: "building.2")
             }
         }
@@ -268,14 +268,14 @@ struct ApprovalInboxView: View {
 
     private func content(_ e: ApprovalInbox.Entry) -> some View {
         let p = e.waiting.pull
-        // Hidden names: the project's stand-in and the number only; a title or a repository would name it.
+        // Hidden names: the project's stand-in and the number only; a title, a repository or a person would name it.
         let hidden = NameMask.on
         return VStack(alignment: .leading, spacing: 4) {
             Label(e.changeClass.label, systemImage: e.changeClass.symbol)
                 .font(.caption.weight(.semibold)).foregroundStyle(e.changeClass.tint)
             Text(hidden ? "\(e.projects.joined(separator: ", ")) #\(p.number)" : (LogMask.mask(p.title) ?? "#\(p.number)"))
                 .font(.body)
-            Text(hidden ? p.author : "\(p.repo) #\(p.number) · \(p.author)").font(.footnote).foregroundStyle(.secondary)
+            Text(ApprovalInbox.byline(p, hideNames: hidden)).font(.footnote).foregroundStyle(.secondary)
             Text(detail(e)).font(.footnote).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -284,14 +284,11 @@ struct ApprovalInboxView: View {
     /// "Asks you · 3 h ago · North"
     private func detail(_ e: ApprovalInbox.Entry) -> String {
         var parts: [String] = []
-        switch e.waiting.why {
-        case .named: parts.append(L("Asks you", "Fragt dich"))
-        case .team(let t): parts.append(L("Asks your team \(t)", "Fragt dein Team \(t)"))
-        }
+        parts.append(ApprovalInbox.asks(e.waiting.why, hideNames: NameMask.on))
         if let d = Approvals.date(e.waiting.pull.createdAt) {
             parts.append(TeamDaily.when(d, now: Date(), team: nil, german: appLanguage == "de", locale: appLocale))
         }
-        parts += e.clients
+        parts += ApprovalInbox.clientParts(e.clients, hideNames: NameMask.on)
         return parts.joined(separator: " · ")
     }
 }
