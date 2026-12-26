@@ -21,7 +21,9 @@ page.on('pageerror', (e) => errors.push(e.message));
 
 // The ignore-command generator: it writes a script at once, and a bad folder name takes it away again.
 await page.goto(`${base}/ignore-command-generator/`);
-expect('ignore generator: a script for the first choice', String((await page.textContent('#ig-script')).includes("HEAD -- '.' '../../packages/ui'")), 'true');
+expect('ignore generator: a script for the first choice', String((await page.textContent('#ig-script')).includes("HEAD -- '.'\n")), 'true');
+await page.selectOption('#ig-layout', 'apps');
+expect('ignore generator: the monorepo layout fills in the shared folder', String((await page.textContent('#ig-script')).includes("HEAD -- '.' '../../packages/ui'\n")), 'true');
 await page.fill('#ig-folders', "x'; id");
 expect('ignore generator: a bad folder is refused', String(await page.isHidden('#ig-out')), 'true');
 // The badge generator: Markdown at once, and an empty side takes it away again.

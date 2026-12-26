@@ -158,7 +158,8 @@
 
 <div class="card">
   <div class="field"><div class="fh"><label for="ig-host">Host</label></div><select id="ig-host" class="gen-sel"><option value="vercel">Vercel</option><option value="netlify">Netlify</option></select></div>
-  <div class="field"><div class="fh"><label for="ig-folders">Build only when one of these folders changed</label></div><input id="ig-folders" class="gen-in" type="text" autocomplete="off" spellcheck="false" value=". ../../packages/ui" aria-describedby="ig-h1"><p class="hint" id="ig-h1">Seen from the project's root directory: <code>.</code> is the project itself. Separate with spaces; leave it empty to drop the rule.</p></div>
+  <div class="field"><div class="fh"><label for="ig-layout">Where is the project?</label></div><select id="ig-layout" class="gen-sel" autocomplete="off"><option value="root">At the repository root</option><option value="apps">In apps/&lt;name&gt; (monorepo)</option></select></div>
+  <div class="field"><div class="fh"><label for="ig-folders">Build only when one of these folders changed</label></div><input id="ig-folders" class="gen-in" type="text" autocomplete="off" spellcheck="false" value="." aria-describedby="ig-h1"><p class="hint" id="ig-h1">Seen from the project's root directory: <code>.</code> is the project itself. In a monorepo, add the shared folders it uses, for example <code>../../packages/ui</code>. Separate with spaces; leave it empty to drop the rule.</p></div>
   <div class="field"><div class="fh"><label for="ig-branches">Never build these branches</label></div><input id="ig-branches" class="gen-in" type="text" autocomplete="off" spellcheck="false" value="dependabot/* renovate/*"></div>
   <div class="field"><div class="fh"><label for="ig-mark">Skip when the commit message has this text</label></div><input id="ig-mark" class="gen-in" type="text" autocomplete="off" spellcheck="false" placeholder="[skip deploy]"></div>
   <div class="field"><label><input id="ig-prod" type="checkbox"> Build production only, no previews</label></div>
@@ -186,6 +187,7 @@
   <li><b>Several commits in one push.</b> It compares with the last build, not with the commit before.</li>
   <li><b>Shallow clones.</b> It fetches the old commit when it is missing.</li>
   <li><b>Doubt.</b> On a first deployment, or when the old commit cannot be found, it builds.</li>
+  <li><b>A wrong folder.</b> A path that is not there is named in the build log. A path outside the repository is named too, and it builds.</li>
 </ul>
 
 <h2 id="faq">Questions</h2>

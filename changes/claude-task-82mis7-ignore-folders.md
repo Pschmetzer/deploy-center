@@ -1,0 +1,1 @@
+- Website: the ignore-command generator starts with just `.`; the monorepo path `../../packages/ui` is now a hint, because in a project at the repository root it made the folder rule build every time.

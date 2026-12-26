@@ -158,7 +158,8 @@
 
 <div class="card">
   <div class="field"><div class="fh"><label for="ig-host">Host</label></div><select id="ig-host" class="gen-sel"><option value="vercel">Vercel</option><option value="netlify">Netlify</option></select></div>
-  <div class="field"><div class="fh"><label for="ig-folders">Nur bauen, wenn sich einer dieser Ordner geändert hat</label></div><input id="ig-folders" class="gen-in" type="text" autocomplete="off" spellcheck="false" value=". ../../packages/ui" aria-describedby="ig-h1"><p class="hint" id="ig-h1">Vom Stammordner des Projekts aus: <code>.</code> ist das Projekt selbst. Mit Leerzeichen trennen; leer lassen, wenn du die Regel nicht brauchst.</p></div>
+  <div class="field"><div class="fh"><label for="ig-layout">Wo liegt das Projekt?</label></div><select id="ig-layout" class="gen-sel" autocomplete="off"><option value="root">Im Stamm des Repositorys</option><option value="apps">In apps/&lt;name&gt; (Monorepo)</option></select></div>
+  <div class="field"><div class="fh"><label for="ig-folders">Nur bauen, wenn sich einer dieser Ordner geändert hat</label></div><input id="ig-folders" class="gen-in" type="text" autocomplete="off" spellcheck="false" value="." aria-describedby="ig-h1"><p class="hint" id="ig-h1">Vom Stammordner des Projekts aus: <code>.</code> ist das Projekt selbst. In einem Monorepo ergänzt du die geteilten Ordner, die es nutzt, etwa <code>../../packages/ui</code>. Mit Leerzeichen trennen; leer lassen, wenn du die Regel nicht brauchst.</p></div>
   <div class="field"><div class="fh"><label for="ig-branches">Diese Branches nie bauen</label></div><input id="ig-branches" class="gen-in" type="text" autocomplete="off" spellcheck="false" value="dependabot/* renovate/*"></div>
   <div class="field"><div class="fh"><label for="ig-mark">Überspringen, wenn die Commit-Nachricht diesen Text enthält</label></div><input id="ig-mark" class="gen-in" type="text" autocomplete="off" spellcheck="false" placeholder="[skip deploy]"></div>
   <div class="field"><label><input id="ig-prod" type="checkbox"> Nur Production bauen, keine Previews</label></div>
@@ -186,6 +187,7 @@
   <li><b>Mehrere Commits in einem Push.</b> Es vergleicht mit dem letzten Build, nicht mit dem Commit davor.</li>
   <li><b>Flache Klone.</b> Fehlt der alte Commit, holt es ihn nach.</li>
   <li><b>Zweifel.</b> Beim ersten Deployment, oder wenn der alte Commit nicht zu finden ist, wird gebaut.</li>
+  <li><b>Falscher Ordner.</b> Ein Pfad, den es nicht gibt, wird im Build-Log genannt. Ein Pfad außerhalb des Repositorys auch, und dann wird gebaut.</li>
 </ul>
 
 <h2 id="faq">Fragen</h2>

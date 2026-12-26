@@ -1,0 +1,1 @@
+- Website: the ignore-command generator asks where the project sits (repository root or apps/<name>), and its script names a wrong folder in the build log instead of only building every time.

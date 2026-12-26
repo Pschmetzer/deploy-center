@@ -9,6 +9,8 @@
     netlify: { branch: '"${HEAD:-${BRANCH:-}}"', prod: '[ "${CONTEXT:-}" = production ]', message: '"$(git log -1 --format=%B)"', prev: 'CACHED_COMMIT_REF' }
   };
   function split(text) { return (text || '').split(/[\s,]+/).filter(Boolean); }
+  // Where the project sits in its repository -> the folders that fit, seen from the project's root directory.
+  var LAYOUTS = { root: '.', apps: '. ../../packages/ui' };
   // o: {host, folders, branches, mark, production}; gives {bad: [names of fields]} or {script, config, file}
   function build(o) {
     var h = HOSTS[o.host], bad = [], folders = split(o.folders), branches = split(o.branches), mark = (o.mark || '').trim();
@@ -22,11 +24,15 @@
     if (branches.length) s += '\n# Branches that never get a build.\ncase ' + h.branch + ' in ' + branches.join('|') + ') exit 0 ;; esac\n';
     if (mark) s += '\n# A commit message with this text skips the build (only the newest commit of a push is read).\n' +
       'grep -qiF -- \'' + mark + '\' <<<' + h.message + ' && exit 0\n';
-    if (folders.length) s += '\n# Skip when none of these folders changed since the last build. Whenever that cannot be told: build.\n' +
+    var paths = folders.map(function (f) { return "'" + f + "'"; }).join(' ');
+    if (folders.length) s += '\n# A folder that is not there (seen from the project\'s root directory) is named in the build log: check the spelling.\n' +
+      'for d in ' + paths + '; do\n  [ -e "$d" ] || echo "ignore-build: no folder \'$d\' seen from $(pwd). Check the spelling."\ndone\n' +
+      '\n# Skip when none of these folders changed since the last build. Whenever that cannot be told: build.\n' +
       'prev="${' + h.prev + ':-}"\n[ -n "$prev" ] || exit 1\n' +
       (o.host === 'netlify' ? '[ "$prev" != "${COMMIT_REF:-}" ] || exit 1\n' : '') +
       'git cat-file -e "$prev^{commit}" 2>/dev/null || git fetch --depth=1 origin "$prev" 2>/dev/null || exit 1\n' +
-      'git diff --quiet "$prev" HEAD -- ' + folders.map(function (f) { return "'" + f + "'"; }).join(' ') + ' && exit 0\n';
+      'git diff --quiet "$prev" HEAD -- ' + paths + '\ncase $? in\n  0) exit 0 ;;\n  1) ;;  # something changed\n' +
+      '  *) echo "ignore-build: git could not compare these folders (see the line above). Each must be inside the repository. Building." ;;\nesac\n';
     s += '\nexit 1\n';
     return {
       bad: [], script: s, file: o.host === 'netlify' ? 'netlify.toml' : 'vercel.json',
@@ -57,6 +63,8 @@
       else say(T.failed);
     });
   }
+  // Before the listeners below, so update() reads the folders of the chosen layout.
+  $('ig-layout').addEventListener('input', function () { $('ig-folders').value = LAYOUTS[this.value]; update(); });
   copy($('ig-copy-script'), 'ig-script'); copy($('ig-copy-config'), 'ig-config');
   ['host', 'folders', 'branches', 'mark', 'prod'].forEach(function (f) { $('ig-' + f).addEventListener('input', update); });
   update();
