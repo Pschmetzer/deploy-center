@@ -1059,7 +1059,7 @@ They are also at `https://deploycenter.app/schema/<name>.schema.json`.
 `deploys <platform> json --one <project>` asks the git host about that one project only (the app's "Reload this project"); the answer holds only that project (the app keeps its other rows).
 
 Global options, before or after the command: `--json` (the answer as JSON), `--quiet` (progress lines off: only the result),
-`--debug` (the calls to the platforms as a trace, secrets masked), `--retries <n>` and `--http-timeout <seconds>` (how often a platform call is asked again and how long one try may take), `--force "why"` (a deploy inside a closed window).
+`--debug` (the calls to the platforms as a trace, secrets masked), `--retries <n>` and `--http-timeout <seconds>` (how often a platform call is asked again and how long one try may take), `-y` (the same as `--yes`), `--force "why"` (a deploy inside a closed window).
 Every command with a JSON answer also takes `--jq '<filter>'` (the answer through jq, text without quotes), `--fields name,phase`
 (only these fields of each entry; an unknown one is an error that names the others) and `--output-file list.json` (the answer into
 a file, whole or not at all, mode 600; a command that fails, or a host that could not be read, leaves the old file). `--json` is implied and the exit code stays the

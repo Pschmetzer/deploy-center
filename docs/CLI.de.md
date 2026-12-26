@@ -1021,7 +1021,7 @@ Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 `deploys <platform> json --one <project>` fragt den Git-Host nur zu diesem einen Projekt (das „Dieses Projekt neu laden“ der App); die Antwort enthält nur dieses Projekt (die App behält ihre anderen Zeilen).
 
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
-`--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--retries <n>` und `--http-timeout <Sekunden>` (wie oft ein Plattform-Aufruf wiederholt wird und wie lange ein Versuch dauern darf), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
+`--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--retries <n>` und `--http-timeout <Sekunden>` (wie oft ein Plattform-Aufruf wiederholt wird und wie lange ein Versuch dauern darf), `-y` (dasselbe wie `--yes`), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
 Jeder Befehl mit JSON-Antwort nimmt außerdem `--jq '<Filter>'` (die Antwort durch jq, Text ohne Anführungszeichen), `--fields name,phase`
 (nur diese Felder jedes Eintrags; ein unbekanntes ist ein Fehler, der die anderen nennt) und `--output-file list.json` (die Antwort in
 eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl oder war ein Host nicht lesbar, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
