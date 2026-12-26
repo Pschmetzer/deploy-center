@@ -503,7 +503,7 @@ What can be switched on and off answers `{"on": true|false}` with `--json`: `sch
   "build": "./build.sh", "product": "build/Shop Helper.app", "install": "~/Applications/Shop Helper.app"}]}
 ```
 
-`name` is the app's name as macOS knows it, `repo` a local checkout, `build` the command that leaves the app at `product` (default `build/<name>.app`), `branch` defaults to `main`. Turn updates on with `deploys local-apps schedule on` (or Settings in the app, where the job appears once the file exists). `status` shows each app; `run <app> --yes` updates one now, also in front of you and on a busy Mac.
+`name` is the app's name as macOS knows it, `repo` a local checkout, `build` the command that leaves the app at `product` (default `build/<name>.app`), `branch` defaults to `main`. Turn updates on with `deploys local-apps schedule on` (or in Settings in the app; it needs the file). `status` shows each app; `run <app> --yes` updates one now, also in front of you and on a busy Mac.
 
 Every minute it looks (and fetches every 10 minutes): a newer commit than the one installed is built in a temporary worktree while the load guard is green, then put in place with a rename, and the version before stays beside it as `.<app>.app.previous`. A running app is asked to quit once you have not used it for 5 minutes (it is not in front, or you have not typed or moved the mouse) and is opened again. It is never force-quit: one that does not quit is asked again 10 minutes later. If the new version does not stay open, the version before comes back and that commit is left alone. An app that is closed is not opened.
 
