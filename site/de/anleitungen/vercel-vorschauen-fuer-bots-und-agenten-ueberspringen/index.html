@@ -199,7 +199,7 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Das Skript"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p><code>VERCEL_GIT_COMMIT_REF</code> ist der Branch des Commits. Branches von Menschen und die Produktion bauen weiter.</p>
 <h2 id="where">2. Wo du es einträgst</h2>
-<p>Im Projekt unter <b>Settings → Git → <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> oder als <code>ignoreCommand</code> in <code>vercel.json</code>:</p>
+<p>Im Projekt unter <b>Settings → Build and Deployment → <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> oder als <code>ignoreCommand</code> in <code>vercel.json</code>:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Wo du es einträgst"><code class="language-json">{
   "ignoreCommand": "bash -c 'case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'"
 }</code></pre>

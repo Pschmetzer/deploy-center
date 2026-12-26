@@ -1,0 +1,1 @@
+- Mac app: the first start asks which hosts you use and whether you use Claude (prefilled from your logins), switches on only those hosts and shows your own three steps, also in Settings > Help.

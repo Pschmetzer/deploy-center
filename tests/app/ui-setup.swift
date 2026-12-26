@@ -60,6 +60,20 @@ func suite_ui_setup() {
     // The first saving after the first scan.
     expect("first start: spared builds, rounded", "\(FirstStart.spared([200, 11.6]) ?? -1) \(FirstStart.spared([0, 0.2]) == nil) \(FirstStart.spared([]) == nil)", "212 true true")
     expect("first start: the shared sentence says the number", FirstStart.shareText(212).contains("212"), true)
+    // The first start's two questions: prefilled from what was found, and three steps from the answers.
+    expect("first start: found hosts and the extra ones are ticked", FirstStartPlan.prefill(found: ["vercel"], enabled: ["vercel", "render", "netlify"]).sorted(), ["netlify", "vercel"])
+    expect("first start: nothing found keeps what is on", FirstStartPlan.prefill(found: [], enabled: ["vercel", "render"]).sorted(), ["render", "vercel"])
+    expect("first start: only differences are switched", FirstStartPlan.changes(all: [(id: "vercel", on: true), (id: "render", on: true), (id: "netlify", on: false)], picked: ["vercel", "netlify"]).map { "\($0.id)=\($0.on)" }, ["render=false", "netlify=true"])
+    let withClaude = FirstStartPlan.steps(hosts: [(label: "Vercel", connected: true)], autoOn: 0, claude: true, autofixOn: false, guardOn: true)
+    expect("first start: three steps with Claude", withClaude.map { "\($0.id) \($0.done)" }, ["connect true", "autodeploy true", "autofix false"])
+    let noClaude = FirstStartPlan.steps(hosts: [(label: "Vercel", connected: true), (label: "Render", connected: false)], autoOn: nil, claude: false, autofixOn: true, guardOn: true)
+    expect("first start: without Claude the guard, unknown is not done", noClaude.map { "\($0.id) \($0.done)" }, ["connect false", "autodeploy false", "guard true"])
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("dc-home-\(UUID().uuidString)")
+    let before = FirstStartPlan.claudeFound(home: home)
+    try? FileManager.default.createDirectory(at: home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
+    expect("first start: the .claude folder is found", "\(before) \(FirstStartPlan.claudeFound(home: home))", "false true")
+    try? FileManager.default.removeItem(at: home)
+    expect("doctor: providers with a working key", doctor(#"{"providers":{"netlify":{"keyOk":true},"fly":{"keyOk":false}}}"#)?.keysOk.sorted() ?? [], ["netlify"])
 
     // The first start's button per platform opens that platform, not always the first one.
     expect("setup target: the asked platform", Connection.setupTarget("connect-render", both, none)?.cli ?? "-", "render")

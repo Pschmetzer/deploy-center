@@ -256,7 +256,7 @@ vercel deploy --prebuilt --prod</code></pre>
 <div class="note"><p><b>Trade-offs.</b> It lives in the repository, so it is reviewed and versioned, but you need one file per project. In a monorepo every project reads its own <code>vercel.json</code>.</p></div>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
-<p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
+<p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Build and Deployment → <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Ignored Build Step"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
