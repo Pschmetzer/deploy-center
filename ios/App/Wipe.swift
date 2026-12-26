@@ -13,6 +13,11 @@ enum Wipe {
     static let notOurs: Set<String> = ["com.apple.configuration.managed", "com.apple.feedback.managed"]
     /// Keychain names of the first app's keys and the admin PIN; accounts add "<provider>.<id>" (Accounts.keyName).
     static let legacyKeys = ["vercel", "vercelTeam", "render", "github", "adminPin"]
+    /// What the person typed or chose, by the names the code gives the settings: "Remove all keys" keeps these
+    /// (PhoneStore.wipeTraces; ios/Tests/check-wipe.py checks it), "Hand the device back" deletes them with the domain.
+    static let ownData = ["ProjectNotes.defaultsKey", "Pins.defaultsKey", "Tenants.labelsKey", "Tenants.sensitiveKey", "IncidentStore.key",
+                          "IncidentStore.remindedKey", "WeeklyReport.profileHistoryKey", "Self.approvalsOnlyMineKey", "Self.approvalsMyClientsKey",
+                          "NoteChoice.mutedKey", "Snooze.defaultsKey"]
     /// Files in Application Support and Caches, and the snapshot in the App Group.
     static let files = ["last-projects.json", "failed-logs.json", "crash-reports.json", DeploySnapshot.fileName, ApprovalCount.fileName]
 

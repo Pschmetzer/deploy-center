@@ -1,0 +1,1 @@
+- iPhone: "Remove all keys" keeps what you typed or chose (project notes, pins, client labels, incidents, muted and snoozed projects). "Hand the device back" still deletes everything.

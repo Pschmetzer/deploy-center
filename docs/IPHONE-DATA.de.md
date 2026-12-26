@@ -130,21 +130,21 @@ Wie die App mit ihnen spricht:
 | Absturz- und Hänger-Berichte, die iOS der App gibt (Art, Versionen, Stack; kein Freitext), höchstens 10 | `crash-reports.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | nach 30 Tagen; „Alle Schlüssel entfernen“; verlassen das iPhone nur mit „Berichte teilen“ |
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
 | Zahl der Pull Requests, die auf deine Freigabe warten, und wann sie gelesen wurde (keine Namen) | `approvals.json` (App Group) | bis zur ersten Entsperrung | beim nächsten Lesen ersetzt; ohne GitHub-Token; „Alle Schlüssel entfernen“ |
-| Freigabe-Liste: der Filter „nur meine“ und die gewählten Kunden | `approvalsOnlyMine`, `approvalsMyClients` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
+| Freigabe-Liste: der Filter „nur meine“ und die gewählten Kunden | `approvalsOnlyMine`, `approvalsMyClients` | App-Einstellungen | durch dich; „Gerät zurückgeben“ |
 | Der Deploy-Bericht, den du teilst | `deploy-report.pdf` | temporärer Ordner, nicht in Backups | der nächste Bericht ersetzt ihn; iOS leert den Ordner |
 | Deploy-Verlauf (Metadaten wie wer den Deploy gestartet hat, kein Log-Text), bis zu 300 Projekte | `history-cache.json` (früher: `historyCache.v1`) | Datei in Application Support, nicht im Backup | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
 | Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
-| Profilpunkte je Projekt und Monat (nur Zahlen), höchstens 24 Monate | `profileHistory` | App-Einstellungen | älteste Monate fallen weg; „Alle Schlüssel entfernen“ |
+| Profilpunkte je Projekt und Monat (nur Zahlen), höchstens 24 Monate | `profileHistory` | App-Einstellungen | älteste Monate fallen weg; „Gerät zurückgeben“ |
 | Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
-| Vorfälle (Zeitachse, Notizen, Auswirkung, Ursache; maskiert), höchstens 50 | `incidents` | App-Einstellungen | die ältesten beendeten zuerst; „Alle Schlüssel entfernen“ |
+| Vorfälle (Zeitachse, Notizen, Auswirkung, Ursache; maskiert), höchstens 50 | `incidents` | App-Einstellungen | die ältesten beendeten zuerst; „Gerät zurückgeben“ |
 | Welche Vorfälle heute erinnert wurden | `incidentsReminded` | App-Einstellungen | letzte 100 |
 | Wann ein Projekt zuletzt von diesem iPhone zurückgerollt wurde und auf welchen Commit (eine Woche lang gibt es dafür die Postmortem-Vorlage) | `lastRollbacks` | App-Einstellungen | eine Woche, beim nächsten Rollback |
 | „Ich habe Bereitschaft“ bis | `onCallUntil` | App-Einstellungen | endet von selbst |
-| Kunden-Etikett je Projekt (nur auf diesem iPhone) | `clientLabels` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
-| Kunden, die erst nach Face ID erscheinen | `clientsFaceID` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
+| Kunden-Etikett je Projekt (nur auf diesem iPhone) | `clientLabels` | App-Einstellungen | durch dich; „Gerät zurückgeben“ |
+| Kunden, die erst nach Face ID erscheinen | `clientsFaceID` | App-Einstellungen | durch dich; „Gerät zurückgeben“ |
 | Wandanzeige: Bildschirm bleibt an, und ob das Angebot beantwortet ist | `wallMode`, `wallModeOffered` | App-Einstellungen | bis geändert |
 | Audit-Log dieses iPhones (was hier getan wurde, Vorfälle), mit Hash-Kette, maskiert | `audit-YYYY-MM.jsonl` (ältere Versionen: `audit.jsonl`); kurz `audit.probe`, nur Leerzeichen, um zu sehen, ob sich das Log schreiben lässt | Application Support, nicht im Backup | bleibt; bei gewählten 90 oder 365 Tagen (oder per MDM) gehen ältere Monatsdateien |
-| Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
+| Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Gerät zurückgeben“ |
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | „Verlauf löschen“, „Leeren“ bei den Daten der App, „Alle Schlüssel entfernen“ (Favoriten: App löschen) |
 | Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |
 | Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
@@ -158,7 +158,8 @@ Wie die App mit ihnen spricht:
 | Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben und das Ergebnis des Sicherheits-Checks) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
 
 „Alle Schlüssel entfernen“ ist Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“: das leert auch die Liste, die
-Caches, den Widget-Stand, die Mitteilungen und die Notizen. Einstellungen bleiben, bis die App gelöscht wird.
+Caches, den Widget-Stand und die Mitteilungen. Was du selbst getippt oder gewählt hast (Notizen, angeheftete Projekte,
+Kunden-Etiketten, Vorfälle) und die Einstellungen bleiben bis „Gerät zurückgeben“ oder bis die App gelöscht wird.
 „App-Einstellungen“ ist die eigene UserDefaults-Datei der App. iOS schützt sie mit der Standard-Schutzklasse der App
 (lesbar nach der ersten Entsperrung seit dem Start des iPhones). `scripts/check-device-data.py` prüft, dass jeder
 Schlüssel und jede Datei aus dem Code eine Zeile dieser Tabelle hat.

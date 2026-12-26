@@ -66,8 +66,7 @@ enum DataInventory {
     /// What "Remove all keys from this device" took away, as one sentence (Art. 17, J750): counts by kind, none with 0.
     static func deletedText(counts: [String: Int], german: Bool) -> String {
         let names: [(String, String, String)] = [("keys", "keys", "Schlüssel"), ("history", "deploy histories", "Deploy-Verläufe"),
-                                                 ("logs", "build logs", "Build-Logs"), ("notes", "notes", "Notizen"),
-                                                 ("inbox", "notifications", "Mitteilungen")]
+                                                 ("logs", "build logs", "Build-Logs"), ("inbox", "notifications", "Mitteilungen")]
         let parts = names.compactMap { k, en, de in (counts[k] ?? 0) > 0 ? "\(counts[k] ?? 0) \(german ? de : en)" : nil }
         if parts.isEmpty { return german ? "Entfernt. Es war nichts gespeichert." : "Removed. Nothing was stored." }
         return (german ? "Entfernt: " : "Removed: ") + parts.joined(separator: ", ") + (german ? ". Einstellungen bleiben." : ". Settings stay.")
