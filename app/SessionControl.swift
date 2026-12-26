@@ -1721,6 +1721,7 @@ struct SessionControlView: View {
     @State private var limitsError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
     @State private var composingAll = false
+    @State private var unpicked: Set<String> = []   // unticked in the "all waiting" sheet
     /// The draft slot of the message to all waiting sessions, next to the ones per session.
     static let allDraft = "all-waiting"
     /// Only the sessions that hang (IDEEN-18 5); remembered.
@@ -1828,7 +1829,7 @@ struct SessionControlView: View {
                                 "Öffnet die Nachricht an die Sitzung, die am längsten wartet (⌘J); gesendet wird erst mit Senden"))
                 }
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
-                    Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = drafts[Self.allDraft] ?? ""; composingAll = true }
+                    Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = drafts[Self.allDraft] ?? ""; unpicked = []; composingAll = true }
                         .controlSize(.small)
                         .help(L("Queues one message for every waiting session; asks first and names them", "Merkt eine Nachricht für jede wartende Sitzung vor; fragt vorher und nennt sie"))
                 }
@@ -2136,8 +2137,7 @@ struct SessionControlView: View {
         .sheet(isPresented: $composingAll) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
-                Text(SessionControlText.targetsLine(SessionControlText.waitingTargets(store.live)))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                SessionRecipients(live: store.live, unpicked: $unpicked, text: $text)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 if let n = SessionControlText.lengthNote(text) {
                     Text(n).font(.caption.monospacedDigit())
@@ -2165,10 +2165,10 @@ struct SessionControlView: View {
                     Button(L("Queue …", "Vormerken …")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         composingAll = false
-                        let targets = SessionControlText.waitingTargets(store.live)
+                        let targets = SessionControlText.pickedTargets(store.live, without: unpicked)
                         drafts = SessionControlText.keepDraft("", for: Self.allDraft, in: drafts)
                         if !t.isEmpty { Task { if !(await store.sendAll(targets, text: t)) { drafts = SessionControlText.restoreDraft(t, for: Self.allDraft, in: drafts) } } }
-                    }.keyboardShortcut(.return, modifiers: .command).help(L("Queue (⌘↩)", "Vormerken (⌘↩)")).disabled(!SessionControlText.canSend(text))
+                    }.keyboardShortcut(.return, modifiers: .command).help(L("Queue (⌘↩)", "Vormerken (⌘↩)")).disabled(!SessionControlText.canSend(text) || SessionControlText.pickedTargets(store.live, without: unpicked).isEmpty)
                 }
             }.padding(16).frame(width: 420)
         }

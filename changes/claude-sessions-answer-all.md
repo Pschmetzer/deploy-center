@@ -1,0 +1,1 @@
+- "Message all waiting": tick who gets it, see what each was last at, and fill "Yes, do the next step." with one click.

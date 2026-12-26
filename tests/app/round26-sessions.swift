@@ -58,6 +58,11 @@ import AppKit
     expect("26-7 two", SessionControlText.targetsLine(one), L("To: shop, shop", "An: shop, shop"))
     let many = (1...8).map { controlSession("w\($0)", state: "waiting") }
     expect("26-7 cut", SessionControlText.targetsLine(many).hasSuffix(" …"), true)
+    // Several at once: the unticked ones are left out, nothing unticked means all of the waiting.
+    let waiting = SessionControlText.waitingTargets(many)
+    expect("all waiting: nothing unticked is everyone", SessionControlText.pickedTargets(many, without: []).count, waiting.count)
+    expect("all waiting: an unticked session gets nothing", SessionControlText.pickedTargets(many, without: Set(waiting.prefix(1).map(\.session))).contains { $0.session == waiting.first?.session }, false)
+    expect("all waiting: the ready answer can be sent", SessionControlText.canSend(SessionControlText.nextStepAnswer), true)
 }
 
 @MainActor func suite_round26_escape() {
