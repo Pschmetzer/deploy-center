@@ -82,7 +82,8 @@ task whose progress the system shows); neither is promised, so the end also come
 A failed project offers **Start an incident** in its details: a timeline (rollbacks, deploys, notes, severity, host
 outage), texts to share (escalation, status page draft, summary, postmortem) and an end with impact and cause. The
 runbook, monitoring and incident tool links of the team file sit next to it. **Roll back …** on a failure note opens the
-rollback question. **I am on call** in Settings lets production failures through mutes, the quiet hours and a Focus. See
+rollback question. After a rollback without an open incident, the project's details offer **Share a postmortem
+template** for a week. **I am on call** in Settings lets production failures through mutes, the quiet hours and a Focus. See
 [Team mode, Incidents](TEAM.md#incidents).
 
 ## Notifications, widgets and Siri
@@ -124,6 +125,7 @@ rollback question. **I am on call** in Settings lets production failures through
      nothing starts until you confirm with Face ID.
   4. *Only failures while I work:* Settings → Focus → a Focus (Work, Sleep …) → Focus filters → "Deploy Center
      notifications" → "Only failures". While that Focus is on, the background check reports failed builds only.
+     "Only pinned projects" holds notes about your other projects back; they stay in the notification history.
   5. *An NFC tag at the desk:* Personal Automation "NFC" with the tag, then "Is a project live?" for one project; it
      returns yes or no, so "If … is false" can follow with "Open a project". It needs the phone unlocked.
   6. *The status in the company chat every morning:* Personal Automation "Time of day" 8:30, then "Deploy status as JSON"

@@ -14,11 +14,12 @@ struct IncidentSection: View {
     @State private var file: TeamLinks.File?
     @State private var openIncident: Incident?
     @State private var starting = false
+    @State private var rolledBack: (at: Date, text: String)?
 
     var body: some View {
         let p = project
         Group {
-            if openIncident != nil || p.failed || !(links?.urls.isEmpty ?? true) {
+            if openIncident != nil || p.failed || rolledBack != nil || !(links?.urls.isEmpty ?? true) {
                 Section {
                     if let i = openIncident {
                         NavigationLink {
@@ -41,13 +42,20 @@ struct IncidentSection: View {
                         }
                         .disabled(starting)
                     }
+                    // An open incident has the template in its own page.
+                    if openIncident == nil, let r = rolledBack {
+                        ShareLink(item: Incident.postmortemAfterRollback(name: p.shownName, platform: p.provider.rawValue, at: r.at,
+                                                                         noted: r.text, hideName: PhoneStore.hideNames)) {
+                            Label(L("Share a postmortem template", "Postmortem-Vorlage teilen"), systemImage: "doc.richtext")
+                        }.managedShare()
+                    }
                     // In a failure the runbook comes first; the others follow in their order.
                     ForEach(Array((links?.ordered ?? []).enumerated()), id: \.offset) { _, l in
                         Link(destination: l.url) { Label(l.kind.word, systemImage: l.kind.symbol) }
                             .accessibilityHint(l.url.host ?? "")
                     }
                 } header: {
-                    Text(p.failed || openIncident != nil ? L("Incident", "Vorfall") : L("Team links", "Team-Links"))
+                    Text(p.failed || openIncident != nil || rolledBack != nil ? L("Incident", "Vorfall") : L("Team links", "Team-Links"))
                 } footer: {
                     if let problems = file?.problems, !problems.isEmpty {
                         Text(L("deploy-center.json: ", "deploy-center.json: ") + problems.prefix(3).joined(separator: "; "))
@@ -55,7 +63,10 @@ struct IncidentSection: View {
                 }
             }
         }
+        // A rollback just sent shows its template at once.
+        .onChange(of: store.running[p.key]) { rolledBack = IncidentStore.recentRollback(project: p.key) }
         .task(id: p.key) {
+            rolledBack = IncidentStore.recentRollback(project: p.key)
             openIncident = IncidentStore.openOne(for: p.key)
             if let r = await store.teamLinks(p) { links = r.links; file = r.file }
         }

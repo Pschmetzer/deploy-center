@@ -1990,10 +1990,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved … (Seite `badge-generator`; ein Badge, das den Projekten folgt, macht weiter `integrations/badge`)
 - [x] GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac. (`integrations/worker/`)
 - [x] Statusseite `integrations/statuspage` als Muster-Seite live. (offen: braucht einen Ort zum Ausliefern und Projekte, die öffentlich sein dürfen) (Status: PR: `site/demo/statuspage/` mit erfundenen Projekten, erzeugt von `scripts/statuspage-sample.sh`; live mit der nächsten Veröffentlichung der Website) [dc-task:1792906030]
-- alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
+- [x] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen] (erledigt: die Suche steht einmal in `find-cli.sh`, neben den Skripten, weil der Workflow sie flach kopiert; `build-workflow.sh` baut das `.alfredworkflow`) [dc-task:3364921891]
 - [x] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht (im Digest gebaut; `plan` zeigt nur, was wartet, dort gibt es je Projekt genau einen Branch)
 - [x] Erste-Woche-Bilanz-Mitteilung aus `ledger`. (`deploys trial`: eine Woche ohne Auto-Deploy, danach die Bilanz)
-- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das)
+- [x] `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das) (erledigt: `changed --platform <p> --one <name>` liest nur dieses Projekt, Ignorieren und Zurückstellen zählen weiter) [dc-task:3299358841]
 - [x] `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
 - [rejected: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete, ein `mcpServers`-Eintrag stünde bei jeder Installation ohne App und Klon als fehlgeschlagen da; `claude mcp add deploys -- deploys mcp` findet ihn selbst und steht in der README] Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner. (bewusst offen: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete; `claude mcp add` steht in der README) [dc-task:3936508598]
 - [x] Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` … (startet mit `/deploys-ship`)
@@ -2069,7 +2069,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Laufzeit-Log eines fehlgeschlagenen Render-Dienstes. (iPhone: nach `pre_deploy_failed` und `update_failed` zeigt „Log“ das App-Log wie `deploys logs`; auf macOS noch nicht gebaut) (Status: PR, [dc-task:1237493044])
 - [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
-- Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
+- [rejected: das iPhone spricht zugesagt nur mit Vercel, Render und GitHub (`DataInventory`, Datenschutz); Anfragen an die eigenen Domains brächen das. Am Mac prüft `deploys site-check`] Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502". [dc-task:3285869494]
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
 - [x] Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … (erledigt: Auswahl und eine Abfrage gab es schon; neu ist der Zwischenstand. Die Anfragen gehen weiter gleichzeitig raus, damit „Rückgängig“ alle zusammen trifft) (Status: PR, [dc-task:0227656169])
 - [x] Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen. (erledigt: "Erneut versuchen" im Hinweis öffnet die Deploy-Frage wieder) [dc-task:2994425724]
@@ -2271,7 +2271,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (die Deploy-Frage nennt Funde des Mac-Scans für das Projekt (`FeedWords.secretNote`)) Secrets-Scan der wartenden Commits vor Deploy anzeigen.
 - ✅ (schon vorhanden: Mitteilung 14/7/1 Tage vorher, Hinweis zu Rechten) Token-Ablauf/Rechte prüfen und vorwarnen.
 - ✅ (schon vorhanden: `Accounts.swift` mit Umschalter) Mehrere Konten/Teams je Anbieter, Umschalter.
-- Ruhezeiten / Fokus-Filter je Projektgruppe.
+- [x] Ruhezeiten / Fokus-Filter je Projektgruppe. (erledigt: der Fokus-Filter hat „Nur angeheftete Projekte“; Angeheftete sind die eigene Gruppe) [dc-task:2816570150]
 - ✅ (schon vorhanden: zeitkritisch nur bei einem Prod-Fehler in der Bereitschaft) Zeitkritische Mitteilung nur bei Prod-Fehler.
 - ✅ (schon vorhanden: `FeedNotes`) Hinweis TLS/Domain läuft bald ab.
 - ✅ (schon vorhanden: `FeedNotes` bei 50, 80 und 100 %) Hinweis Kostenbudget überschritten.
@@ -2329,16 +2329,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
 - Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).
-- TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac).
+- [x] TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac). (schon da: `FeedWords.domainNote` in `DetailStatusView`, Zertifikat und Registrierung) [dc-task:0091116122]
 - [x] Freeze-Hinweis im Detail über dem Deploy-Knopf.
 - [x] Incident-Zeitachse: Deploy → Fehler → Rollback → grün.
 - [x] Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar).
 - [x] Badge „schon zurückgerollt“ an einem fehlgeschlagenen Deploy.
-- Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen).
+- [x] Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen). (erledigt: Kontextmenü im Verlauf öffnet den GitHub-Vergleich, älterer Commit als Basis) [dc-task:0928289044]
 - [x] Build-Log: Zeilen falten (Abhängigkeiten installieren).
 - [x] ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build …
 - [x] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. (schon da: `BuildLogView.lineRow` und `HintCard`)
-- Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt).
+- [x] Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt). (erledigt: Feed-Feld `costs.projects30`, im Detail „Builds, letzte 30 Tage“) [dc-task:4244057295]
 - Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt).
 - [x] „Wer hat zuletzt deployt“ (Ersteller des Deploys, wenn der Anbieter ihn nennt).
 - [x] PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App).
@@ -2346,7 +2346,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Detail zeigt „im Freeze-Fenster deployt“ an Verlaufseinträgen. (Freeze aus MDM und Team; das Wochenfenster des Macs hat keinen Verlauf)
 - [x] ✅ (`PhoneFeed.closed(at:)` in `shared/PhoneFeed.swift`: bekannt bis zur nächsten Änderung des Fensters, sonst nil; Tests in `ios/Tests/main.swift`) Logik: liegt ein …
 - [x] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen.
-- Notiz-Vorlage „Post-Mortem“ nach einem Rollback.
+- [x] Notiz-Vorlage „Post-Mortem“ nach einem Rollback. (erledigt: eine Woche nach einem Rollback ohne offenen Vorfall bieten die Details die Postmortem-Vorlage an) [dc-task:1420206121]
 - [x] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“).
 - [x] Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus). (Status: PR; ohne neues Feld: das vorhandene `readonly` sperrt jetzt im Deploy-Tor, Code `mac.observer`) [dc-task:3297380049]
 - [x] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …
@@ -3291,7 +3291,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Accessibility-Angaben in App Store Connect. Die neuen Barrierefreiheits-Labels (VoiceOver, größerer Text, Dunkelmodus …) erst nach geprüftem VoiceOver-Durchgang … [Offen: braucht ein iPhone und eine Person]
 - [x] Doku nennt nicht geprüfte Pfade. Echte Deploys, Rollback und iCloud-Verknüpfung sind laut Doku nie gelaufen; vor der nächsten Version eine kurze Testliste mit einem … [Rest offen] [Testliste steht in docs/WIDGETS-IOS.md; der Durchlauf braucht ein Gerät]
 - Die README-Alternativen nennen Status-Apps ohne Namen. [Offen: Aussagen über fremde Apps brauchen Belege, Entscheidung des Maintainers]
-- [rejected: ob der Betriebsstand aus der öffentlichen Datei wandert, entscheidet der Maintainer; hier ist nichts zu bauen] APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung] [Offen: Entscheidung des Maintainers] [dc-task:3340480938]
+- [rejected: ob der Betriebsstand aus der öffentlichen Datei wandert, entscheidet der Maintainer; hier ist nichts zu bauen] APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung] [Offen: Entscheidung des Maintainers] [dc-task:3340480938] [dc-task:0021753331]
 - [x] Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
 - [x] Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
 - [rejected: wie der Name auf der Website erscheint, entscheidet der Maintainer selbst; hier ist nichts zu bauen] Der Klarname steht maschinenlesbar auf etwa 12 Seiten. [Offen: Entscheidung des Maintainers] [dc-task:4213603522]
@@ -3479,7 +3479,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kalender-Rücksicht. Liest (mit Erlaubnis) den eigenen Kalender und rät von Deploys kurz vor langen Terminen oder vor dem Urlaub ab, damit niemand ein Problem live stellt … (App-Teil: braucht macOS)
 - [x] Urlaubsmodus. Für einen Zeitraum schaltet die App auf Beobachten, verschiebt Erinnerungen und zeigt Kollegen per geteilter Konfiguration, wer stattdessen deployt. (gebaut im CLI: `deploys vacation`)
 - [x] Wochenendbündel für Bot-Updates. Projekte, in denen nur Dependabot/Renovate-Commits warten, werden gesammelt und einmal pro Woche zu einer festen Zeit zur Bestätigung … (schon da: examples/bot-only.sh mit dependency-updates-weekly.yml)
-- [rejected: `deploys ship-dates` zeigt die Termine; Zurückhalten beim Mergen wäre eine neue Merge-Sperre] PR mit Live-Termin. Ein Label wie `ship:2026-12-01` lässt einen PR bis zu diesem Tag aus der Auswahl heraus und erinnert am Tag selbst, etwa für Kampagnen oder … (teilweise: `deploys ship-dates` listet das Label `ship:<Datum>` und was fällig ist; Zurückhalten beim Mergen offen, das wäre eine neue Merge-Sperre) [dc-task:2887756295]
+- [rejected: `deploys ship-dates` zeigt die Termine; Zurückhalten beim Mergen wäre eine neue Merge-Sperre] PR mit Live-Termin. Ein Label wie `ship:2026-12-01` lässt einen PR bis zu diesem Tag aus der Auswahl heraus und erinnert am Tag selbst, etwa für Kampagnen oder … (teilweise: `deploys ship-dates` listet das Label `ship:<Datum>` und was fällig ist; Zurückhalten beim Mergen offen, das wäre eine neue Merge-Sperre) [dc-task:2887756295] [dc-task:4061084239]
 - Countdown bis zum Fensterende. Die Menüleiste zeigt „Deploy-Fenster schließt in 40 Min“, damit man den Sammel-Deploy nicht knapp verpasst. [Rest offen] (im CLI da: `deploys window next`; die Menüleiste braucht macOS)
 - [x] Lokaler Probe-Build. Vor dem bezahlten Build läuft auf Wunsch `npm run build` (oder der Build-Befehl des Projekts) lokal auf dem wartenden Stand; scheitert er, wird gar … (schon da: `deploys preflight --yes`)
 - Secret-Scan des wartenden Diffs. Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild … [Rest offen] (im CLI da: `deploys secrets` und `diff-check`; das Schild in der App braucht macOS)
