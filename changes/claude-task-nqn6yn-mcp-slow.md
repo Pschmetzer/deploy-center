@@ -1,0 +1,1 @@
+- MCP: the checks of live sites, repositories and dependencies (link, SEO, TLS, vulnerabilities and so on) get `DEPLOYS_MCP_SLOW_TIMEOUT` (300 s) instead of being cut after 90 seconds.

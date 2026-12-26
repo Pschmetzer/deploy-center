@@ -1,0 +1,1 @@
+- An AI can no longer add a rule to the project memory over MCP without your yes, and the session-start note lists rules marked `session:` as written by an AI, apart from yours.
