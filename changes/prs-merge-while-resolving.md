@@ -1,0 +1,2 @@
+- `deploys prs run` reads the list again between two conflicts and merges what became ready meanwhile, instead of leaving it until the pass is over.
+- A long pass stops resolving after 2 hours (`DEPLOYS_PRS_BUDGET`), so the local checks of repos without CI still run; a pass cut off by its time limit or a signal keeps what it did as the last run.

@@ -1117,6 +1117,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CONTROL_WAITING_MIN` | Minuten, nach denen `deploys control alert` (und `watch --notify`) einmal meldet, dass eine Sitzung ihren Zug beendet hat und auf dich wartet; aus, wenn nicht gesetzt (`alert --waiting-min N` setzt es für einen Lauf) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | Minuten, nach denen `deploys control list` eine Sitzung hängend nennt (Standard 20; ein Befehl mit eigener Regel in `deploys control limit` bekommt diese) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: Sekunden, die ein Pull Request, den GitHub nicht mergen wollte (ein nötiges Review, eine Regel, eine Merge-Warteschlange), wartet, bevor er neu gebaut wird, außer es kommt ein neuer Push (Standard 21600) |
+| `DEPLOYS_PRS_REFRESH` | `deploys prs run`: Sekunden mindestens zwischen zwei Abfragen der offenen Pull Requests, während Konflikte gelöst werden; was inzwischen fertig wurde, wird sofort gemergt (Standard 60) |
+| `DEPLOYS_PRS_BUDGET` | `deploys prs run`: nach so vielen Sekunden beginnt ein Durchlauf keinen weiteren Konflikt, damit die lokalen Prüfungen der Repos ohne CI noch vor seinem Zeitlimit laufen (Standard 7200) |
 | `DEPLOYS_PRS_TRAIN_WAIT` | `deploys prs`-Merge-Zug: Sekunden zwischen den Versuchen eines Merges, den GitHub gleich nach dem Push der Basis in den Branch ablehnt (Standard 5) |
 | `DEPLOYS_PRS_TRAIN_TRIES` | `deploys prs`-Merge-Zug: wie oft ein solcher Merge versucht wird (Standard 4) |
 | `DEPLOYS_PRSCHECK_FIXES` | wie oft am Tag `deploys prs check` versucht, denselben roten Pull Request zu beheben (Standard 3) |

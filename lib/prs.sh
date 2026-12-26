@@ -110,7 +110,7 @@ prs_fetch_query() {  # <search query>
 # creation time (created:a..b) and halved until each part fits, so every open pull request is reached. Each pull request
 # once (by url), recently updated first.
 prs_fetch() {
-  local q="is:pr is:open author:@me archived:false sort:created-asc" all one parts r from to mid n=0 cap
+  local q="is:pr is:open author:@me archived:false ${PRS_SCOPE:+$PRS_SCOPE }sort:created-asc" all one parts r from to mid n=0 cap
   all="$(prs_fetch_query "$q")"
   jq -e '.error' >/dev/null 2>&1 <<<"$all" && { printf '%s\n' "$all"; return 0; }
   cap=$(( ${PRS_PAGES:-10} * 100 )); [ "$cap" -le 1000 ] || cap=1000

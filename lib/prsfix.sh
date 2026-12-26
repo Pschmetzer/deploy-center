@@ -554,8 +554,116 @@ prs_train_prepare() {
   esac
 }
 
+# prs_scope <report> <only> <shard>: the rows this pass takes of GitHub's answer.
+prs_scope() {
+  local full="$1" only="$2" shard="$3" report
+  # "last" (prs set last <regex>): those pull requests wait while anything else across all repos is still to do.
+  full="$(jq -c --arg re "$(prs_conf | jq -r '.last // ""')" '
+    if $re == "" or (.prs | type) != "array" then . else
+      def lastone: ((.title // "") | test($re; "i")) or ((.head // "") | test($re; "i"));
+      ([.prs[] | select((.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued") and (lastone | not))] | length) as $other
+      | if $other > 0 then .prs |= map(select(lastone | not)) else . end end' <<<"$full" 2>/dev/null || printf '%s' "$full")"
+  report="$full"
+  [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
+  # Shard k/n of a repo: its k-th share of the conflicts; the other rows (merges, updates) only in shard 0.
+  if [ -n "$shard" ]; then
+    report="$(jq -c --argjson k "${shard%/*}" --argjson n "${shard#*/}" '
+      ([.prs[] | select(.state == "conflict") | .key]) as $c
+      | .prs |= map(select(if .state == "conflict" then (.key as $x | ($c | index($x)) % $n == $k) else $k == 0 end))' <<<"$report")"
+  fi
+  printf '%s\n' "$report"
+}
+
+# A pull request that waits for something which may end during this pass: noted once, and looked at again. Part of prs_run.
+prs_hold() {  # <row json> <why>
+  case " $held " in *" $key "*) ;; *) prs_skip "$1" "$2"; held="$held $key" ;; esac
+  seen="${seen% "$key"}"
+}
+
+# Merges every ready pull request of $report this pass has not looked at yet. Part of prs_run: it reads and writes that
+# function's variables (bash scopes them dynamically).
+prs_merge_ready() {
+  local row key repo pr why m
+  while IFS= read -r row <&3; do
+    key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
+    case " $seen " in *" $key "*) continue ;; esac
+    # Pushed by this pass, and GitHub has not registered the new commit's checks yet: a later look takes it.
+    case " $unchecked " in *" $repo#$pr "*) [ "$(jq -r .ci <<<"$row")" != null ] || continue ;; esac
+    seen="$seen $key"
+    if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
+    case " $pushed " in *" $key "*) continue ;; esac
+    [ -n "$speed" ] || [ "$train" = 1 ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
+    if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
+    if prs_base_gone "$row"; then continue; fi
+    if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
+    if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
+    m="$(prs_merge_method "$row")"
+    if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
+    [ "$train" = 0 ] || case " $waiting " in *" $repo:$(jq -r .base <<<"$row") "*) prs_hold "$row" "another branch into $(jq -r .base <<<"$row") waits for its checks"; continue ;; esac
+    if ! prs_tc_gate "$row" "$dry"; then prs_hold "$row" "$PRS_TC_WHY"; continue; fi
+    case " $held " in *" $key "*) prs_put --arg k "$key" '.run.skips |= map(select(.key != $k))' ;; esac
+    merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
+    if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
+      echo "  would merge $repo#$pr"; continue; fi
+    if [ "$train" = 1 ]; then
+      # the base into the branch first; a branch that moved or a conflict that could not be resolved waits
+      prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
+      if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'
+        # A pushed commit CI has not seen waits for its checks (not with ignoreChecks, not in a repo without CI).
+        if [ "$PRS_R" = pushed ] && jq -e --argjson r "$row" '(.ignoreChecks | not) and $r.ci != null' <<<"$conf" >/dev/null; then
+          prs_skip "$row" "$(jq -r .base <<<"$row") merged into the branch and pushed; its checks run first"
+          waiting="$waiting $repo:$(jq -r .base <<<"$row")"; merges=$((merges - 1))
+          waitfor="$waitfor $repo#$pr|$repo:$(jq -r .base <<<"$row")"; unchecked="$unchecked $repo#$pr"
+        # The base may have conflicted only now: built first, then merged by a later pass.
+        elif prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then prs_train_merge "$row" "$repo" "$PRS_SHA" || true
+        else prs_skip "$row" "$PRS_TC_WHY"; merges=$((merges - 1)); fi
+      else prs_put '.running = null'
+        if [ "$PRS_R" = moved ] || [ "$PRS_R" = claudedown ]; then prs_skip "$row" "$PRS_D"; merges=$((merges - 1))
+        else prs_event resolve "$row" failed "$PRS_D (merge train)"; fi
+      fi
+      continue
+    fi
+    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
+      prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
+    elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "GitHub did not answer the merge (network); the next pass tries again"
+    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
+  done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
+}
+
+# Between two conflicts: the list is read again and what became ready meanwhile is merged, so it does not wait for the
+# conflicts left (minutes each). At most one search per DEPLOYS_PRS_REFRESH seconds (60); a worker asks for its repo only.
+prs_refresh() {
+  local every="${DEPLOYS_PRS_REFRESH:-60}" full w keep="" st
+  [[ "$every" =~ ^[0-9]+$ ]] || every=60
+  [ -n "$worked" ] && [ -z "$dry" ] && [ $((SECONDS - readat)) -ge "$every" ] || return 0
+  [ -z "$shard" ] || [ "${shard%/*}" = 0 ] || return 0   # merges belong to shard 0
+  jq -e '.autoMerge' <<<"$conf" >/dev/null || return 0
+  readat=$SECONDS; worked=""
+  full="$(PRS_SCOPE="${only:+repo:$only}" prs_report)"
+  jq -e '(.errors | length == 0) or (.prs | length > 0)' >/dev/null 2>&1 <<<"$full" || return 0   # not read: the next look
+  report="$(prs_scope "$full" "$only" "$shard")"
+  busy="$(prs_busy)"
+  # A base that waited for a branch's checks is free again once that branch is not waiting any more.
+  waiting=""
+  for w in $waitfor; do
+    st="$(jq -r --arg k "${w%%|*}" 'first(.prs[] | select("\(.repo)#\(.pr)" == $k)) | if .ci == null then "none" else .state end' <<<"$report")"
+    case "$st" in none|pending|unknown|queued|behind) keep="$keep $w"; waiting="$waiting ${w#*|}" ;; esac
+  done
+  waitfor="$keep"
+  prs_merge_ready
+}
+
+# A pass stopped before its end (its time limit, a signal, an error): what it did so far becomes the last run.
+prs_abort() {
+  [ -n "${PRS_OPEN_RUN:-}" ] || return 0
+  PRS_OPEN_RUN=""
+  prs_put '.running = null | if .run then .lastRun = (.run + {aborted: true}) | del(.run) else . end'
+}
+
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
+  local seen="" held="" unchecked="" waitfor="" worked="" readat=0 started=$SECONDS budget="${DEPLOYS_PRS_BUDGET:-7200}"
+  [[ "$budget" =~ ^[0-9]+$ ]] || budget=7200
   [ -n "$dry" ] || require_write "prs run"
   # A worker of `deploys speed` (DEPLOYS_PRS_REPO=owner/name) takes one repo and that repo's lock; the speed round holds
   # the global one, so a normal pass waits meanwhile. DEPLOYS_PRS_SPEED=1: no caps, several merges per base, a failed
@@ -578,6 +686,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     def recent: with_entries(.value |= map(select((.at // 0) > $old)) | select(.value | length > 0));
     (if .attempts then .attempts |= with_entries(select((.value.at // 0) > $old)) else . end)
     | (if .prfix then .prfix |= recent else . end) | (if .basefix then .basefix |= recent else . end)'
+  PRS_OPEN_RUN=1; trap_fn prs_abort
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \
     '.run = {at: $now, dry: $dry, brake: null, actions: [], skips: []} | .running = null'
   if [ -z "$dry" ] && ! jq -e '.autoResolve or .autoMerge or .cloudResolve' <<<"$conf" >/dev/null; then
@@ -596,20 +705,8 @@ prs_run() {  # prs_run <dry: 1 or "">
   # The speed round read GitHub once for all its workers (DEPLOYS_PRS_REPORT); each worker takes its repo's rows.
   local full
   if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then full="$(cat "$DEPLOYS_PRS_REPORT")"; else full="$(prs_report)"; fi
-  # "last" (prs set last <regex>): those pull requests wait while anything else across all repos is still to do.
-  full="$(jq -c --arg re "$(prs_conf | jq -r '.last // ""')" '
-    if $re == "" or (.prs | type) != "array" then . else
-      def lastone: ((.title // "") | test($re; "i")) or ((.head // "") | test($re; "i"));
-      ([.prs[] | select((.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued") and (lastone | not))] | length) as $other
-      | if $other > 0 then .prs |= map(select(lastone | not)) else . end end' <<<"$full" 2>/dev/null || printf '%s' "$full")"
-  report="$full"
-  [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
-  # Shard k/n of a repo: its k-th share of the conflicts; the other rows (merges, updates) only in shard 0.
-  if [ -n "$shard" ]; then
-    report="$(jq -c --argjson k "${shard%/*}" --argjson n "${shard#*/}" '
-      ([.prs[] | select(.state == "conflict") | .key]) as $c
-      | .prs |= map(select(if .state == "conflict" then (.key as $x | ($c | index($x)) % $n == $k) else $k == 0 end))' <<<"$report")"
-  fi
+  readat=$SECONDS
+  report="$(prs_scope "$full" "$only" "$shard")"
   if jq -e '(.errors | length > 0) and (.prs | length > 0)' <<<"$report" >/dev/null; then
     echo "deploys prs: $(jq -r '.errors[0].error' <<<"$report" | head -1); going on with what was read."
     prs_put --arg e "$(jq -r '.errors[0].error' <<<"$report")" '.run.error = $e'
@@ -640,50 +737,15 @@ prs_run() {  # prs_run <dry: 1 or "">
 
   # Ready ones first: merged before any conflict is resolved (minutes each), so they never wait a whole pass; the
   # conflicts are then resolved against the newer base. One per repo and base outside speed mode.
-  while IFS= read -r row <&3; do
-    key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
-    if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
-    case " $pushed " in *" $key "*) continue ;; esac
-    [ -n "$speed" ] || [ "$train" = 1 ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
-    if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
-    if prs_base_gone "$row"; then continue; fi
-    if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
-    if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
-    local m; m="$(prs_merge_method "$row")"
-    if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
-    [ "$train" = 0 ] || case " $waiting " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another branch into $(jq -r .base <<<"$row") waits for its checks"; continue ;; esac
-    if ! prs_tc_gate "$row" "$dry"; then prs_skip "$row" "$PRS_TC_WHY"; continue; fi
-    merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
-    if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
-      echo "  would merge $repo#$pr"; continue; fi
-    if [ "$train" = 1 ]; then
-      # the base into the branch first; a branch that moved or a conflict that could not be resolved waits
-      prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
-      if prs_train_prepare "$row" "$repo"; then prs_put '.running = null'
-        # A pushed commit CI has not seen waits for its checks (not with ignoreChecks, not in a repo without CI).
-        if [ "$PRS_R" = pushed ] && jq -e --argjson r "$row" '(.ignoreChecks | not) and $r.ci != null' <<<"$conf" >/dev/null; then
-          prs_skip "$row" "$(jq -r .base <<<"$row") merged into the branch and pushed; its checks run first"
-          waiting="$waiting $repo:$(jq -r .base <<<"$row")"; merges=$((merges - 1))
-        # The base may have conflicted only now: built first, then merged by a later pass.
-        elif prs_tc_gate "$(jq -c --arg s "$PRS_SHA" '.headOid = $s' <<<"$row")"; then prs_train_merge "$row" "$repo" "$PRS_SHA" || true
-        else prs_skip "$row" "$PRS_TC_WHY"; merges=$((merges - 1)); fi
-      else prs_put '.running = null'
-        if [ "$PRS_R" = moved ] || [ "$PRS_R" = claudedown ]; then prs_skip "$row" "$PRS_D"; merges=$((merges - 1))
-        else prs_event resolve "$row" failed "$PRS_D (merge train)"; fi
-      fi
-      continue
-    fi
-    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
-      prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
-    elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "GitHub did not answer the merge (network); the next pass tries again"
-    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
-  done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
+  prs_merge_ready
 
   # Conflicts and branches behind their base: brought up to date, within the caps.
   while IFS= read -r row <&3; do
     touch "$lock" 2>/dev/null || true   # a long pass keeps its lock
+    prs_refresh
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     local kind=resolve; [ "$(jq -r .state <<<"$row")" = behind ] && kind=update
+    jq -e --arg k "$key" 'any(.run.actions[]?; .kind == "merge" and .result == "merged" and .key == $k)' <<<"$PRS_RUN_STATE" >/dev/null && continue
     if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the branch is in a fork"; continue; fi
     if printf '%s\n' "$busy" | grep -qxF '?'; then prs_skip "$row" "claude agents gave no answer, so nothing is pushed to a branch a session may be on"; continue; fi
     if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
@@ -713,6 +775,11 @@ prs_run() {  # prs_run <dry: 1 or "">
       echo "  would $kind $repo#$pr"; continue; fi
     brake="$(prs_brake)"
     if [ -n "$brake" ]; then prs_skip "$row" "the Mac is busy ($brake)"; break; fi
+    # A long pass stops before its time limit (lib/x-single.sh) would cut it off, so the local checks below still run.
+    if [ $((SECONDS - started)) -ge "$budget" ]; then
+      prs_skip "$row" "this pass has run for $((budget / 60)) minutes; the next one goes on"; break
+    fi
+    worked=1
     # Overloaded: a conflict goes to the Claude routine when one is set up; without one it is resolved here anyway (the
     # round already runs with fewer workers, and tight memory stops it above), so the backlog never stalls.
     if [ -n "$offload" ] && [ "$kind" = resolve ] && prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then
@@ -721,6 +788,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     if [ "$kind" = update ] && [ "$trainall" != 1 ]; then
       if gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$row")" </dev/null >/dev/null 2>&1; then
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
+        jq -e --argjson r "$row" '(.ignoreChecks | not) and $r.ci != null' <<<"$conf" >/dev/null && unchecked="$unchecked $repo#$pr"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
     else
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
@@ -735,6 +803,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       if [ "$PRS_R" = moved ]; then prs_skip "$row" "$PRS_D"; n=$((n - 1)); continue; fi
       if [ "$PRS_R" = current ]; then PRS_R=pushed; PRS_D="$PRS_D (nothing to push)"; fi
       prs_event resolve "$row" "$PRS_R" "$PRS_D"
+      [ "$PRS_R" != pushed ] || ! jq -e --argjson r "$row" '(.ignoreChecks | not) and $r.ci != null' <<<"$conf" >/dev/null || unchecked="$unchecked $repo#$pr"
       [ "$PRS_R" != failed ] || prs_cloud_handover "$row" "$PRS_D" || true
       # In the train with checks ignored: merged at the commit just pushed, in this pass.
       if [ "$trainall" = 1 ] && [ "$PRS_R" = pushed ] && [ -n "$PRS_SHA" ] && [ "$(jq -r .cross <<<"$row")" != true ] && ! prs_base_gone "$row" \
@@ -745,7 +814,8 @@ prs_run() {  # prs_run <dry: 1 or "">
     fi
     pushed="$pushed $key"
   done 3< <(jq -c '.prs[] | select(.state == "conflict" or .state == "behind")' <<<"$report")
-
+  # Once more for what became ready during the last one.
+  prs_refresh
 
   # Repos without CI: checked on this Mac, then merged (lib/prscheck.sh).
   if [ -n "$offload" ]; then echo "  local checks wait: the Mac is overloaded (load guard)"
@@ -753,6 +823,7 @@ prs_run() {  # prs_run <dry: 1 or "">
 
   [ -z "$first" ] || rm -f "$CONFIG_DIR/prs-first-run"
   prs_put "$( [ -n "$first" ] && echo '.firstRunPending = false |' ) .lastRun = .run | del(.run)"
+  PRS_OPEN_RUN=""
   jq -r '.lastRun | "  done: \([.actions[] | select(.result != "would")] | length) actions, \([.actions[] | select(.result == "would")] | length) would be done, \(.skips | length) skipped",
     (.skips[] | "  skipped \(.repo)#\(.pr): \(.why)")' <<<"$PRS_RUN_STATE"
 }
