@@ -315,7 +315,8 @@ pf_readonly() {
 # (the worst 20, project as "Host/name") as `deploys slo` counts, or null without a goal of `deploys slo set`.
 pf_slo() {
   local goal; goal="$(declare -F slo_saved_goal >/dev/null && slo_saved_goal)" || goal=""
-  [ -n "$goal" ] || { echo null; return 0; }
+  # Read the journal anyway: with pipefail, a `cat` cut off here (141) ends the whole feed.
+  [ -n "$goal" ] || { cat >/dev/null; echo null; return 0; }
   slo_from "$1" 30 "$goal" 2>/dev/null | jq -c '{days, goalPercent, below, rows: (.rows | .[0:20] | map(.project |= .[0:120]))}' 2>/dev/null || echo null
 }
 
