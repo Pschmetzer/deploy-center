@@ -1,0 +1,1 @@
+- `deploys prs allow`, `deny`, `unlist` and `check` no longer overwrite a setting that is changed at the same moment (in the app or another terminal).

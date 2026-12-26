@@ -15,7 +15,7 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" NO_COLOR=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" DEPLOYS_NO_GITHUB=1
 mkdir -p "$DEPLOYS_CONFIG" "$tmp/bin"
 # No claude and no gh: only the system tools, so nothing can start a scan or ask GitHub.
-for t in bash sh jq git date mktemp cat sed grep awk tr cut sort uniq head tail wc mkdir rm mv cp ln chmod env dirname basename \
+for t in bash sh jq git date mktemp cat sed grep awk tr cut sort uniq head tail wc mkdir rmdir rm mv cp ln chmod env dirname basename \
   printf ps sleep stat touch find xargs perl uname id tee od readlink comm paste seq expr; do
   p="$(PATH=/usr/bin:/bin command -v "$t" 2>/dev/null)" && ln -sf "$p" "$tmp/bin/$t"
 done
