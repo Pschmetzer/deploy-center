@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:modified_time" content="2026-12-26">
 <meta property="article:published_time" content="2026-12-25">
 <meta property="og:title" content="Railway Autodeploy abschalten">
 <meta property="og:description" content="Den GitHub-Autodeploy bei Railway mit Disable abschalten, mit Watch Paths eingrenzen und den neuesten Commit deployen, wenn du willst.">
@@ -54,7 +54,7 @@
   "url": "https://deploycenter.app/de/anleitungen/railway-autodeploy-abschalten/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/railway-autodeploy-abschalten/",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-25",
+  "dateModified": "2026-12-26",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og-guides-de.png",
   "author": {
@@ -116,6 +116,30 @@
      "@type": "Answer",
      "text": "Ja. Wait for CI wartet, bis die GitHub-Workflows des Commits fertig sind, und Watch Paths lassen unbeteiligte Änderungen aus."
     }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann Deploy Center Railways Push-Deploys abschalten?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. deploys railway autodeploy-off löscht den Deployment-Trigger des Services und merkt ihn sich, deploys railway autodeploy-on legt ihn wieder an."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Nimmt ein Redeploy einen neuen Commit?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja, bei einem Service aus einem Repository: Der neueste Commit seines Branches wird gebaut. Ohne Repository ist es Railways Redeploy derselben Quelle."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Wurde das an einem echten Railway-Konto getestet?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "An einem echten Konto nicht geprüft. Die GraphQL-Feldnamen folgen Railways öffentlichem Schema und sind mit Fixtures getestet."
+    }
    }
   ]
  },
@@ -164,6 +188,12 @@
    {
     "@type": "HowToStep",
     "position": 3,
+    "name": "Abbrechen, zurückrollen, Log lesen",
+    "url": "https://deploycenter.app/de/anleitungen/railway-autodeploy-abschalten/#more"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
     "name": "Oder Autodeploy behalten und eingrenzen",
     "url": "https://deploycenter.app/de/anleitungen/railway-autodeploy-abschalten/#3-oder-autodeploy-behalten-und-eingrenzen"
    }
@@ -182,8 +212,8 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Railway Autodeploy abschalten und von Hand deployen</h1>
-<p class="answer">Klicke in den Einstellungen des Dienstes beim GitHub-Autodeploy auf <b>Disable</b>, dann deployen neue Commits nicht mehr. Von Hand deployst du über die Command Palette (<code>CMD + K</code>) mit <b>Deploy Latest Commit</b>.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="answer">Klicke in den Einstellungen des Dienstes beim GitHub-Autodeploy auf <b>Disable</b>, oder führe <code>deploys railway autodeploy-off &lt;service&gt;</code> aus. Neue Commits deployen dann nicht mehr. Von Hand deployst du über die Command Palette (<code>CMD + K</code>) mit <b>Deploy Latest Commit</b> oder mit <code>deploys railway deploy &lt;service&gt; --yes</code>.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-26">26. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/turn-off-railway-autodeploy/" hreflang="en" lang="en">English version</a></p>
 
 
@@ -193,23 +223,50 @@
   <li>Klicke beim verbundenen GitHub-Branch auf <b>Disable</b>.</li>
 </ol>
 
+<h2 id="push">Oder im Terminal: autodeploy-off</h2>
+<p><a href="/de/">Deploy Center</a> schaltet es mit einem Railway-Token selbst ab: <code>deploys railway autodeploy-off &lt;service&gt;</code> merkt sich den Deployment-Trigger des Services und löscht ihn; <code>deploys railway autodeploy-on &lt;service&gt;</code> legt ihn wieder an. <code>--all</code> statt eines Services nimmt alle. Deploys aus dem Terminal nennen den Commit selbst und brauchen keinen Trigger. Das startet keinen Build.</p>
+<h3 id="token">Token anlegen</h3>
+<p>Du brauchst einen <strong>Account</strong>- oder <strong>Workspace</strong>-Token von railway.com/account/tokens. Ein Projekt-Token kann keine Projekte auflisten und wird nicht verwendet.</p><p>Ein Service in einer Umgebung ist ein Eintrag. Die Umgebung ist <code>production</code>, wenn das Projekt eine hat, sonst die erste. Die ID des Eintrags ist <code>&lt;service id&gt;:&lt;environment id&gt;</code>; sein Name ist der Service-Name oder <code>project/service</code>, wo zwei Projekte denselben Namen nutzen.</p>
+<h3 id="turn-on">Anbieter einschalten und Token speichern</h3>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Anbieter einschalten und Token speichern"><code class="language-bash">deploys providers enable railway
+pbpaste | deploys railway set-key</code></pre><p>Der Token wird zuerst probiert (eine <code>projects</code>-Abfrage) und im Schlüsselbund (<code>deploy-center-railway</code>) nur gespeichert, wenn Railway ihn annimmt. <code>RAILWAY_API_TOKEN</code> in der Umgebung geht vor. Der Token geht über stdin an curl, nie als Argument.</p>
 <h2 id="2-von-hand-deployen">2. Von Hand deployen</h2>
 <p>Öffne die Command Palette mit <code>CMD + K</code> und wähle <b>Deploy Latest Commit</b>. Das deployt den neuesten Commit des verbundenen Branches.</p>
-<p>Mit <a href="/de/">Deploy Center</a> und einem Railway-Token macht <code>deploys railway deploy &lt;service&gt; --yes</code> dasselbe im Terminal, wenn <code>gh</code> das Repository lesen kann; sonst baut es denselben Quellstand neu und sagt das. Den Autodeploy von Railway kann Deploy Center nicht selbst abschalten; das machst du bei Railway.</p>
+<p>Im Terminal: <code>deploys railway deploy &lt;service&gt; --yes</code>. Bei einem Service aus einem Repository wird der neueste Commit seines Branches gebaut (<code>--sha</code> mit der vollen Commit-ID baut genau diesen). Ohne Repository, oder wenn <code>gh</code> den Branch nicht lesen kann, ist es Railways Redeploy derselben Quelle, und der Befehl sagt das.</p>
 
-<h2 id="3-oder-autodeploy-behalten-und-eingrenzen">3. Oder Autodeploy behalten und eingrenzen</h2>
+<h2 id="more">3. Abbrechen, zurückrollen, Log lesen</h2>
+<ul><li><code>deploys railway cancel my-service &lt;deployment id&gt;</code> bricht ein Deployment ab, das wartet oder baut.</li><li><code>deploys railway rollback my-service</code> geht zum neuesten Deployment nach dem laufenden zurück, das Railway noch erlaubt (<code>canRollback</code>).</li><li><code>deploys railway logs my-service 100 [deployment id]</code> gibt das Ende des Build-Logs aus.</li><li><code>deploys railway status my-service &lt;deployment id&gt;</code> verfolgt ein Deployment.</li></ul>
+<h2 id="3-oder-autodeploy-behalten-und-eingrenzen">4. Oder Autodeploy behalten und eingrenzen</h2>
 <p><a href="https://docs.railway.com/builds/build-configuration">Watch Paths</a> sind Muster im gitignore-Stil. Ein Push ohne passende Datei erzeugt kein Deployment:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Oder Autodeploy behalten und eingrenzen"><code class="language-text">/packages/backend/**</code></pre>
 <p>Die Muster gelten ab der Wurzel des Repositorys, auch wenn der Dienst ein Root Directory hat.</p>
 <div class="note"><p><b>Nachteile.</b> Ohne Autodeploy ist ein gemergter Fix erst live, wenn jemand deployt.</p></div>
 
+<h2 id="errors">Fehlerbilder</h2>
+<div class="tablewrap" role="region" aria-label="Tabelle: Fehlerbilder" tabindex="0"><table>
+  <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><code>--preview</code> oder <code>--no-cache</code> wird abgelehnt</th><td>Beides bietet Railway von hier aus nicht</td><td>Auf den verbundenen Branch pushen oder wie oben neu deployen.</td></tr>
+    <tr><th scope="row">Ein Redeploy antwortet ohne Deployment-ID</th><td>Das neue Deployment ist nach den Abfragen noch nicht gelistet</td><td>Später <code>deploys railway latest &lt;service&gt;</code>; bei Wiederholung <code>DEPLOYS_RAILWAY_POLLS</code> erhöhen.</td></tr>
+    <tr><th scope="row">Der Schlüssel wird abgelehnt oder keine Projekte erscheinen</th><td>Es wurde ein Projekt-Token benutzt; nur Account- oder Workspace-Token listen Projekte</td><td>Einen Account- oder Workspace-Token anlegen und <code>pbpaste | deploys railway set-key</code> ausführen.</td></tr>
+    <tr><th scope="row">Ein Timeout wird gemeldet und nichts wiederholt</th><td>Jeder Aufruf ist ein einzelner POST, der nie wiederholt wird</td><td>Mit <code>deploys railway latest &lt;service&gt;</code> prüfen, bevor du es erneut versuchst.</td></tr>
+    <tr><th scope="row">Eine Meldung von Railway bei HTTP 200</th><td>Ein GraphQL-Fehler (<code>errors</code> in der Antwort)</td><td>Die erste Meldung wird angezeigt; sie nennt die Ursache.</td></tr>
+    <tr><th scope="row"><code>lastSha</code> ist leer</th><td>Er wird nur gezeigt, solange das neueste Deployment live ist</td><td>Warten, bis das Deployment live ist.</td></tr>
+    <tr><th scope="row"><code>deploys railway doctor</code> zeigt <code>expiresAt</code> und <code>rateLimit</code> als <code>null</code></th><td>Beides wird als <code>null</code> gemeldet</td><td>Nichts. An einem echten Konto nicht geprüft; die GraphQL-Feldnamen folgen Railways öffentlichem Schema und sind mit Fixtures getestet.</td></tr>
+  </tbody>
+</table></div>
 <h2 id="undo">Wieder einschalten</h2>
-<p>Klicke an derselben Stelle auf <b>Enable</b>.</p>
+<p>Klicke an derselben Stelle auf <b>Enable</b>. Hast du im Terminal abgeschaltet: <code>deploys railway autodeploy-on &lt;service&gt;</code>. Das legt nur Trigger wieder an, die Deploy Center selbst entfernt hat; einen in Railway abgeschalteten schaltest du dort wieder ein.</p>
+<p>Redeploys und Rollbacks sind gewöhnliche Railway-Deployments; vorwärts geht es mit einem neuen Redeploy. Widerrufe den Token unter railway.com/account/tokens und lösche den Schlüsselbund-Eintrag <code>deploy-center-railway</code>.</p>
+
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Wird das Repository getrennt?</summary><p>Nein. Der Dienst bleibt mit dem GitHub-Repository verbunden.</p></details>
   <details><summary>Warum ist der Autodeploy aus, ohne dass ich etwas getan habe?</summary><p>Laut Railway kann er aus sein, weil GitHub-Berechtigungen fehlten oder ein Projektmitglied ihn abgeschaltet hat.</p></details>
   <details><summary>Gibt es einen Mittelweg?</summary><p>Ja. Wait for CI wartet, bis die GitHub-Workflows des Commits fertig sind, und Watch Paths lassen unbeteiligte Änderungen aus.</p></details>
+  <details><summary>Kann Deploy Center Railways Push-Deploys abschalten?</summary><p>Ja. <code>deploys railway autodeploy-off</code> löscht den Deployment-Trigger des Services und merkt ihn sich, <code>deploys railway autodeploy-on</code> legt ihn wieder an.</p></details>
+  <details><summary>Nimmt ein Redeploy einen neuen Commit?</summary><p>Ja, bei einem Service aus einem Repository: Der neueste Commit seines Branches wird gebaut. Ohne Repository ist es Railways Redeploy derselben Quelle.</p></details>
+  <details><summary>Wurde das an einem echten Railway-Konto getestet?</summary><p>An einem echten Konto nicht geprüft. Die GraphQL-Feldnamen folgen Railways öffentlichem Schema und sind mit Fixtures getestet.</p></details>
 
 <div class="ctabox">
   <h2>Sieh in einer App, was wartet.</h2>
@@ -221,10 +278,9 @@
   <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="https://docs.railway.com/deployments/github-autodeploys">Railway: GitHub-Autodeploys (englisch)</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="https://docs.railway.com/deployments/github-autodeploys">Railway: GitHub-Autodeploys (englisch)</a> · <a href="/de/docs/railway/">Railway in Deploy Center</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
-  <li><a href="/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/">Railway-Service im Terminal neu deployen und zurückrollen</a></li>
   <li><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/">Monorepo: nur die geänderte App bauen</a></li>
   <li><a href="/de/anleitungen/auto-deploy-wieder-einschalten/">Auto-Deploy wieder einschalten, für ein Projekt oder alle</a></li>
 </ul></div>
@@ -268,7 +324,7 @@
       <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Clever Cloud, Platform.sh, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>
