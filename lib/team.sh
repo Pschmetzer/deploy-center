@@ -16,7 +16,7 @@
 TEAM_CACHE="$CONFIG_DIR/team-cache"
 TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
 TEAM_REPOS="$CONFIG_DIR/team-repos"
-: "$TEAM_REPOS"  # read by the deploys file and lib/team*.sh (tells shellcheck it is used)
+: "$TEAM_REPOS"   # read by deploys and lib/team*.sh (shellcheck checks each file alone)
 TEAM_OVERRIDES="$CONFIG_DIR/overrides.json"
 TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
