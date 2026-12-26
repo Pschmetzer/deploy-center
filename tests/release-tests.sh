@@ -159,6 +159,15 @@ printf '      - uses: o/deploy-center/integrations/action@v1.2.0\n        env: {
 bash "$d/scripts/bump.sh" patch >/dev/null 2>&1
 contains "bump: the action pin of an example moves" "$(cat "$d/examples/my flow.yml")" "integrations/action@v1.2.1"
 contains "bump: the CLI version of an example moves" "$(cat "$d/examples/my flow.yml")" 'DEPLOYS_VERSION: "1.2.1"'
+d="$(bump_repo 1.2.0 1.2.0)"; mkdir -p "$d/examples/role/defaults"
+printf "    DEPLOYS_VERSION = '1.0.0'   // pin\n" > "$d/examples/Jenkinsfile"
+printf 'deploys_version: "1.1.0"\ndeploys_sha256: ""\n' > "$d/examples/role/defaults/main.yml"
+bash "$d/scripts/bump.sh" patch >/dev/null 2>&1
+contains "bump: a Jenkinsfile's version moves" "$(cat "$d/examples/Jenkinsfile")" "DEPLOYS_VERSION = '1.2.1'"
+contains "bump: the Ansible role's version moves" "$(cat "$d/examples/role/defaults/main.yml")" 'deploys_version: "1.2.1"'
+# check-release.py names an example that stayed behind.
+printf 'deploys_version: "1.1.0"\n' > "$d/examples/role/defaults/main.yml"
+contains "gate: an example on an old release is named" "$(python3 -I "$repo/scripts/check-release.py" "$d" 2>&1)" "examples/role/defaults/main.yml: pins 1.1.0, VERSION is 1.2.1"
 # On macOS `grep -Z` means "decompress", not "end each name with a NUL byte": the loops would never run there.
 expect "bump: no grep -Z (BSD grep reads it as decompress)" "$(grep -cE 'grep -[a-zA-Z]*Z' "$repo/scripts/bump.sh")" 0
 

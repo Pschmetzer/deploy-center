@@ -12,7 +12,7 @@ pipeline {
     GH_TOKEN = credentials('github-token')
     DEPLOYS_CONFIG = "${WORKSPACE}/deploys-config"
     DEPLOYS_SOURCE = 'jenkins'
-    DEPLOYS_VERSION = '0.18.0'   // pin a release; update it by hand
+    DEPLOYS_VERSION = '0.19.0'   // pin a release; scripts/bump.sh moves it
     VERCEL_CLI_VERSION = '65.12.1'
   }
   stages {

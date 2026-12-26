@@ -17,6 +17,7 @@
 - build.sh writes the Sparkle keys into Info.plist: SUPublicEDKey (32 bytes in base64), an https SUFeedURL
   and SUVerifyUpdateBeforeExtraction true (the signature is checked before the zip is unpacked).
 - Package.swift names the macOS and Sparkle versions of build.sh and scripts/sparkle.sh; CITATION.cff names VERSION.
+- Every release pin in examples/ and integrations/*/examples (the action tag, DEPLOYS_VERSION, deploys_version) is VERSION.
 - The JSON-LD "downloadUrl" names a tagged release (VERSION's, once it is tagged).
 Exits 1 and lists each mismatch. Standard library only, no network.
 """
@@ -151,6 +152,23 @@ if os.path.exists(os.path.join(root, "CITATION.cff")):
     cited = re.search(r'^version:\s*"?([0-9.]+)"?\s*$', read("CITATION.cff"), re.M)
     if not cited or cited.group(1) != version:
         problems.append(f"CITATION.cff: says version {cited.group(1) if cited else 'nothing'}, VERSION is {version} (scripts/bump.sh sets it)")
+
+# Every place in the examples that pins a release names VERSION: a copied example must not install an old one.
+PINS = (r"deploy-center/integrations/action@v(\d+\.\d+\.\d+)", r"""DEPLOYS_VERSION(?::| =) *["'](\d+\.\d+\.\d+)["']""",
+        r"""(?m)^deploys_version: *["']?(\d+\.\d+\.\d+)""")
+example_dirs = [os.path.join(root, "examples")]
+integ = os.path.join(root, "integrations")
+if os.path.isdir(integ):
+    example_dirs += [os.path.join(integ, n, "examples") for n in sorted(os.listdir(integ))]
+for top in example_dirs:
+    for folder, _, names in os.walk(top):
+        for name in sorted(names):
+            path = os.path.join(folder, name)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            for v in sorted({v for pin in PINS for v in re.findall(pin, text)}):
+                if v != version:
+                    problems.append(f"{os.path.relpath(path, root)}: pins {v}, VERSION is {version} (scripts/bump.sh sets it)")
 
 items = []
 sizes = {}

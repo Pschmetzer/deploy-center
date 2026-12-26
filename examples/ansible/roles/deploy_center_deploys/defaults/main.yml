@@ -1,6 +1,6 @@
 ---
-# Release of the deploys CLI to install (pin it; update by hand).
-deploys_version: "0.17.1"
+# Release of the deploys CLI to install (pin it; its SHA-256 goes below).
+deploys_version: "0.19.0"
 # The SHA-256 of deploys-cli-<version>.tar.gz, from the release's checksums.txt. Required:
 # the role refuses to install a tarball without it.
 deploys_sha256: ""
