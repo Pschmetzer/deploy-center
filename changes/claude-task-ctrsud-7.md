@@ -1,0 +1,1 @@
+- Your list: a point can carry steps and values to copy (`deploys todo add … --step "…" --copy "Domain=www.example.com"`); the Mac window shows them with copy buttons. Secrets are refused.
