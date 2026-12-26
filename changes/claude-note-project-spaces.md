@@ -1,0 +1,1 @@
+- `deploys note` accepts project names with spaces (Render services have them), with the same name check as the other commands.
