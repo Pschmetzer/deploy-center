@@ -4,9 +4,11 @@
 set +e
 cat > "$tmp/self" <<'S'
 #!/bin/bash
+if [ -n "${LIST_FAILS:-}" ]; then echo "Error: could not read vercel: token expired" >&2; [ "$LIST_FAILS" = all ] && { echo '[]'; exit 1; }; fi
 case "$1 ${2:-}" in
   "list --json") echo '[{"platform":"vercel","name":"shop","repo":"acme/shop","lastSha":"bbbbbbbbbbbbbbbb"},{"platform":"netlify","name":"shop-docs","repo":"acme/shop","lastSha":"aaaaaaaaaaaaaaaa"},{"platform":"vercel","name":"blog","repo":"me/blog","lastSha":"cccccccccccccccc"},{"platform":"render","name":"api","repo":"acme/shop","lastSha":null},{"platform":"vercel","name":"norepo","repo":null}]' ;;
 esac
+[ -z "${LIST_FAILS:-}" ] || exit 1
 S
 chmod +x "$tmp/self"
 mkdir -p "$tmp/bin"
@@ -57,4 +59,10 @@ has "more lists it" "$(cli more)" "is-live"
 printf '%s\n' '{"at":"2026-12-10T11:00:00Z","platform":"Netlify","name":"shop","result":"live"}' >> "$DEPLOYS_JOURNAL"
 expect "live since: only lines of its platform" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; islive_since shop 2026-12-10T10:00:00Z vercel')" "2026-12-10 12:05 UTC"
 expect "live since: the other platform" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; islive_since shop 2026-12-10T10:00:00Z netlify')" "2026-12-10 11:00 UTC"
+o="$(LIST_FAILS=all run 0 1234567abc 2>&1)"; rc=$?
+expect "list failed: exit 1" "$rc" "1"
+has "list failed: said apart from no project" "$o" "Could not read the projects (deploys list): could not read vercel: token expired. Check: deploys doctor"
+o="$(LIST_FAILS=part run 0 1234567abc --project shop 2>&1)"
+has "a part of the list failed: still answered" "$o" "LIVE"
+has "a part of the list failed: warned" "$o" "Not all projects could be read"
 exit "$fails"

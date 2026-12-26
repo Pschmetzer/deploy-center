@@ -1,0 +1,1 @@
+- `deploys is-live` says when the project list could not be read (and points to `deploys doctor`) instead of "No project with a GitHub repo".

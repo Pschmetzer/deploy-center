@@ -61,13 +61,23 @@ x_is_live_main() {
        sha="$(printf '%s' "$what" | tr '[:upper:]' '[:lower:]')" ;;
   esac
   command -v gh >/dev/null 2>&1 || die "gh is missing: GitHub cannot be asked (brew install gh, then gh auth login)."
-  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map(select((.repo // "") | test("^[^/]+/[^/]+$")) | {platform:(.platform | ascii_downcase), name, repo, lastSha:(.lastSha // null), rollout:(.rollout // null)}) else [] end' 2>/dev/null)" || ps=""
+  # A list that could not be read (network, expired login) is not "no project": said apart, with what list said.
+  local raw err why lrc=0
+  err="$(mktemp)"; raw="$("$SELF" list --json 2>"$err")" || lrc=$?
+  why="$(grep '^Error' "$err" | tail -n 1 | sed 's/^Error: //' | cut -c1-200)" || why=""; rm -f "$err"
+  jq -e 'type == "array"' <<<"${raw:-x}" >/dev/null 2>&1 || lrc=1
+  ps="$(jq -c 'if type == "array" then map(select((.repo // "") | test("^[^/]+/[^/]+$")) | {platform:(.platform | ascii_downcase), name, repo, lastSha:(.lastSha // null), rollout:(.rollout // null)}) else [] end' <<<"$raw" 2>/dev/null)" || ps=""
   [ -n "$ps" ] || ps="[]"
   if [ "${#only[@]}" -gt 0 ]; then
     ps="$(jq -c --argjson o "$(printf '%s\n' "${only[@]}" | jq -R . | jq -sc .)" \
       'map(select(.name as $n | "\(.platform):\(.name)" as $q | $o | index($n) != null or index($q) != null))' <<<"$ps")"
   fi
   [ -z "$repo" ] || ps="$(jq -c --arg r "$repo" 'map(select((.repo | ascii_downcase) == ($r | ascii_downcase)))' <<<"$ps")"
+  if [ "$lrc" != 0 ]; then
+    [ "$(jq length <<<"$ps")" != 0 ] || die "Could not read the projects (deploys list)${why:+: $why}. Check: deploys doctor"
+    echo "Not all projects could be read (deploys list)${why:+: $why}. One may be missing here. Check: deploys doctor" >&2
+    x_partial
+  fi
   [ "$(jq length <<<"$ps")" != 0 ] || die "No project with a GitHub repo to look at$( [ -z "$repo" ] || echo " in $repo")."
   if [ -n "$pr" ]; then
     n="$(jq -r 'map(.repo | ascii_downcase) | unique | length' <<<"$ps")"
