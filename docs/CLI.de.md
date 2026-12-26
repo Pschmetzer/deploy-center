@@ -253,7 +253,7 @@ deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
 deploys new-errors <project> [--json]               # Laufzeitfehler, die vor dem Live-Release nie gesehen wurden (Exit 1); der erste Lauf zeichnet auf
 deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
-deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
+deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--done-when pr:owner/repo#n|url:https://…]|tick <id>|undo <id>|refresh] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # jede Seite öffnen, alles anklicken, Kaputtes auflisten
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
@@ -1117,6 +1117,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CONTROL_WAITING_MIN` | Minuten, nach denen `deploys control alert` (und `watch --notify`) einmal meldet, dass eine Sitzung ihren Zug beendet hat und auf dich wartet; aus, wenn nicht gesetzt (`alert --waiting-min N` setzt es für einen Lauf) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | Minuten, nach denen `deploys control list` eine Sitzung hängend nennt (Standard 20; ein Befehl mit eigener Regel in `deploys control limit` bekommt diese) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: Sekunden, die ein Pull Request, den GitHub nicht mergen wollte (ein nötiges Review, eine Regel, eine Merge-Warteschlange), wartet, bevor er neu gebaut wird, außer es kommt ein neuer Push (Standard 21600) |
+| `DEPLOYS_TODO_RESOLVE` | nur für Tests (mit `DEPLOYS_TESTING=1`): ein Befehl anstelle der Namensauflösung von `deploys todo … --done-when url:` |
 | `DEPLOYS_PRS_TRAIN_WAIT` | `deploys prs`-Merge-Zug: Sekunden zwischen den Versuchen eines Merges, den GitHub gleich nach dem Push der Basis in den Branch ablehnt (Standard 5) |
 | `DEPLOYS_PRS_TRAIN_TRIES` | `deploys prs`-Merge-Zug: wie oft ein solcher Merge versucht wird (Standard 4) |
 | `DEPLOYS_PRSCHECK_FIXES` | wie oft am Tag `deploys prs check` versucht, denselben roten Pull Request zu beheben (Standard 3) |

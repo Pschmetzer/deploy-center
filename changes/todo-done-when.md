@@ -1,0 +1,2 @@
+- `deploys todo add … --done-when pr:owner/repo#n` or `url:https://…` ticks a point off by itself once the pull request is merged or the address answers 200, and notes why. Addresses in the local network are never asked.
+- The to-do list is also refreshed every 30 minutes by a scheduled run, not only while its window is open.

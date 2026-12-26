@@ -48,6 +48,7 @@ Manches löst keine Code-Änderung: ein fehlender Schlüssel, eine Datenbank-Mig
 
 - **Von selbst**: Live-Fehler, bei denen Claude im Code nichts zu ändern fand oder aufgegeben hat, mit dem, was du laut Claude tun musst; Pull Requests, die auf eine Freigabe warten; abgelaufene Anmeldungen. Sie verschwinden von selbst, sobald sie erledigt sind. Die App sieht alle 15 Minuten nach, solange ihr Hauptfenster offen ist.
 - **Eigene**: im Fenster eintippen oder `deploys todo add "Text" --project <p> --url <https…> --note "wie"`. Eine Claude-Sitzung kann genauso Punkte eintragen.
+- **Haken sich selbst ab**: `--done-when pr:owner/repo#12` (gemergt) oder `--done-when url:https://…` (die Adresse antwortet mit 200, ohne Weiterleitung). Geprüft bei jedem Auffrischen, auch alle 30 Minuten durch den geplanten `perf`-Lauf oder `live-errors run`, also ohne offenes Fenster. Nur eine eindeutige Antwort hakt ab, mit Vermerk warum; ein Netzfehler ändert nichts. Adressen auf diesem Rechner oder im lokalen Netz werden abgelehnt und nie abgerufen.
 - **Abgehakt**: Ein Live-Fehler gilt damit als gelöst und kommt wieder, wenn er erneut auftritt. Eine Freigabe oder Anmeldung bleibt weg, bis sie erledigt war und neu ansteht. Eigene abgehakte Punkte bleiben 30 Tage erhalten.
 
 Die Liste liegt in `~/.config/deploys/todo.json`, nur auf diesem Mac. Texte werden maskiert; schreib keinen Schlüssel hinein.

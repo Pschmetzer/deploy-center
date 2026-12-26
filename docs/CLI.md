@@ -254,7 +254,7 @@ deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
 deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
 deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
-deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
+deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"] [--done-when pr:owner/repo#n|url:https://…]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
@@ -1156,6 +1156,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |
+| `DEPLOYS_TODO_RESOLVE` | tests only (with `DEPLOYS_TESTING=1`): a command that stands in for the name lookup of `deploys todo … --done-when url:` |
 | `DEPLOYS_PRS_TRAIN_WAIT` | `deploys prs` merge train: seconds between the tries of a merge GitHub refuses right after the push of the base into the branch (default 5) |
 | `DEPLOYS_PRS_TRAIN_TRIES` | `deploys prs` merge train: how often such a merge is tried (default 4) |
 | `DEPLOYS_PRSCHECK_FIXES` | how often a day `deploys prs check` tries to fix the same red pull request (default 3) |
