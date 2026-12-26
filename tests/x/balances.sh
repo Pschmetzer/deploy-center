@@ -90,6 +90,12 @@ has "unknown project" "$(key sk-ant-x1 anthropic-main nope)" "No Vercel project"
 has "bad characters" "$(key 'a;b' anthropic-main blog)" "does not look like a key"
 cli balances set anthropic-main --projects shop >/dev/null; cli balances scan >/dev/null 2>&1
 cli balances remove anthropic-main >/dev/null; expect "removed" "$(cli balances --json | jq -r 'map(.id)|join(",")')" "anthropic-unassigned"
+# remove waits for the lock another writer holds (here: this test's own process), and changes nothing without it.
+mkdir -p "$DEPLOYS_CONFIG/locks/balances"; echo "$$" > "$DEPLOYS_CONFIG/locks/balances/pid"
+cli balances remove anthropic-unassigned >/dev/null 2>&1 & rmpid=$!; sleep 1
+expect "remove waits for the lock" "$(cli balances --json | jq -r 'map(.id)|join(",")')" "anthropic-unassigned"
+rm -rf "$DEPLOYS_CONFIG/locks/balances"; wait "$rmpid"
+expect "and removes once it is free" "$(cli balances --json | jq -r 'map(.id)|join(",")')" ""
 echo '{broken' > "$DEPLOYS_CONFIG/balances.json"
 has "a damaged file is not replaced" "$(cli balances set x --amount 1 2>&1)" "could not be read"
 expect "and stays as it is" "$(cat "$DEPLOYS_CONFIG/balances.json")" "{broken"

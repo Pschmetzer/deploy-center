@@ -1,0 +1,1 @@
+- `deploys balances remove` takes the same lock as the other writers, so a scan running at the same time cannot bring the account back.
