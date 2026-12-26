@@ -36,6 +36,9 @@ import Foundation
     expect("d1 clean worktrees only", CleanBackup.worktrees([a, b, a]).count, 1)
     expect("d1 clean env files", CleanBackup.envFiles(in: [".env", ".env.local", ".envrc", "env.txt", ".env.example", "src"]), [".env", ".env.example", ".env.local"])
     expect("d1 clean folder name", CleanBackup.folderName(a), "shop-a_b")
+    // Why deleting failed survives the new look, which starts with no error.
+    expect("d1 clean: the failed delete stays on screen", DiskCleanView.errorToShow(deleting: "no answer", looking: nil) ?? "nil", "no answer")
+    expect("d1 clean: else what the look said", DiskCleanView.errorToShow(deleting: nil, looking: "offline") ?? "nil", "offline")
 }
 
 @MainActor func suite_core_d1_disk() {
