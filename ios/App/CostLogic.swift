@@ -66,10 +66,12 @@ enum CostLogic {
         let day = cal.component(.day, from: now)
         let dim = cal.range(of: .day, in: .month, for: now)?.count ?? 30
         let s = clean(spent), l = clean(limit)
-        let proj = s.map { round2($0 / Double(day) * Double(dim)) }
+        // The spend covers the complete days up to yesterday, so the 1st has nothing to project from.
+        let cov = day - 1
+        let proj = cov > 0 ? s.map { round2($0 / Double(cov) * Double(dim)) } : nil
         var reach: String?
         if let l, let s, let p = proj, p > l, s > 0 {
-            let rd = min(Int((l * Double(day) / s).rounded(.up)), dim)
+            let rd = min(Int((l * Double(cov) / s).rounded(.up)), dim)
             var c = cal.dateComponents([.year, .month], from: now); c.day = rd; c.hour = 12
             if let d = cal.date(from: c) { reach = String(format: "%04d-%02d-%02d", cal.component(.year, from: d), cal.component(.month, from: d), rd) }
         }

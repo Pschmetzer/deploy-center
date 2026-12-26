@@ -34,7 +34,7 @@ func runCostTests(fixtures: String) {
                 && f.uncertain == c["uncertain"] as? Bool && f.warning == c["warning"] as? String && f.reachedOn == c["reachedOn"] as? String
             check(ok, "costs: forecast like deploys forecast, \(c["now"] as! String)")
         }
-        check(cases.count == 6, "costs: the forecast cases are read")
+        check(cases.count == 7, "costs: the forecast cases are read")
     } else { check(false, "costs: the forecast cases are read") }
 
     // Per project (953, 955)
