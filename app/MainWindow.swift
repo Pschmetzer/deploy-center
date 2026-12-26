@@ -1285,7 +1285,7 @@ struct ContentView: View {
     /// ones – a closed deploy window asks first. A red CI never holds it back. A preview
     /// is not live, the script lets it through the window as well.
     func deployOne(_ item: Item, preview: Bool = false, sha: String? = nil, clearCache: Bool = false) {
-        guard !preview else { store.deployOne(item, preview: true); return }
+        guard !preview else { store.deployOne(item, preview: true, sha: sha, clearCache: clearCache); return }
         Task {
             if let w = await store.deployWindow(), w.denied {
                 frozenRun = { why in store.deployOne(item, preview: false, sha: sha, clearCache: clearCache, force: why) }
