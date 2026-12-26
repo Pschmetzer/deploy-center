@@ -29,4 +29,33 @@ REV="[]"; todo_refresh; REV='[{"id":"pr-a-b-4","kind":"review","text":"Fix","pro
 expect "settled and back: it is on the list again" "$(n '[.items[] | select(.kind == "review")] | length')" "1"
 REV=""; todo_refresh 2>/dev/null
 expect "a source that cannot be read settles nothing" "$(n '[.items[] | select(.kind == "review")] | length')" "1"
+
+# --done-when: a stand-in gh, curl and resolver; a network error changes nothing, the local network is never asked
+rm -f "$TODO_FILE"; todo_reviews() { echo '[]'; }; todo_logins() { echo '[]'; }; le_state() { echo '{"issues":[]}'; }
+mkdir -p "$tmp/bin"
+printf '#!/bin/bash\n[ -f "%s/offline" ] && exit 1\ncat "%s/merged" 2>/dev/null\n' "$tmp" "$tmp" > "$tmp/bin/gh"
+printf '#!/bin/bash\necho "$*" >> "%s/curl.log"\n[ -f "%s/offline" ] && exit 7\nprintf "%%s" "$(cat "%s/code")"\n' "$tmp" "$tmp" "$tmp" > "$tmp/bin/curl"
+printf '#!/bin/bash\ncase "$1" in intranet.example.com) echo 192.168.1.5 ;; mixed.example.com) printf "93.184.216.34\\n10.0.0.1\\n" ;; *) echo 93.184.216.34 ;; esac\n' > "$tmp/bin/resolve"
+chmod +x "$tmp/bin/"*; export PATH="$tmp/bin:$PATH" DEPLOYS_TODO_RESOLVE="$tmp/bin/resolve"
+add() { x_todo_main add "$@" >/dev/null 2>&1; }
+add "Merge it" --done-when "pr:acme/shop#7"; add "Site up" --done-when "url:https://shop.example.com/health"
+add "Intranet" --done-when "url:https://intranet.example.com/"; add "Mixed" --done-when "url:https://mixed.example.com/"
+for u in "url:https://localhost/" "url:https://127.0.0.1/" "url:https://10.1.2.3/x" "url:https://[::1]/" "url:https://[fd00::1]/" "url:https://printer.local/" "url:https://router/" "url:http://shop.example.com/" "url:https://user@shop.example.com/" "pr:acme/shop" "file:/etc/passwd"; do
+  (x_todo_main add "no $u" --done-when "$u") >/dev/null 2>&1; expect "refused: $u" "$?" "2"
+done
+: > "$tmp/offline"; echo true > "$tmp/merged"; echo 200 > "$tmp/code"; : > "$tmp/curl.log"
+todo_refresh 2>/dev/null; expect "offline: nothing is ticked" "$(n .open)" "4"
+rm "$tmp/offline"; echo false > "$tmp/merged"; echo 301 > "$tmp/code"
+todo_refresh 2>/dev/null; expect "not merged, a redirect: nothing is ticked" "$(n .open)" "4"
+echo true > "$tmp/merged"; echo 200 > "$tmp/code"; : > "$tmp/curl.log"
+todo_refresh 2>/dev/null
+expect "merged and 200: ticked off with the reason" "$(x_todo_main list --all --json | jq -c '[.items[] | select(.done) | .why] | sort')" '["acme/shop#7 was merged","https://shop.example.com/health answered 200"]'
+expect "a name that leads into the local network is never asked" "$(grep -cE 'intranet|mixed' "$tmp/curl.log")" "0"
+has "curl goes to the checked address, no proxy" "$(cat "$tmp/curl.log")" "--resolve shop.example.com:443:93.184.216.34"
+x_todo_main undo 1 >/dev/null; todo_refresh 2>/dev/null
+expect "undo: it stays open" "$(n '[.items[] | select(.id == "1") | .done]')" '[null]'
+add "Later" --done-when "pr:acme/shop#8"; todo_tick
+expect "tick: not twice within 30 minutes" "$(n '[.items[] | select(.text == "Later")] | length')" "1"
+jq '.refreshed = 0' "$TODO_FILE" > "$tmp/t" && mv "$tmp/t" "$TODO_FILE"; todo_tick
+expect "tick: a scheduled run refreshes" "$(n '[.items[] | select(.text == "Later")] | length')" "0"
 exit "$fails"

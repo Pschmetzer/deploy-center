@@ -241,7 +241,7 @@ x_live_errors_main() {
     ignore) le_set "${2:-}" ignored ;;
     reopen) le_set "${2:-}" open ;;
     check) le_check "${2:-}" "${3:-}" "${4:-}" ;;
-    run) le_run ;;
+    run) le_run; ! declare -F todo_tick >/dev/null || todo_tick ;;
     fix-run) le_fix_run ;;
     schedule)
       case "${2:-}" in

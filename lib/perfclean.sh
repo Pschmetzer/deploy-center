@@ -356,6 +356,7 @@ perf_upkeep() {
   ! declare -F memhog_tick >/dev/null || memhog_tick || true   # lib/x-memhog.sh: one notification per memory hog
   ! declare -F cpuhog_tick >/dev/null || cpuhog_tick || true   # lib/x-cpuhog.sh: a core busy for long
   ! declare -F clean_tick >/dev/null || clean_tick "$lvl" || true
+  ! declare -F todo_tick >/dev/null || todo_tick || true   # lib/x-todo.sh: points that tick themselves off
   ! declare -F perf_maint_tick >/dev/null || perf_maint_tick || true   # lib/perfmaint.sh: weekly upkeep, lowest priority
   ! declare -F wtdeps_tick >/dev/null || wtdeps_tick || true   # lib/x-worktree-deps.sh: new worktrees get node_modules as a clone
   ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
