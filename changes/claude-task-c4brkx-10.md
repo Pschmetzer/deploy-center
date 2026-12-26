@@ -1,0 +1,1 @@
+- `deploys rollback <project> <id> --dry-run` now looks the deploy up at the host and shows its commit and age; a mistyped or unusable id is an error instead of being confirmed.

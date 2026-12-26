@@ -690,6 +690,16 @@ netlify_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# netlify_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+netlify_rollback_lookup() {
+  local id out
+  case "$2" in ''|*[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+  id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
+  out="$(netlify_call GET "/deploys/$2")" || die "Netlify: could not read deploy $2"
+  # The read is not limited to one site: a deploy of another site is not a target here.
+  printf '%s' "$out" | jq -c --arg s "$id" "$NETLIFY_JQ"'select(.id != null and (.site_id // $s) == $s) | {sha:(.commit_ref // null), createdAt:(.created_at | t)}'
+}
+
 netlify_rollback() {
   local id prev="${2:-}" lock=""
   case "$prev" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $prev" ;; esac

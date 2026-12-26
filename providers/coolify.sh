@@ -571,6 +571,16 @@ coolify_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# coolify_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+coolify_rollback_lookup() {
+  local id list
+  [[ "$2" =~ ^[0-9a-fA-F]{7,40}$ ]] || die "Coolify rolls back to a commit: give its hash, not \"$2\""
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
+  list="$(coolify_deployments "$id")" || die "Coolify: could not read the deployments of $1"
+  printf '%s' "$list" | jq -c --arg c "$2" "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished" and ((.commit // "") | startswith($c)))][0] // empty
+    | {sha:.commit, createdAt:(.created_at | t)}'
+}
+
 coolify_rollback() {
   local id target images local_img="" out lock=""
   if [ -n "${2:-}" ]; then

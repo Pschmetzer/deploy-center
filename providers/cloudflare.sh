@@ -556,6 +556,16 @@ cloudflare_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# cloudflare_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+cloudflare_rollback_lookup() {
+  local proj out
+  case "$2" in *[!A-Za-z0-9-]*) die "\"$2\" is not a Cloudflare deployment id" ;; esac
+  proj="$(cf_proj "$1")" || exit 1
+  out="$(cf_call GET "$proj/deployments/$2")" || return 1
+  printf '%s' "$out" | jq -c "$CF_PHASE"' select(.environment == "production" and cf_phase == "ready")
+    | {sha:(.deployment_trigger.metadata.commit_hash // null), createdAt:(.created_on | cf_t)}'
+}
+
 cloudflare_rollback() {
   local p="$1" id="${2:-}" proj lock
   case "$id" in *[!A-Za-z0-9-]*) die "\"$id\" is not a Cloudflare deployment id";; esac

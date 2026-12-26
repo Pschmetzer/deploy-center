@@ -466,6 +466,14 @@ railway_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# railway_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+railway_rollback_lookup() {
+  local d
+  d="$(railway_deploys "$1")" || die "Railway: could not read the deployments of $1"
+  printf '%s' "$d" | jq -c --arg w "$2" "$RAILWAY_JQ"'[.[] | select(.id == $w)][0] // empty
+    | {sha:(.meta.commitHash // null), createdAt:(.createdAt | t)}'
+}
+
 railway_rollback() {
   local t target prev new="" lock=""
   if [ -n "${2:-}" ]; then

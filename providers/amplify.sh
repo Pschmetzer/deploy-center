@@ -546,6 +546,20 @@ amplify_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# amplify_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+amplify_rollback_lookup() {
+  local p="$1" want="$2" jobs pick
+  amp_resolve "$p"
+  jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
+  pick="$(printf '%s' "$jobs" | jq -c --arg t "$want" '([.[] | select(.jobId == $t)][0]
+    // (if ($t | test("^[0-9a-fA-F]{7,40}$")) then [.[] | select((.commitId // "") | startswith($t))][0] else null end)) // empty')"
+  # A job number older than the 50: the host is asked for it (an unknown one fails here, with AWS's reason).
+  if [ -z "$pick" ] && [[ "$want" =~ ^[0-9]+$ ]]; then
+    pick="$(amp_aws amplify get-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$want" | jq -c '.job.summary // empty')" || return 1
+  fi
+  printf '%s' "$pick" | jq -c "$AMP_JQ"' select((.commitId // "HEAD") != "HEAD") | {id:.jobId, sha:.commitId, createdAt:((.startTime // .commitTime) | amp_t)}'
+}
+
 amplify_rollback() {
   local p="$1" target="${2:-}" jobs pick
   amp_resolve "$p"

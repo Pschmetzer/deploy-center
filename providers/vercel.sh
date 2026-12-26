@@ -655,6 +655,17 @@ vercel_rollback_target() {
   echo "$t"
 }
 
+# vercel_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+vercel_rollback_lookup() {
+  local out
+  valid_project "$1" || die "Vercel: \"$1\" is not a project name"
+  case "$2" in ''|*[!A-Za-z0-9_-]*) die "Not a deployment id: $2" ;; esac
+  out="$(vercel_call "/v13/deployments/$2")" || die "Vercel: could not read deployment $2"
+  # The read is not limited to one project: a deployment of another project is not a target here.
+  printf '%s' "$out" | jq -c --arg p "$1" "$VERCEL_META"' select((.id // .uid) != null and (.name // $p) == $p)
+    | {sha:(.meta // {} | vsha), createdAt:((.createdAt // .created) | if . then . / 1000 | floor else null end)}'
+}
+
 vercel_rollback() {
   local p="${1:?project}" t prev pid err lock=""
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"

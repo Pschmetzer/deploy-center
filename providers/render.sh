@@ -472,6 +472,15 @@ render_rollback_target() {
   echo "$t"
 }
 
+# render_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+render_rollback_lookup() {
+  local id out
+  case "$2" in ''|*[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+  id="$(render_id_of "$1")" || exit 1
+  out="$(render_call GET "/services/$id/deploys/$2")" || return 1
+  printf '%s' "$out" | jq -c "${JQ_T-}"'select(.id != null) | {sha:(.commit.id // null), createdAt:((.finishedAt // .createdAt) | t)}'
+}
+
 render_rollback() {
   local id prev
   id="$(render_id_of "${1:?service}")" || exit 1

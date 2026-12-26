@@ -240,6 +240,15 @@ ghpages_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# ghpages_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+ghpages_rollback_lookup() {
+  local site out
+  case "$2" in ''|*[!0-9]*) die "GitHub Pages: \"$2\" is not a run id" ;; esac
+  site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
+  out="$(ghpages_call GET "/repos/$(printf '%s' "$site" | jq -r .repo)/actions/runs/$2")" || die "GitHub: could not read run $2"
+  printf '%s' "$out" | jq -c "$GHPAGES_JQ"'select(.id != null) | {sha:(.head_sha // null), createdAt:(.created_at | t)}'
+}
+
 # ghpages_rollback <site> [<run id>]: GitHub runs that run again (POST …/rerun), with its own commit and, for
 # Pages, its own artifact. The artifact is kept for 90 days by default: an older run may fail at once, and says so.
 # GitHub keeps the run's own date, so the list may still call the newest run "live" until the next deploy.

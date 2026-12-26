@@ -287,6 +287,16 @@ firebase_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# firebase_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+firebase_rollback_lookup() {
+  local out
+  firebase_valid "$1" || die "Not a Firebase site: $1"
+  case "$2" in -*|*[!A-Za-z0-9_-]*) die "Not a version id: $2" ;; esac
+  out="$(firebase_call GET "/sites/$1/versions?pageSize=100")" || die "Firebase: could not read the versions of $1"
+  printf '%s' "$out" | jq -c --arg v "sites/$1/versions/$2" "$FIREBASE_JQ"'[.versions[]? | select(.name == $v and .status == "FINALIZED")][0] // empty
+    | {sha:null, createdAt:(.createTime | t)}'
+}
+
 # Back to the version that was live before (firebase_rollback_target).
 firebase_rollback() {
   local site="$1" target ver out lock=""

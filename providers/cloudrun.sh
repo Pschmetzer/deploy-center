@@ -293,6 +293,14 @@ cloudrun_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# cloudrun_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+cloudrun_rollback_lookup() {
+  local revs
+  revs="$(cloudrun_revisions "$1")" || die "Cloud Run: could not read the revisions of $1"
+  printf '%s' "$revs" | jq -c --arg r "$2" "$CLOUDRUN_JQ"'[.[] | select((.name | short) == $r and rready == "CONDITION_SUCCEEDED")][0] // empty
+    | {sha:null, createdAt:(.createTime | t)}'
+}
+
 # All traffic to the earlier revision, or to the one named (tags stay, with no share). Only .traffic is sent.
 cloudrun_rollback() {  # cloudrun_rollback <service id> [revision]
   local id="${1:-}" want="${2:-}" lock="" svc t rev revs body path out
