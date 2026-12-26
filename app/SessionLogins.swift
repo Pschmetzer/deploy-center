@@ -50,6 +50,11 @@ enum SessionAccess {
         !account.contains("@") || login.user.lowercased() == account.lowercased()
     }
 
+    /// The stored logins a session may be offered: on a central page only those of the account it asks for.
+    static func usable(_ logins: [SavedLogin], on host: String, account: String) -> [SavedLogin] {
+        logins.filter { $0.host == host && (!isCentral(host) || fits($0, account: account)) }
+    }
+
     /// What a session calls itself, safe to show: one short line without control or direction characters.
     static func name(_ text: String?, empty: String? = nil) -> String {
         let bad = CharacterSet.controlCharacters.union(.illegalCharacters).union(.newlines)
@@ -332,6 +337,7 @@ struct SessionAskForm: View {
     @State private var error: String?
     /// The login is in the keychain, but signing in by itself could not be switched on: the window stays and says so.
     @State private var storedWithoutAutomatic: SavedLogin?
+    @State private var readingProton = false
 
     private var isStore: Bool { ask.isStore }
 
@@ -396,7 +402,10 @@ struct SessionAskForm: View {
                     Button(ask.kind == .store(proposed: true) ? L("Discard", "Verwerfen") : L("Deny", "Ablehnen")) { SessionAsks.shared.answer(ask.id, .no) }.keyboardShortcut(.cancelAction)
                 }
                 if isStore {
-                    Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(password.isEmpty)
+                    if storedWithoutAutomatic == nil {
+                        Button(L("From Proton Pass", "Aus Proton Pass")) { Task { await fromProton() } }.disabled(readingProton)
+                    }
+                    Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(password.isEmpty || readingProton)
                 } else {
                     if ask.canBeAlways {
                         Button(L("Always allow", "Immer erlauben")) { Task { error = await SessionLogins.shared.allowAlways(ask) } }
@@ -411,13 +420,33 @@ struct SessionAskForm: View {
         .onAppear {
             login = ask.logins.first { $0.user == ask.account } ?? ask.logins.first
             if isStore, ask.account.contains("@") { user = ask.account }
-            // Proposed only to someone who uses the automatic sign-in, and never for a bank or a mailbox.
-            automatic = isStore && !AutoLogins.isDelicate(ask.host) && !BrowserLogins.store.automatic().isEmpty
+            // Proposed only to someone who uses the automatic sign-in, never for a bank or a mailbox, and never in place of
+            // another account that signs in there by itself.
+            let auto = BrowserLogins.store.automatic()
+            automatic = isStore && !AutoLogins.isDelicate(ask.host) && !auto.isEmpty && !auto.contains { $0.host == ask.host }
         }
     }
 
+    /// Only this site's login (of the account asked for, else of the user name typed), straight into the keychain.
+    private func fromProton() async {
+        readingProton = true; defer { readingProton = false }
+        error = L("Sign in to Proton in the browser.", "Melde dich im Browser bei Proton an.")
+        let want = ask.account.contains("@") ? ask.account : user
+        let (rows, note) = await ProtonPass.fetch(hosts: [ask.host], account: want)
+        // Discarded or timed out meanwhile: nothing is stored.
+        guard SessionAsks.shared.queue.contains(where: { $0.id == ask.id }) else { return }
+        guard let rows else { error = note; return }
+        let (row, why) = ProtonPass.pick(rows, host: ask.host, account: want)
+        guard let row else { error = why + (note.isEmpty ? "" : " " + note); return }
+        await store(SavedLogin(host: ask.host, user: row.user), row.password, warning: note)
+    }
+
     private func store() async {
-        let new = SavedLogin(host: ask.host, user: user.isEmpty ? SavedLogin.passwordOnly : user), logins = BrowserLogins.store
+        await store(SavedLogin(host: ask.host, user: user.isEmpty ? SavedLogin.passwordOnly : user), password)
+    }
+
+    private func store(_ new: SavedLogin, _ password: String, warning: String = "") async {
+        let logins = BrowserLogins.store
         error = logins.save(host: new.host, user: new.user, password: password)
         guard error == nil else { return }
         if automatic {
@@ -429,7 +458,9 @@ struct SessionAskForm: View {
                 return
             }
         }
-        password = ""
+        self.password = ""
+        // A failed sign-out must not vanish with the window.
+        if !warning.isEmpty { Notify.post("Proton Pass", warning) }
         SessionAsks.shared.answer(ask.id, .yes(new))
     }
 }
@@ -620,7 +651,7 @@ struct SessionAskForm: View {
 
     private func request(_ url: URL, _ host: String, _ session: String, proposed: Bool, account: String) async -> String {
         if canSignIn(host, account: account) { return await automatic(url, host) }
-        let logins = BrowserLogins.store.list().filter { $0.host == host }
+        let logins = SessionAccess.usable(BrowserLogins.store.list(), on: host, account: account)
         guard let first = logins.first else {
             switch await SessionAsks.shared.ask(SessionAsk(kind: .store(proposed: proposed), host: host, session: session, account: account)) {
             case .yes(let new):

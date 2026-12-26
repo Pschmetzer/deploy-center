@@ -1,0 +1,1 @@
+- "From Proton Pass" now also takes logins for Google, Shopify and the other sites in Logins, and the window that asks for a missing login has the button too. For Google and Shopify, only a stored login of the account a session asks for is offered.

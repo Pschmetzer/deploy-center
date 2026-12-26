@@ -1,4 +1,5 @@
-// Deploy Center — "From Proton Pass" in the Logins overview: takes the logins of the person's own apps out of Proton Pass with
+// Deploy Center — "From Proton Pass" in the Logins overview and in the window that asks for a missing login: takes the logins of the
+// sites listed there (or of the one site asked for) out of Proton Pass with
 // Proton's own command line tool (pass-cli) and puts them into the keychain, without a CSV file in between. The person signs in to
 // Proton in the browser. As long as pass-cli is signed in, any program of this user can read the whole vault with it, so a
 // sign-in made here ends with the import. The tool can only hand over all logins of a vault at once; what does not belong to
@@ -17,16 +18,31 @@ enum ProtonPass {
         ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]).flatMap { $0["vaults"] as? [[String: Any]] }?.compactMap { $0["share_id"] as? String }
     }
 
-    /// `pass-cli item list --show-secrets --output json`: the logins for one of `hosts`, under the host of the app list. nil when it
-    /// is something else.
-    static func rows(_ data: Data, hosts: Set<String>) -> [BrowserCredentials.Row]? {
+    /// What the overview asks for: its sites, and the central sign-in page of those that have one.
+    static func wanted(_ hosts: [String]) -> Set<String> { Set(hosts + hosts.compactMap(SessionAccess.central)) }
+
+    /// The one login to hand to the window that asked; several user names are not guessed between.
+    static func pick(_ rows: [BrowserCredentials.Row], host: String, account: String) -> (row: BrowserCredentials.Row?, why: String) {
+        // Two items for one user name: which password is current cannot be told either.
+        if rows.count == 1 || (!rows.isEmpty && rows.allSatisfy({ $0.user == rows[0].user && $0.password == rows[0].password })) { return (rows[0], "") }
+        let site = Demo.mask(host) + (account.isEmpty ? "" : " (\(Demo.mask(account)))")
+        if rows.isEmpty { return (nil, L("None in Proton Pass for ", "Keiner in Proton Pass für ") + site) }
+        return (nil, L("Several in Proton Pass, enter the user name or type the password: ", "Mehrere in Proton Pass, Benutzernamen eintragen oder Passwort tippen: ") + site)
+    }
+
+    /// `pass-cli item list --show-secrets --output json`: the logins for one of `hosts`, under the host of the app list. With
+    /// `account`, only those whose user name or e-mail is it, under that name. nil when it is something else.
+    static func rows(_ data: Data, hosts: Set<String>, account: String = "") -> [BrowserCredentials.Row]? {
         guard let items = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["items"] as? [[String: Any]] else { return nil }
         let wanted = Dictionary(hosts.map { (bare($0), $0) }, uniquingKeysWith: { a, _ in a })
         var out: [BrowserCredentials.Row] = []
         for i in items {
             guard let login = ((i["content"] as? [String: Any])?["content"] as? [String: Any])?["Login"] as? [String: Any],
                   let password = login["password"] as? String, !password.isEmpty else { continue }
-            let user = [login["username"], login["email"]].compactMap({ $0 as? String }).first(where: { !$0.isEmpty }) ?? SavedLogin.passwordOnly
+            let names = [login["username"], login["email"]].compactMap({ $0 as? String }).filter { !$0.isEmpty }
+            let match = names.first { $0.lowercased() == account.lowercased() }
+            if !account.isEmpty, match == nil { continue }
+            let user = match ?? names.first ?? SavedLogin.passwordOnly
             let found = Set((login["urls"] as? [String] ?? []).compactMap { BrowserCredentials.host($0).flatMap { wanted[bare($0)] } })
             out += found.sorted().map { .init(host: $0, user: user, password: password) }
         }
@@ -43,22 +59,8 @@ enum ProtonPass {
 
     /// Returns the sentence to show.
     @MainActor static func importLogins(hosts: Set<String>) async -> String {
-        guard let cli = await ClaudeEnv.find("pass-cli", overrideKey: "protonPassCLIPath", candidates: ["/opt/homebrew/bin/pass-cli", "/usr/local/bin/pass-cli"]) else {
-            return L("Proton's command line tool is missing. In the terminal: brew install protonpass/tap/pass-cli",
-                     "Protons Kommandozeilen-Programm fehlt. Im Terminal: brew install protonpass/tap/pass-cli")
-        }
-        // Signed in already: that session is the person's own and stays.
-        let own = await run(cli, ["info"]).status == 0
-        if !own {
-            guard await signIn(cli) else {
-                await signOut(cli)
-                return L("The Proton sign-in did not finish. Nothing was taken over.", "Die Proton-Anmeldung wurde nicht abgeschlossen. Nichts wurde übernommen.")
-            }
-        }
-        let found = await logins(cli, hosts)
-        let left = own ? true : await signOut(cli)
-        let warning = left ? "" : " " + L("Signing out of Proton failed. In the terminal: pass-cli logout --force", "Das Abmelden bei Proton ist gescheitert. Im Terminal: pass-cli logout --force")
-        guard let found else { return L("Proton Pass could not be read. Nothing was taken over.", "Proton Pass ließ sich nicht lesen. Nichts wurde übernommen.") + warning }
+        let (found, note) = await fetch(hosts: hosts)
+        guard let found else { return note }
         var saved = 0
         var failed: [(host: String, why: String)] = []
         for row in found {
@@ -68,7 +70,33 @@ enum ProtonPass {
                 saved += 1
             }
         }
-        return report(hosts: hosts, found: found.map(\.host), saved: saved, failed: failed) + warning
+        return report(hosts: hosts, found: found.map(\.host), saved: saved, failed: failed) + (note.isEmpty ? "" : " " + note)
+    }
+
+    /// One run at a time: a second one would take the first one's sign-in for the person's own and lose it halfway.
+    @MainActor private static var busy = false
+
+    /// Signs in when needed, reads, signs out. `rows` nil: `note` says why. Otherwise `note` is a warning, or empty.
+    @MainActor static func fetch(hosts: Set<String>, account: String = "") async -> (rows: [BrowserCredentials.Row]?, note: String) {
+        guard !busy else { return (nil, L("Proton Pass is already being read.", "Proton Pass wird gerade schon gelesen.")) }
+        busy = true; defer { busy = false }
+        guard let cli = await ClaudeEnv.find("pass-cli", overrideKey: "protonPassCLIPath", candidates: ["/opt/homebrew/bin/pass-cli", "/usr/local/bin/pass-cli"]) else {
+            return (nil, L("Proton's command line tool is missing. In the terminal: brew install protonpass/tap/pass-cli",
+                           "Protons Kommandozeilen-Programm fehlt. Im Terminal: brew install protonpass/tap/pass-cli"))
+        }
+        // Signed in already: that session is the person's own and stays.
+        let own = await run(cli, ["info"]).status == 0
+        if !own {
+            guard await signIn(cli) else {
+                await signOut(cli)
+                return (nil, L("The Proton sign-in did not finish. Nothing was taken over.", "Die Proton-Anmeldung wurde nicht abgeschlossen. Nichts wurde übernommen."))
+            }
+        }
+        let found = await logins(cli, hosts, account)
+        let left = own ? true : await signOut(cli)
+        let warning = left ? "" : L("Signing out of Proton failed. In the terminal: pass-cli logout --force", "Das Abmelden bei Proton ist gescheitert. Im Terminal: pass-cli logout --force")
+        guard let found else { return (nil, L("Proton Pass could not be read. Nothing was taken over.", "Proton Pass ließ sich nicht lesen. Nichts wurde übernommen.") + (left ? "" : " " + warning)) }
+        return (found, warning)
     }
 
     /// What was taken over: a login Proton had but the keychain refused is not "none there".
@@ -83,13 +111,13 @@ enum ProtonPass {
         return text
     }
 
-    private static func logins(_ cli: String, _ hosts: Set<String>) async -> [BrowserCredentials.Row]? {
+    private static func logins(_ cli: String, _ hosts: Set<String>, _ account: String) async -> [BrowserCredentials.Row]? {
         let v = await run(cli, ["vault", "list", "--output", "json"])
         guard v.status == 0, let ids = shares(v.out) else { return nil }
         var all: [BrowserCredentials.Row] = []
         for id in ids {
             let r = await run(cli, ["item", "list", "--share-id", id, "--filter-type", "login", "--filter-state", "active", "--show-secrets", "--output", "json"])
-            guard r.status == 0, let some = rows(r.out, hosts: hosts) else { return nil }
+            guard r.status == 0, let some = rows(r.out, hosts: hosts, account: account) else { return nil }
             all += some
         }
         return all
