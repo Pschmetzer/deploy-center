@@ -1,0 +1,1 @@
+- Waiting receiver hook: also reads `WAITING_URL` and `WAITING_TOKEN` from `~/.config/deploys/waiting.env` (chmod 600), and says so when they are missing, so deploys from the Mac app leave the list too.
