@@ -1,0 +1,1 @@
+- `deploys dispatch list --repo` with an unknown repo now says so and names the known ones, instead of "No open backlog item".

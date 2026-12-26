@@ -92,6 +92,12 @@ expect "SwiftUI in a Swift repo: local" "$(jq -r '.[] | select(.text | startswit
 expect "README in a Swift repo: cloud" "$(jq -r '.[] | select(.text | startswith("Update the README")) | .place' <<<"$q")" cloud
 expect "ids are stable" "$("$D" dispatch list --json | jq -r '.[0].id')" "$(jq -r '.[0].id' <<<"$q")"
 
+# A mistyped --repo is not "nothing to do".
+err="$("$D" dispatch list --repo acme/shpo 2>&1)"; rc=$?
+expect "list: an unknown --repo fails" "$rc" "1"
+expect "list: and names the known repos" "$err" 'Error: Unknown repo "acme/shpo". Known: acme/shop, acme/mac'
+expect "list --repo: the folder name is known too" "$("$D" dispatch list --repo shop --json | jq -r '[.[].repo] | unique | .[]')" "acme/shop"
+
 # --- done on main: a commit with the marker ---
 id="$(jq -r '.[] | select(.text | startswith("Add a sitemap")) | .id' <<<"$q")"
 git -C "$tmp/seed-shop" commit -q --allow-empty -m "sitemap [dc-task:$id]"; git -C "$tmp/seed-shop" push -q "$tmp/remotes/acme/shop.git" main
