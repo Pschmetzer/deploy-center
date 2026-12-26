@@ -18,6 +18,7 @@ cmd_deploy() {
     name="$2"; shift 2; pv=""; sha=""; wait_=""; vfy=""; force=""; dry=""; wto=""; ref=""; yes=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
+    # shellcheck disable=SC2154  # set by the caller (deploys)
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -52,6 +53,7 @@ cmd_deploy() {
     if [ -n "$members" ]; then
       [ -z "$sha" ] || die "--sha is for one project, and $name is a group: $(echo "$members" | paste -sd ' ' -)"
       # With --json, stdout is only the JSON lines: the words go to stderr.
+      # shellcheck disable=SC2154  # set by the caller (deploys)
       if [ "$json" = 1 ]; then echo "Group $name: $(echo "$members" | paste -sd ' ' -)" >&2
       else echo "Group $name: $(echo "$members" | paste -sd ' ' -)"; fi
     else members="$name"; fi

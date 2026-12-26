@@ -1,3 +1,0 @@
-- `deploys profile create work`: a second set of accounts, keys and rules, chosen with `DEPLOYS_PROFILE=work`.
-- Without a macOS keychain, `DEPLOYS_KEY_STORE=file` lets `set-key` keep keys in files only you can read; `deploys key-store` lists their names.
-- `deploys check-sarif` writes the findings of a security check for GitHub code scanning.

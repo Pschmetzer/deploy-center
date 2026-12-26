@@ -1,1 +1,0 @@
-- `render deploy --sha` refuses a commit that is not on the service's branch; `DEPLOYS_RENDER_ANY_SHA=1` allows it (documented).

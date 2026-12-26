@@ -1,1 +1,0 @@
-- `deploys session-proof` shows what a session delivered and what it only claims.

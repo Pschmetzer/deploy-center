@@ -1,1 +1,0 @@
-- `deploys new-deps` flags a lockfile that changed without any package.json change (exit 1). `autofix --again` without `--only` is a wrong call (exit 2).

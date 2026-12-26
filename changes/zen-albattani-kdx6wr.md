@@ -1,1 +1,0 @@
-- Monorepos: a project with a root folder no longer waits for a commit that only touches the folder of a project on another host (Vercel, Render, Netlify), and `deploys explain <project>` now says the same as `deploys changed`.

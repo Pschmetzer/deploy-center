@@ -23,6 +23,7 @@ declare -F cf_call >/dev/null || . "${BASH_SOURCE[0]%/*}/cloudflare.sh"
 wk_call() {
   local a m="$1" p="$2"; shift 2
   a="$(cloudflare_account)" || exit 1
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
   local CF_NEEDS="Workers Builds Configuration: Edit and Workers Scripts: Read"
   cf_call "$m" "/accounts/$a$p" "$@"
 }
@@ -298,6 +299,7 @@ workers_rollback() { die "Cloudflare Workers cannot roll back from here: pick an
 
 # workers_logs <worker> [lines] [build id]: the end of a build log.
 workers_logs() {
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
   local name="${1:-}" n="${2:-60}" id="${3:-}" cursor="" page pages="" i
   wk_name "$name"
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || n=60
@@ -305,7 +307,7 @@ workers_logs() {
   [ "$id" != none ] || die "Cloudflare Workers: $name has no builds"
   wk_build "$id"
   # The log comes in pages; `truncated` says there is more after `cursor`.
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     page="$(wk_call GET "/builds/builds/$id/logs${cursor:+?cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || exit 1
     pages="$pages$(printf '%s' "$page" | jq -r '.lines[]? | if type == "array" then .[1] // "" else . end | tostring | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")')"$'\n'
     [ "$(printf '%s' "$page" | jq -r '.truncated // false')" = true ] || break

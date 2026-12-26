@@ -1,2 +1,0 @@
-- Mac app: the daily reminder can skip Saturday and Sunday; each platform tab keeps its own sort order.
-- Mac app: "Forget key" asks first, an unreadable key state is said, and "and/or" in an error is no longer read as a path when failures are grouped.

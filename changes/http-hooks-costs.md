@@ -1,5 +1,0 @@
-- `hooks.d` knows two more events: `on-rollback*` after a rollback and `on-freeze*` after the closed times changed.
-- Hooks can be pinned: with `hooks.d/sha256sums` only listed, unchanged scripts run, and a changed `pre-deploy` hook stops the start.
-- `deploys explain-error 429` (or the whole message in quotes) says what an error of a host means and what to do.
-- After a rate limit all calls to that host wait together. `DEPLOYS_HTTP_TIMEOUT` and `DEPLOYS_RETRIES` set the time per try and how often a call is asked again.
-- `deploys costs`, `plan` and budgets read a day that ended three days ago or more only once a day.

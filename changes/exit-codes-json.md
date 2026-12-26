@@ -1,1 +1,0 @@
-- `deploys exit-codes --json` gives the exit codes as JSON (`general` and `commands`; with a number only that code), for scripts.

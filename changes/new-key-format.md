@@ -1,1 +1,0 @@
-- Fixed: "Get a new key" also recognises the keys Anthropic creates today (personal keys), not only the older kind.

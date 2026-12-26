@@ -1,1 +1,0 @@
-- `deploys unused-subs` lists the paid services (`deploys subs`) whose project of the same name has not shipped for 30 days, with the monthly cost and the total. Reads only.

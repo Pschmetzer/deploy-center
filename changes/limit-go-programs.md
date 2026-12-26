@@ -1,1 +1,0 @@
-- Time limits now also end `gitleaks`, `osv-scanner`, `docker` and `glab`. These programs ignored the limit, so a security check could run for much longer than its 15 minutes and a hanging Docker held up the performance agent.

@@ -1,1 +1,0 @@
-- Tab completion now offers `list`, `show`, `open` and `check` after `deploys video`; the German CLI page lists the command.

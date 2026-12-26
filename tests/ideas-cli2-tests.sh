@@ -19,6 +19,7 @@ set +e
 root="$PWD"
 # deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
 yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+# shellcheck disable=SC2046  # yes_for prints several words or none
 cli() { env -u DEPLOYS_LIB bash "$root/deploys" "$@" $(yes_for "$@"); }
 
 # --- 59: secrets flags keys, not email addresses or long lines ---
@@ -134,6 +135,7 @@ zfake_rollback() { echo "rollback $* json=$json forced=${forced:-} reason=${forc
 zfake_cancel() { echo "cancel $* json=$json"; }
 FAKE
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
+# shellcheck disable=SC2046  # yes_for prints several words or none
 fake() { env -u DEPLOYS_LIB bash "$app/deploys" "$@" $(yes_for "$@"); }
 expect "rollback: --json and --force go to the provider" "$(fake rollback shop --json --force "hotfix" 2>&1)" "rollback p1 json=1 forced=1 reason=hotfix"
 expect "cancel: --json goes to the provider" "$(fake cancel shop --json 2>&1)" "cancel p1 json=1"

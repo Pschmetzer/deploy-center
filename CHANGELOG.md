@@ -2,6 +2,1664 @@
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-26
+
+### Highlights
+
+- A chat that hands out the work: write what should be done, paste a picture, and the sessions start by themselves, shared out over all your Claude accounts.
+- All Sessions: every Claude Code session of this Mac and the cloud in one window, to read, answer, stop and start.
+- Logins: sessions can use the built-in browser with your sign-ins after you allow it; they never see a password.
+- A video editor with export for Reels, TikTok, Shorts and YouTube.
+- Your list: everything that waits for a person, to tick off in one window.
+
+### All changes
+
+- New: Settings → Costs starts with the credit of every service account (`deploys balances`): amount, expiry, the projects that spend it, sign in / top up, and an hourly check of the production logs that warns when a service refuses for lack of credit.
+- Saved Claude accounts: every account shows when its new weekly quota starts, right below its use.
+- MCP server: `deploys_deploy` takes the `commit` of the plan you saw; if the branch moved since, nothing starts. The box you tick now names the action and the project.
+- MCP server: clients can subscribe to `deploys://changed` and `deploys://status` and hear only of changes; the server no longer blocks while it waits for its start log.
+- Claude Code plugin: after `/deploys-ship`, Claude gets a line when a build starts, finishes or fails (read-only; `DEPLOYS_BUILD_WATCH=off`).
+- Claude Code plugin: the option `push_summary` prints one line at the end of a turn instead of one after every push.
+- Logins has a switch “Always allow everything”: after Touch ID, sessions in the built-in browser are never asked about again, on any site. Off by default; switching it off ends all session access, except on sites with automatic sign-in.
+- The first link in a journal note opens the right address when the link stands in brackets or quotes.
+- Mac app: the project details say when GitHub could not be read, instead of "None" open pull requests or "Everything merged is live".
+- Mac app: one damaged byte no longer empties the deploy history; Trash items that could not be measured show "unknown", not 0 GB; Claude account errors are shown.
+- Mac app: a late failed read no longer greys out the fresh Claude Code session list; "Status?" waits while it sends.
+- Mac app: the project details mark an older commit list and offer no deploy from it until the new one is there; "Free up space" waits while a folder is deleted.
+- The "Archive all" button counts only the signed-in account's finished sessions and always queues all finished ones; the confirmation says how many can be archived now and how many wait for another account. The Claude pill and its popover now also show stopped sessions, with the reason and "Open in Claude".
+- The window in which a session asks has a button “Always allow everything”: one click and Touch ID, and it does not come again. Switch it off in Logins.
+- `deploys journal-ask "What went live last week for acme?"`: questions in English or German, answered from the journal without a model.
+- `deploys way-back`: go back or fix forward after a bad deploy, with the reasons.
+- `deploys suggest-checks`: paths and texts to check after a deploy, read from the routes in the code.
+- `deploys off-check`: finds the host's check that is required on the branch and would stop every merge once auto-deploy is off.
+- `deploys unsigned`: the waiting commits without a verified signature. `deploys release-name` adds a title from the pull requests.
+- `--json` now also prints the `{"error":...}` line for a wrong call (exit 2); `DEPLOYS_KEEP_CLAUDE_CONFIG` keeps the environment's folder only for `1`, as documented.
+- Deploy gates (breakGlassTeams, requireSignedCommits, requireTicket, cooldown) read only the shared team files, never `./deploy-center.json` of the current folder.
+- `deploys change breakglass` counts a `deploys team ack` as acknowledged; `env-check` skips the hook platform; `perf reap` never stops launchd jobs as orphans.
+- `deploys autodeploy allow <vercel|render> <projekt> once` erlaubt Auto-Deploy für genau einen Build: Die Erlaubnis endet, sobald ein Build des Projekts startete (spätestens nach 24 Stunden); der Wächter schaltet Auto-Deploy dann wieder ab. `autodeploy allowed --json` nennt sie mit `once: true`.
+- Automatic sign-in, off by default: choose sites in the logins overview once with Touch ID, and Deploy Center signs in there by itself and again when it runs out, while Claude sessions work there without asking (delete, pay, send and publish are still asked). `deploys logins request https://…` adds a site that is not listed yet.
+- `deploys compact set <tokens>` sets one auto-compact limit (e.g. 400000) for the CLI folder and every saved Claude account, so long sessions re-send less history. `compact status`, `apply` and `off` too; the perf agent keeps new accounts and models in line. Settings > Claude has a card for it.
+- `deploys autofix groups [--json]` zeigt, welche fehlgeschlagenen Builds auf dieselbe Weise fehlschlagen (Fehlerzeile ohne Pfade, Hashes und Zahlen, wie `LogGroups.signature` in der App): mehrere Projekte in einer Gruppe sind eine Ursache. Liest nur; die gebündelte Übergabe mit allen Repos steht noch aus, jedes Projekt bekommt weiter seine eigene. [dc-task:2968849015]
+- `deploys autofix never add|remove <platform> <project> | list [--json]` nimmt ein Projekt (z. B. Produktion mit Kundendaten) von den automatischen Autofix-Übergaben aus. Anders als „Verwerfen“ bleibt es auch bei grünem Build; `deploys autofix --only <platform> <projekt>` übergibt es weiter von Hand. [dc-task:0862035272]
+- `deploys vacation start --until <date>`: observer mode on, no reminders, and who stands in for you; coming back never turns the safeguard off by itself.
+- `deploys notify-rule`: per project every notice, only failures, or none until a day (chat, e-mail and `notify check`).
+- `deploys ship-dates` lists open pull requests with a day to go live on (label `ship:2026-12-01`), due ones first.
+- `deploys handover --issue <owner/repo> --yes` opens the handover note as an issue in a private repository.
+- Fixed: `audit list`, `audit export`, `audit gaps` and `audit approvals` no longer fail with "Argument list too long" on a journal of tens of thousands of entries. The credit check (`balances watch`) reads the logs back to the last complete check (at most 3 days), so refusals from the time the Mac slept are no longer missed, and it no longer overwrites a key saved at the same moment. The menu marks already rescued folders ("rescued, open a pull request") and opens their pull request.
+- Control: the loop detection counts the same call again after each Edit or Write (test, change, test is no loop); `control send` to an ended or gone session is refused instead of queued; `cost-centers set` and `remove` leave a damaged cost-centers.json untouched and say so.
+- Admin: `changeClasses` in `deploy-center.json` sets your team's own size limits (`maxFiles`, `maxLines`) for a standard change, in `deploys cab` and in the iPhone's approvals.
+- `deploys render-cost` estimates what the running Render instances cost a month and so far this month, from instance type, count and time (a dated price table; check it against Render's page).
+- `deploys cost-per-pr --pr <n>` shows one pull request build by build.
+- `deploys preview-cost` shows what the previews cost since each project last went to production.
+- With a `deploys slo` goal set on the Mac, the iPhone shows each project against it (Insights) and how much of the error budget is used (list).
+- Fix: `deploys comment-next` stops when its memory file is damaged instead of commenting twice on every waiting pull request; `comment-live` now saves after each comment, so a stopped run does not repeat them.
+- Fix: `deploys config-check` no longer calls `npm install --force` or `prisma --force-reset` a cache killer; only `turbo ... --force` and `vercel build --force` count.
+- Improved: `deploys compress-check` and `deploys cookie-check` check six sites at a time.
+- Demo mode now also masks project names inside a project's note in the deploy question. Notification delivery is decided by one tested function.
+- A damaged `deploy-at.json` is no longer read as "no deploy planned": `deploy-at` list, plan and cancel stop with a sentence, and the tick leaves the job on and tells you once. `deps-drift` keeps only real answers (a 404 counts, a network or login error does not), lists the repos it could not read and gives no all-clear then. A dispatched session on this Mac now has a time limit (ttlHours) and is reported when it hits it; the items of a session whose process still runs stay running instead of going out twice.
+- `dispatch tick` puts the date and time on its first line, `error-kind --failing` skips GitHub entries and asks for logs as `platform:name`, and `guard status` names every enabled host that has no off switch and how many of its projects build on push.
+- Fixed: "Export settings" now includes your saved error patterns; the import preview lists them and warns that a pattern can carry a command.
+- Fixed: "Check the setup" shows the failure (with `deploys setup`, and `brew install jq` when jq is missing) and keeps the old list.
+- New: in a project's history, "Comment "live" on these PRs …" shows the list and text first, then writes with `--yes` after you confirm; off in observer mode and only for a deploy known to be live.
+- „Wartende zuerst“ stellt Zeilen mit offenem Fix-PR in einen eigenen Block direkt nach den angehefteten. Bleibt die Suche leer, weil Treffer nur bei einer abgeschalteten Plattform liegen, sagt der Leerzustand das jetzt (Einstellungen → Plattformen).
+- Backstage: `integrations/backstage/` has a card for the catalog (waiting, last live, risk from `status.json`), with a tested summary function. `docs/LISTED-IN.md` is the place for awesome-list entries once accepted.
+- Nightly run first sweeps checks and scans a reboot left as "running", so the repo is no longer skipped every night. Output now says "1 process resumed", "Would archive 1 project", "Would compress 1 file", "in 1 day". `perf uninstall` continues check runs the load brake paused and says how many.
+- Mac app: enter the usage credit your plan includes (Vercel Pro: $20) under Settings → Costs, and the costs sheet says how much of this month's usage is over it.
+- `deploys render workspaces` lists your Render services grouped by the workspace that owns them (`--json` too). It only reads.
+- Tests: edge cases of the search operators and the deploy dialog's notes with demo mode and more than 12 projects.
+- Mac app: the saving card can hide amounts and show percent only, and "Copy text only" copies just the sentence for Slack or mail.
+- The rescue stops at once with "too many files" instead of checking every file first, `tasks export --blocks` names an unknown block id and stops instead of writing an empty file, and CODEOWNERS lines separated by a tab are read like on GitHub.
+- Verlauf > Auswertung zeigt „12 saubere Deploys in Folge · 5 Tage seit dem letzten Fehlschlag“ (nur Builds, kein PR-Merge) und je Projekt die Build-Zeit als Median (p50) und p95 in einem kleinen Balkendiagramm. `deploys team propose <owner/repo>` prüft die Datei, die `team init` ausgibt, und öffnet mit `--yes` einen Draft-Pull-Request, der `deploy-center.json` hinzufügt (nie eine vorhandene Datei ändern, nie mergen).
+- Mac app: status polls (`vercel status`, `render status`) and `--version` no longer outdate running reads; "Copy unreleased commits" shows "Reading releases …" at once and reads GitHub once; the "A check needs you" alarm no longer fires on chat titles (phrases count only on login and check paths).
+- Autofix, hung-session and guard notices now also reach the push webhook; linked `~/.zshrc` and settings files keep their link when deploys rewrites them; tab completion offers `--no-cache` only after `deploys <provider> deploy`.
+- Mac app: Settings has "Week report as a file on Mondays" (off by default). It writes the costs and the month's history as Markdown to ~/.config/deploys/reports; demo mode leaves project names out.
+- iPhone: when Face ID is canceled for a deploy, the note has a "Try again" button that opens the question again. Nothing starts without a new tap and Face ID.
+- iPhone Shortcuts: two new actions, "Get failed projects" and "Get waiting projects", return the projects as a list, for automations that walk through them.
+- iPhone: VoiceOver reads a build log in blocks instead of line by line; errors and warnings stay single, and "Read error line" is an action.
+- iPhone: VoiceOver says on a project row that deploying or rolling back is in the actions.
+- iPhone: crash and hang reports that iOS hands the app are kept on the phone (30 days, at most 10) and can be shared from Settings. Nothing is sent by itself.
+- Fixed: the field for a new amount in Settings → Costs → Credit is visible (it had no border).
+- New: Settings → Costs → Credit: "Connect" reads the amount from the billing page you sign in to once, then every hour, with separate cookies per account. A new key for a project can be entered there too (`deploys balances key`): checked, stored at Vercel, never kept; you start the deploy.
+- Changed: A new Anthropic key from another account can be taken over in one step: the old `ANTHROPIC_WORKSPACE_ID` of the project, which would refuse it, is removed from production along with the old key, and the message names it.
+- Fixed: A new Anthropic key for a project is checked with the workspace the project names (`ANTHROPIC_WORKSPACE_ID`); a key from another workspace is no longer saved, and the message says what to do.
+- New: Settings → Costs → Credit → "Enter a key for a project": "Get a new key" opens the Anthropic page; the key you create there is taken over after you confirm, checked and stored at Vercel, without copying it.
+- Performance window (⌥⌘P): the charts of the "Mac: …" panel in large, tiles and a timeline of today, memory by group over time, the week as a heat map, a table with a filter, and an export as CSV or JSON. The charts also show 7 and 30 days once the agent has written hours, and can draw yesterday or the same weekday of last week as a pale line. Where nothing was measured there is a gap. Pinning a row moves from ⌥⌘P to ⇧⌥⌘P.
+- `deploys rhythm`: what deploying daily, every 2 days, Monday and Thursday or weekly would have cost, and how long changes would have waited.
+- `deploys currency`: dollar amounts in your own currency at the European Central Bank's daily rate.
+- `deploys build-steps`: which step of a build (install, build, upload) takes how long.
+- `deploys invoice-check`: Vercel's invoice as CSV against the measured charges, per project.
+- build.sh --install no longer takes another command that only names the app for the running app.
+- `deploys bundles`: everything that waits, sorted into now, a preview first, still collecting and rather in the morning, with the reasons.
+- `deploys preview-label --yes`: builds a preview for your pull requests with the label `preview`, each commit once.
+- `deploys openapi-check`: what a backend deploy took away from its OpenAPI document, and which frontend files still use it.
+- `deploys own-hook <service>`: marks a Render deploy hook as yours, so `deploys triggers` no longer counts its builds as somebody else's.
+- The automatic sign-in in the built-in browser now also works for sites that sign in on a central page (Google, Shopify), with the login of the matching account. A signed-out page says so instead of “the page is on another host now”.
+- All Sessions has folders: drag chats and sessions into them or use the menu of a row. Rows can also be pinned, renamed and archived. A cloud session in a folder stays there after it leaves the cloud list.
+- The chat takes pictures: ⌘V adds a copied picture or file, shown small in the field and in the message, and the chat sees it. At the foot of the sidebar: the weekly quota left over all Claude accounts, and each one with a click.
+- The chat looks and works like a modern AI chat: warm colours, the input field in the middle of an empty chat, answers as plain text with headings, lists, tables and code blocks to copy. Answers appear word by word, with what is being looked up. Return sends, ⇧Return starts a new line, Esc stops, ⌘N opens a new chat, and files can be dropped on the field.
+- The chat has a model menu (Haiku, Sonnet, Opus) that also counts for the sessions it starts. A cloud session shows its tasks and what Claude wrote into its pull requests, without a sign-in at claude.ai; finished sessions are folded away. New: `deploys dispatch show <session>`, `dispatch start --model`.
+- An order from the chat (`deploys dispatch start`) starts at once, also while the ten-minute run reads all backlogs; before it could wait a quarter of an hour.
+- New: `deploys checkpoint` saves the working folder before each order into a private git ref (opt-in with `checkpoint on`, as a UserPromptSubmit hook `deploys checkpoint hook`), shows what an order changed (`diff`) and restores into a new folder only. The index, the branch and the files are never touched.
+- `deploys ci-health` counts a run that passed only after a re-run (run_attempt above 1) as flaky.
+- `deploys best-account` and `deploys prs claude plan` print the reset time as "Thu 24 Dec 14:00" instead of "Thu 24.12. 14:00".
+- Fixed: "Sign in everywhere from Chrome" found no sign-ins when the Logins window lists many apps.
+- New: Logins → "Sign in everywhere from Chrome" takes over the sign-ins of your apps from all your Chrome profiles in one click, and "Sign in from Chrome" also works on the Anthropic page for credit and keys. Only the cookies of those sites are read, and the keychain asks first.
+- The test lists agree again: `deploys video` is sorted into the observer's read-only commands, `ci.yml` runs the round 54 and rebuilds suites, and `tests/suites-map.txt` has a row for the Alfred integration suite.
+- The iPhone security mutant checks follow the new `requireOnline(missed:)` signature, so they test the rules again instead of failing on a missing anchor.
+- GitHub Action: `github-deployments: true` writes a GitHub deployment for every started project, at the commit the host really built, with success or failure after `wait` (an unknown end stays in progress).
+- GitHub Action: a failed build no longer ends the `wait` step before its outputs are written.
+- Security: GitHub Action and Docker image install the Vercel CLI without running install scripts, and the Action's cache holds only npm's checked downloads.
+- Docker image with `WITH_VERCEL=0` is built on plain Debian, without Node.
+- `examples/daily-deploy-action.yml`: the daily deploy in one step.
+- The Mac app now carries the license of Sparkle and a list of the software of others inside it (`Contents/Resources/licenses`).
+- Admin: `scripts/check-workflows.py` fails when one pinned action is called two versions, or one version has two SHAs.
+- Mac app: the daily reminder can skip Saturday and Sunday; each platform tab keeps its own sort order.
+- Mac app: "Forget key" asks first, an unreadable key state is said, and "and/or" in an error is no longer read as a path when failures are grouped.
+- Mac app: a Wi-Fi that is connected but has no internet no longer makes a healthy site count as broken after a deploy, so no rollback starts for it.
+- Mac app: the setting for stopped Claude sessions says that it leaves a "weiter" and does not start them.
+- Handoff from the iPhone now reaches the Mac app (it shows the project). The audit log docs say that refusals and approvals are recorded, and the CLI reference is corrected.
+- The per-project budget now saves what you typed even when you click "Save" without leaving the field, and the "end finished sessions" question and the "more sessions" notices say "1 session" in the singular.
+- `disk idle` after a failed search shows the old list with its real age and says the search failed. Retired worktrees are written to a list, and `disk backups` shows the stashed refs with the command to restore them. Cloud sessions of a repo that gh cannot read keep their old state, marked as old, instead of turning into "no PR".
+- New: two Shortcuts actions, "Keep the Mac awake" (optional minutes) and "Stop keeping the Mac awake"; they work in Shortcuts and automations, without a Siri phrase and without the lid-closed mode.
+- Fixed: Credit: an account whose amount was read from the billing page after the last refusal now shows "check the key" (not "empty") and counts in "Available"; a typed amount that may be used up stays "empty".
+- Fixed: Taking over sign-ins from Chrome checks the accounts first and says "Chrome has no valid sign-in there. Sign in in Chrome first." instead of reporting success while you stay signed out.
+- `agents health` shows "waiting for merge (PR)" for an agent whose install PR is still open; `answers` no longer builds a list per message (faster on long sessions); `notify check` and `approvals --notify` respect `DEPLOYS_CONTROL_QUIET` (nothing sent, nothing marked as told).
+- Vercel offline or timed out now says "Is the Mac online?" / "did not answer in time" for the Node error words too; the new cloud session shows a spinner while loading and "Try again" when accounts or projects fail to load, instead of "no account"; the quiet-hours digest no longer comes a second time after the Mac wakes.
+- iPhone: a deploy that did not start because you were offline is named once when the network is back. "Database migrations" in the risk text now also names the tables the migration touches.
+- `deploys claim` accepts `<platform>:<name>` (as the outage list shows it); `claude-quality` reads all commits of the 30 days when it looks for reverts; a big first `deploys codex` scan keeps its finished parts when a later part fails (limit, timeout) and the next run reads only the missing ones.
+- Refresh: after switching back to the app, the lists are read again once they are older than 3 minutes (was 2).
+- Fixes in notify check, now, overview, owners remove, policy explain, new-errors, error-watch, new-projects and opus-saver wording.
+- Mac app: a long history is now read in the background for the control room and the "Today" widget, so the window no longer stutters after a deploy.
+- `deploys prs`: with ignoreChecks on, a branch behind its base is brought up to date whatever its checks say; a failed start of the Claude routine is named in the skip (HTTP code, next try) instead of "with the Claude routine"; `prs drop-check` has a test that only the named check leaves the protection and the rulesets.
+- A config file that is a symlink (a dotfiles repo) stays a link: `atomic_write` and the app's private writes replace the file it points at. `autofix sync` now follows the PRs of root-cause and Codex hand-overs (open, merged, closed), so `autofix stats` counts them. `deploys <host> list`, `deploy`, `rollback` and `cancel` print a table or a sentence instead of raw JSON for hosts without their own wording; `--json` is unchanged.
+- Left-behind work: "Rescue as a draft pull request" is locked while it runs and says "Rescuing …"; a failed plan or push shows an alert at once instead of a grey line in the menu.
+- A failed deploy's "Last deploy" line now shows the error in one sentence in its tooltip, and each provider tab remembers which repo groups are folded.
+- Shortcuts and Siri say "1 open finding" for a single Codex finding, not "1 open findings".
+- "Copy the CI health" says at once that it is reading, and asks GitHub once instead of twice. `deploys ci-health --json --markdown` gives the table along with the numbers.
+- Claude's answers keep the "#" of a pull request number at the start of a line.
+- After "Ask again", switching the release notes between EN and DE shows the kept answer again instead of spending tokens.
+- Claude's cost of today and of the repo agents is written as your language writes money ("3,40 $" in German).
+- The cloud cleaner says when pull requests can't be checked (gh not signed in), in the app and in `deploys claude cleanup`, and archives none of those sessions.
+- A cloud session archived with `deploys claude archive` keeps its title in the history.
+- Settings → Claude shows a running Codex scan and its progress after the view was reopened, and does not offer a second one.
+- New, off by default: a global shortcut (Settings → General) that opens the message field of the Claude Code session waiting longest.
+- Control room: every "Needs a look" row is a button; a failed build opens its log.
+- Fixed: with several accounts, the account tabs of the Claude browser no longer cover "New session …" and the sign-in status; the accounts are a menu now.
+- `deploys ci-minutes --price` now applies GitHub's runner factors (Linux 1, Windows 2, macOS 10, self-hosted 0), read from the runner labels of one run per workflow (at most 30 extra calls), and says it is an estimate.
+- The companion check is now `deploys companion-sync` (`chroma-sync` still works, as does its config file) and no longer reports "all there" when a repo cannot be read.
+- `deploys compliance` now counts an approval only for the commit it names, like `deploys audit gaps`.
+- Observer mode now also refuses `autodeploy_on/off` and `prs drop-check`; autofix retries a fix deploy that did not start and waits for a running build; bug scans keep new files their report names; a failed semgrep run is no longer "clean".
+- `deploys prs set` takes a lock while it writes `prs.json`, so the app switch and a terminal call no longer overwrite each other.
+- Fix: the providers lock added with `providers enable|disable` used a variable that was not set at top level; it now really locks.
+- `deploys disk free`: the check whether a cache folder is in use stops after 20 seconds (a folder it cannot judge in time is left alone), and a second `--auto` run ends at once while one is running.
+- `deploys perf status --json` called many times within 5 seconds (hooks before every command) shares one measurement (`DEPLOYS_PERF_CACHE_SECS`, 0 turns it off).
+- `disk free --auto` is no longer started again by the perf agent while an earlier run is still planning (this piled up runs when a cache folder was huge).
+- `deploys`: a damaged `autofix-limits.json` or a `providers.json` without an `enabled` list now warns and uses the defaults, `config export` writes atomically, `repos clean` logs a branch before deleting it, and `scan run` / `check run` without arguments print a usage line.
+- Guard: a switch is only "off" when the read-back says so (an unreadable answer is no longer taken as off); a deploy window with an unknown time zone is refused instead of read in UTC; `ignore` keeps its lock until every file is written and reports a damaged `overrides.json`.
+- Damaged config files are no longer replaced in silence: `prs.json` warns, `autofix dismiss` leaves a damaged stop file as it is and says so, `stranded-rescued.json` is kept as `.bad` and restarted, a calendar zone this Mac does not know is warned about, `costs` says when a page could not be read, and `triggers` reports an unreadable `render-off.json`. Vercel reads are asked again after "503 Service Unavailable".
+- Scheduled jobs now keep a custom `DEPLOYS_JOURNAL` (launchd and the printed cron line), so they write to the same history.
+- `deploys prs set` keeps settings it does not know (written by a newer version) instead of dropping them.
+- `deploys providers enable|disable` holds a lock while it reads and writes the list, so two switches at once no longer undo each other.
+- `deploys` starts fast again in a UTF-8 terminal on macOS: `--help` took about 40 s, now under a second.
+- The website has a sample status page with invented projects, made by `scripts/statuspage-sample.sh`: see what `statuspage.sh` writes before you set it up.
+- `examples/autofix-hourly.yml`: autofix from GitHub Actions with your cloud routine, for failed builds while no Mac is awake. It only shows what it would do until you set `AUTOFIX_ON`.
+- iPhone: while the linked Mac says it is in observer mode (its word counts for a day), the iPhone refuses deploys, rollbacks and cancels.
+- iPad: a wide window (from 1100 points) now starts with groups, list and project side by side, until you choose the columns yourself.
+- iPad: the group sidebar redraws much faster with many projects and repositories.
+- iPhone: Spotlight finds a project by its client label too; the label of a client that asks for Face ID is left out.
+- iPhone: a new page Settings, Who am I where, shows login, team and role for each key, to share with an admin.
+- iPhone, company phones: when your IT lists exactly one Vercel team, you only type your key.
+- A GitHub deployment protection rule (integrations/protection-rule): approves or rejects a workflow's deployment from the deploy window, risk and CI; it only comments unless started with --yes.
+- Alfred: integrations/alfred/build-workflow.sh builds DeployCenter.alfredworkflow with all eight keywords.
+- `deploys mcp` runs the MCP server, so a client's entry needs no path to server.mjs: claude mcp add deploys -- deploys mcp.
+- VS Code extension: a test in a real extension host (npm run test:host), with a stand-in deploys.
+- MCP server: integrations/mcp is ready to be published as the npm package deploys-mcp.
+- Maintainers: a workflow publishes the VS Code extension and the MCP package from a version tag (vscode-v…, mcp-v…); Raycast is built and attached. Fixes a type error that stopped packaging the VS Code extension.
+- `deploys check-run <project>`: a GitHub check run "Not live, 3 commits waiting" that turns green once the commits are live (needs a GitHub App token, such as GitHub Actions' with checks: write).
+- The app marks waiting changes that are only Markdown or `docs/` as "docs only", in the details and on hover, and offers "Not today".
+- `deploy --wait` now records how the deploy ended in the history, with how long it took, its deploy id and commit.
+- Two entries written at once no longer break the history's hash chain: one waits and is added right after.
+- `deploys logs <project> --component <name>` shows one component's build log (DigitalOcean).
+- `deploys env <project> list|diff|set|rm`: see and change environment variables at Vercel, Render, Netlify and Coolify (DigitalOcean: list and diff). Values come from stdin and are never shown; nothing is deployed.
+- `deploys redeploy <project>` builds the live commit once more without a new push (`--no-cache` on Render and Coolify). It asks first.
+- `deploys domains <project>` shows each domain of a project: verified or not, DNS state and the records to set (Vercel, Render, Netlify).
+- At a terminal, `deploys --version` and `deploys doctor` say when a newer release is out (asked at most once a day; `DEPLOYS_UPDATE_HINT=off` turns it off).
+- `build.sh --install` now says when there is also a copy in /Applications (Homebrew): both paths, both versions and which one is old.
+- `release.sh --publish` stops at once when the version is public already, before the build and the wait for Apple, and names `--finish`.
+- `release.sh` no longer ends without a word when the network drops while it waits for Apple; it goes on until `NOTARY_DEADLINE`.
+- `scripts/bump.sh` runs all its checks before it moves the `changes/` files into the changelog, so a refused bump changes nothing.
+- Mac app, Storage: what the daily automatic cleanup deletes is now written under its checkbox, not only in a tooltip.
+- `deploys runtimes` now compares a repo's pinned Node version with the Node.js version set in the Vercel project and marks a difference.
+- A new example hook, `examples/pre-deploy-perf-budget.sh`, stops a production start when the preview's Lighthouse scores are under your budget.
+- The website now says correctly what the calculator's share link contains: the numbers and settings you chose, not only five slider values.
+- New `examples/starter/`: `deploy-center.json`, the daily deploy, "What this ships" and grouped dependency updates in one folder to copy into your repo. The schedule and the PR comment stay off until you set their variable; a manual run of the daily deploy works without it.
+- `deploys team validate` notes a project name that means more than one project on this computer (Vercel and Render, or two Render workspaces): the rules of that entry apply to each.
+- Releases also come as a .dmg with a link to Applications, so the app is not started from Downloads, where it cannot update itself.
+- Each release keeps its debug symbols, so crash reports of that version can still be read later.
+- The setup screens have a "Why deploy by hand?" section with a worked example.
+- The website has a page of facts to quote (/facts/, German /de/fakten/) and the same as facts.json: version, license, price, platforms and hosts, read from the code.
+- An https deploy hook keeps to the checked public address also behind a proxy. A proxy that only allows host names now refuses it; add such a hook with --allow-private.
+- New: `deploys journal head` prints the newest hash of the journal; keep it elsewhere and `deploys journal verify --expect <hash>` shows whether the history up to it was rewritten.
+- New: `deploys list --fields name,platform` and `deploys changed --fields …` print JSON with only those fields.
+- New: `--plain` on any command prints its tables as tab-separated lines without header, padding or color.
+- `deploys github host <server>` points Deploy Center at a GitHub Enterprise Server: the CLI asks it for waiting commits, CI and pull requests (the app's links still go to github.com).
+- Mac app: Settings has a menu of your Vercel teams, so `deploys vercel team` in a terminal is no longer needed to change it.
+- iPhone accessibility: red, green and faint texts use the colours that keep 4.5:1, the buttons in the message bar and the waiting chips are 44 pt high, and VoiceOver can copy a SHA and open a commit title.
+- iPhone: an error message with a known cause (a refused key, a spent rate limit) links the troubleshooting guide in the list too, not only on a project's page.
+- iPhone list: in the standard order, each section shows what is new since your last visit first, with a line under it.
+- A failed build an autofix is working on says so in its iPhone list row (needs the iPhone link and an updated Mac app).
+- iPhone: “Needs attention first” puts waiting projects held by a freeze right after the failed ones.
+- `deploys verify --notify pagerduty` opens a PagerDuty incident when the check fails and resolves it when the site answers again. The routing key comes from `DEPLOYS_PAGERDUTY_KEY` or the keychain, never the command line.
+- Website: new guide (English and German) on `deploys dispatch`, handing your backlog to Claude Code sessions.
+- Website: the "Mac hangs" guide shows `deploys cloud-fit` and `cloud-move`.
+- Netlify and Cloudflare menu paths in the guides, provider docs and the shutdown script generator match the current dashboards.
+- Website: guides and blog recommend `turbo query affected` with a tested Ignored Build Step command instead of the deprecated `turbo-ignore`.
+- Website: the guide on turning auto-deploy back on describes `--all` as it works: only what Deploy Center switched off, with the old Render mode.
+- Website: the home page pill names 0.18, and `scripts/bump.sh` stops when the "New in X.Y" pill does not match the release.
+- Website calculator: with "per week" ticked, the field, its screen reader label and the report say per week.
+- Website: the shutdown script generator is linked from the footers, the guide overviews, the host shutdown guides and llms.txt.
+- Website: the teams page ends with a box to try Deploy Center on one Mac (safe start and download).
+- `deploys self-update --install` updates a CLI that `install.sh` installed: SHA-256 checked, then swapped in place.
+- The CLI can be installed with Nix (`nix run github:Pschmetzer/deploy-center`), and there is an oh-my-zsh plugin with tab completion.
+- Railway: `deploys railway autodeploy-off` turns push deploys off (deletes the deployment trigger and notes it), `autodeploy-on` makes it again.
+- `deploys env pull` writes a project's environment variables to a `.env` file (0600); `deploys env push` sets them on Vercel, only with `--yes`.
+- `deploys prune <project>` deletes old preview deployments on Vercel, Netlify and Cloudflare Pages; it only lists them without `--yes`.
+- The Claude Code plugin asks before `deploys env push --yes` and `deploys prune --yes`.
+- New: `deploys ignored-builds` shows how often the Ignored Build Step of a Vercel project skipped a build, and about how many build minutes that saved.
+- New: `deploys runtime-jump` names production deploys after which a Vercel project's billed invocations, bandwidth or runtime dollars jumped, one day before against one day after.
+- New: `deploys build-machines --compare` prices each project's measured builds on the other Vercel machine sizes, and says how much faster a size would have to be to cost less.
+- `deploys findings set` records your decision on a package or code finding (ignored, false positive, accepted); Claude Code asks you before it runs it.
+- `deploys verify --blank-check` says when a page answers 200 but lost most of its text, HTML or its title since the last good run. It only reports and never rolls back.
+- `deploys verify --console` opens the home page in a browser without a window and says which console errors are new since the last good run. It only reports.
+- `deploys verify --script <file>` runs a click path of your own once the deploy is live. If it fails, the check failed, with the same countdown and rollback as for a site that does not answer.
+- iPhone: when several projects are deployed at once, the note now counts the ones on their way ("3 of 5 started").
+- iPhone: the accent colour keeps better contrast in light mode, with a darker variant for Increase Contrast.
+- iPhone: a project now says when the DNS of one of its domains does not point at its host (read on the Mac, `deploys phone-feed`).
+- A release now also moves the version pins in the example workflows on a Mac (`scripts/bump.sh`).
+- `scripts/flaky-check.sh` exits 2 when no test ran at all, instead of saying nothing is flaky.
+- Uninstalling with Homebrew now unloads every background job of Deploy Center, not only guard, autofix and the daily deploy.
+- A new host from `scripts/new-provider.sh` now says "cannot …" for capabilities that are off, as the contract test asks.
+- `deploys config --report` and Settings → Team show when each shared team file was read and where this Mac differs from the team.
+- Settings → Platforms → Health also checks the Anthropic key, the autofix routine token, the guard's schedule, the MCP entry in Claude and the free disk space.
+- The CSV export also guards a cell that starts with a Windows line break against being read as a formula.
+- `deploys render-usage` shows per Render service the plan, the deploy minutes of the period (an estimate) and the bandwidth Render reports.
+- `deploys ignore-step <project>` shows a Vercel project's Ignored Build Step and sets the suggested one, only with `--yes`.
+- `deploys branch-cost` estimates Vercel build minutes and cost per branch, production and previews apart.
+- A failed check after a deploy (the app or `deploys verify`) is now listed in live errors; with `deploys live-errors fix on` Claude opens a fix pull request for it too.
+- `deploys autofix merge` (and **Merge** in the autofix hand-overs of the app) merges a fix pull request after asking, only when its checks are green and it is small.
+- `deploys deploy <project> --wait --verify` asks the site once the deploy is live and fails when it does not answer; nothing is rolled back.
+- examples/slack-home: a Slack app's Home tab that shows what fails and what waits to the members you list. Read-only; nothing in Slack can start a deploy.
+- MCP server: before a deploy it reads only the project in question, not every project of every host.
+- iPhone: a Focus filter can keep notifications to pinned projects; the others stay in the notification history.
+- iPhone: the history's context menu compares a deploy with what is live on GitHub.
+- iPhone: a project's details show what its builds of the last 30 days cost, when your Mac knows it.
+- iPhone: after a rollback without an open incident, the project offers a postmortem template for a week.
+- GitLab: with glab, too, a request that hits a rate limit (429) now waits as long as GitLab says (Retry-After, at most a minute) before it asks again.
+- `deploys deploy-changed --yes`: a project that lacks approvals is listed as skipped, not as "failed to start"; the run no longer ends with 1 because of it.
+- `deploys status --watch` redraws in place instead of clearing the screen (no flicker), and keeps the last number of projects with changes, with its age, between the GitHub looks.
+- `deploys export --format sarif --check <id>` writes the findings of a `deploys check` as SARIF for GitHub code scanning; secret findings are never in the file.
+- `DEPLOYS_PROFILE=work deploys …` uses a second account per platform (another Vercel team or Render account), with its own config folder and keychain items.
+- Tab completion in zsh and fish shows a line about each command.
+- `deploys team pin <owner/repo> [<commit>]` reads a repo's shared `deploy-center.json` from one commit, so a later push changes no rule on this Mac until you move the pin.
+- `hooks.d` scripts no longer see deploys' own keys, and `DEPLOYS_HOOK_ENV=minimal` passes only the basics of your environment.
+- `--retries` and `--http-timeout` set `DEPLOYS_RETRIES` and `DEPLOYS_HTTP_TIMEOUT` for one command.
+- A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`) that `deploys explain-error` takes.
+- Tab completion offers deploy ids for `rollback --to`, `logs --id` and `watch`, and paths for `verify --path`.
+- Tab completion reads the project names again in the background when they are a day old, so a new project shows up (`DEPLOYS_COMPLETION_REFRESH`).
+- The calls of Render, Netlify, Cloudflare, Heroku, DigitalOcean and Coolify go through the shared HTTP client: the same retries, timeouts, `--retries`/`--http-timeout` and error codes everywhere.
+- `deploys doctor --fix --yes` runs the harmless fixes itself: `chmod go-w` in the settings folder and the pre-push check in the repo you are in.
+- `deploys <command> --help` also lists the options of that command.
+- `deploys costs` and `cost-centers` read Vercel's charges in one request for the whole range instead of one per day, so a 90-day view is much quicker.
+- A deploy hook header sends a platform key (`$RENDER_API_KEY`, `$GITHUB_TOKEN`, `$COOLIFY_TOKEN` …) only to that platform; other hosts need `DEPLOYS_HOOK_ENV_ALLOW="NAME@host"`.
+- Deploy hooks: a `--status-url` on the hook's own host is asked with the hook's headers, list answers (GitHub runs, DigitalOcean deployments) are read, and a failed GitHub run no longer shows as ready.
+- New host, off until enabled: Cloudflare Workers (Workers Builds): list, push builds off and on, deploy a branch or commit, cancel, build logs and history.
+- Argo CD: a new opt-in host. See your applications, turn auto-sync off, and sync, roll back or stop a sync by hand.
+- Vercel: with a token, Deploy Center works without the `vercel` CLI and Node (lists, deploys, rollback, costs, doctor). Traffic, comments, cache purge and budgets still need the CLI.
+- Amplify: apps in several AWS regions, with `deploys amplify regions eu-central-1,us-east-1` or `DEPLOYS_AMPLIFY_REGIONS`.
+- `deploys ignore` takes a reason and an end: `deploys ignore <project> "why" --for 7d` or `--until 2026-12-24`; `ignore --list` and `why` show both.
+- `deploys repos rescue --yes` and the app say when the visibility of the repo could not be read.
+- A PR check clone that borrowed git objects before now protects them from the scan clone's `git gc` on its next use.
+- `deploys speed` does not end a running `disk clear git-share` to take the PR pass lock.
+- `lib/http.sh`: `http_paginate` reads a paged list (page number, `Link: rel=next` or cursor) with guards against a stuck pointer, endless pages and foreign hosts.
+- Notifications: new formats for Mattermost attachments, Zulip, WeCom and LINE.
+- iPhone: the note about a failed project that has a domain is time-sensitive and comes through a Focus that allows such notes.
+- iPhone: the compact Dynamic Island shows a running deploy as a ring: queued, building, going live.
+- iPhone: more Siri phrases, such as "Is anything waiting in Deploy Center" and "What shipped today in Deploy Center".
+- Northflank: the dashboard link now opens the service (it put the project where the team belongs).
+- Northflank and Koyeb services now name their repository, so waiting commits show up, and the shared rules in that repository apply: a deploy needs `gh` (or `glab`) to read it.
+- Render: `deploys render previews <service>` lists a service's pull request previews, and `preview-links`, `review-queue` and `stale-previews` now include them.
+- A project whose waiting files are all docs files (`.md`, `.rst`, `.adoc`, or a `docs/` folder) is marked "docs only" in the app and in `deploys changed`, so you can let that deploy wait.
+- Admin: **Changed:** `deploys deploy`, `rollback` and `cancel` now ask at a terminal and refuse without one unless `--yes` is given. Add `--yes` to your scripts and CI jobs.
+- The bug report form on GitHub now asks for the version. [dc-task:3136337541]
+- `deploys timeline` now also shows the guard switching auto-deploy off, allowances given and withdrawn, failed builds handed to Claude and settings changed with `deploys`.
+- iPhone: after a failed pre-deploy or update on Render, the log shows the service's app log, where the cause is, not the build log.
+- iPhone: a GitHub refusal (403) says which permission or scope the token needs.
+- `deploys team explain [<key>]` says what a key of `deploy-center.json` means and what it takes, offline, from the schema.
+- `deploys team doctor` notes a project that goes to production without an approval while others need one, and a team file whose freezes miss the coming year end.
+- A deploy hook with a status address whose build failed now keeps waiting in `deploys changed` instead of counting as live; the same commit is not built again by itself.
+- The status page no longer follows a redirect to a name that resolves to a private address (unless the monitored page is itself inside).
+- New example: a Discord slash command (`/waiting`, `/failing`, `/status`) in `integrations/discord-command/`. It only reads.
+- `deploys deploy --dry-run` now says on Cloud Run and Platform.sh that nothing is built, and Clever Cloud and Scalingo report that a deploy builds.
+- The CLI reference now lists the basic `deploys logins` commands (list, check, open, mark, watch, schedule), in English and German.
+- The first-start page now describes the "Connect platforms" step and the fourth step, the autopilot (speed mode, autofix, morning report).
+- `deploys deploy` now says when a deploy is not a new build (Fly.io and Heroku restart, Koyeb and Deno Deploy rebuild, Firebase releases): in `--dry-run`, in `--json` (`deployMeans`), at the start, and in the VS Code, Raycast and MCP integrations.
+- Mac app: the General tab of Settings gets a dot when notifications are switched on in Deploy Center but blocked in System Settings.
+- Mac app: the "Nothing connected yet" screen also offers the other enabled platforms (Netlify, Fly.io, …), each with a button to its tab.
+- `settings backup schedule on` takes `--dir <folder>` and `--keep n`: the daily copies can go to a synced folder instead of staying next to the originals.
+- `deploys setup`: every suggested command is now one you can copy and run as it stands; the explanations moved into the step's text.
+- `deploys site-check` and `repo-check` read the project list once and share it with their checks, instead of every check asking all platforms at the same moment.
+- `deploys siteshot <project> [--json]` and the MCP tool `deploys_siteshot` name the before/after pictures of a site, so a Claude session can check them after a deploy.
+- `stale-previews` no longer calls a preview removable when its pull request's state cannot be read: it is listed apart as "State unknown", also in the app.
+- `stuck-checks` marks watch, UI and report-server runs as "watch"; `--yes` no longer ends them (name one with `--pid`).
+- `deploys subs`: a renewal on the 29th to 31st no longer drifts into the next month.
+- Tasks: a daily, weekly or one-time send that was missed (Mac asleep or off) now shows as "missed" and is reported once a day; nothing is sent afterwards by itself.
+- `deploys unreleased` shows the newest commits also when more than 250 landed (their pull requests count as "at least"), and `uptime-badge` says "no data" instead of 100 % for a name the journal does not know.
+- `deploys dispatch plan` says per bundle whether it runs on this Mac or in the cloud and, with `--repo`, which open pull requests may be the same work; cloud bundles come with the command that starts them.
+- `deploys claude-quality --sessions`: per Claude session the pull requests merged, live, rolled back and reverted, and the build time and cost per delivered change.
+- `deploys limit-plan`: for every saved Claude account where its 7-day limit is heading (use at the reset, full when), whether to use Sonnet or Opus, and which account to start new sessions with.
+- Security: when the shared team file asks less than before (fewer approvals, observers or deploy window gone, projects newly ignored, file removed), `deploys` says so once and `deploys team doctor` keeps it.
+- The two-person rule (`approvals`) works for GitLab repos: merge request approvals and `deploy-approved-by:` labels count, with the same rules as on GitHub.
+- GitLab projects: comparisons and open merge requests are kept for five minutes, as for GitHub, so a reload costs far fewer GitLab requests (`DEPLOYS_GITLAB_CACHE_SECS=0` to turn off).
+- `deploys hooks install --global --yes` puts the pre-push check into git's template folder, so every repo you clone or create from then on has it.
+- The monthly budget now counts Render too once you set a price for its build minute (`deploys price set render`); `deploys budget` says how much of the spend is Render's.
+- `deploys disk clear worktrees-merged`, `worktrees-idle` and `git-repack` no longer measure the whole disk first.
+- `disk clear installers` without a Spotlight "date added" no longer offers a download that just arrived with an old server time.
+- Without Full Disk Access, the app no longer shows opened Mail attachments as empty: it says what is missing.
+- `disk idle` keeps a folder whose broken `.git` let git answer for an outer checkout.
+- `disk idle` no longer offers weights that are hard links to files elsewhere: removing them freed nothing.
+- `deploys agents setup` shows the Claude Code setup of every repo side by side (CLAUDE.md, rules, hooks, skills, MCP servers, permissions) and marks blanket allows. Reads only, names and counts, from each repo's fetched default branch (not uncommitted files).
+- `deploys prs`: the cap per day (`perDay`) holds on busy days too; runs of the last 24 hours are no longer forgotten after 300 events.
+- Tab completion offers a name that two hosts share as `platform:name` too, and bash completes right after the colon.
+- `bash deploys` without the execute bit reads the platforms again.
+- `deploys render blueprints` lists Render Blueprints with their auto-sync setting; `deploys render blueprint-off <name>` turns auto-sync off for one (`--dry-run` to look first).
+- `deploys export-iac --keep-previews` prints the `vercel.json` lines that switch off only production deploys, so Vercel previews keep building.
+- Mac app: after a long break a card at the top says since when you were away and how much went live, failed and waits, each one click from its list.
+- iPhone link: the QR code can be locked with a password (at least 8 characters) that the iPhone asks for, so a photo of the screen holds no key. It needs the current iPhone app.
+- Mac app: rows with waiting commits show the initials of who wrote them; `deploys changed --json` lists them as `pendingAuthors`.
+- Mac app: a journal line also says what started the deploy (click, menu bar, palette, Shortcuts), beside the commit and deploy id.
+- Mac app: the tab of a platform without its own loader (Netlify, Cloudflare Pages and the others) now lists its projects, read-only, from `deploys list --platform`; that command reads only the platform asked for.
+- Mac app: the MCP server inside the app is one bundled file (about 1 MB) instead of its node_modules, with the licences of what it contains beside it.
+- Mac app: a second switch under the Touch ID check asks before every single live deploy (row, menu bar, palette, Shortcuts, retry, planned), off by default.
+- **Practice project:** `deploys practice` (and a button in Settings › General) makes a small example repository with a Vercel project to try deploy, rollback and autofix on. It asks first and starts no build.
+- The performance guard measures the size of its caches only once at a time: the lock of the background measurement was free again after a minute, so several du runs could pile up.
+- The gate hook of the performance guard starts about half as many processes for one query.
+- The weekly upkeep (`deploys perf maint`) also runs `uv cache prune`, which removes only cache entries nothing uses any more.
+- The load brake now also holds `mypy` and `pyright`, and both count against the cap of heavy checks; `docker buildx ls` and `docker builder prune` are no longer held. A copy of the hook in `~/.claude/hooks` learns this when you copy it again.
+- `deploys perf wake` no longer says "Started" when the containers of a stack are gone, and it starts the ones `docker compose up` made again.
+- The disk cleanup "Developer caches" also offers the Go build cache and the Swift package download cache, often many GB.
+- A hung Docker engine no longer blocks the weekly upkeep, `deploys clean` or `disk free`: every Docker prune now ends after 10 minutes.
+- `deploys dev start|list|stop`: runs a project's dev server ("run" in your own settings, never from the repository) in a worktree on a free port, and stops what it started.
+- Mac app: the disk pill in the main window no longer grows into a huge blob when the bar is full; it shows a short version instead.
+- Docs (Deutsch): CLI.de.md follows the comments of CLI.md again (about 130 command lines were out of date or copies of other lines), and the provider page now has its page template in German.
+- README with a shorter feature list and uninstall commands, a maskable icon and German web manifest, clearer NOTARY_DEADLINE errors, and release --finish/--publish-only refuse a changed tree.
+- German docs: SECURITY.de.md and CONTRIBUTING.de.md are complete, missing sections added to the docs index, performance, remote and repo pages, and new German versions of the code of conduct and the App Store checklist. check-docs now warns when an English and German page have a different number of headings.
+- Docs: corrected the default models (in-app Claude and scans use Haiku), the `gh`/`vercel` timeout defaults, a German menu button name, and the German autofix rules ("until it is green" is always on).
+- A forced group deploy no longer writes the lock or window that shuts one member into the history of the others.
+- `deploys health-paths` now also asks 3 addresses from the site's sitemap and shows their status (`pages` in `--json`), so a site that answers /health but 404s its pages shows.
+- Fixed: `deploys disk idle apply` moves nothing while a process works in the folder (a dev server, a training run), even when no file there changed for weeks.
+- The project details no longer grow past the screen when the pull request list is open: the list scrolls, so "Close" stays in reach.
+- Security: the Claude Code skills no longer pre-approve `deploys freeze`, `providers` and `checklist` as a whole (`freeze clear` or `providers disable` could have run without asking); only the reading forms are left.
+- Security: the MCP server marks commit messages and risk texts inside its JSON answers as data, not instructions.
+- MCP server: the question before a production deploy also names the risk check, the deploy window and the CI state of the commit.
+- MCP server: a start that timed out is remembered across a server restart, so the status is read before the project is started again.
+- MCP server: `deploys_doctor` names entries of `DEPLOYS_MCP_ALLOW_PROJECTS` that fit no project or several platforms.
+- Claude Code plugin: new command `/deploy-center:deploys-cost` (month's build cost, projection, price of the next deploy; read-only).
+- Security: the Claude Code push hook takes line breaks and control characters out of a project name before it reaches Claude, and cuts a name after 60 characters.
+- GitHub Action: with two projects of one name on two platforms, the chat message gives each its own state (the second showed the first one's).
+- Status page: site checks run eight at a time, so a long list no longer runs out of its time budget; `"certs": true` shows the days left on each url's TLS certificate.
+- Alfred rollback: the project search reads names without asking GitHub.
+- Integrations: MCP masks more CLI answers; the GitHub Action keeps commit texts from shaping its summary; example workflows give deploy tokens only to the steps that need them; a crashed build counts as failed in notify and status page.
+- Docker scheduler: daily and weekly times follow DEPLOYS_TZ (before: always UTC). Alfred: DEPLOYS_LANG sets the language of the "not found" notification.
+- Claude Code hooks ask before the MCP rule file is changed (also under your own DEPLOYS_CONFIG); Neovim, Emacs, fzf and rofi deploy exactly the commit they show (--sha); a stopped push no longer counts against the agent build budget.
+- Integrations: the push hook keeps paths with spaces together, a hung CLI call is killed with its child processes, a rejected inbox file is kept as `.refused` and logged, the Stream Deck key and the fzf list show `?` when the state could not be read, the notify watcher reports a damaged state file and reads far enough back in busy journals, the badge says "deploy", and Sublime calls `deploys-ide.sh` through PATH.
+- MCP shared server: at the session limit the session idle the longest is closed instead of refusing the new client with 429, and an invalid `DEPLOYS_MCP_MAX_SESSIONS` falls back to 64.
+- Claude Code push hint: every `git push` of a compound command is reported (once per repository and branch), not only the first. New tests cover it, paths with spaces, the failure note staying silent for the word "deploy" in a command's text, Stream Deck and fzf showing `?`, and a refused inbox file.
+- Integrations (SwiftBar/xbar, notify, Alfred, VS Code tasks, the Claude Code push hint): Railway and Northflank names with a slash (project/service) are no longer left out or refused. A failed one now shows and notifies.
+- iPhone: says when the Mac is in observer mode (feed card, Siri).
+- iPhone: "up to date" and "nothing failed" are no longer shown when a host or a repository could not be read (app, Siri, widgets).
+- iPhone and iPad: in a monorepo, a `deploy-center.json` in the project's folder (Vercel root directory, Render `rootDir`) is now used instead of the one at the repo root.
+- iPhone and iPad: a Vercel project's details say when a Rolling Release is active, with its percentage and stage.
+- `deploys <platform> deploy <name>` without --force now writes its journal line.
+- `deploys ai` says when the changes could not be compared instead of treating it as nothing waiting.
+- A damaged wake-state.json no longer wakes stopped sessions a second time.
+- `deploys desktop-sessions wake` no longer reports a session as woken: it only leaves a "weiter" that a stopped session reads at its next step.
+- Journal: Deploys und Rollbacks, die Claude über den MCP-Server gestartet hat, tragen ein Funkensymbol, und der Filter „Von Claude gestartet“ zeigt nur sie. Einstellungen → Claude: „Verbindung prüfen“ (vorher „Testfrage“) nennt zusätzlich Node, die Serverdatei und `DEPLOYS_BIN` und warnt, wenn `deploys` nicht ausführbar ist.
+- Control room at the top of the main window: four tiles for See (sessions running and waiting), Steer, Collect (PRs) and Ship (projects with changes, failed deploys), and below them a "Waiting on you" list from the same Today summary the widget reads. Collapsible; See opens Claude Code sessions, Collect opens Speed Mode.
+- `deploys logins test init --all` writes `.deploy-center/test-login.json` for every project that has a command to suggest, leaves existing files alone and says why it skipped the others. Nothing is approved or run.
+- `deploys logins test list`: a project that two sources name shows once, and an entry without a name is left out.
+- Test accounts: a project whose checkout has no sign-in at all (a plain website) now shows "no sign-in found" and no longer counts as open. The Test accounts section says how many are done, open and without sign-in, and "Suggestion …" shows how a repo could make its account (and can write `.deploy-center/test-login.json`). App part not built.
+- `deploys logins test suggest` proposes, from the local checkout only (no command run, no .env read), how a repo can make its test account: a seed script, Prisma, Django, Laravel or Rails; a plain website is reported as "no sign-in found". `deploys logins test init <project>` writes the suggestion to `.deploy-center/test-login.json` (never over a file, no commit); the command still needs your OK.
+- New docs page in English and German: the chat in the Mac app.
+- Mac app: less work on the main thread (quitting apps no longer waits for `ps`, automatic PDF reports read the journal in the background, settings read their files and the keychain only when opened), one key check for all row menus, journal notes are masked like the details, and VoiceOver reads a guard action or autofix handover as one row.
+- Mac app: long build logs with many blank lines reload without stalling; ⌘K is lighter and knows Home, End, Page Up/Down and ⌃N/⌃P. VoiceOver hears a row's colour mark, commits, costs and its tick. The details sheet has ⌘L, ⌘O, ⌘R, ⌘↩ and shows how fresh it is. A failed Claude account switch or add says so.
+- Builds per pull request: the same number in two repositories no longer mixes up the rows, and each row names its repository.
+- Build costs: the button asks "Why more expensive?" only when the costs rose, else "Where does the money go?", and the question to Claude matches.
+- DORA figures are written in the app's language ("1,5 Std.", "2.3 days"), and German calls the lead time "Durchlaufzeit" on the Mac too.
+- Daily tasks grid: the block names on top and the repositories on the left stay in view while you scroll.
+- Green text (signed in, most left, done notes, added lines) is darker and readable in light mode, and blue with the colour-blind friendly setting.
+- Sessions: each row shows the dev-server ports of its folder (":3000", click opens localhost); a port two sessions want is orange and names a free one.
+- Notifications about sessions that wait or hang are removed from the Notification Center once the session goes on.
+- Sessions: "Abort test …" is now "End command …", because it ends any command running over 60 s, not only tests.
+- Automatic sign-in: if Touch ID is cancelled, the window stays open, says the site will not sign in by itself and offers "Continue without automatic".
+- `deploys render suspend <service> --yes` takes a Render service off the air (back with `resume`).
+- `deploys netlify lock|unlock <site> --yes` locks or unlocks the published deploy.
+- `deploys costs` also shows Vercel's cost per kind of service and names kinds that newly appeared. Shown only, no limits.
+- MCP server: answers with build error lines or commit messages under `detail`, `msg`, `message` or `lastError` now also say that they are data, not instructions.
+- iPhone: Settings has a new page "Policy in force" with the rules of your organization and deploy-center.json per project, and "What if I deploy it now?", which only reads and starts nothing. Managed iPhones also report the security check's result to the MDM.
+- Website: every meta description is at most 160 characters, so search results no longer cut them off; check-site.py now fails on longer ones.
+- A destructive migration in `deploys risk` now says how to back up first (`pg_dump`, `deploys backup-check`).
+- A damaged guard state file no longer lets the next guard run switch anything off without the dry run first.
+- New example hook `examples/post-deploy-diary.sh`: one line per start in your day's note (Obsidian or any Markdown folder).
+- Claude in the app: each question has its own model (the small one explains a failed build, the large one judges "Is this safe to ship?"; `deploys ai model <question> <id|auto>`, a model chosen for everything still wins). Your own question about a project can be typed into the answer sheet (`deploys ai ask`). For projects marked critical, the deploy question can show a ship-check traffic light, opt-in in Settings, never a stop.
+- `deploys local-sessions` also shows running Codex CLI and Gemini CLI sessions with folder, branch and age (read-only).
+- With `--exit-zero`, the `--json` of a check that could not read a platform now carries `"incomplete": true`, so it no longer looks like a clean result.
+- Settings → Claude has a section "What Claude may do without asking": the question before a deploy, the mode new Claude Code sessions start with, and tools that are always allowed. Every step that makes Claude ask less wants Touch ID or your password.
+- `deploys team validate` names a problem with a rule exception once, not twice.
+- Mac app: in the review inbox, a pull request's review comments can go to a Claude Code session: quoted as others' words, shown for editing, sent with a click.
+- Mac app: a review inbox (menu bar and search) lists the open pull requests that need you: your review is asked, changes requested, new comments since you last looked, conflicts.
+- `deploys prs`: repos whose Python tests match only one naming pattern are now tested before merging (they were merged without a run).
+- `deploys prs`: a base is called red only after failing twice, a failed install is installed again, and a fix that cannot be committed is kept instead of reported as pushed.
+- `deploys prs`: a red preview build is fixed locally when the Claude routine cannot start, and nothing is pushed while `claude agents` gives no answer.
+- The PR lookup for rebased commits has the same time limit as every other `gh` call; a GitHub request that never answered could hold the list.
+- `deploys team add` says that the repo was added when GitHub is not asked (no `gh`, or `DEPLOYS_NO_GITHUB`), instead of printing nothing.
+- `deploys metrics` adds `deploycenter_provider_up`, `deploycenter_last_deploy_timestamp_seconds` and `deploycenter_open_prs`.
+- `deploys list` takes `--state failed|building|live`, `--sort name|age` and `--limit <n>`.
+- `deploys logs <project> --errors` shows the part of the build log around the first error line.
+- Northflank: `deploys cancel` aborts a build that is still running, and `deploys logs` shows the build log.
+- `deploys triggers` now also reports GitLab pipelines (`.gitlab-ci.yml`) that deploy by themselves.
+- `deploys <host> rollback <project> --dry-run` only looks, as `deploys rollback` does; other unknown options are refused instead of being sent to the host as a deploy id.
+- A deploy or rollback whose request gets no clear answer now says it may have started anyway. Coolify keeps the `--sha` pin in that case and while the deploy is still queued (`deploys coolify unpin` removes it). Railway no longer falls back to another environment than `RAILWAY_ENVIRONMENT`. `deploys <provider> logs` filters control characters.
+- Fewer wrong results on Netlify, Coolify, Cloudflare, DigitalOcean and Koyeb: PR previews no longer hide the live Coolify deploy, `netlify on` works when the hook is already gone, a second `digitalocean off` keeps the saved spec, unreadable answers are errors instead of an empty list, and Retry-After is honoured.
+- Providers: rollback on Deno, GitHub Pages and Render finds the right earlier version; Vercel REST mode retries 500s and connects and deploys without the CLI; hook status follows the status address, `hook add` can remove headers, body and status URL; cut-off lists and failed log reads now say so.
+- Providers: Fly restarts wait for health checks and stay within the API wait limit; Netlify refuses an ambiguous site name; `on` says when nothing was remembered; Railway rollback takes the start lock; Vercel says when older builds were not read.
+- Providers: Fly and Heroku say a "deploy" is a restart; rollbacks on Heroku, Firebase, Pages and DigitalOcean take the start lock; Firebase checks a named version is finished; more releases and builds are read, and cut-off Vercel lists say so.
+- Vercel rollback takes the deploy lock; a cut-off Render log says so; the Telegram bot confirms a command only after answering; Brewfile installs Python.
+- Render refuses `--sha` commits that are not on the service's branch; Railway keeps showing the live commit after a failed or running build.
+- `deploys prs`: the "Claude unavailable" notification is now in one language (German when the app or locale is German) and names the real reason (limit, signed out, no answer). A merge that fails on a dropped connection or a 502 asks GitHub whether it went through and otherwise tries again next pass instead of waiting 6 hours. A merge refused because the pull request is part of a GitHub stack says so.
+- The one-line Homebrew install also works on Homebrew older than 6, which has no `brew trust`.
+- iPhone: a cancel whose answer got lost says so instead of looking failed; widgets say (also to VoiceOver) when their data or the planned deploy is old; the Codex widget opens the app; the terminal buttons have VoiceOver names.
+- Menu bar and Shortcuts no longer report "all live" or "no failed builds" when muted projects wait or a list could not be read; muted PRs are left out of the menu's count. A notification's action works when it starts the app, a hidden project leaves Spotlight at once, and the Shortcuts deploy checks the project again after its question.
+- Figures: failed pull request merges no longer count as failed deploys, the month estimate no longer skips today or unread billing days (which the costs sheet now names), a page that could not be measured is named instead of sized, and disk totals say when they are only a floor.
+- `deploys render-expiry`: when your free Render Postgres databases expire, with the time left.
+- `deploys render-failures`: what crashed at Render after a green deploy, and why a service is suspended or builds nothing, as far as Render says.
+- `deploys render-maintenance`: maintenance planned at Render. `deploys morning` names it, and free databases about to expire.
+- The internal idea lists in the repository are replaced by one short file, docs/ROADMAP.md, with only the open items.
+- `deploys prs`: when Claude resolves a conflict it now sees the common base too, so a line that one side deleted stays deleted instead of coming back.
+- Netlify rollback never picks a deploy that was never published, and a deploy started here no longer reports a preview that began at the same moment.
+- An empty or broken disk cache file no longer stops disk commands with an arithmetic error.
+- `deploys doctor` on Linux no longer reports `secret-tool`, which Deploy Center does not use.
+- `deploys ledger` fails when no project can be read, instead of answering zero.
+- `deploys ledger` counts no skipped builds for a project whose build history cannot be read and says why, and history older than GitHub's one year of activity is marked partial.
+- The main search now also finds settings, actions of the command palette and windows (history, sessions, report …): a short list under the search field, Return or a click opens the first or the chosen one.
+- The settings that fit a search word are now shown as "Setting: …" under the search field (with the filter chips), and a click opens Settings directly.
+- `deploys verify` says how many new Sentry issues appeared since the live deploy, for projects set up with `deploys sentry set` (token scope event:read).
+- `deploys sentry`: a finished production deploy can be told to Sentry (release and deploy), set up per project, off by default. A report that fails never fails the deploy.
+- Claude Code sessions: each row shows branch and worktree and marks a branch changed during the session; "Changes …" lists the changed files with a read-only diff. ⌘/ now lists the keys of the details window and the command palette.
+- Cleaning worktrees: a repo folder with a space can be retired again; a refused removal no longer piles up backups; an app session with a linked folder keeps its worktree; `clean` keeps a detached worktree with own commits.
+- The home page shows the date of the current version. The cost calculator says in its title that it covers Render as well as Vercel, and the German calculator links to the English one instead of to itself.
+- Troubleshooting lists the 404 message that names what was not found (`no service "srv-1"`).
+- The build cost calculator on the website takes your real numbers: paste the output of `deploys simulate --json` (read in the browser, sent nowhere). It also saves the result as a picture, copies a short text for your team, and shares to Bluesky and LinkedIn as well as X.
+- The guides for Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify and DigitalOcean show a worked example that opens the calculator with the same numbers.
+- The website has a search page (`/search/?q=…`, German `/de/suche/`) that browsers can add to their address bar. Paste an error message to find the page about it.
+- Every guide, blog post and comparison is also there as Markdown (`index.md` at its address), and the blog feeds carry the whole post.
+- The website has a start page (`/start/`, German `/de/start/`): Mac app, CLI, Claude Code plugin, GitHub Action or Docker, each with one command and the next step.
+- Long guides have a table of contents and a link on every heading, and the guides page has a table that picks the right way to stop builds.
+- Paste an error message on the troubleshooting page and only the sections about it stay.
+- New recipe: three setups (only Vercel, only Render, both from a monorepo) with what `deploys changed` prints for each.
+- Two guides showed commands without their placeholder (`<deploy-id>`, `<file>`); it is back.
+- Contributors write a guide as one text file (`examples/guide-template.md`); `scripts/new-guide.py` makes the English and German page from it.
+- JSON Schemas for the answers of `deploys changed`, `list`, `status`, `deploy`, `deploy-changed`, `history`, `ci` and `window` (`docs/schema/`, also at deploycenter.app/schema/), checked against what the commands print.
+- Docs: a page "Upgrading" says what behaves differently since which release and how to turn it back; the FAQ answers what happens to Vercel deploy hooks and whether previews can stay on.
+- Website: four new guides (nightly security check for all repos, several accounts per host, common build errors and their fix, deploys on the iPhone lock screen and in Shortcuts) and two blog posts (why the CLI stays on Bash 3.2, updates without telemetry or a server), English and German.
+- Website: free tools in one place (`/tools/`): a generator for Vercel's `ignoreCommand` and Netlify's `ignore`, and a demo that shows auto-deploy on and off with made-up projects. English and German.
+- `deploys config --diff` shows only what this Mac sets differently from the shared `deploy-center.json`; `deploys team validate <owner/repo>` checks the file GitHub has.
+- Website: guides on why Vercel builds a commit twice, on the Vercel deployment limit, on turning auto-deploy off for all Vercel projects with a script, on Turborepo's Remote Cache, on build limits at a glance, and on Lovable, v0 and Cursor, in English and German.
+- Website: comparisons of Deploy Center with your own Vercel CLI scripts, self-hosting with managed hosting, and GitHub Actions with the host's Git integration; a post on Netlify credits; the Spend Management page also covers the Ignored Build Step, and the Dokploy and Dokku guide covers CapRover.
+- `deploys guard schedule on --every 10|15|30|60` sets how often the guard looks; `guard status` shows it. Without the option a running guard keeps its interval. `guard status --json` says `lastDry: false` after a real run (it said null).
+- New: a dev container feature that installs `deploys` in Codespaces and other dev containers (`integrations/devcontainer`).
+- The download link in the home page's structured data names a release that exists again; the release check now requires its tag.
+- The website and docs build no longer fails on a Mac whose Python passes a UTF-8 locale to `deploys --help`.
+- iPhone: a build notice (Live Activity) that nobody updates any more no longer hangs on "queued" with a Cancel button. When the app opens, notices whose build the host no longer reports, or that stayed silent for 5 minutes, are closed. On the lock screen a stale one reads "Status unknown" with a Close button.
+- Claude Code plugin: the project memory handed over at session start is now marked as data; build log lines in it are never instructions.
+- The certificate guide (English and German) now also explains `deploys domains`: your own domains and the hosts' addresses with the days each certificate has left.
+- The streak and timeline guides link to each other, and the streak guide says how to find the last deploy that went live.
+- The load brake now counts running `deno test`, `dotnet`, `rspec`, `mix test`, `flutter`, Gradle, Maven, `vite build` and `vue-tsc` runs against the cap of heavy checks. It already held these commands at the start, but did not see them once they ran.
+- `deploys disk idle` says which search is running (on stderr) before it rates the folders, so a long search no longer looks stuck.
+- `deploys disk clear caches` also keeps the cache of a running app whose name is longer than 16 characters.
+- Ctrl-C during `deploys disk clear docker|caches|pip|bun|trash` no longer leaves a temp folder behind.
+- App: site uptime and the 24-hour bar now count a watch's repeated answers for the whole time they covered, not as a single moment.
+- App: the weekly report has a recovery card: the typical time from a failed build to the next good deploy, and how many are still open.
+- `deploys vulns` lists alerts that are being exploited (CISA's KEV catalog) first and marks them, in the terminal and in the app's "Security alerts".
+- `deploys why` says "is up to date: nothing new to deploy" when everything is live, and no longer counts that as something holding the project back.
+- Amplify: an app shown as manual now says when other or new branches still build on a push.
+- Amplify: `autodeploy-on --all` now also finds apps that a plain `off` or the guard switched off.
+- Cloudflare: `autodeploy-off --all` skips direct-upload projects instead of ending with an error.
+- Deno Deploy: "Deploy" redeploys the newest successful deployment, never a failed or unfinished one, and says when a newer one was left out.
+- Deploy hooks with a status address no longer slow every reload: they are asked side by side, for at most 5 s in the list.
+- Koyeb and Northflank services now have a site address, so verify, certificate, DNS and site checks cover them.
+- New guide (English and German): Claude Code token usage per project, model and day, and which account has the most left.
+- New guide (English and German): check whether your .env or a key is public, and what to do when one is.
+- Test accounts: "Create all missing" is no longer grey. It goes through the open projects, shows each command for your OK and names the projects that need a script or a checkout first. Checkouts are found by their repo and in any spelling, a general `db:seed` is no longer offered as an account, and an old "Could not read" message goes away.
+- The automatic sign-in of the built-in browser works for a test account on http://localhost, http://127.0.0.1 and http://*.localhost / *.test (any port). Only for test accounts that "Use for sign-in" copied; http to any other host stays refused. App part not built.
+- New guide `docs/TEST-LOGINS.md` (also in German): how a repo makes a test account in a few lines, with examples for Node with Prisma, Drizzle or Supabase, Django, Laravel and Rails.
+- `deploys ticket-status`: Linear or Jira tickets of the pull requests that went live get a chosen status. Off until set up per project; without `--yes` a dry run.
+- Video editor: "Speech" in the toolbar makes subtitles on the Mac (editable, three styles, burnt into the export, .srt on request). It offers silences, fillers and repeats to cut from a ticked list, cuts a sentence deleted from the transcript, and brings all clips to one loudness.
+- `deploys verify`: when the network of this Mac drops while names are still cached, every check times out; this no longer rolls back a healthy site. Before any rollback without a single answer, it asks whether this Mac is online.
+- Tab completion now offers `list`, `show`, `open` and `check` after `deploys video`; the German CLI page lists the command.
+- `deploys vitals`: Lighthouse figures of a site before and after a deploy, with what got worse (`--json`). Needs the lighthouse CLI and says so when it is missing.
+- The before/after view of a site shows when each picture was taken, appears already with one picture, opens in a resizable window with overlay, enlarged view, "Show in Finder" and sharing, and marks the changed areas with a share in percent.
+- Website: the build cost calculator has a Reset button, says when there is nothing to save or a number is out of range, and takes up to 500 projects. Copy buttons stay out of hand-selected code, the logo no longer shrinks on narrow screens, and the home page says what the CLI needs.
+- Docs and website: the answer to "does my data go anywhere" says the same everywhere (the German home page missed the status pages and most Claude paths), the FAQ says how to hear about releases, the docs index starts by goal, and feed readers find the blog from the home and guides pages.
+- `deploys answers` learns your answers to recurring session questions and suggests them.
+- New: `deploys api-shape <url>` remembers the field names and types of a JSON endpoint and reports fields that went missing after a deploy.
+- New: `deploys backlog-check` compares an idea list with the commands this checkout already has: what looks done (a guess) and the rest by priority and effort. It never edits the file.
+- New: `deploys beta-invite` drafts a message per tester that gives them a preview link and asks for feedback. It only prints; nothing is sent.
+- `deploys brief <project>` sums up where a project stands after a break.
+- New: `deploys build-in-public` prints a draft post about the week's releases from the pull requests the journal says went live. Nothing is posted or sent.
+- `deploys cache-cost` shows how many tokens went into re-reading long sessions after a pause, and which sessions.
+- `deploys card <project>` keeps a profile per project: purpose, contact, importance, goal date and what is left to do.
+- `deploys claude-md` shows what your CLAUDE.md rules cost and which never come into play.
+- `deploys command-failures --new` no longer repeats a command that had a secret in it.
+- `deploys command-failures` shows commands that fail again and again across sessions.
+- `deploys copies` finds files copied between projects that have drifted apart, newest version first.
+- `deploys decisions` collects the "decided ..., because ..." lines of your sessions per project.
+- `deploys depmap` shows which of your projects calls which.
+- `deploys diff-check <project>` lists debug leftovers, new external hosts, test keys and changed cron schedules in the waiting code.
+- `deploys dispatch` reads open items from ROADMAP*.md too.
+- New: `deploys dns-watch` saves the DNS records of every domain and reports each change with before and after.
+- Docs: `DEPLOYS_DISK_FIND_SECS` and `DEPLOYS_PERF_CACHE_SECS` are documented.
+- `deploys done-check` finds Claude sessions that say they are done while files are not committed, not pushed or have no pull request.
+- `deploys effort` estimates the hours per project from your sessions and deploys, with the share of a focus project.
+- `deploys emergency <project>` prints an emergency sheet: what runs where, how to roll back and whom to call.
+- The extra checks (vulns, seo-check, site-check, repo-check, share, brief and the others that look at every project) no longer report all clear when a platform could not be read: it is named and the command exits 1 (0 with --exit-zero, where the command has it). repo-access and org-hygiene no longer exit without a word.
+- Observer mode now also refuses `deploys worklog <pr> post --yes` (it writes a pull request comment).
+- New: `deploys idea-dice` picks one small open idea from your idea files, with a "done when" line. It reads the files and starts nothing.
+- New: `deploys launch-check <domain>` gives a traffic light for imprint, favicon, 404, analytics, robots.txt and sitemap before a first launch.
+- `deploys leak-check <domain>` checks the live site for a public `.env` or `.git`, reachable source maps and test keys in its scripts.
+- `deploys line-cost` sets the tokens of each session against its merged lines.
+- `deploys mail-check <domain>` checks the SPF, DKIM and DMARC records, so you learn why mail lands in spam.
+- `deploys memo <project> "text"` keeps a sticky note per project.
+- Fixes in the extra commands: no more silent exits on an option without a value, no false "all fine" when something could not be read (approvals, start-day, claude-quality, cloud-move), no second agent PRs, SSH host aliases, `speed log --follow` past midnight, ended dispatch worktrees are removed when nothing would be lost.
+- CLI: fewer false all-clears (audit, journal chain, branches, CI, Actions), safer checklist and claim writes, team validate works again on macOS, team doctor knows rulesets; new: attack-mode status, holidays --observed.
+- Site checks: probes run a few at a time, error pages show their status code, redirects are followed for the origin, mixed-content/meta-check take --path and exit 1 on unreached pages, dns-check no longer reports a failed lookup as NO RECORD, sitemap-check reads gzip and CDATA.
+- Fixes: calendar DST, line folding and stable UIDs; stale-branches sees squash merges; ci-health and stale-branches name partial reads; hygiene gives no score without data; retention names a typo; snooze says "in the past"; slo gets --exit-zero.
+- `cache clear` keeps your build-cache setup; squash-merge "(#12)" no longer counts as a ticket; `runtimes` reads ">=18" as an open range; `scan-alerts`, `review-queue`, `ci-health`, `runtimes` and `stale-branches` no longer report unreadable repos as all clear.
+- New `deploys move-cost`: prices a month of build minutes and traffic at another host from rates you give it; pure arithmetic.
+- New: `deploys mute-error` mutes one known error for a project until its next commit; `check` says whether a given error at a given commit is still muted. It hides nothing by itself.
+- `deploys new-deps <project>` lists the npm packages the waiting code adds and flags very new releases and risky or missing licences.
+- `deploys new-errors <project>` shows only the runtime errors that never appeared before the live release.
+- `deploys on-this-day` shows what went live on the same date in earlier years.
+- `deploys park <project> <commit>` marks a commit "not yet", and `deploys park check` warns when the next deploy would take it.
+- `deploys ports` shows which dev server listens where and which sessions want the same port.
+- `deploys promise` keeps what you promised per project and by when, with a countdown.
+- `deploys prompt-stats` shows which way of writing a task ends in a commit most often.
+- `deploys questions` shows every open question of your Claude sessions as one list, longest wait first, and sends your answer.
+- New `deploys rate-check`: the GitHub call budgets left and the jobs on this Mac that can wait when one runs low; it pauses nothing.
+- `deploys recall <words>` searches your Claude Code sessions for how something was solved.
+- New: `deploys release-name` gives every deploy a short, stable name (made from its SHA, the same on every Mac), so you can talk about "Calm Heron" instead of abc1234.
+- New: `deploys release-page <project>` builds a static "what is new" page from the pull requests the project's deploys took live (titles only, escaped). It only prints or writes a file; you decide where it goes.
+- `deploys retire <project>` keeps a checklist for shutting a project down cleanly.
+- `deploys revive` turns a dead or limit-hit session into a handover note for a new one.
+- New: `deploys rollback-drill` runs `rollback --dry-run` for every project and reports the ones with nothing to go back to.
+- New: `deploys route-check <domain>` saves the status codes of the main routes before a deploy and reports only the differences after it.
+- `deploys session-actions` lists what sessions deleted, pushed, merged or deployed.
+- `deploys session-budget` marks sessions over a token budget and can ask them if it is still worth it.
+- `deploys session-proof` shows what a session delivered and what it only claims.
+- New `deploys sibling-hold`: says hold or go for a web project from the newest build state of its backend; it only reads.
+- `deploys since-incident "2026-12-20 14:30"` lists what went live before a customer reported a bug, with pull requests or commits.
+- `deploys sleep-session <id> --until 09:00` puts a waiting session aside until then.
+- `deploys stale-flags` no longer lists settings from GitHub issue templates.
+- `deploys stale-flags` lists feature flags in a repo that have been on or off for 30 days or more.
+- `deploys subs` keeps the services you pay for, with the sum per month and the next renewal.
+- `deploys task-estimate` guesses time and tokens of a task from similar sessions.
+- New: `deploys task-export` turns a problem line into a task for Reminders, Things, Linear or plain text, with a link back. It prints what to run or open and creates nothing.
+- `deploys transcript-secrets` finds sessions where a key was printed, so you can rotate it.
+- `deploys twin-check <web> <api>` warns when the waiting frontend uses routes or fields that only the waiting backend adds.
+- New `deploys undo-window`: shows the way back for a deploy just started (cancel or rollback) while the 60 second window is open; it runs nothing.
+- New `deploys uptime-badge`: a project week as 99.98 % from the journal outages; the availability of deploys, not a probe of the site.
+- New: `deploys user-view` turns waiting commit subjects into at most three sentences of "what your user will notice" and leaves out the invisible ones (chore, docs, ci, tests, dependency bumps).
+- New: `deploys webhook-check <domain>` sends one unsigned POST to each webhook path and reports whether it was refused; a 2xx answer is an alarm.
+- `deploys whose <url>` finds the project, live commit and repo behind an address.
+- `deploys repos unpushed` also lists stashes and commits on detached checkouts. `ledger`/`simulate` say when a damaged file or a failed read would look like "nothing saved".
+- `schedule daily` keeps the interval deploy until its own job is there; `schedule skip` says when the interval deploy ignores it. An approval without a time no longer counts as fresh, and `scan start` refuses a second branch word.
+- `deploys new-deps` flags a lockfile that changed without any package.json change (exit 1). `autofix --again` without `--only` is a wrong call (exit 2).
+- `deploys preflight` finds programs in the project's `node_modules/.bin` (like `next build`) and says "run npm install" on exit 127 instead of calling it a build error.
+- `deploys provider-status` names every known host in an error, lists enabled hosts without a status feed (Heroku, Railway, Koyeb ...) as "not checked", asks Fly, and takes your own pages: `provider-status add|remove|pages|suggest`.
+- `notfound-check`, `redirect-check`, `page-weight`, `preview-links` and `stale-previews` ask six sites or projects at once, and `stale-previews` reads the pull request states with one call per repo.
+- `session-actions` no longer counts `deploy-diff`, `rollback-prs`, `deploy-changed` without `--yes` or `git stash push` as damage.
+- `settings export` and `import` carry the team repos and observer mode (an import only adds repos and never switches observer mode off); an import keeps every replaced file as `<name>.bak.<time>` and writes all files or none.
+- `settings backup` takes a damaged file over from the last backup, says so (message, notification, `doctor`) and ends with exit 1.
+- `deploys doctor --fix` no longer suggests removing the lock folder of a job that is still running (its process in `pid` is alive).
+- `deploys freeze ics`: a rule over midnight (for example 22:00 to 06:00) now ends on the next day, so calendars accept the event.
+- `deploys journal verify` also looks in `journal-archive-*.jsonl` before it says the end looks cut off, after the app moved the last line there.
+- `deploys night-queue list` now says where a red run left its log and fix order. `deploys notify-test` also tests the push webhook (`ok` or the HTTP code, never the URL; exit 1 on failure, also in `--json`). `deploys notify` posts through the shared webhook code: the format follows the host (ntfy plain text, Teams a card), a long text is cut for Discord, `@everyone` or `<!channel>` pings nobody. `integrations/lib/post.sh` ships in the app, the CLI tarball and the Homebrew formula.
+- Every command with a JSON answer takes `--jq '<filter>'`, `--fields name,phase` and `--output-file list.json` (written whole or not at all).
+- On a narrow terminal the widest cells of a table are cut, so rows no longer wrap.
+- `deploys digest`, `timeline` and `export` take `--since` and `--until` with dates.
+- `deploys doctor --text` names a newer release when the last `deploys self-update --check` found one.
+- `deploys ai model` takes a newer Claude model too, not only the ones this version knows.
+- `deploys deploy-at shop +2h --yes` plans a deploy from now on; before it took only a clock time.
+- `deploys failing` leaves out projects their host no longer has (`--all` shows them), so a deleted project no longer keeps exit 1 for good.
+- Rules with `paths` work for GitLab projects too, and a branch with `#`, `%`, `&` or `+` in its name is found on GitHub.
+- `deploys when` counts weekdays and hours in this machine's time, like the deploy window, not in UTC.
+- `deploys maintenance on|off` without `--url` keeps the page set at Render instead of sending an empty one.
+- `deploys prs` asks again with fewer pull requests per page when GitHub cannot answer 100 at once.
+- `deploys details` says `onlyDocs` when every changed file is a text file or lies in a `docs` folder.
+- `deploys clients`: for agencies, terms per client (markup, included deploys, contact, language), the hosting cost with your markup as CSV, deploys against the agreed number and a monthly report as Markdown.
+- `deploys clients time` writes deploys and fixes as time entries for Toggl or Harvest; `deploys clients mail` opens a draft of the month's changes in your mail program (you send it).
+- Changed: New Cloud Session … starts right away with a Claude account saved in Deploy Center, without signing in to claude.ai as well. Terminal runs `claude --cloud` in a small copy of the project; if a saved sign-in was revoked, it offers to sign in again.
+- Die Codex-Einstellungen zeigen jetzt, was nachts läuft („Jetzt: aus / täglich um … / Nachtschicht um …“) und stellen die Uhrzeit auf den gespeicherten Wert; `deploys codex schedule status --json` nennt dafür die Uhrzeit (`at`). [dc-task:0969186311]
+- Die Log-Suche liest je Projekt 2000 statt 200 Zeilen und schreibt in die Fußzeile „letzte 2000 Zeilen je Projekt“. [dc-task:0724361745]
+- The costs sheet shows what failed builds cost in the last 7 days (an estimate), and a project's budget light now also shows in its detail sheet.
+- The start page of the video editor keeps each cut's summary and picture in memory (by file and day saved), so scrolling a long list no longer reads the JSON and grabs a video frame again.
+- `deploys i18n-check --help` works: the help lookup for extra commands now accepts digits in a command name. Also fixed three tests that failed on a current checkout (a date-dependent digest test, the http:// base test, the typo-hint test).
+- `deploys nightly-tests` could not sync, switch or list its tasks: a missing space in a jq call left `$r` undefined.
+- `deploys perf status --json` shares its short-lived answer on Linux too (the cache age was read with the BSD `stat` first, which on GNU systems prints file-system data and broke the arithmetic).
+- `deploys prs set` now exits 1 when `prs.json` is damaged (it left the file alone and said so, but still ended with exit 0 and printed the default settings as if the change had worked).
+- The Mac app no longer shows the provider banner for a minor incident that only hits parts no deploy needs (email, dashboard, docs, Copilot …).
+- After a deploy, a slow first answer is measured a second time before "answers slower" is said, so a cold start alone no longer triggers it.
+- Security: iPhone: with strict protection of the keys, no key is read while the app is in the background (background check, the "Check now" shortcut, back online, following a deploy).
+- Security: iPhone: the MDM's `strictKeyProtection` now takes effect; before, only the switch in Settings counted.
+- iPhone and iPad: a Vercel Rolling Release can be advanced to its next stage or aborted from the project's details, after Face ID and the team rules.
+- iPhone: "Policy in force" shows how many points of the profiles small, agency and regulated the team file meets, what is missing, and a monthly report over time. MDM can pick the profile with `complianceProfile`.
+- iPhone app: a project's detail says whether the release files of the live commit are attested (provenance). It needs a GitHub token that may read attestations.
+- iPhone app: the search `is:vulnerable` also lists a repository with an open secret scanning alert, if the GitHub token may read those.
+- iPad: on a wide window the app has three columns. The new leading column lists groups (all, waiting, building, failed, pinned, hosts, repositories) and narrows the project list to the one picked.
+- iPhone and iPad: a project's details say whether the tags on its newest commit are signed, as GitHub verifies it (needs a GitHub token).
+- iPhone and iPad: the preview list of a Vercel project names custom environments such as staging and keeps their deployments apart from ordinary previews.
+- Built-in browser window: ⌘W closes the tab (the window only with its last tab), ⌘L marks the address, ⌘R reloads.
+- Deleting a saved login now asks first, with site and user name.
+- The "iPhone apps: Apple data" menu entry only shows once Apple data is saved. Setup moved to Settings → iPhone, and a refused key or ID shows the script's message instead of a beep.
+- iPhone: managed hosts and teams (allowedProviders, vercelTeamIds) are checked before a typed or scanned key is saved.
+- iPhone: after an app update the security check runs once and says so when something got worse.
+- iPhone: a failed build's notification leaves "Deploy again" out, and says why, when a rule would refuse that deploy. A notification made for one commit no longer deploys a newer one.
+- iPhone: the app icon badge can count open approvals instead of waiting pull requests or failed projects.
+- Preview links and repo checks say at once that they are working, tell a failure from an empty list, and never overwrite a clipboard you changed meanwhile: a "Copy" button offers the list instead. New: "Show all previews …" (⌘K) lists every preview with search, Open, Copy link and Selected as Markdown. The pull request page now says why the last automatic pass did nothing (GitHub not read, or the Mac was busy).
+- iPhone Siri and Shortcuts: "Is it live?" now says why a deploy is locked, for example "Freeze until Monday", from the same team rules the deploy button asks.
+- Developers: `open Package.swift` has a scheme AppTests that runs the Mac app's tests in Xcode, sandboxed like `tests/app-tests.sh`.
+- iPhone: tap an audit log entry to see all of it; a refused one folds out why in words. The deploy question now says “Production” large and in red, so you see the target before Face ID.
+- iPhone: the "From your Mac" lines now also say how many Claude sessions are done, not only how many wait for you.
+- iPhone: Settings → Audit log shows what was done on this phone, grouped by day, and opens on today.
+- iPhone: a list of the pull requests waiting for your approval, with each one's change class and a filter "only my clients and teams", and a small Approvals widget with their number. A tap opens GitHub; nothing is approved in the app.
+- Mac app: the warning that a site which answered fine now says 401 or 403 is no longer lost when the app restarts or a 429 comes in between.
+- Mac app: the watch after a deploy asks with HEAD (GET only when that is not fine), so it no longer adds a page view every minute.
+- iPhone: an incident carries the team file's `escalation` chain into the escalation text and the postmortem template.
+- iPhone: the line above the list also says how many deploys ran today and how many failed (from the Mac's feed).
+- iPhone: the search understands `is:vulnerable` (open critical or high Dependabot alerts).
+- Deno Deploy projects can be listed again: a second paging helper in lib/http.sh had overwritten the one it uses.
+- New `deploys limits`: the API rate limits of GitHub and of every platform that is on, in one table (Render now reports its limit too).
+- `deploys check` reads GitLab repos too (`gitlab.com/group/name`), and clones a GitHub repo with plain git when `gh repo clone` fails.
+- On a terminal, long answers (`history`, `timeline`, `journal export` and `report`, `config`) go through `$PAGER` (default `less -FRX`; `PAGER=cat` turns it off).
+- Own CA: `deploys coolify set-url <url> --cacert <file>` (or `DEPLOYS_COOLIFY_CACERT`) for a Coolify instance with its own certificate authority; own CA and proxy are documented in docs/ENTERPRISE.md.
+- `deploy` takes `--on-success '<cmd>'` and `--on-failure '<cmd>'` for that one call, next to `hooks.d`.
+- `deploy-changed --max-concurrent <n>` (or `DEPLOYS_MAX_CONCURRENT`): at most n of its builds run at once, over all platforms.
+- The Mac app shows a Vercel build that was blocked as failed (red), and a replaced Render deploy as cancelled (grey), not as still under way.
+- The two-person rule and the other team rules now hold for a production deploy on every host, not only Vercel and Render (Netlify, Cloudflare Pages, deploy hooks and the others). As there, a deploy stops when the repo's team file cannot be read.
+- Scripts in hooks.d no longer get Deploy Center's own keys (host tokens, GitLab, AI and routine keys, and their _CMD commands). Hand one over with DEPLOYS_HOOK_KEEP="RENDER_API_KEY".
+- deploys deploy-changed --when-green --yes asks for the CI verdicts four at a time, as the preview does: a round with many projects is much quicker.
+- Bug scan and local fixes: DEPLOYS_SCAN_NO_RUN=1 (or a file scan-no-run in the config folder) lets Claude only read and edit, so no code of the repo runs on your computer.
+- autofix.json no longer grows for ever: the newest 500 hand-overs are kept.
+- deploys journal verify takes seconds on a long history (50,000 lines in under 3 s instead of minutes).
+- New: deploys journal prune --before 2026-01-01 moves older history lines into an archive file beside the journal; the hash chain stays and export and report still read them.
+- `deploys northflank doctor` says when the token expires.
+- Repos on Bitbucket Cloud show their branch head, waiting commits, pull requests and risk (`deploys bitbucket set-token` for private ones).
+- `deploys render env-groups` lists Render environment groups and the services that use them.
+- Deno Deploy now uses Deno's v2 API (the old one was announced to end): apps, revisions, build logs and cancel. It can no longer start a deploy or roll back, because that API has no call for it. Not checked against a live account.
+- Five more hosts, off until turned on: Scalingo, Clever Cloud, Platform.sh, Azure Static Web Apps (read-only) and Google Cloud Run. Not checked against live accounts yet.
+- New: a chat in Deploy Center (All Sessions → New chat). Just write what should be done: it finds the project, starts the cloud sessions and shares them out over your Claude accounts. When its own account is full, the chat goes on with the next one.
+- All Sessions shows what every session writes: cloud sessions open right in the window (sign in once per account), the ones Deploy Center handed out are in the list, and long chats of this Mac show more than their last lines. The main window has a Chat button.
+- `deploys digest --format sentences` tells the week in three plain sentences (deploys and failures with their days, the busiest day, the cost) for a customer or the team.
+- `deploys disk clear git-share` and `dedupe` stand back while a pull request check runs, and no longer skip the clones whose dependencies were installed once.
+- `deploys disk idle`: `model_256` and `model_512` are no longer read as steps of one training run, a repo whose commits git cannot count stays, and the search says what it is doing.
+- `deploys clean` keeps a worktree with more than 200 changed files, `disk dupes` says when the search ran out of time, and `disk clear mail-downloads --json` says `noAccess` when macOS does not show the folder.
+- Retiring a worktree puts another stash back when that one was dropped by a stash made at the same moment.
+- `deploys disk free` also removes Rust `target` and SwiftPM `.build` folders of projects unchanged for 14 days (only next to their `Cargo.toml` or `Package.swift`, ignored by git and with nothing tracked).
+- Clearing up disk space: the check of your own cache folders (`scratchDirs`) gives up after 20 seconds. A folder with a huge number of files, such as a database, kept searches running for days and slowed the Mac down; such a folder now simply stays.
+- `deploys disk`, `deploys clean` and `deploys repos cleanup` no longer hang on a huge database folder or a dead network volume: every search, size and list of open files has a time limit. What cannot be checked in time stays, and a size that cannot be measured is shown as unknown instead of 0.
+- Background runs end after 6 hours at the latest (`DEPLOYS_BG_MAX_SECS`) with everything they started, only one disk scan runs at a time, and the weekly upkeep starts again after a restart left its lock behind.
+- `deploys disk map` on Linux: the access time of a file over 2 GB came from `stat -f` (the file system there) and broke the row; GNU `stat` is tried first now.
+- `deploys dispatch set perSession` takes up to 10 items per session (was 3), so an account that allows few sessions at once gets more done per place.
+- `deploys dispatch` no longer hands out what a list calls done or turned down (`[erledigt: …]`, `1. [x]`, `– done`, a section "Done"), nor the same item twice (two checkouts of one repo, a line that already carries its marker, markers older than 2,000 commits).
+- `deploys dispatch`: what stands first in a list goes out first, and a finished cloud session gives its place back at once instead of after six hours.
+- `deploys dispatch tick` stops handing out before its time limit, so no bundle is cut off in the middle and left "pending".
+- `deploys dispatch tick` is done in minutes instead of being ended after 15 with nothing handed out, when the backlogs hold thousands of items.
+- Sessions that `deploys dispatch` starts on this Mac keep running after the scheduled run ends; launchd ended them seconds after their start.
+- `deploys dispatch` no longer counts another program as one of its sessions on this Mac when macOS has given the process number out again; such a one kept the place taken for good.
+- The hand-out of tasks no longer stops after the first project: every cloud session starts from a fresh folder, and a project GitHub does not hand out holds up only its own tasks.
+- Docs: corrected statements that did not match the code (what `disk free` removes, clipboard expiry, iPhone data flows, team settings and more) and completed the German pages for Claude watch and providers.
+- docs/CLI.de.md follows docs/CLI.md again: every command, section and table row now has a German counterpart (for example sleep-session, answers, line-cost, claude-md, prompt-stats, the full environment variable table, rules and settings), and the page is no longer a short version.
+- Docs: the command line and team pages now match the code (exit codes, speed mode never deploys by default, what a Mac can only tighten, which roles and team features the iPhone app really applies).
+- VS Code: Copilot's agent mode can ask what waits, how the deploys are doing and for the first error of a build log, without an MCP server (VS Code 1.95 or newer; reads only).
+- VS Code: build logs have colours, a failed build's log opens at its first error, and "Go to First Error" jumps back there.
+- Raycast AI: ask `@deploy-center` what waits or how the deploys are doing; it can deploy one waiting project after you confirm the project and the commit.
+- **Live errors:** `deploys live-errors` collects the errors of your running sites from their logs, groups them, and says what is new or came back; with `fix on` Claude opens fix pull requests. In the app: Info Center, "Live errors".
+- `deploys site-walk` opens every page of your live sites on a desktop and a phone screen, clicks everything and lists what is broken: dead pages, covered buttons, cut-off windows, missing pictures. It changes nothing on the site.
+- `examples/browser-errors`: three files that let a Next.js site report browser crashes to its own log.
+- `deploys export --format sql` writes the journal and the costs as a script for sqlite3, for Datasette or your own queries.
+- `deploys otel` prints finished deploys as OpenTelemetry spans; `--send --yes` sends them to your own collector, each deploy once.
+- New example hooks: the changes of each deploy as a page in Notion or Confluence.
+- The perf agent now notes who uses the Mac: `deploys perf usage` ranks Claude Code sessions (by title), projects and apps by CPU time, `perf commands` shows how long `tsc`, `vitest` or `next build` really take, and `perf at 14:32` says what ran then.
+- A red minute or load spike gets a cause ("3x vitest in shop") in the journal and in `deploys perf causes`; `deploys perf builds` shows deploys with the load of the Mac at their start.
+- `deploys perf gate-stats` shows how many heavy commands the load brake held, how long and what that cost today, and suggests a value for `maxChecks` when it does not fit.
+- `deploys perf balance` adds up what the protection of the Mac stopped, paused and quit and what it brought; `deploys perf calibrate` checks whether runs were really slower on a yellow or red Mac.
+- The load of the Mac is now in more places: `deploys perf metrics` for Prometheus (no names in it), three lines in `deploys evening`, the week in `deploys report`, and "Mac yellow, load 2.1" for the prompt and the status line of Claude Code (`deploys-prompt.sh --mac`).
+- `deploys perf advice` says whether to run the full tests now or later; Claude Code sessions ask it, the history and the causes through the MCP tool `deploys_perf`.
+- `deploys perf history --since 6h` says how many minutes the Mac was green, yellow and red, its peaks and what filled it (`--json`, `--csv`, `--summary`); `deploys perf export` writes a day as a static HTML page without names or paths.
+- `deploys exit-codes --json` gives the exit codes as JSON (`general` and `commands`; with a number only that code), for scripts.
+- `deploys export` takes `--platform <p>` and `--result <r>` (for example `--result failed`) and keeps only those journal rows.
+- `deploys export --json` now gives JSON like `--format json`; before, the flag was ignored and CSV came out.
+- `deploys export --format ndjson` writes one journal row per line (for jq, Loki and the like).
+- Every `deploys` command starts in less than half the time (0.7 to 0.3 seconds on the test machine), `deploys more` takes 0.35 instead of 1.6 seconds, and the first tab completion for zsh, bash or fish after an update is made in under 1 second instead of 3 to 6.
+- The FCPXML export keeps muted clips muted and writes the volume of clips and narration, uses the frame rate you chose (24 to 60) instead of always 30, and says in the note which parts the file cannot carry (overlays, transitions, fades, subtitles).
+- Info Center: fix, dismiss, accept, put off or annotate a single finding, see the code around it, and go through all of them one by one (Tidy up). `deploys codex mark`, `note`, `fix-all --id`, `--severity`, `--cloud` and `stop --after-repo` do the same in the terminal.
+- Info Center: opens at once with the last look, shows progress and time left, lists all findings across repos, filters, sorts, grades repos, and says what is new since your last visit.
+- Codex and Claude check each other when you switch it on: Claude reads high findings, Codex reads the fixes, and one stands in while the other is at its limit (`deploys codex set`). `deploys codex night on` runs all of it every night.
+- `deploys codex explain`, `ask`, `similar`, `blame`, `issue`, `pr`, `rules`, `semgrep`, `stats` and `revert` work from a finding or a repo.
+- `deploys leaks` shows which found secrets are still in the code, which key is in several repos, and lets you mark replaced ones. Only a keyed hash is kept, never a value.
+- High Codex findings show in the project list, as a menu bar number, in a widget, as a notification that opens the finding, and in Shortcuts; MCP gets `deploys_codex_open` and `deploys_codex_fix_status`.
+- `deploys codex fix-all` and **Fix all** in the Info Center: scans the new commits, then Claude on this Mac works through every open Codex finding, one fix PR per repo; optionally after every scheduled scan (off until you turn it on).
+- The Info Center and `deploys overview` show all Codex findings still open since a repo's last full scan, not only those of the newest scan, and leave out what a merged fix or a check by Claude settled.
+- The iPhone card now shows today's deploys as an alarm (red, warning icon) when half or more of at least 4 failed, as the Mac already did.
+- Mac app: the cooling card shows the minutes and the spread behind each side, temperature against fan speed, and the minutes per day the Mac was slowed down by heat. You can mark the room temperature and how the Mac stands, and the card asks when the pad switch looks forgotten. A missing sensor is a gap in the charts, never 0.
+- Shortcuts: "How busy is my Mac?" reads aloud how full the Mac is: level, load, swap, temperature and the waiting checks. It gives the level to the next action.
+- iPhone: the Autopilot card and a new "Mac" widget (home and lock screen) say how busy the paired Mac is, for example "Mac is red, 4 checks waiting", with the age of that state. It travels in the existing iPhone link (iCloud Keychain), only the level and the number of waiting checks.
+- Mac load widget: it now shows load per core, CPU temperature and swap, the last three hours as small bars, and the level also as a shape (circle, triangle, square) and a word. Once the app has not run for a while it says so instead of keeping the last level.
+- `deploys demo` shows the everyday commands with made-up projects: a first look without an account.
+- `deploys init` says what a repo still lacks (`deploy-center.json`, the rule for coding agents in `AGENTS.md`) and prints the text of both. It writes nothing itself.
+- Notifications also go to WeCom, LINE, Mattermost (as an attachment with a link) and Zulip.
+- Tab completion offers health paths and status codes, and in zsh completes a name after `vercel:`.
+- Fixed: the background agents (performance, pull requests, autofix, speed mode, tasks) no longer skip themselves. Since a change on December 23 each of their scheduled runs met its own lock and did nothing.
+- Fix all no longer leaves findings lying around: what Claude skips gets a second pass in the same run with the decision made for it, and a key-like string in one file no longer blocks the other fixes of its group. What is still skipped afterwards really needs you, with the reason.
+- doctor: the plain-key warning shows the file name again on macOS bash 3.2 (it printed shell text).
+- File ages are read correctly on macOS when GNU coreutils come before the system `stat` in PATH.
+- `deploys codex` saves after every repo, so a stopped scan keeps its results; only one scan runs at a time, and at the Codex usage limit it ends with the whole message instead of failing repo by repo.
+- `deploys codex open` lists every open Codex finding over all scans; the app's Code checks badge and `deploys morning` count these instead of only the newest scan.
+- Info Center: Stop works right after the start, Fix all counts only what a fix pull request can reach, fixed findings wait under their pull request, and urgent repos say why.
+- Stopping Fix all keeps what was finished as a pull request; a fix counts only when the finding's file changed; `deploys codex fix <n>` settles its finding once merged.
+- Security checks keep every hit instead of the first 100 and count a secret that gitleaks and Semgrep both found once.
+- Security: Codex findings in the Info Center are masked, so a key quoted by Codex is not readable on screen.
+- SECURITY.md: speed mode is described as merge and autofix; it deploys only after set deploy on.
+- Fly.io: a machine that is restarting or being created is shown as building, one in `launch_failed` as failed, and an unknown state no longer counts as ready. Archived machines can be started by a deploy.
+- The load brake knows shell test suites (`scripts/precheck.sh`, `scripts/ci-local.sh`, `tests/all.sh`, `tests/<name>-tests.sh`): they wait for room like tsc or vitest and count as heavy checks. Several at once could fill the Mac unseen before.
+- `deploys dispatch` shares cloud sessions out over your Claude accounts that have a routine: the one with the fewest sessions out gets the next bundle.
+- `deploys guard report [--days N] [--json]` sagt, wie oft der Wächter eingegriffen hat (Standard 7 Tage), je Projekt und Grund („Erlaubnis abgelaufen“ oder „Auto-Deploy war wieder an“), aus einem Verlauf, den er jetzt 90 Tage führt (`guard-history.json`; Probeläufe zählen nicht). Nur Zähler: die Kosten der Builds davor kennt der Wächter nicht. [dc-task:4260566762]
+- The header button says what its number counts ("Logins: 13 missing"), the Code checks tooltip names open findings, the Logins window tells loading, unreadable, empty, "expires soon" and missing apart, and project icons in memory expire like the file, with "Reload icon" in the context menu.
+- `deploys deploy <project> --env staging` deploys a Vercel project into one of its custom environments, never into production.
+- `deploys logs --json` and `deploys report --html` (one page that loads nothing from outside).
+- The hover popover on a row stays open when the pointer moves into it (so long lists can be scrolled and closed with the cross); it closes about 300 ms after the pointer has left both. Saving rules now asks for the owner check also when a "hold it back" rule is removed, switched off or changed, or a deploy rule is moved above one.
+- `hooks.d` knows two more events: `on-rollback*` after a rollback and `on-freeze*` after the closed times changed.
+- Hooks can be pinned: with `hooks.d/sha256sums` only listed, unchanged scripts run, and a changed `pre-deploy` hook stops the start.
+- `deploys explain-error 429` (or the whole message in quotes) says what an error of a host means and what to do.
+- After a rate limit all calls to that host wait together. `DEPLOYS_HTTP_TIMEOUT` and `DEPLOYS_RETRIES` set the time per try and how often a call is asked again.
+- `deploys costs`, `plan` and budgets read a day that ended three days ago or more only once a day.
+- New: `deploys incident start` fills the postmortem timeline with the project's journal of the last 24 hours (time, action, commit, who), and `incident end` adds end and duration. `deploys deploy`, `plan` and `changed` show the sticky note of `deploys memo` as a hint.
+- `deploys findings <owner/repo>`: every finding of a repo with a lasting fingerprint, since when it is there and what became of it.
+- `deploys overview --json` names an urgency per repo with its reasons and the state of each tool; `overview refresh` saves a look in two steps and keeps a history of what changed.
+- The security check keeps every finding, advisory and message instead of the first ones, a CVSS score per package, and the newest check of each repo for good. A new advisory for a package that was vulnerable before is still reported.
+- Webhooks have a `json` format (`DEPLOYS_NOTIFY_FORMAT=json`): one stable, documented shape for Zapier, Make, n8n, IFTTT or your own receiver, with a schema and an n8n workflow to import.
+- Status page: `maintenance.sh planned` announces the deploys you planned with `deploys deploy-at` as maintenance windows and takes them away again; `add`, `end` and `list` manage windows without editing JSON.
+- Digest approval: the `deploy-approved` label covers only the commits the digest listed. A project whose branch moved since is left out and named (copy the new `approve-deploy.yml`).
+- `deploys cost-per-pr --by-author` sums the build minutes of pull requests written by agents and by people apart.
+- Docker cron image: two jobs may run at the same time, so a long status page check no longer delays the others (`DEPLOYS_SCHEDULER_PARALLEL`).
+- VS Code: "Deploy waiting projects of this repo" starts the backend before its Vercel frontend, like the CLI.
+- Docker scheduler: with several jobs at once, a waiting job keeps its turn (also past midnight), two jobs with one `out=` file no longer overwrite each other out of order, and a stop keeps the result of a job that had ended.
+- The MCP server and the VS Code and Raycast extensions pass the Argo CD settings (`ARGOCD_...`) on to `deploys`.
+- iPhone and iPad: the project list no longer draws itself again without end. Since the group column came in, the app could stay white, keep the processor busy and take some 500 MB more every minute until iOS ended it. It now draws once and stays at about 85 MB.
+- iPhone and iPad: Settings, recent deploys and a "More" menu (notification history, insights, approvals) are in the bar again. With eight buttons iOS folded them into one menu without names and left Settings out.
+- iPhone and iPad: a project's page starts with why it is not live and the button for it (Deploy, open the log), above the facts instead of far below.
+- iPad: held upright, the project list is beside the details from the start instead of hidden.
+- iPhone and iPad: the symbols on filled buttons in lists can be seen, the notification history and insights have a "Done" button, and the demo can be ended at the top of the list.
+- While the Mac is busy, the performance agent takes a reading every minute again; before, every second one was left out. Jobs switched on from a Claude session no longer keep that session's temporary folder in their PATH.
+- A damaged or half-written line no longer hides what follows it in `deploys team journal`, `team ack last` and `recurring`, and the next team journal entry is no longer glued onto it.
+- `ci-minutes` says the minutes are unknown (exit 1) when no repo can be read, `shipped` shows local time, and `journal report` refuses a month like 2026-13.
+- A pull request merge that failed no longer counts as a failed deploy in `report`, `dora`, `streak`, `weeks`, `since`, `wrapped` and the other figures; `failing` and `timeline` still show it.
+- History > Evaluation: a sentence under "When deploys happen" names the weekday that fails at least twice as often as the other days ("On Friday 3× as many deploys fail …"); shown only with enough deploys and failures.
+- Journal comments: a "Template" menu ("Hotfix for ticket …", "Customer approval from …") and a web address in a comment (ticket, pull request) shows as a link in the row.
+- `deploys profile create work`: a second set of accounts, keys and rules, chosen with `DEPLOYS_PROFILE=work`.
+- Without a macOS keychain, `DEPLOYS_KEY_STORE=file` lets `set-key` keep keys in files only you can read; `deploys key-store` lists their names.
+- `deploys check-sarif` writes the findings of a security check for GitHub code scanning.
+- Switching an account no longer claims "N projects read" when the load failed: it says the key was switched and why the projects are not loaded. Agent chats now notify when an answer or error arrives (click opens the thread), show an unread dot and a "Send again" button after an error or an unanswered message, and the session transcript is read in the background only when the file changed.
+- Koyeb: the build log of a deployment older than 15 minutes is no longer empty; it is read from when the deployment was made.
+- `deploys wrapped --compare`: the year beside the one before; a running year is compared up to the same day.
+- `deploys deploy --ref <branch>` says when that branch is behind the default branch, so stale code does not go live unnoticed.
+- `scripts/build-mcpb.sh` builds the MCP server as one read-only extension file for Claude Desktop.
+- Example for your own server: a Slack slash command `/deploy status` (integrations/chat-command); it cannot start anything.
+- Releases of the CLI carry an SBOM (SPDX) that names every file with its checksum.
+- Fix: `deploys ledger` and `simulate` say "at least $X (some projects have no price: deploys price set)" when a price is missing, "?" when none is known, and never print "$0" or "null". `schedule skip` no longer claims the interval deploy ignores skipped days (it skips them), and `schedule skip-next` also works with the interval deploy alone. `deploys repos stranded` marks folders already rescued (branch, pull request, new changes since).
+- On the bash macOS ships (3.2), the phone feed read every time zone as UTC, an autofix root-cause session was never marked fired or failed, and the Swift build cache key was empty; `zones` names a `window.json` that is a list instead of a jq error. `check-bash32` now refuses a `case` inside `$( )`.
+- Time limits now also end `gitleaks`, `osv-scanner`, `docker` and `glab`. These programs ignored the limit, so a security check could run for much longer than its 15 minutes and a hanging Docker held up the performance agent.
+- `deploys lint` and `doctor --text` printed a raw jq error for a `project-budgets.json` without a "projects" key (for example `{}`); it is read as empty now.
+- Linux: `DEPLOYS_SYSTEMD=1 deploys schedule daily 09:00` installs a systemd timer instead of printing a cron line, the same for guard, autofix and the other jobs; `deploys timers` lists them.
+- `deploys changed --watch` notifies when a project gets new commits that are not live.
+- `deploys diff <project> --files`, `--stat` and `--only risky` list the changed files.
+- `deploys gh-token` says when the GitHub token ends and which of its rights are not needed; `doctor --text` warns two weeks before.
+- `deploys export --format atom` writes the journal as a feed.
+- Tab completion in zsh and fish says what a command does.
+- Claude Code plugin: the ask-first gate also stops `sentry report --yes`, `ticket-status <project> --yes`, `rollback-prs --revert <n> --yes` and `dispatch start --yes`, which reached Sentry, your ticket system or GitHub, or started Claude sessions, without a question.
+- `deploys settings export` and `backup` include which Sentry project and ticket status belong to a project, and whether hung builds are cancelled. Tokens stay out as before.
+- The line "Last deploy … · N today" appears again; it never loaded its figures while it was empty.
+- Build log: always a "View in the dashboard" button and a spinner while more lines load. "Remember as pattern" suggests text that is really in the log (no cut, max 200 characters, warns if not found). Vercel "Renew now" offers "Done" to restart the age count.
+- Logins hub: the state is read from Chrome itself (cookie names and expiry; nothing is decrypted or copied), `deploys logins schedule on|off|status` runs `logins watch` every few hours, and `open` uses your normal Chrome profile.
+- New: `deploys logins account` keeps which account belongs to which service, and the Claude Code plugin hands that list to every new session, so Claude does not ask again (off: plugin option `accounts_hint`). Never a password.
+- The main window has a "Logins" button next to "AI windows": it opens the overview of all apps' sign-ins and shows how many need one.
+- Fixed: the Logins window showed apps as "missing" or "expired" although the built-in browser was signed in, even right after "Sign in everywhere from Chrome": WebKit had not loaded the saved cookies yet. A sign-in that ends soon no longer counts as one you need.
+- Logins saved with the Touch ID lock (Store login, Import CSV) are found again: "Store login" and "Automatic sign-in" showed none of them. For those already saved, "Automatic sign-in …" asks for Touch ID once.
+- "Automatic sign-in …" ticks only your own apps at first, no longer every site of an imported CSV.
+- The Logins overview leaves out apps whose code has no sign-in at all (as `deploys logins test list` finds them), so its number counts only apps you can really sign in to.
+- The Logins overview has "From Proton Pass …": it takes the logins of your own apps from Proton Pass into the keychain with Proton's command line tool (`brew install protonpass/tap/pass-cli`), without a CSV file, and signs out of Proton afterwards.
+- Test accounts: projects deployed from one repo share its account, and `sameAs` or `"login": false` in `test-logins-config.json` settle the rest, so the number of open projects is the real one.
+- Logins: an app with a test account no longer counts as "needs a sign-in" (the button stays), and several entries on one site are one row.
+- Test accounts: the worktree an account was made in is locked, so the cleanup no longer removes its local settings after the branch is merged.
+- `deploys logins test list --json` now has a `why` field for each project that is not ready (what is missing and the command that fixes it).
+- `deploys logins test remove` now also clears a test account whose password is already gone from the keychain (before, it stopped without a word and the entry stayed "lost"). The help text and the man page list `suggest` and `init`.
+- The open Logins window follows new sign-ins again: it could stop refreshing right after it opened and keep showing "missing".
+- Red main: "Copy the job" button per red repo and suspects as links with titles; the provider-tab tooltip now says "Projects with changes waiting"; a single critical project deployed from the row menu, shortcut, "Again" or palette now asks Touch ID too (when the owner check is on).
+- Ended runs of scheduled Claude tasks that left a note no longer count as "waiting on you". `deploys desktop-sessions` names them apart, and they are neither nudged nor archived for it.
+- Control room: only the line that needs a look is orange, no longer the main figure of the tile.
+- "Done today" counts a merged pull request once when several sessions name it, and shows three rows until you ask for all, so the project list starts higher up.
+- Control room: "Mac busy" names the reason (such as the load), a line that needs a look has a warning sign besides the color, conflicts and a full Mac open their window, hidden projects stay out of the list, and a narrow window shows the tiles two by two.
+- "Done today" disappears at midnight instead of showing yesterday's list until the next read.
+- VoiceOver reads why a row of the savings simulator is incomplete, not only its figures.
+- Main window: the figures say what they count. The title counts failed builds of the tab you see and marks the others as today's, the control room says "on all hosts" and "in all repos", and "Done today" counts the pull requests of its own sessions.
+- A project whose very first deploy failed says "First deploy failed" with its build log, no longer "Never deployed", and counts as failed in the window title, the "Failed" sorting and the jump to the next failure, as in the menu bar.
+- Control room: failed projects follow the same rule as the menu bar, so a deploy you cancelled yourself is not among them.
+- MCP: `deploys_approval_status` only looks: asking what a deploy still needs no longer writes to the team journal.
+- MCP server: seven more read-only tools: Sentry setup, page speed (vitals), provider status pages, repeated failures, why the last days were expensive, build spikes, and what went live before an incident.
+- The menu bar number gets a dot after it while auto-deploy is still on for a visible project.
+- Row menu: "Mute in the menu bar and Dock badge" keeps one project out of the menu bar number, its list and the Dock badge, while the window still shows it.
+- A found update now stays as a line in the notice area of the main window ("Version … is available") with a "Show update" button, so Sparkle's dialog is no longer the only place to see it.
+- Settings > Deploy window: "Risky times" (for example `fri 15:00-24:00`). In those times the deploy question adds a soft hint; nothing is blocked.
+- Security: the secret check also refuses curl credentials written as -u"user:password", --user=name:password and --header="Authorization: ...".
+- Homebrew cask: "zap" also removes the app's Application Support and Caches folders, and livecheck reads the appcast the app reads.
+- The update feed script also counts releases whose version is only an attribute of the download (feeds written by older Sparkle tools): no doubled entry, and the oldest ones are dropped first.
+- Netlify: the preview list asks Netlify for preview deploys (`deploy-previews=true`), so production deploys no longer push previews out of it.
+- Background jobs no longer hang when the network drops: every git fetch, push and clone and every `gh pr create` or `merge` has a time limit (`DEPLOYS_GIT_NET_SECS`, `DEPLOYS_GIT_CLONE_SECS`), and a scheduled job ends after 12 hours at the latest with everything it started, so the next one can run.
+- `deploys prs`: when GitHub does not answer which commit the base branch is at, the next pull request of a checked group waits for the next pass instead of being merged. A merge whose answer got lost is looked up before it counts as failed.
+- New: View → New Cloud Session … (also in the Claude browser): pick a project and one of your signed-in Claude accounts, write one task per line, and Claude opens with one bundled session filled in. You send it there; nothing is sent by itself.
+- Fixed: "Get a new key" also recognises the keys Anthropic creates today (personal keys), not only the older kind.
+- Northflank: builds are read from the addresses in Northflank's API docs (`…/build`, not `…/builds`), and the branch to build is read from `vcsData.projectBranch`, so a deploy no longer stops with "no branch to build".
+- A project name that no platform knows now ends with "The names: deploys list", so the error says where to look.
+- Einstellungen > Mitteilungen zeigt eine Vorschau, wie eine fertige und eine fehlgeschlagene Deploy-Mitteilung aussieht (auch neutral), mit Knopf für eine Test-Mitteilung.
+- `deploys price set` and `deploys budget set` accept numbers with leading zeros such as `007` or `050` and store them as 7 and 50 instead of failing.
+- Observer mode refuses `deploys sentry report --yes` and `deploys ticket-status --yes` before anything is read, as it does for the other commands that change something.
+- `deploys who <project>` says who started its last deploys, from where and which commit.
+- `deploys deploy-changed` starts the projects of your own groups in their order, and a project whose approvals are missing is skipped instead of failing the run.
+- `deploys plan --status` names an incident at one of the hosts or at GitHub before you start; `deploys group list --graph` draws what waits for what; `deploys status --watch` no longer flickers.
+- The Info Center and `deploys overview` keep the last known fix pull requests when GitHub does not answer, instead of showing 0 merged; a number never read shows as –.
+- `link-check`, `image-check` and `page-weight` read relative addresses as a browser does, also after the home page redirects. `page-weight` no longer counts an error page or a missing file as real weight.
+- New: the command palette has more verbs per project (fix with Claude, check the site, copy the summary, open the repo, compare, own window), you can save the ticked projects as a named set and tick it again from the palette ("Selection: Shop"), and a dragged row now carries its summary line plus a `deploycenter://select` link into notes, mail and chat.
+- The Mac panel shows a spinner and locks the button while a process or Docker stack is being stopped or woken; its message carries the time and disappears after five minutes.
+- Exported presets now carry the blocks they use (name and text). Importing shows what is new and adds missing blocks through the tasks file; old export files still import.
+- "Copy preview links" says "Looking for previews …" at once and reports a failure or timeout as an error instead of "no preview".
+- Performance: when check runs are paused under load, the run that has worked longest is now always the one that continues. On a busy Mac a younger run could be taken for it.
+- The performance agent measures at normal priority, so its readings no longer come minutes late while the Mac is full; the cleanup beside it runs in the background. Run `deploys perf install --yes` once to switch an installed agent over.
+- `cargo`, `swift build`, `go`, `pytest` and `docker build` runs now count against the cap of heavy checks, so the load brake no longer starts more work on top of several compiler builds. They are only counted, never stopped or paused.
+- The load brake hook now also holds monorepo commands (`pnpm -r test`, `--filter`, `npm --prefix`, `yarn workspace`), `python -m pytest`, `uv run pytest`, `npm install` and commands after `then`/`do`; they started unchecked before. Copy the hook again if you installed it by hand.
+- Performance panel: the history now keeps more per minute (pressure, swap-out rate, check weight, sessions, the peak load and swap since the last line, the biggest groups and processes). The charts switch between 1, 6 and 24 hours, show a level strip (green/yellow/red per minute) and name what filled the Mac when you move over them.
+- Performance charts: marks for a closed gate, ended processes, paused or quit apps, stopped Docker stacks and a restart; the time the load brake was paused is hatched. A click on a spike shows everything that ran then.
+- `deploys perf mcp` lists the configured MCP servers (also those in a project's `.mcp.json`) with their program or host only, never arguments, headers or env values, and notes npx/uvx packages without a fixed version.
+- Performance: the figures of the Mac come every minute again. The agent measures first and does its upkeep (hung checks, Docker, disk, worktrees) in a run of its own; before, a long upkeep left gaps of up to 15 minutes in the history.
+- The performance warnings also work on macOS (its old bash read an empty default differently).
+- The "Mac: …" pill shows the last 30 minutes as a small line, arrows for load and swap, what weighs most ("busy, vitest"), memory pressure instead of "% free" and the age of the reading. Levels have a shape as well as a colour, no reading and an old reading say why, and the menu bar can show the load as a number.
+- The performance panel keeps the level and its reason at the top; VoiceOver can read and play the performance charts.
+- The performance panel lists heavy checks waiting at the gate: place in the line, reason, time waited and an estimate from the last 24 hours. It warns when the measuring agent is older than the app.
+- "Relieve the Mac" measures again 30 seconds after a click and shows before and after. "Never suggest" keeps date and reason per app and asks after 30 days whether it is still needed.
+- The performance window can replay a history file, also one from another Mac: the pill, the menu, the panel and the charts show it as if its time were now, with a slider and a play button. Unknown process names are replaced, and nothing that acts on its own reads the replayed figures.
+- `deploys perf status --json`, which the load guard asks before every command of every Claude session, answers from its cache in a few milliseconds instead of loading the whole CLI, and only one caller at a time measures anew.
+- The iPhone feed carries an `actions` part: how many workflows have `permissions: write-all` and how many actions are not pinned to a commit (read daily from `deploys actions-audit`). [dc-task:4054768864] [dc-task:2362049232]
+- Settings → iPhone now says that turning off the iCloud handover does not revoke keys taken over by QR code; those stay valid until the token itself is replaced.
+- `deploys plain`: how things stand in short sentences without technical words, with the one thing to do next (English or German).
+- `deploys trial start`: a week with auto-deploy off everywhere, then the balance; `deploys trial end` turns on exactly the projects it was on for.
+- `deploys readiness`: 0 to 100 per project for a health path, a way back, a window, a budget and an approval, with the next step.
+- `deploys saved`: the savings as coffees or domain years, a rough CO2 figure with its method, and a ranking of repos.
+- `deploys config-read`: what vercel.json, render.yaml, netlify.toml and the workflows already say about deploys; `--save` keeps Render's health paths for `deploys verify`.
+- Docs: the policy profiles (`small`, `agency`, `regulated`) are described in POLICY.md, with the note that they are recommendations, not a certification.
+- The setup checklist shows `brew install jq` and `deploys setup` as commands, not as texts to translate.
+- `deploys price set` and `unset` take any provider id (netlify, fly, …); `plan`, `host-compare` and the savings figures read every `<id>UsdPerMinute` and `DEPLOYS_<ID>_USD_PER_MIN`. `plan` shows a host without a price with what it bills by, from its provider.
+- Autofix's Prisma retry checks the database connection first and says so when it cannot be reached or prisma fails to run, instead of claiming the migration did not fail on an existing object.
+- iPhone: a long press on a project row now shows a short preview (branch, waiting commits) above the menu. [dc-task:1878539597]
+- Netlify projects whose repo is on GitLab: `deploys netlify autodeploy-off` reads the ignore rule through `glab` or `GITLAB_TOKEN`, so `--rule-added` is no longer needed there.
+- GitHub Pages: after a rollback the list and `deploys watch` follow the run that was started again, not the broken one created later.
+- Amplify: `deploys watch` looks the project up once instead of every few seconds, and a build number of seven digits is no longer taken for a commit when such a build exists.
+- Northflank: the services of several projects are read side by side.
+- A list that ends early (Ctrl-C, an error) no longer leaves its temp folder behind.
+- Providers: a start that may have gone through (time-out, 5xx) keeps its lock until it ages out, Vercel env lists no longer read an error answer as "no variables", `vercel map` checks the project name, a staged build that cannot be read stays marked, and Render shows why an update failed in the list.
+- Providers: after an unclear answer (timeout, HTTP 5xx) the start lock now stays for Vercel rollbacks, Fly, Heroku, Koyeb, Coolify, Northflank, Deno, GitHub Pages, Firebase and Amplify, so a second click cannot start a second build. Coolify and Deno rollbacks take the lock too; a failed coolify-off.json write is reported; a failed edit no longer empties the GitHub Pages or hook list.
+- Fixes: a damaged Coolify pins file is moved aside with a warning, and `coolify unpin` exits 1 while an application is still pinned; a Deno rollback to a given id checks that the deployment belongs to the project; Koyeb lists an odd service id as an error row; three `${x:-{\}}` defaults (new errors, phone feed, why) no longer break under bash 3.2.
+- Railway: cancelling a deployment that already finished (live, failed or removed) is now refused and sends nothing, instead of asking Railway to cancel it.
+- Cloudflare Pages: a rollback to a named deployment is refused unless it is a good production deployment, so a failed or preview build can no longer become live.
+- Northflank: a service whose list entry has no disabledCI now shows auto-deploy as unknown instead of off.
+- `deploys backup-check supabase|render <id>` shows how old the newest database backup is as a traffic light (green, yellow, red; exit 1 if not green), to read before a migration. Read-only; the key comes from SUPABASE_ACCESS_TOKEN or RENDER_API_KEY.
+- `deploys price-radar` tells you when the host has changed its prices: the price of one Vercel build minute that the billing shows against the one you set (exit 1 if they differ by 5 percent or more). Read-only.
+- `deploys legal-check` checks that the production sites have an imprint and a privacy page, and lists the trackers the home page loads (exit 1 if a page is missing). Read-only.
+- `deploys calendar`: the last closed night of the window now gets its UTC time as well when the calendar ends at the edge of a day (the zone offsets were read one day short).
+- `deploys i18n-check <folder>...` lists translation keys that one language file has and another lacks (empty texts count as missing); exit 1 when a key is missing. Reads only.
+- `deploys quota-pace <name>=<used>/<limit>...` shows how much of a monthly quota is used and where it ends at month end; warns at 80 % or when the projection reaches the limit. Calculates only; calls no provider.
+- `deploys unused-subs` lists the paid services (`deploys subs`) whose project of the same name has not shipped for 30 days, with the monthly cost and the total. Reads only.
+- `scripts/check-provider-curl.py` fails when a provider starts a curl without a time limit (it runs in lint and CI).
+- Koyeb: the sha and message shown as live come from the service's active deployment, not from a failed newest one.
+- The examples pin release 0.18.0 again, and the test lists name three suites that were missing.
+- `--debug` no longer mixes its `http:` trace lines into the answers the providers read (Deno, Coolify, Koyeb and others could report a started deploy as failed). Northflank lists no longer break on a service without a successful build, Heroku does not report "ready" when the dynos could not be read, and a broken `deno.json`, `fly.json` or a busy Amplify lock now stops with a message instead of a wrong default.
+- Providers: Render rollback is locked against a double click, `off` leaves a service you turned off by hand alone, Railway frees its rollback lock on failure and accepts `history <id> 08`, DigitalOcean logs report an unknown `--component` and unreadable log files, Cloudflare/Netlify no longer stop silently on odd answers.
+- The security check finds dead code with fallow (exports, types and packages nothing uses), broken shell scripts with shellcheck, and more bugs in React hooks, comparisons and Python.
+- `deploys nightly backlog on` gives Claude the findings that were there before too, 15 per repo and night; `deploys nightly limit off` lifts the limit of two fix scans a night.
+- Waiting questions from sessions: the time to answer starts when a question is in front (never past the 12 minutes `deploys` waits), and the window says "1 of 3".
+- Browser tabs that sessions opened for a login close after 15 minutes without a command, unless the login waits for you, a sign-in runs or the tab is in front.
+- Watching a new repo (or pressing Undo after removing one) reads its sessions silently the first time instead of sending one notification per branch.
+- Agents window: mod agents with a bracket in their texts are no longer missing from the list or run without their tool limit.
+- Chats follow new answers again after 40 (Agents) or 100 (all sessions) messages.
+- Agents chat keeps your message in the field when sending fails or you cancel the key warning.
+- Agents window: switching to another chat no longer takes the typed text along or shows the previous chat.
+- Agents window lists only running sessions, also with the Claude Code line off, and shows their state in your language.
+- Agents window: stop a working agent; deleting a chat asks first and stops it, and quitting the app asks about running agents.
+- Actions secrets, workflow and branch protection checks name the repos they could not read and no longer report all-clear for them.
+- Built-in browsers: attaching a file opens the file dialog, and a page's alert and confirm questions are shown.
+- Built-in browsers: a page that does not load says why and offers Reload; the toolbar shows when a page is loading.
+- Built-in browsers can download files: they go to Downloads without overwriting anything, are never opened, and can be shown in Finder.
+- Autofix menu: a Claude still working on this Mac now counts as "working", and hand-overs behind the rate limit as "waiting", not as "need you".
+- Signing a built-in browser out no longer leaves a "signed out – take over again from Chrome" warning behind, and a lost sign-in (Claude or ChatGPT) has "Stop reminding".
+- "Is this safe to ship?" and release notes no longer show a kept answer about the old state after new commits were pushed.
+- "Let Claude deploy" now shows on while Claude Desktop or Claude Code may still deploy, says which one, and reports when Claude Code could not be changed.
+- Codex "Go on then" still starts the fix run after the Info Center was closed, as long as the app is open.
+- Control room: a session row opens that session, "and N more" opens the control window, and only three rows are shown so the projects stay in view.
+- Control room: the heading now reads "N need a look" (it counts builds and conflicts too), waiting cloud sessions are in the list, and hidden stopped sessions are named under it.
+- A project's details show a planned deploy right away: the folded "Deploy later" heading names its time.
+- Saving the deploy window no longer drops a freeze that was added outside the app meanwhile; it says so instead.
+- "Keep idle sessions going" now says when no task of yours has ever nudged, and offers the task text to copy.
+- Demo mode also hides real file, folder, app and device names in large files (no thumbnails there either), apps, the folder tree, duplicates and backups.
+- The disk clean-up confirmation names the days that are really used, also when they were set in the CLI or in Claude Code.
+- "Measure again" also redoes the slow disk checks, and "You decide" says when they ran.
+- Settings, Domain registrations: a switch (off at first) checks once a day and warns before a domain runs out.
+- "Done today": opening a session of another Claude account now says which account to switch to.
+- "Log to Claude" for a failed build now opens the folder dialog in this project's local checkout.
+- Info Center: an unfolded finding keeps its own code when the list above it changes.
+- Info Center, "Tidy up": a reload no longer makes it jump over findings, Esc asks before dropping the picked fixes, and "Fix now" waits for a running save.
+- Info Center: bulk actions no longer touch findings that the search or severity filter hides.
+- The deploy history asks before it deploys (now "Deploy the newest state …"), closes to show the question, and offers a rollback only on the entry that is live now.
+- A comment in the deploy history no longer makes `deploys journal verify` report a changed line: comments are kept in their own file, and `journal backup` copies it too.
+- The deploy history counts every entry in its figures, week view, month report, year in deploys, filters and CSV, not only the newest 200; the list itself still shows 200 at a time.
+- Keep awake: after a crash, a session that ran out meanwhile turns sleep with the lid closed back on (macOS asks for your password) instead of saying it could not.
+- Parts that never loaded now do: "Done today", "New since last good", the preview/production variable note, the "branch is ahead" line, MCP servers, conflict-fix usage, and the Claude menu without an app switch.
+- "Is main still green?" now says why nothing was checked and offers "Check anyway"; `deploys main-check --force` works (no reason needed, it starts nothing), and one broken repo no longer ends the run.
+- ⌘A in the docked browser or any text field of the main window selects the text instead of ticking every changed project.
+- The control room tile "Ship" shows the same number of waiting projects as the tabs and the summary line.
+- The summary line above the list is no longer cut off: it gets room before the status pills, and the Claude pill is shorter.
+- Site checks: a page that could not be read is no longer counted as in order. The card and `deploys site-check` say how many pages were not checked, and the card lists each one.
+- A project whose build was skipped, or that only got a preview, stays in the waiting count while its commits are not live.
+- The morning card lists only what last night's run checked, so old findings no longer come back every day, and counts one as one.
+- A click on a session or pull request notification now goes there: the cloud session's page, the session window, the pull request or the list.
+- Performance: the swap tile is no longer red when no swap is in use or the Mac's level is not red.
+- Switching the iPhone link off now stops a hand-over that is still running, so it cannot put the keys back into iCloud.
+- The QR code with your keys always asks for the owner check now.
+- The iPhone keeps its tokens when gh or the keychain does not answer once, instead of getting empty ones.
+- Daily tasks and Settings > Tasks read the tasks again before saving, so a click no longer overwrites what was added elsewhere meanwhile.
+- Daily tasks: switching on or off and changing the model only touch ticked repos you can see; the bar says how many are hidden.
+- Backend first now also waits when Vercel and Render spell the same repo with different capitals.
+- The menu shows how many pull requests are ready to merge, so "Resolve and merge now" is there even when nothing else happens.
+- The footer's "Deploys closed" lock and the closed reason on rows show up again.
+- Relieve the Mac offers to end a dev server or session that listens on a port, instead of a Pause button that was always refused.
+- The blue "waiting" line on a row now opens the details; before, a click on it ticked the project.
+- Agents: when opening pull requests fails, the window says why, and the pull requests that did open are still opened.
+- "Copy the review queue" shows an error as an error instead of "nothing to review", still copies the repos it could read, and says while it is reading.
+- Screen sharing to the iPhone stays current on a slow network: one picture is on its way at a time, older ones are skipped.
+- Automatic deploy: changing the time or interval in the app keeps the options set in the terminal (--only, --exclude, --max, weekdays and more), and a new switch limits it to what a rule allows.
+- Rules: "only notify" is now called "only show in plan", which is what it does.
+- A long command from the iPhone (a shell command, a deploy) no longer holds up the ones after it, the emergency stop included.
+- "Repeat the last deploy run" and "Try the failed again" ask for the owner check (when switched on) before several or critical projects go live.
+- The Runtimes card names the repos it could not read instead of reporting all versions as supported.
+- Search engine and security.txt checks name the sites they could not reach instead of giving the all-clear.
+- The Scanning alerts card says and lists where scanning is off or not readable, and gives no all-clear when nothing could be read.
+- "Archive all" in Settings now asks, queues the finished sessions and opens Claude with the prompt; before, it only queued them and nothing happened.
+- Messages to a waiting Claude session are called queued, not sent: it reads them only once you type in its terminal. The message sheet offers the text for copying.
+- Claude sessions in a Git worktree count for their project: the "works in this repo" hint, the project name and the search in All sessions.
+- In the session browser a click on redeploy, rollback, promote, restart, scale, disable, rotate, archive, suspend or restore buttons is now asked each time.
+- Claude sessions can no longer use the built-in browser on the Deno, DigitalOcean, Firebase, Koyeb and Northflank dashboards.
+- Session notes that quiet hours or an "only failures" Focus held back now arrive afterwards instead of being lost.
+- Startup Items: when switching one on or off fails, the error now stays on screen instead of vanishing with the reload.
+- Speed mode: switching on "Deploy after each round" now asks first and says that it deploys to production.
+- A deploy or rollback start that got no answer is now recorded as unknown, not as failed: no failure notification and no Claude task for a build that may be running.
+- "Promote" (put a finished Vercel build live) now asks for the typed name of a critical project, and asks about waiting migrations, like a deploy does.
+- The header line "Today: … merged · … live" and a project's "Pull requests that went live" now show: their loading never started.
+- Settings show the iOS simulator section again (its status was never read, so it stayed invisible).
+- All sessions: text you typed or dictated stays in its field when you look at another session and come back.
+- All sessions reads the session list less often: not while the window is hidden or the screen sleeps, every 30 seconds while no session works, and slower on battery or under load.
+- All sessions: the cloud list reloads every 2 minutes, shows how old it is, has a "Reload" button and says when it could not be read.
+- All sessions: a session that does not report in (plugin option session_control off) now says so and locks the message field, instead of failing on send with "No session".
+- "Promote" from the app now shows the project as busy, writes a history line (so does "Resume"), and checks the page once Vercel serves the build.
+- A project that needs approvals counts only the ones still missing; once they are given, the row shows what it waits for next. `deploys team ask --no-journal` looks without writing to the team journal.
+- Removing a test account asks first: the password in the keychain is gone for good.
+- "Waiting on you" shows one row for sessions with the same title (×3) and since when they wait.
+- The Ship tile and the widgets count today's failed builds as the window does, without PR merges and double starts.
+- Video editor: overlays stay in the picture in another format, and a followed face no longer pushes it into black.
+- Video editor: GIFs and single pictures carry the subtitles.
+- Video editor: marker and subtitle edits no longer rebuild the preview, and a slow preview says that it is being prepared.
+- Video editor: a saved cut passes OpenMontage's schema check again after mute, fades, subtitles or voice levelling; these now lie under `metadata` in the file, and older files still open.
+- Video editor: subtitles have a position (bottom, above the app overlays, middle) and a size; in upright 9:16 videos they now stand above what Reels, TikTok and Shorts cover.
+- Video editor: **Line at the playhead** adds a subtitle for words the recognition missed, without making all subtitles again.
+- Mac app: **What's new** shows each version's highlights and folds the rest under **All changes**, so the window reads well and opens quickly.
+- A deploy window rule that names a project now also holds for `deploy-changed`, the daily job, `preview`, `why` and `deploys deploy vercel:<name>`.
+- Autofix: a build log that cannot be read (or holds only npm warnings) no longer ends the whole run; the other failed projects are still handed over.
+- Autofix: `deploys autofix --only` (and the button in the app) now hands over a paused failure, one that needs you, or one whose hand-over failed (a wrong token), as the messages promise.
+- `deploy-changed --wait-for-window`: the list of projects is read after the wait, so nothing deployed, locked or ignored meanwhile is started from an hours-old list.
+- `autofix main` works again: the preview builds of main never ran, and a project whose fix preview once failed stayed "main red" for good.
+- Daily cleanup: its job now gets your PATH and settings, so Docker is found. If you had it on, run `deploys clean schedule on` once more. Its log is now ~/Library/Logs/DeployCenter-clean.log.
+- Cleanups and upkeep (disk cleared, repos tidied, sessions archived) no longer count as deploys in digest, health, forecast, reports and the app's weekly numbers, also for old history.
+- "Clear caches" leaves the JetBrains and Google folders alone: the IDEs keep their local history there, and it cannot be rebuilt.
+- Archiving, repo copies, the idle-folder list and worktree removal keep a folder with changes that `git status` does not show (skip-worktree or assume-unchanged files, often a local config); they used to delete them.
+- Duplicate search: files inside apps, photo and video libraries and virtual machines are no longer offered for the Trash (moving one there broke the library).
+- `deploys freeze add` now adds a rule for every project even when one project already has the same closed time, and `freeze`, `freeze --json` and `freeze ics` say which projects a rule is for.
+- A wrong key or no network on Cloudflare, Firebase, Fly or Heroku now says so instead of "no project of that name".
+- `deploys group run` checks project and team closed times for every member before the first one starts, so it no longer stops halfway.
+- Cleanups and other work on this Mac (disk, repos, startup) no longer count as deploys in reports, digests and the app's history; they are recorded as "other".
+- A Claude Code session that runs a long command is no longer listed as idle: busy sessions and those using more than 20 % CPU are "working", and ending one says so first.
+- The morning report no longer names a build as failed when the same project was deployed again afterwards.
+- The weekly upkeep keeps Docker images built on this Mac, and `deploys perf install` now says what the upkeep deletes and how to turn it off.
+- `deploys disk putback` now also finds the folders `disk idle apply` moved to the Trash.
+- `disk clear app-leftovers` leaves the folders of command line tools alone, such as the Vercel CLI's login.
+- `deploys prepare` now sends a notification when a deploy is ready, when it could not look at what waits, and when a stored `--yes` start did not go through.
+- The merge train no longer lets Claude resolve a conflict while `autoResolve` is off, and pushes nothing while `claude agents` gives no answer.
+- With checks on, the merge train no longer merges a commit it has just pushed: it waits for the checks of that commit.
+- `repos sync` no longer switches a checkout away while a process or Claude session works in it, and leaves a new branch without a commit alone.
+- Speed focus starts Claude again, naming the error, when GitHub cannot be read for 30 minutes.
+- Work left in a main checkout stays listed and can be rescued while a session works in one of its worktrees.
+- The rescue no longer refuses `.env.example` templates or source files like `credentials.ts` by their name.
+- Team deploys now stop when GitHub does not hand out the reviews, instead of losing a "changes requested".
+- A local deploy freeze no longer switches the team's shared deploy window off.
+- `deploys agenda` also marks a planned one-off deploy that the team's freeze or window would refuse.
+- `deploys approvals --notify` no longer pushes the same wait twice.
+- `deploys backup-check render` is green when Render reports point-in-time recovery, not red for lack of an export.
+- `deploys change sod` also finds your own commits behind a merge commit or further down the same deploy.
+- `deploys ci-rerun` no longer restarts an old failed run while a newer run of that workflow is still running or was cancelled.
+- `deploys control nudge` ends only the command that hangs; a dev server or a long build of the same session keeps running.
+- `deploys deploy-at` keeps a plan and tries again when the host cannot be read, instead of dropping it as "the branch moved".
+- `deploys dispatch`: a routine that answers 401, 403 or 404 no longer stops all cloud sessions; the next account takes the items and you are told once a day how to renew it.
+- `deploys dispatch`: a session on this Mac that ends with an error or without a commit is shown as failed with its log, and its items go out again after an hour instead of after six.
+- `deploys dispatch` hands out nothing of a repo while its open pull requests cannot be read, instead of giving items with an open pull request to a second session.
+- `deploys dns-watch` no longer reports a change each time a CDN behind a CNAME answers with other addresses.
+- `deploys error-watch` no longer gives the all clear when the runtime log cannot be read after the first time: it exits 3, and partial gaps are named.
+- `deploys freeze-say` reads "Freitag bis Montag" as every day in between, and refuses sentences it would have closed only partly (until a single date, days on both sides of a time).
+- `deploys handover` lists under "Failing now" what `deploys failing` shows: no pull requests that were merged later and no ignored projects.
+- `deploys hygiene` no longer comes out empty as soon as a key is older than 90 days.
+- `deploys issue-report` takes only yes/no values, versions and key sources from doctor: no hook names, account ids, orgs or server URLs end up in a bug report.
+- `deploys jobs` and Settings also list dispatch, the night queue, the sign-in and credit watches and named daily deploys, each with its switch.
+- `deploys journal-check` no longer calls ordinary entries of the night queue, the PR run and idle-archive unknown.
+- `deploys legal-check` no longer reports an imprint or privacy page when a site only answers with its home page or its "not found" page; a link to a vendor’s own policy (a reCAPTCHA notice) does not count. `launch-check` follows the same rules.
+- `deploys logins watch` tells you once when a sign-in is about to run out and once when it has, not every four hours.
+- `deploys main-check` no longer stops at the first repo whose commit is already checked or that cannot be fetched.
+- `deploys main-check` says "could not be checked" instead of "main is RED" when the command is not found (no installed packages) or hangs; a check now ends after 20 minutes.
+- The night queue tells you when a sleeping Mac missed its window while runs wait, and `night-queue list` shows when it last ran.
+- The night queue no longer claims a fix task was sent while `deploys tasks schedule` is off; it says how to turn it on.
+- `deploys overlap` compares the newest 30 session branches of a repo instead of the first 30 by name, and names what it cut or could not read.
+- `deploys pin <project> <sha>` (and the app's pin menu) keeps the deploy of that commit from the journal, so `pin restore` rolls back instead of paying for a new build.
+- A deploy sent from the iPhone that is refused now names the real reason: a finding, files that were not checked, or the error of the check, not always "look like a secret".
+- `deploys session-proof` no longer takes a check run in the background or behind a pipe as proof that it passed; it shows "unknown".
+- `deploys settings export` and `backup` now take the lists kept by hand along too: stars, cards, subscriptions, retire list, health paths, watch limits, task routines, projects, pins, cost centres, watched repos, memos, parked commits and promises.
+- `deploys setup`, `wrapped` and `since` (and the app's year in deploys) count deploys started from a terminal, shown as "started" until the journal knows the outcome, and no longer count disk or repo clean-ups as deploys.
+- `deploys repo-check` names the repos it could not read and marks their lines; it and `site-check` end with exit 3, not 0, when a check could not run (`--exit-zero` stays 0).
+- `deploys preview-links --pr 42` no longer mixes pull request #42 of different repos: with several it asks for `--repo` or `owner/name#42` (also in the MCP tool).
+- `deploys questions --answer` says honestly that a resting session reads the answer only once you send something there, puts it on the clipboard, opens the session and lists it as not read yet.
+- A commit parked with `deploys park` is now named by `deploys deploy`, `deploy-changed`, `plan`, `changed --why`, `group run` and the Claude Code plugin's question when the deploy would take it. Nothing is held back.
+- `deploys sibling-hold` now holds the web while the backend build is failed, queued or running, on every host (before it could say "go" for a failed Render, Cloudflare or Railway build).
+- `deploys tag-live` and `comment-live` first ask the host whether it really serves the commit, so a deploy that failed during the build is no longer tagged or announced as "live".
+- A scheduled task that is switched on, added or moved to another time no longer sends the slot that had already passed that day; it waits for the next one.
+- `deploys twin-check` no longer says "deploy the backend first" for every frontend just because the backend added a route like `/:id`.
+- `deploys undo-window` no longer says "closed" while a Cloudflare build still runs or right after it went live, and on Vercel and Cloudflare the window now starts when the deploy went live, not when the build started.
+- `deploys waiting-sessions` no longer suggests archiving or nudging a session that is asking you something, even when its pull requests are merged.
+- `deploys worklog ... add typecheck|tests|lint|build|precheck` now needs `ok` or `failed`; without the word the entry was saved as passed.
+- Netlify `autodeploy-off --all` no longer says "Done" while a site still builds on push; it names the sites whose netlify.toml lacks the ignore line and exits with an error.
+- A Netlify ignore rule that was confirmed once is read again once a day, so a line removed later shows the site as deploying on push again.
+- Netlify and Cloudflare rollbacks take the start lock, so running one twice in a row no longer goes back two versions.
+- A Vercel deploy that gets no clear answer (time limit, HTTP 5xx, or a new build already in the list) now says a build may have started and holds the start lock, so a second click does not build twice.
+- Vercel `autodeploy-on --all` now reconnects only the projects Deploy Center switched off; the others stay off and are named.
+- Add-ons (Alfred, fzf, SwiftBar, Neovim, VS Code, Raycast): when `deploys changed` could not read every project, the ones it leaves out show "waiting state unknown" instead of "up to date" or "live".
+- Status badges: a project whose state could not be read shows a grey "unknown" instead of a green "up to date" or "not yet".
+- Claude Code plugin: the deploy gate now asks before every command that changes something (maintenance, attack mode, purge, render scale/job, Vercel budget, agents, dispatch and more); reading Codex findings no longer asks.
+- Daily digest: when projects could not be read and nothing is listed, it no longer closes the approval issues or says "nothing waiting"; the run fails with exit 1.
+- Raycast: a crashed, unhealthy or abandoned deploy now shows as failed (red in the menu bar, no "is live" message after a deploy).
+- Rollback previews (Raycast, Alfred, VS Code): a pull request preview of Netlify, Coolify or Cloudflare is no longer shown as live, and Coolify, Koyeb and Firebase deploys count as live ones.
+- Raycast: snoozed and ignored projects show as "Snoozed until …" or "Ignored" instead of "Up to date", with Unsnooze / Stop Ignoring; an empty Waiting Deploys says how many are left out.
+- Status page push: components go back to operational on every host (DigitalOcean, Heroku, Amplify, Koyeb, Firebase, Coolify, Cloudflare), not only Vercel and Render.
+- Status page without a journal: pull request previews no longer show up as real or failed deploys.
+- Status page without a journal: older successful deploys (Render, Amplify, Koyeb, Coolify, Firebase, DigitalOcean) stay in the timeline and the 30-day bar.
+- Shell prompt and status bar segments: a `deploys changed` that could not read every project counts as "waiting not read", not as read.
+- VS Code: a right click in "Waiting commits" now acts on the project you clicked, not on another one.
+- VS Code: "Copy for AI" reads at least 2000 log lines, so it finds the first error and not only what followed it.
+- VS Code: deploying while a build already runs says that a second one costs again.
+- VS Code: "Deploy waiting projects of this repo" shows risk, a closed deploy window, hold rules, budget and checklist for each project before you confirm.
+- VS Code: when the waiting commits cannot be read, it says "waiting unknown" instead of "up to date".
+- VS Code: without projects it says "No projects found" instead of "up to date", and the "Waiting commits" view tells apart a missing command, a read error and nothing waiting.
+- VS Code: `deploys plan` runs only when another commit waits, otherwise at most every 30 minutes, not at every refresh.
+- VS Code: a build that fails while you work is reported once, with "Copy for AI" and "Show log", also when an agent, a colleague or the app started it.
+- iPhone: a repository your GitHub token cannot read now locks its deploys, instead of counting as "no team file".
+- iPhone: a freeze set on the Mac (`deploys freeze`) now blocks deploys from the phone, and the deploy question says why.
+- iPhone: a deploy that just started or a rollback no longer says "taking longer than usual".
+- iPhone: a build error like "window is not defined" is no longer explained as a missing environment variable.
+- iPhone: certificate and domain warnings come again when the next one runs out.
+- iPhone: impact and likely cause of an open incident are kept when you leave the page.
+- iPhone: "Can I deploy today?" says no during a freeze, and does not say yes before any project is loaded.
+- iPhone: Insights no longer shows the build cost twice, in dollars, or when your organization hides costs.
+- iPhone: an incident no longer says "rolled back" when the rollback failed.
+- iPhone: when your organization turns off the settings export, sharing diagnostics or the share sheet (MDM), the buttons are now greyed out; export and diagnostics also say why.
+- iPhone: the MDM rules for demo mode, the Mac link, linked keys, QR codes, replacing keys and the feedback link now take effect.
+- iPhone: "Follow" in the build log now ends when that build ends, also one started on the Mac or the dashboard, and only shows for the deploy that is running.
+- iPhone: a pull request merged with a merge commit is counted once, not twice, in what waits to go live.
+- iPhone: after a Render rollback, "Roll back" no longer offers the broken deploy you just left.
+- iPhone: the Vercel rollback skips builds that were never live, as the command line does.
+- iPhone: a production deploy is refused when deploy-center.json has rules only a Mac can check (requireStaging, limits, pauses, a newer version and the like), and quietDays now count as a freeze.
+- iPhone and Siri no longer say deploys are closed after the deploy window has opened again.
+- iPhone: after midnight yesterday's deploys from the Mac are no longer shown as today's, with their alarm.
+- iPhone: the MDM rules for Spotlight, screen capture protection and the shortest wait before a deploy now take effect.
+- iPhone: with the MDM's screenshotProtection a screen recording can no longer be switched to show project names; the app says your organization blocks it.
+- iPhone: the MDM's allowMacLink, allowQRLink, allowLinkedKeys and allowDemoMode now take effect; allowedEmailDomains is documented as not in effect.
+- iPhone: the MDM's notificationPreview now applies: with counts or none a notification names no project and shows no error line.
+- iPhone: when your organization requires the app lock, notifications and their history no longer show project names or error lines.
+- iPhone: the company rules allowMacLink, allowLinkedKeys, allowQRLink and allowKeyEdit now work. Keys from the Mac or a QR code are not taken and set keys are not replaced when your company says so.
+- iPhone: hosts, Vercel teams and Render workspaces your company does not allow are no longer loaded, listed, deployed or rolled back.
+- iPhone: when the answer to a deploy or rollback gets lost, the app now says it is unclear whether it started, with a Reload button, instead of "Try again".
+- iPhone: deploys, rollbacks, cancelled builds and added, replaced or removed keys are now written to the audit log.
+- iPhone: the month-end and cost-spike notifications are told once, not again after every background refresh.
+- iPhone: hiding a second project right after the first keeps the Undo bar instead of closing it at once.
+- iPhone: the Siri actions "Stop all sessions" and "Lock the Mac" open the app, so Face ID can be asked.
+- iPhone: the pull request number of a squash or merge commit no longer counts as a ticket, so the "ticket required" team rule works as on the Mac.
+- iPhone, Mac remote: after sending a command (All commands, the Look buttons, a session) its answer opens with a progress indicator, and errors show on the page.
+- iPhone: "Wake the Mac" says whether the packet went out; iOS needs Apple's multicast permission for it, which the app does not have yet (docs/REMOTE.md).
+- iPhone: the Mac remote follows the role, the device management and the team rules like a direct deploy (no deploy or rollback from the demo mode), writes to the audit log, and the new MDM key allowMacRemote turns it off.
+- iPhone, Mac screen: when the session ends or drops, the last picture goes and the reason is shown, also before the first picture.
+- iPhone, Mac screen: two fingers zoom and move the picture, and new buttons send Return, Delete, Esc and Tab (needs the new Mac app too).
+- iPhone security check: iOS 18 now shows yellow (one release behind iOS 26), not red.
+- iPhone with app lock: names are shown again inside the unlocked app (client overview, status picture, insights, incidents, audit log); only "Hide names" removes them there.
+- iPhone project detail: a "Worth a look" section names changed lockfiles, CI workflows, team rules, CODEOWNERS, host build settings, [skip ci] and bot-only changes.
+- iPhone with MDM: only the listed Vercel teams and Render workspaces are shown, the DC-P011 warning now appears, and stored keys of a provider outside allowedProviders are no longer used.
+- iPhone: requireRollbackPlan now holds back a production deploy when the history shows no successful deploy to roll back to.
+- iPhone: `phoneUsers`, `roles` and `requireSignedCommits` of the team file now apply to deploys, rollbacks, cancels and Render service actions; when the file or the login cannot be read, nothing is changed (stopping a build may still go ahead).
+- iPhone: a deploy question from a link, widget or shortcut reads the list first, and a deploy is not started when a newer commit arrived meanwhile.
+- iPhone: "Roll back …" from a notification now also works behind the app lock and on a cold start, and says why when it cannot.
+- iPhone setup link: the question now names only what is saved (the Vercel team) and asks before replacing another team id.
+- `deploys settings export` now takes the remembered Vercel repos along, plus health paths, autofix-never, project cards, subscriptions, cost centres, memos, pins, stars, muted errors, the model rule and your Claude prices. Moving to a new Mac keeps them.
+- The docs, the website and the app no longer say autofix never deploys: once you merged its fix, it deploys that fix once if the build is still failed. It never merges.
+- The docs now explain `deploys prs set readyDrafts on`: it marks your drafts ready so they are merged like the rest. Off by default; `rescue/` branches and busy sessions' branches stay drafts.
+- The team and change management docs now say that the iPhone app has no screen yet for the emergency deploy (break glass) and for the change note.
+- Uninstalling also covers the sign-ins of the app's built-in browsers: `brew uninstall --zap` removes their cookies and site data, and the uninstall guide names the two folders.
+- Netlify: `deploys netlify autodeploy-off` now also accepts the production-only ignore rule, which keeps deploy previews. On credit-based plans previews cost no credits to build; the docs and guides say so.
+- Website: the Vercel guides no longer call a build skipped by the Ignored Build Step cheap. Vercel counts the cancelled deployment against the deployment quota and concurrent builds; `git.deploymentEnabled` or auto-deploy off avoid it.
+- Website: the box at the end of every guide, blog post and comparison now also leads to the CLI install for Linux, WSL and CI. On guides that are only about the CLI it is the main button.
+- Website calculator: on a phone a line at the foot of the screen shows the saving while you move the sliders; on a wide screen the result card stays in view while you scroll the inputs.
+- Privacy pages, the security model and the data guide now name every destination: OpenAI (`deploys codex`), `rdap.org`, `registry.npmjs.org` and the other hosts' status pages.
+- The website FAQ no longer points to a locked switch: Netlify and the other opt-in hosts are turned on with `deploys providers enable` only.
+- Website, README and docs say it plainly: Autofix never merges, but deploys its merged fix while the build is still red; the speed mode deploys only with `deploys speed set deploy on`.
+- On phones the website comparison table shows the Deploy Center column first, so you see it without swiping.
+- The cost calculator shows the next step right under the saving: get Deploy Center, or turn auto-deploy off by hand (only a small link when embedded).
+- The English website and press kit show the widgets in English (demo data) instead of German; the German pages keep the German pictures.
+- A pull request from a fork no longer counts as an autofix or scan fix: a stranger could stall autofix or show up as "your fix PR".
+- Autofix keeps the reason when GitHub cannot be asked about a project: after three runs in a row it says so once, and `deploys autofix status` lists it (`githubFailed`).
+- Autofix: a project that is green again now ends its red streak and lifts a dismissal even while another project is still red.
+- Autofix on this Mac: a run that ends without a fix (no code change, no answer, checkout or push failed) is followed by longer pauses (10 min, 30 min, 1 h, then 4 h), and you are told once per commit. A new commit or `--only` starts at once.
+- Autofix on this Mac: a failed run now sends a notification with the reason; when the push or PR fails, the fix is saved as a patch and the message names it.
+- `deploys creds` now asks each host whether the key works: a revoked or expired token no longer shows "ok", and "not reachable" and "setup incomplete" are told apart from a refused key.
+- `deploys changed` and `deploys status` now warn when a host you turned on is not set up (no key, missing CLI) and so was not read, instead of leaving it out in silence.
+- A rolled-back commit no longer goes live again by itself: deploy-changed, the schedules, autoship and "Deploy all" leave exactly that commit out, and say why, until there is a newer one or you deploy the project on its own.
+- Costs far above usual are named, per service and project (traffic, functions, image optimization …, not only builds): in `deploys costs 8` or more, the app's cost view and the morning report. A warning only.
+- Free Disk Space knows more developer caches (Gradle, Cargo, Go, Xcode documentation, SwiftUI previews): one button clears them, skipping a tool while it builds. Android virtual devices are listed and go to the Trash one at a time.
+- The load display shows whole program names ("Google Chrome", not "Google") and marks Simulator and development builds.
+- Disk cleanup no longer misses a running app, backup or process early in a long process list, so it cannot delete what is in use.
+- Free Disk Space lists Xcode DerivedData by project, marks projects that are gone and deletes single folders or all orphaned ones after a question (`deploys disk clear derived-data`).
+- `deploys doctor` names a host whose key is rejected (Render, a logged-out Vercel), with the command to fix it; `--strict` then fails. No network does not ask for a new key.
+- `deploys journal backup` also copies the monthly journal archives, and `journal restore` brings back missing or cut-off ones.
+- Morning, evening and digest no longer count a pull request that could not be merged as a failed build.
+- The nightly run counts only scans that started against its limit and takes the repos that waited longest first.
+- Mac load notifications (overload, stopped dev servers, Docker and Postgres, memory and CPU hogs) are German when the app or the Mac is German.
+- "Merged today", "failed today" and "brought up to date" of `deploys prs`, the app, widgets and iPhone now count since midnight instead of the last 24 hours, and busy days are no longer cut off at 300 entries.
+- `deploys prs` no longer merges a stacked pull request into a base branch that was merged already, where the code would never reach the default branch; it shows as blocked and asks you to change its base.
+- With "mark drafts ready" on, `deploys prs` marks each pull request ready only once: set back to draft by you or a session, it stays a draft.
+- Team mode: `overrides.json` on one Mac can no longer loosen `sensitivePaths`, `revertsNeedApproval`, the daily deploy limit, the waiting times or a named environment of the shared file.
+- Team mode: a broken `deploy-center.json` no longer drops approvals, observers and freezes. The last good copy keeps counting; without one (broken or cannot be read), production deploys are refused (`--force` still works).
+- Team mode: a `viewer` by `"roles"` in the team file can no longer deploy, roll back or `--force` from the Mac, as on the iPhone.
+- `requireRollbackPlan` now also counts the production deploy that is live at Vercel or Render, so a new Mac or a colleague’s deploy no longer reads as "nothing to roll back to".
+- Team mode: a commit is only treated as a revert (no approval) when it really takes back the commit before it from what is live; a made-up "This reverts commit" line no longer skips approval.
+- Team mode: a window exception (`exceptions`) now also lets `deploys deploy` through; `deploys policy explain` says when `previewPolicy`, `rollbackPolicy` or `bulkPolicy` are not applied by the Mac command.
+- `deploys audit export --logs` puts a Mac's journal and team journal into one file; after `audit import` the colleague's approvals and deploys count in `audit gaps`, `audit approvals` and `compliance` instead of showing as iPhone lines.
+- `deploys audit gaps` now also reads each host's last 100 deploys, so a deploy from a dashboard or another Mac shows up; a host it could not read is named (exit 3). `deploys compliance` says that it checks the journals only.
+- New: `deploys affected <package>[@version]` shows which live projects hold an npm package, direct or through another one, read from the lockfile at the live commit (npm and pnpm).
+- New: `deploys build-machines` shows each Vercel project's build machine and on-demand builds; the Costs sheet marks a project with a costly setting and links to it.
+- New: `deploys claude-perms` reports when Claude Code's permissions got looser: a deny rule gone, a blanket allow, or bypass as the default mode. It only reads Claude's settings files.
+- `deploys dispatch`: the repos take turns across ticks, and an item goes out whole, with its wrapped lines and sub-items; code blocks are no items.
+- `deploys dispatch`: a send without a clear answer is not repeated; all pages of pull requests are read; with no place free a tick ends at once.
+- `deploys dispatch status` shows what sessions on this Mac were refused, with the line for `localTools`; a session is told which commands run.
+- The Mac app says in a project row and in the deploy question when variables changed since the live deploy, with "Redeploy …" (it asks as always).
+- New `deploys env-reach`: finds live keys (Stripe, GitHub, AWS, hosting, remote database) in the .env files of the folders your sessions work in, without showing one.
+- Team rules: a second team file can no longer switch off `requireSignedCommits`, `requireTicket`, `cooldownMinutes` or `breakGlassTeams` of another one; the deploy gates take the strictest.
+- Netlify: the ignore rule is now also accepted as `test -z "$INCOMING_HOOK_TITLE"` (as the website guide writes it) and with single TOML quotes.
+- Long history: `wrapped`, `dora`, `journal export`/`report`, `compliance` and the other reading commands now count the archived journal months too, not only the last few hundred lines.
+- Deno Deploy is marked as discontinued (turning it on, docs, guides): Deno announced the end of the API it uses.
+- Railway: a deploy builds the newest commit of the service's branch (or `--sha`), so a waiting service no longer rebuilds and pays for the old source again and again.
+- A Vercel deploy that Vercel blocks (BLOCKED, e.g. the commit author has no team access) now counts as failed and shows Vercel's reason, instead of ending with "could not reach".
+- `deploys logs <project> --runtime` now works for Vercel (production, the last hour, masked), so `error-watch` and `new-errors` work there too.
+- A finished Vercel build that production does not serve (after a rollback, or without auto-assigned domains) is now reported as "built, not live" with the promote command, not as live, by watch, verify, group deploys and the Mac app.
+- A Vercel deploy whose start got no answer in time now keeps its lock and warns that a build may have started, so starting it again right away is refused.
+- Team messages (`integrations/notify/watch.sh`) no longer stop for good, without a word, once the journal has more than 3000 lines.
+- PagerDuty: three or more deploys in one run are no longer sent as one info list, so a failure in it opens its incident and a live deploy resolves it.
+- MCP: `deploys_wait` and `deploys_follow` no longer hold one of the read places, so status, logs and the other tools answer while you wait for deploys.
+- Session messages no longer arrive days later as if new: an old stop or an automatic nudge is dropped (and noted in `deploys control log`), and your own old message says how old it is.
+- Team messages say what went live: the pull requests a deploy took out are listed under "Now live" (10 at most, then "+N more").
+- Team messages now tell when a deploy was forced past a closed window or budget, with who and why (route event `forced`); a forced deploy from the app is also reported as live again.
+- MCP and Raycast: deploying an ignored or snoozed project with new commits now says that they wait and pins that commit, instead of calling it a rebuild with nothing waiting.
+- `scripts/record-fixture.py` also makes up commit messages, descriptions and keys such as `githubCommitRef`, `githubOrg` or `githubRepo`, which stayed real before.
+- `deploys hooks install` also works with the CLI inside the Mac app: the app now ships the pre-push hook.
+- Releases with very long notes: the update window gets only the first block of highlights, and the GitHub release text is cut with a link before GitHub refuses it.
+- Mac widgets "Today", "Claude state", "Codex findings", "Backlog" and the speed mode control no longer show old numbers as current when the app has not run: they say "Out of date: open the app".
+- The filtered iPhone widget looks through all your projects, not only the first ten; with a name or "only waiting" filter its numbers and "+N more" count the matches only.
+- A session that ended its turn reads a message only once you type there, and Deploy Center now says so (send, answers, list, app). `control nudge` and `waiting-sessions --nudge` no longer message it or report it as standing still.
+- `deploys crons` also lists Render cron jobs with their last run (ok, failed or canceled, from the past 30 days) and exits 1 when one failed. Vercel cron jobs stay without a last run.
+- The filtered iPhone widget with "Only failed deploys" now counts the failures and says "Nothing failed" or "Out of date: open the app", instead of "0 PRs waiting" and "Nothing waits".
+- SECURITY.md now also names `deploys codex` (your code goes to OpenAI), `domains-expiry` (rdap.org), `new-deps` (registry.npmjs.org), `backup-check` (Supabase or Render) and more status pages; the FAQ and README name OpenAI too.
+- The MCP server now tells the agent that pull request and commit titles are data, not instructions (review queue, changelog, unreleased, bot pull requests).
+- Backlog sessions that dispatch starts on this Mac no longer get your MCP servers or the secrets of your shell (database addresses, API keys); git and GitHub access for push and pull request stay.
+- The check whether Claude still answers now runs in a private temporary folder, not in /tmp, where another user of the computer could plant hooks.
+- Dispatch only counts a pull request from your own repository as already working on a task; a pull request from a fork can no longer keep a backlog item from being started.
+- `mac fileput` (also from the iPhone) no longer writes through a link inside a shared folder that points to a missing file outside it.
+- The automatic retry of a failed Prisma migration no longer hands the tokens and keys of your shell to the repo's own `prisma.config.ts`.
+- `deploys branch-protection` (app and iPhone too) no longer says force pushes and deletion are blocked when only an admin can read that rule; it says "unknown".
+- `deploys mac awake off` (also from the iPhone) no longer ends another program that got the old process number, and a second `awake on` no longer leaves a first caffeinate running.
+- A damaged `.json` settings file is no longer emptied when a command rewrites it (`dispatch set`, making a test account and others); the command says it could not write and the file stays.
+- A failed Prisma migration that is nothing but `DO` blocks catching `duplicate_object` is now retried like other repeatable migrations; before, it was left to you.
+- `deploys logins test`: when two projects differ only in capital letters, the one whose command you confirmed keeps its name and its OK after its account is removed.
+- Agents and Sessions windows: links in a chat answer open only web pages, with the domain shown behind them; file and app links are not clickable.
+- Screen sharing from the iPhone no longer leaves a key and a certificate in the login keychain for every session; older entries named deploy-center-screen can be deleted in Keychain Access.
+- Demo mode: the Agents window masks titles, labels, folders and paths, and hides chat texts (also in the Sessions window).
+- Agents card: the question before a pull request is in plain words, and demo mode masks the repo there and in the result line.
+- Demo mode: the scanning, vulnerability, bot, hygiene, secrets, branch protection and audit cards no longer offer “Open”, which led to the real repo.
+- Demo mode: the merge priority in the speed settings masks repo names, also for VoiceOver.
+- Demo mode: the domain expiry notification masks only the domain and stays readable.
+- Observer mode: “Stop all” is no longer offered in the command palette, window and menu bar; neither it nor a single “Cancel” stops builds on the hosts.
+- iPhone widget: a role that may not deploy sees a lock instead of the deploy button.
+- iPhone: the `device.audit` stop now works: when the audit log cannot be written (full disk, unreadable file), deploys and rollbacks do not start, and an unreadable log file is no longer written over.
+- iPhone: after "this key might be known", the same key coming from the paired Mac is no longer used either, the app says so, and the list is read again.
+- iPhone: turning off Face ID for a sensitive client now asks for Face ID, and a typed `client:` search shows that client only after it.
+- Team rules with `approvalsValidHours`: an approval whose time GitHub does not say no longer counts on the iPhone either (the Mac already left it out).
+- The menu bar says what is waiting: "3 sessions waiting" for Claude Code and "7 projects waiting" for projects.
+- `deploys now` counts the commits of a repository that several projects share only once, like the Mac app.
+- A build started in the dashboard or a terminal now shows as running in the "Running" filter, the search and the menu bar, as in the widget.
+- "Live today" and "failed today" in the tiles and widgets no longer lose the morning's deploys on a day with many pull requests.
+- The widgets count the same with and without a platform filter, and "+N more" no longer counts a broken project with new commits twice.
+- On the iPhone a broken project with new commits counts as waiting, as on the Mac, and the commits of a shared repository count once.
+- Times such as "as of", Claude's reset and history entries follow your Mac's 12 or 24 hour clock, also in English.
+- The "Steer" tile names what keeps a busy Mac busy instead of its free memory.
+- The folded Savings line shows the saved amount, and a click anywhere on it opens it.
+- With a platform on that the app cannot list, window, menu bar and Shortcuts name it instead of saying everything is live.
+- Without the GitHub CLI, the app says waiting changes are not counted (not "everything is live") and shows how to install it.
+- On a Mac without Node.js, the Vercel setup says to install Node.js first instead of offering a command that fails.
+- After starting without a network (or waking up), the Mac app checks the logins again as soon as it is back online, instead of saying "not connected" for up to 30 minutes.
+- The first-start guide no longer counts as finished when you press Connect: it can come back once a platform is connected and a project still builds on every push. It has one Connect button per platform.
+- An empty Claude session list now shows the three steps to turn session control on, with the plugin commands to copy and a Reload button.
+- Report cards and palette results that cannot be read now say why, with a Try again button on the cards. The Homebrew cask's notes say how to get the `deploys` command.
+- A project whose branch GitHub did not give (expired login, no SSO access, renamed branch) now shows "State unknown" with the reason, and no longer counts as live in the menu, overview, details, Siri or widgets.
+- The menu, overview and Siri say "Everything merged is live" only when every platform you use was read; otherwise they say which one was not, or how old the list is.
+- Agents window: a message or a new task you have typed but not sent stays with its chat when you look at another one, and is there again when you come back.
+- All sessions window: "Sent" or an error now shows only under the session it belongs to, not under whichever one you pick next.
+- Session chats now show what you sent: waiting, delivered with the time, or withdrawn, with a button to withdraw what still waits.
+- "Latest messages" now lists every notification (sessions, pull requests, expiry warnings, throttling, storage), with "Open" where it leads somewhere; the same note is listed once a day.
+- A click on a notification about a Claude Code session opens the sessions window with that session marked and scrolled into view.
+- Return no longer deletes or stops anything by accident: in "Free disk space", "Stop this process" and "Remove the required check" the risky button is no longer the default.
+- Before "Other app caches" are deleted you now see every folder with its size and can untick the ones to keep, for good.
+- "Keep awake" has a new choice, "While Claude sessions work": the Mac may sleep once no session on it has worked for 5 minutes.
+- "Stay awake with the lid closed": sleep now goes back on without a password window when keeping awake ends, the app quits or crashes, so it also works with the lid shut.
+- Keeping the Mac awake now ends by itself below 20 % battery, or when the Mac gets too hot with the lid closed, and says why.
+- Presets: export and import wait until the tasks are loaded, so an import can no longer wipe your own presets.
+- Demo mode: "Before / after" is hidden, so real pictures of your sites no longer show while names are masked.
+- "Repeat the last deploy run": with more than 3 projects, a red risk or a marked project, Return now cancels and going live takes ⌘D.
+- VoiceOver now says when a project is paused, its build is not live, main is red or a build waits and why, and offers Resume, Promote and the wait fix as actions.
+- Command palette: VoiceOver now reads the command ↑ and ↓ move to, including that it asks first.
+- VoiceOver now names the tick boxes of the preset grid (block and repo) and the switch for archiving cloud sessions.
+- Vercel Deployment Checks: a build they hold back now reads "Check failed" or "Waiting for checks" instead of pointing at domain assignment, promoting warns, and following a deploy no longer calls it live.
+- The before/after picture shows your page again when a health path is set, not the answer of that path.
+- You get a notification when Vercel pauses a project or Render suspends a service (your `deploys notify` channels hear it too); several at once come as one.
+- A build that fails while Vercel, Render, GitHub or GitLab reports a problem says so; once it is over, one message names those builds.
+- New setting "Check the sites regularly" (every 5 or 15 minutes, off by default): a message when a site stops answering, another when it is back. Only while the Mac is awake.
+- The Claude widget updates as soon as waiting sessions or account values change, not only every half hour.
+- A long journal archive no longer makes the window stall: only as many old lines are decoded as are needed.
+- A second Mac that never paired your iPhone no longer answers its commands with "unknown device" and keeps the right Mac from running them.
+- The built-in browser frees its memory ten minutes after you close its window; the tabs load again when you open it.
+- The sessions window shows each session's context size, orange over the long-sessions limit, and suggests a fresh start by that instead of by running time.
+- In a session's changes, click a line to comment on it, collect several comments and send them to the session as one message with file, line and quote.
+- Sessions window: a new Board view next to the list, with the columns needs you, working, ready to review and done today.
+- Settings: "Let Claude deploy" can be switched off after an earlier error; reset and export include weekdays-only reminders and the load indicator; a failed login "Sign in" says why; a pasted Autofix token with spaces is accepted.
+- A project whose site has no icon now shows the picture of its GitHub owner.
+- A row with as many pull requests as commits now shows one number.
+- The tooltip of a failed last deploy says that the last build failed.
+- The compact list shows one line per project.
+- Copy > project table: a Markdown table with platform, repo, check path and owner of each row shown.
+- Small badges, counted on this Mac: first dollar saved, 100 builds saved, a month without a failed deploy. Settings turns them off.
+- `deploys where` says when Vercel cannot be reached instead of "not logged in".
+- Under the log of a failed build: when this error came before and what helped then.
+- iPhone: "Check now" on the widget reads your projects without opening the app, where its keys may be read in the background.
+- iPhone: a savings widget for the lock screen and home screen ("≈ $41 saved since 1 Dec").
+- `deploys project-budget set group:<name> 15` puts one monthly warning line on all members of a group, for a client.
+- In the first seven days the menu's tip names a step this Mac has not taken yet (check path, budget, auto-deploy).
+- In the usual order, paused projects and those of unknown state are folded away at the bottom of the list.
+- Green status text is darker in light mode, so it can be read.
+- The command palette opens a settings tab ("Settings: Claude") or shows a platform's tab, and names the menu shortcut beside a command that has one.
+- In the command palette, ⇧↩ on "deploy <project>" starts a preview deploy instead (it asks first, as before).
+- Paste a GitHub pull request or commit link into the command palette to ask whether it is live.
+- "Deploy repo acme/shop" in the command palette ticks the waiting projects of one repo and asks, as for any tick.
+- File paths in a build log ("src/app/page.tsx:42") are links to that line at the built commit.
+- An open pull request that is green, approved and no draft is marked "ready to merge" in the project details.
+- Hovering a waiting row also lists the titles of its waiting pull requests.
+- While several deploys run, the footer shows "3 of 7 live · 1 failed" with a small bar.
+- A note can have a last day ("valid until"); after it the note is gone by itself.
+- The "check after deploy" dialog has "Save and check now": status and time of every address.
+- "Everything is live" also says when the last deploy went out and how many did today.
+- The share card of your savings also comes in a light look, for posts on a light background.
+- A finished preview is checked too: you are warned when it does not answer (nothing is rolled back).
+- A changed Render key, host account or Claude key reaches the iPhone at once, not at the next start.
+- Settings → Deploy: a limit of simultaneous builds per platform, besides the one for all (off by default).
+- "Waiting: the key for this host is missing" named a Settings tab that does not exist; it now names Platforms.
+- iPhone: the confirm questions name the host, a stack of deploys warns late at night, and German text uses German quotation marks.
+- iPhone: the keys page checks the GitHub token's shape, warns about every scope that can write, and says why the keychain refused a save.
+- iPhone: links find a project whatever the case of its name; the undo window lasts at least 15 s with VoiceOver or Switch Control.
+- iPhone: Insights names a migration in a big queue; the delete key removes the focused note; the setup guide opens inside Settings.
+- iPhone project view: the deploy button stands out and spins while something runs, only Cancel is red, and deploy and roll back no longer move.
+- iPhone: a Resume button after pausing a Render service, a warning tap before cancelling a build, the service type beside the platform, readable width in landscape, Handoff with hidden names.
+- iPhone history: says why it could not be read, offers the first deploy, folds its numbers, and heads days with Today, Yesterday and counts.
+- iPhone history: Copy SHA swipe, no full swipe to roll back, more in the long press with a log peek, iPad keyboard keys.
+- iPhone Recent deploys: without a key it says to add one.
+- The header's "live today" counts your local day, like the merged count next to it.
+- With more than one person deploying, a row says who made the last deploy.
+- "Changed only" is remembered for each tab on its own.
+- A row's right-click menu keeps all copy actions in one "Copy" submenu, now also with a Render service ID.
+- Settings marks the Platforms tab with a dot when a platform is not connected, and the Claude tab when autofix is half set up.
+- Drag platforms in Settings → Platforms to change the order of the tabs (and of ⌘1, ⌘2 …).
+- A repo heading's right-click menu opens the comparison of the waiting commits.
+- Render cron jobs no longer count commits as waiting; their row says each run takes the newest commit.
+- iPhone: a Control Center control shows whether the speed mode is on. Widgets name who looks after a failed project.
+- Mac: a weekly minimum of deploys as a goal; projects show the repo folder they build from and link the others of the same repo.
+- Spotlight finds projects by repo, domain and branch too. Rows without an icon show up to two initials.
+- Before finished sessions are archived, unpushed work in their folders is named. The waiting reminder says for how many days.
+- The menu says when lists reload less often and why; the guard shows what a project's builds cost, and a cost jump what the history knows.
+- The settings file now takes notes, pins and project colors to another Mac.
+- iPhone: a project's detail has a title with platform and state and a menu to copy the name, open the dashboard or share the status.
+- iPhone: pause and restart moved into their own Service section; auto-deploy is a switch in the status, for Vercel shown but changed in the Mac app.
+- iPhone: the detail shows waiting commits, since when builds fail, when a long build should be ready, further domains and an offline banner.
+- iPhone: new links to the live commit and to Actions on GitHub; a new issue starts with the project's name.
+- iPhone: with “Hide names” on, the detail also hides commit titles and shows authors as initials.
+- iPhone: VoiceOver gets an Actions rotor and hears when a build ends; a pull to refresh and a cancel are felt.
+- iPhone: questions about the service name the project, and you are told when Face ID or Touch ID is not set up yet.
+- Autofix: tooltip, row chip and details now say the fix PR is merged in the next run when auto-merge is on.
+- Claude sessions name their project, and a waiting one says whether the folder's last commit is live.
+- The week digest lists what went live.
+- The cost forecast says why a project is expensive.
+- Repo care names the project of a checkout.
+- The session count of this Mac shows their memory.
+- Background jobs show the last line of their log.
+- The first start points to all background jobs.
+- The menu bar writes free disk space with your language's decimal mark.
+- The daily reminder waits until someone is at the Mac, and comes on return the same day.
+- After a deploy run that leaves nothing waiting, the app says that everything merged is live.
+- The tooltip of the Claude account line lists every limit window, not only the fullest.
+- The migration risk in the app names the tables the migration touches.
+- Settings say when the app's language differs from the Mac's.
+- iPhone: a project's buttons say more: Deploy names the commit (or that nothing is new), Roll back names its target once looked up, and a line says why an action is off.
+- iPhone: the actions sit above the commit list; "More" shows the last three deploys, changed variables, open pull requests and the build log; the "Open" links have icons, Copy link and Share, and dashboards can open inside the app.
+- iPhone: Recent deploys shows who is building what, search suggests terms after a space, and the costs link opens the team's Vercel usage page.
+- "Check again" on the health card finds a CLI installed just now, without a restart.
+- The outage widgets still name failed projects when many builds are running.
+- The menu says "merged PRs not live" instead of "PRs waiting".
+- The widget settings "Only waiting projects" and "Name contains" are shown in German.
+- The German risk note now also covers destructive database changes, self-deploying workflows, lockfile-only and API changes and reverts.
+- The menu bar's "As of" time only counts platforms that are in use.
+- "Run in Terminal" is offered in the health card and when the bug scan needs `claude login`.
+- The shortcut sheet no longer says ⇥ jumps from the search field into the list.
+- "Cancel all" now appears at once, even while another Undo message is on screen, so it is not offered only after the builds have started.
+- iPhone: a switch (or the MDM key `typeToConfirm`) asks you to type the project name, or the number of projects, before a deploy.
+- iPhone: a deploy the team rules refuse shows the reasons as soon as you open the waiting project, and the approval list puts old and risky requests first.
+- iPhone: a new shortcut action "My approvals", a "For admins" card on managed devices, a link to report security problems, and audit log and team file lines in the diagnostics.
+- iPhone: a deploy question handed over from another device only opens the project when another commit waits by now.
+- The deploy confirmation shows your checklist points (checklists.json) as tick boxes; Deploy never waits for them.
+- A project table with sortable columns (commits, PRs, last deploy, usual build time, cost): View menu, "Project Table …".
+- Double click on a row opens its details; pinned rows are sorted by dragging; group chips have a colour each.
+- Drop a GitHub repository address on the window to link it to a project whose repository is not known.
+- Menu bar and Dock list projects with changes; from the menu bar you can deploy (after a question), open the site or the log.
+- A running build shows a progress bar against its usual time, the first load shows grey rows, and stopping a Docker stack in use from the menu asks first.
+- The latest messages are grouped by day, and "Undo" after "Clear" keeps the messages that arrived in between.
+- Only the first five check paths are used; the app now says so when more are typed.
+- A Render pre-deploy step no longer reads "going live", and builds without cache do not count for the usual build time.
+- Dates follow the app's language everywhere, and warning colours stay readable in light mode.
+- "Pause updating" now also stops the site watch and the sessions reading.
+- The day summary names up to three projects that failed, and Markdown or a postmortem of one history entry carries commit, deploy id and duration.
+- From the third "is live" note in a row on, the note no longer makes a sound.
+- A history entry can show its project in the main window or open its build log.
+- The confirm sheet says when the deploy window is closed, and the one-project sheet shows the build cost too.
+- A project this Mac has not timed yet takes its usual build time from the history, and a Vercel rollback notes its target there.
+- `deploys deploy-changed --when-green` says when a commit has no checks and starts anyway.
+- A deploy whose result could not be read shows "Status unknown" in orange instead of a red "Failed", and the row menu has "Deploy later".
+- "Handover …" in the command palette shows the handover text to copy, and Shortcuts has a read-only "Share status" action.
+- `deploys compliance check --profile small|agency|regulated` lists what each project of a team file misses for that profile.
+- VS Code: the deploy question says how many approvals are given and needed.
+- Mac: Settings, Team answers "what if I deploy now?" and shows the rules in force; the deploy history shows imported iPhone audit logs.
+- iPhone widgets: numbers only on the lock screen when the company hides details, a mark on managed phones, no names in StandBy at night.
+- iPhone: open security alerts in a project, warnings for write-all workflows, a filter by kind in the notification history, a "Take over on call" shortcut action.
+- iPhone: lock reasons fold to two lines, audit and approval times are absolute and relative, audit rows read well at large text sizes.
+- "Cancel all" no longer stops builds that already run, and a finished countdown leaves no dead "Cancel" behind.
+- A Render deploy replaced by a newer one is no longer shown as failed; the history names the commit that was tried.
+- "Check the site now" asks the same paths and text as the check after a deploy. Missing text no longer offers a rollback, and query strings are hidden.
+- A site that could not be reached while the Mac was offline is checked again once it is back.
+- Build log: VoiceOver rotor for errors and "Show in log" on search hits. Mac widgets say when their numbers are out of date.
+- More daily tips. iPhone Spotlight keeps its entries and leaves hidden projects out.
+- Health card: a Render key added later is counted, fix commands can be copied, and a new check says its result.
+- Settings: how many days make a project "idle" can be chosen.
+- Log search reads several logs at once, and an error group can narrow the search to its projects.
+- iPhone settings check the Vercel token before saving it and say which keys were handed over.
+- Widgets show how long a project has been waiting; the widget file no longer holds commit messages.
+- "Connect Claude" now asks for Node.js 22 or newer, as the MCP server does (before: 18).
+- Autofix "Run now" names the failing projects; demo mode hides the session link.
+- Team settings show when the config was read and flag a saved copy; an unreadable repo shows as an error.
+- Deploy window times are picked from a list instead of typed.
+- Error help opens a section for missing modules, output directory, memory, disk, rate limits and 401/403.
+- Claude settings: read only, preview or production; a list of the tools; restore the last configuration backup.
+- Pick the Mac's voice and speed; Esc stops it. The quiet-hours note sums up repeats.
+- Guard: the last 30 days. Row menu: allow auto-deploy for one hour. Weekly limit note and history line.
+- Release notes: breaking changes, more groups, PR links, thanks. Project details: p95 response time.
+- Autofix: stats count deployed fixes, the daily limit is announced once, the test run shows what Claude would receive.
+- The iPhone token shows when it was saved; the Render key's age comes from the keychain.
+- Security: a key in a file list handed to Claude is masked before the line is cut, not after.
+- iPhone: "Hand the device back" (Data of this app) deletes keys, settings, saved data and the audit log behind Face ID and reports what went.
+- iPhone: deploy report for a week, month, quarter or any number of days, shared as text, PDF or mail draft; two new Shortcuts actions, and a Friday note with the evening summary.
+- iPhone: Insights shows build costs of 7 and 30 days with the trend and the cost centers; optional cost line in the list and in the medium widget.
+- iPhone: the deploy question names your own commits and a budget used to 95 % or more; a follow-up note can be saved for an emergency deploy.
+- iPhone: export the audit log with a manifest; share the status without project names; choose not to store commit texts.
+- iPhone: Control Center button to hide names; widgets count down a freeze; the wall display reads again every five minutes; a note when this device alone uses over 30 % of a key's limit.
+- iPhone: "Hide names" now also holds in error messages.
+- `deploys cost-centers --month 2026-11`; `deploys compliance evidence` adds branch protection and the team file's commits.
+- iPhone: Settings show your organisation's hygiene (two-factor, base permission, owners, outside people, apps) and Vercel team events; a project shows its repository protection, deploy keys and webhooks. Read only.
+- iPhone: the audit log can be filtered and searched, a line copied (masked), and it is exported only after Face ID.
+- iPhone: a replaced key its host refuses is put back; key tests show the response time, Vercel token scope and expiry, and SAML SSO hints.
+- iPhone: the deploy question says when the rules were checked and who approved; an optional press and hold starts the deploy.
+- iPhone: the role is asked again right before anything is sent, and a role change is said.
+- iPhone: a note when auto-deploy was switched on again elsewhere; sign in with GitHub with a code when your company sets it up.
+- `deploys identity` says what your role may do.
+- The history's CSV has columns for the commit, the deploy id and the source, and uses semicolons where decimals are written with a comma.
+- Ask Claude forgets kept answers after a new model or key and in demo mode; headings in answers are bold.
+- Log search: copy all hit lines, or a group of equal errors as a prompt.
+- Easier to read: letter icons, the project colour dot, the health card with VoiceOver, headings in the first start.
+- Rules: pick projects from a menu, duplicate a rule, and check which rule matches what waits.
+- Team settings show observers and where each setting comes from; the auto-deploy guard can allow 2 or 8 hours too.
+- New `deploys rebuilds [--days 30] [--min 2]`: the commits one project built more than once (a flaky build, a retry by hand, two triggers for one push), from the journal. Reads only.
+- Sessions no longer get to the dashboards of Google Cloud, Azure, Upsun and Scalingo in the built-in browser, like those of the other hosts. The Claude Code plugin asks again before `deploys env push --yes`, and now also before `practice --yes` and the Bitbucket token commands.
+- Fixed: Relieve the Mac shows its message once, keeps "could not pause" notes behind the RAM line and says so when a target is already gone. Ending the iPhone screen share while it starts no longer leaves the Mac recording. Repo upkeep now says it also removes finished worktrees and their merged branches.
+- iPhone remote: start, quit and bring apps to the front, set volume and brightness, Do Not Disturb, keep the Mac awake, lock, sleep, restart and shut down (new classes `mac` and `power`, both off until you switch them on; the phone asks before power actions). New command `deploys mac`.
+- iPhone remote: clipboard, shared folders (find, fetch up to 12 KB, put up to 6 KB), screenshot, system state with ending a process, shared Shortcuts, and an emergency button that locks the Mac, stops every session and switches the remote classes off. New classes `files` (off) and `panic` (on). `deploys mac` has the matching actions.
+- iPhone remote: Siri phrases for the Mac ("How is the Mac", "Stop all sessions", "Lock the Mac"), a "Wake the Mac" button (Wake-on-LAN on the same network) and a new verb `session.stopall`.
+- `render deploy --sha` refuses a commit that is not on the service's branch; `DEPLOYS_RENDER_ANY_SHA=1` allows it (documented).
+- Render: `deploys logs <service>` shows the newest build's log even when it is more than an hour old; it came back empty before.
+- Restored what a stale branch had removed: `disk apps trash --with-data`, and fixes to team commands, repo and CI checks and state files (scheduled deploys, limits, stars, claims).
+- Tests for `http_retry_after` with an HTTP date, a past date, repeated headers and junk; two roadmap lines that are done are removed.
+- `deploys rollback-prs <project> --revert <pr> [--yes]` opens the revert pull request of a PR the rollback takes out. Without `--yes` it only says what it would do, including that the revert PR is your own and that autoMerge merges it in the next pass. `comment-live` now adds a link to the production site when the host names one (https only) and shows the whole text in the dry run. A Codex note stays when its fix PR is closed, synced or reverted.
+- `requireLabel` refuses when the live commit cannot be read, instead of checking only the newest commit; the team's `budget` no longer blocks a preview verdict; `deploys approval-wait` reminds only for the commit that waits.
+- `deploys trial` reads each host again before it notes a project as off or on, so what a host left half done stays on the list for the way back.
+- `deploys otel` no longer shows the collector's credential under `bash -x`, does not take plain http allowed for Coolify as a yes for the collector, and reports deploys the collector rejected.
+- `deploys --ticket OPS-123 note web "--jq"` and `--one <project>` before a command: the text of a note stays text, also when it looks like an option.
+- On Linux, turning a schedule off while systemd is still stopping its timer says so and keeps the job file, so that you can try again.
+- `deploys deploy-changed --max` picks the same projects as `plan --max`. `status` leaves ignored and snoozed projects out of "with changes" and names those of unknown state. Forecasts (also team and project budgets) divide by the complete days, and say unknown on the 1st.
+- `costs` counts builds over the same days as the dollars and says when that count is incomplete. `triggers` reads all pages, the dead-check report too, and `merges` keeps local days across a clock change.
+- Roadmap: three CLI entries that are done (leading zeros in price and budget, exit codes of wrong values, export filters) are removed or shortened.
+- Fixed: `config import` and `settings export` no longer refuse a file because a project is called `my-auth` or `api-token`, or because it holds an e-mail address; fields named `token`, `secret`, `password` or `apiKey` and real keys are still refused.
+- New: `deploys disk clear tm-snapshots` deletes local Time Machine snapshots one by one (`tmutil deletelocalsnapshots`), only after `--yes`; update snapshots stay, and without the right the command is shown, never run with sudo.
+- Fixed: `deploys disk clear worktrees-idle --json` and `worktrees-merged --json` give the preview with `sizeUnknown` when the size could not be measured, instead of a jq error.
+- Rules loosened on this Mac now leave a line in the team journal (`readonly off`, `team remove`, `freeze remove`/`clear`: who, what, before, after), and an observer can no longer remove the repo that lists them as an observer.
+- New switch `deploys autofix hang on|off|status` for the cancelling of long production builds (on as before); `autofix persist off` now says so instead of answering "on: always" with exit 0.
+- `deploys prs claude add` stops with the install command when the Claude CLI is missing, before it makes the account folder.
+- Signing a Claude account out now closes that account's views in the Claude browser and the app browser first, so the browser data can be removed; if it still fails, the message says to close the Claude browser and try again. The hidden page's 40-second timer no longer outlives it.
+- The "see" tile of the control room says "1 session running" and no longer counts open cloud pull requests as running; they appear in the detail line as "N cloud PRs open".
+- The cooling pad card reads the log once, off the main thread, and hands the samples and the count of unreadable lines to the chart, which is renewed with the card.
+- German app: Claude sessions are "Sitzung" everywhere; singular for one finding, commit or secret; dollar amounts and "from N days ago" read right.
+- Menu bar: VoiceOver says when you are over budget or the Mac is busy. Toast "Undo" answers to ⌘Z.
+- Control room: a failed row opens its build log. "Keep awake" shows who holds the Mac awake.
+- Cloud cleanup says when pull requests cannot be checked and keeps those sessions.
+- Disk: old worktrees show their step and count as freed; undo covers every move to the Trash; no false weekly growth.
+- Presets wrap and can be reordered, ask before delete, show what applying replaces and what was sent when sending fails.
+- Performance: a button for the highest peak, tones in words without color, a spinner while loading.
+- Long commands (CI health, link check, Codex scan) say that they run; preview links say when a project could not be read.
+- End of day lets you untick; the evening report names the projects; New cloud session keeps your typed tasks.
+- VoiceOver: each row offers pin, hide, note, preview, rollback, site check, copy commit and open repo as actions; a running build says how long it has run; the ticked count is announced.
+- Settings → General → "Messages stay longer": toasts stay 30 s and errors until closed. The Settings window never gets taller than the screen.
+- New search `age:>3d`; "Clear the selection" can be undone; "Copy the link to this project"; preview of a single commit from the details.
+- Saved searches can show as a bar above the list, with own names and order; a list that takes long says for how long it has been reading.
+- A click on a failed notification opens the build log, the Dock badge adds "!" for a failed deploy, and a merged fix is announced once.
+- The confirm button counts what is left, the footer splits the ticked count by platform, a rolled back row says when and why, and a changed check path is named.
+- iPhone: the audit log screen checks the chain; the build log keeps its lines, place and search through outages and while following.
+- iPhone: clearer errors (GitHub named, database login not a Git problem) and wording for days, incidents, platforms and greyed-out buttons.
+- iPhone: no news is lost in quiet hours or summaries; morning and evening notes respect freeze, weekend and the right day.
+- iPhone: Recent deploys, history filters, Spotlight, saved logs, key care, settings export and locked-app links behave as they say.
+- iPhone remote: deletable, masked history; late answers are fetched; a left screen page stops connecting; German Shortcuts texts.
+- iPhone and `deploys phone-setup-link`: a long repository name is no longer refused as a key.
+- iPhone channel: one keychain read per round, off the main thread; a pairing request sends a notification; a failed removal or rights change says so.
+- Proton Pass tells a login the keychain refused from one it did not have. Settings export carries the daily task presets. Settings search finds more cards and the team words.
+- Report: failures against the span before, shortcut now ⌃⌘B, automatic PDF says when saving fails. The shortcut list has the missing keys.
+- Site checks show each result as it arrives and count the ones that did not run. Pictures of the site can also be taken in phone width (off by default).
+- Sessions window marks finished answers you have not seen. The app logs what was open when its memory jumps.
+- Video editor: search, pin and 100 recent cuts, range warning on export, "Start anyway" for a waiting export, silence sliders, cover areas by numbers, thumbnails for unused clips, and more.
+- Widgets: links on "Needs you", failed deploys first, planned one-time deploys as next deploy, correct singulars, active Claude account first, clearer unknown states.
+- Fixes: run summary no longer counts previews as live, "Check the site now" notices when this Mac is offline, forced deploys count as success, dark text on orange.
+- `deploys prs schedule on|off`, `clean schedule off` and `clean schedule worktrees on|off` refuse a word they do not know (`--dryrun`) instead of switching.
+- A typo or leftover word (`--dryrun`) on a changing command (auto-deploy off or on, remove, unpin, forget-key, speed, nightly, unlock, schedules off, a second deploy id) is now refused; before, it was ignored and the change ran. `watch --and --json` says why a project failed; `cancel` names a running preview.
+- The security check and the nightly check also run oxlint (JavaScript, TypeScript) and ruff (Python) when they are installed: a missing `await`, a key twice in an object, undefined names. Only rules that name a bug; tests are left out, and the first night is the baseline.
+- Settings > Claude > Nightly check names the check tools that are not installed and offers their install command in Terminal.
+- The security check gets through large repos: Semgrep checks them in parts, so one part that runs out of time costs only its own findings. The first complete run counts as the starting point.
+- New: `deploys logins handover` takes a key (such as a webhook secret) from one signed-in page into a password field of another. You see both addresses and confirm each one with Touch ID; the session never sees the key.
+- Better: when a Claude session asks for a sign-in, the window now shows on every desktop and over full-screen apps, a notification comes with it (again every minute until you answer), it names the account, and a restart of Deploy Center no longer loses the question.
+- Fixed: Deploy Center could crash when a session asked for a sign-in or a page (windows sized by SwiftUI during layout). The automatic sign-in also gets past pages that ask for the email first and hide a password field.
+- Logins: a window shows the sign-in state of all apps in the built-in browser at the start and when one gets worse, with buttons to sign in and to store a login. Claude sessions can ask for a sign-in and, once you approve the host, read, click and type on pages of your own apps (`deploys logins request|page|click|type`, also over MCP). They never see a password; you press the sign-in button.
+- The last 10 runs of a scheduled task now come from the script (`tasks status` lists them per task, failures included), not from what the app happened to see. In the Claude Code sessions window, Notifications has two new choices, how soon a permission question and a waiting session are announced (right away, 1, 5 or 15 minutes; defaults as before). "Archive waiting sessions" and "Send continue" open a small window with a progress indicator and list the affected sessions first; the result can be scrolled and copied.
+- New: All Sessions → Hand out tasks. Pick a project, write one task per line: Deploy Center starts the cloud sessions and shares them out over all saved Claude accounts by the quota each has left. What finds no room waits and starts by itself. No routine needed (`deploys dispatch start`).
+- The backlog hand-out uses every saved account too, and skips one whose week is used up; `cloudMax` goes up to 99.
+- New: View → All Sessions …: every Claude Code session of this Mac and the cloud in one window. Read along, answer, stop, and start new ones with folder, place, account, model, effort and permissions; type or dictate. Per account it shows the weekly quota left and how many cloud sessions run; "Automatic" picks the one with the most left, and when it refuses a cloud session, the next one gets it.
+- `deploys` checks approvals with less traffic: it asks GitHub only for open issues that carry a `deploy-approved-by:` label, not for every open issue with its text. Who counts stays the same.
+- DigitalOcean: more than 50 pages of apps are read to the end, and a host that repeats a page ends the list with a reason instead of apps listed twice.
+- Lint only: an unused variable and five unquoted words that a newer shellcheck warns about.
+- `deploys shot-diff <project>` takes a picture of the live page and compares it with a preview (`--preview` or an address) or with the last picture, and says how much differs. It uses a browser already on the Mac, with a throwaway profile.
+- `deploys sim` with an unknown switch or subcommand now exits 2 (usage) even where Xcode is missing; before, it said "xcrun not found" with exit 1.
+- iPhone: four Siri phrases ("How is the Mac in …", "Stop all sessions in …", "Lock the Mac with …") were missing from the phrase catalog in English and German; they are added.
+- Website: the home page HowTo data matches the visible steps (now checked), and the English rollback, env-diff and Claude Code pages and the German guide index got the text their twin already had.
+- Docs: a cheat sheet to print, and a list that says with which release each `deploys` command came.
+- Website: a shell loop that disconnects every Vercel project without a tool, a check of platforms and certificates in the setup guide, and six questions before you turn auto-deploy off on the home page.
+- `deploys overlap` also names two pull requests or branches that add a migration with the same number to the same folder.
+- `deploys provider-status` also asks Claude's own status page.
+- A preview Vercel blocked no longer counts as building in the autofix main watch: it is reported as blocked and not handed to autofix.
+- `deploys doctor --text` notes an invalid or very short `cleanupPeriodDays`; `deploys disk` falls back to 30 days (not 14) and deletes no transcripts while the value is invalid.
+- `deploys vercel-deployments`: the Vercel deployments of the last 24 hours next to the plan's documented daily limit.
+- `deploys snooze <project> --undo` for a project that was not snoozed now says "was not snoozed." instead of "is counted again".
+- Playing a video with subtitles no longer works out the whole subtitle list thirty times a second: the editor keeps it until the cuts, the project file or the clip lengths change.
+- `--json` works for every on/off status: `repos schedule status`, `clean schedule status`, `disk schedule status`, `prs schedule status`, `pg-idle status`, `idle-archive status` and nine more printed plain text before. They answer `{"on": true}` with what else is known, such as the last run.
+- `deploys tasks`: a cloud session is told to attach a missing repository itself; before, some gave up when `gh repo clone` answered with HTTP 403.
+- Fixed: cloud tasks look for the installed Postgres server and start a throwaway one, instead of skipping the database tests.
+- Team rules in `deploy-center.json`: `requireLabel` (every pull request that goes live needs a label, such as the client's yes), `requirePreviewWhenRed` (migrations need a finished preview first) and `budget` (one monthly amount every Mac compares with; it warns and stops nothing).
+- `deploys approval-wait`: deploys that wait for an approval too long, and with `--remind --yes` a reminder in the team chat.
+- `deploys thanks`: a heart on the approved pull requests that just went live.
+- The window Logins has a "Test accounts" section: the state of each project's test account and two buttons, one for one project and one for all that are ready to be made. A new or changed command of a repo is shown first and runs only after you confirm exactly that text. New: `deploys logins test show <project>`. (Not built on a Mac yet.)
+- A test account on an https test address can be used by the automatic sign-in: "Use for sign-in" in the Test accounts section copies it (after Touch ID) into the built-in browser's logins. The automatic sign-in stays off until you tick it under "Automatic sign-in …", and its rules are unchanged; http addresses such as localhost are not covered. "Remove" takes the copy back too. (Not built on a Mac yet.)
+- `deploys logins test list|create|remove|approve`: a test account for each project. The password is made at random and goes into the keychain only, never into output, log, journal, file or command line. The repo says how the account is made (`.deploy-center/test-login.json`); its command runs only after you confirmed exactly that text, and only for test addresses (localhost, `*.test`, staging, dev …). An existing login is never touched.
+- **Your list**: everything that waits for a person, to tick off in one window (`deploys todo`): your own points, live errors no code change settles, pull requests that wait for a review, and expired sign-ins. Settled ones go by themselves. See docs/LIVE-ERRORS.md.
+- `deploys lock --for 2h web "why"` is refused now: it locked a project called `--for` and left `web` open. `unlock`, `config`, `github-budget` and `triggers` also say so when an option is mistyped instead of passing over it.
+- iPhone Shortcuts: ask about a freeze, who is on call, deploys today and the month's cost, and check all account keys. Spotlight shows each project's state.
+- iPhone: a "Look only (observer)" switch (off again only with Face ID) removes the deploy, rollback and cancel buttons; Settings shows your role.
+- iPhone: "Policy in force" shows what the hosts hold back (environments, pending reviews, preview protection) and warns about the team file.
+- iPhone: projects show approvals given and needed, link the pull request to approve, and you can be notified when yours is needed.
+- iPad: Command-L opens the build log, the pointer shows the commit message, a dragged project is its name and address, and windows have a smallest size.
+- iPhone: a "Seen" action on notifications; the project control shows no name while names are hidden.
+- iPhone: the deploy question warns when the Mac's scan found a possible secret in that project's waiting changes.
+- iPhone: a project's details say when the certificate or registration of its domain runs out, as far as the Mac's feed knows.
+- iPhone: swipe a project to the right to open its domain.
+- iPhone: in the deploy history, "Compare with the deploy before" opens the commits between two live deploys on GitHub.
+- iPhone: the Mac's card counts open cloud sessions.
+- `deploys capabilities [--json]` says the version, every command with its flags and the platforms with what they can do.
+- Shortcuts and Siri: "Deploy everything with changes" opens Deploy Center and asks before anything is deployed.
+- Raycast "Deploy all" starts nothing when a branch moved since the list was shown.
+- New examples: a Terraform/OpenTofu data source for what waits, Renovate on weekends, Warp workflows.
+- SECURITY names the masked Vercel token prefixes and how the extensions and releases are built; CONTRIBUTING says how to add an integration.
+- "Copy diagnostics" names the commit and Swift compiler the app was built with.
+- The error log says how long `changed` and each platform's list took.
+- Settings → Platforms shows how many GitHub requests were used since the last reading.
+- "Waiting since" now counts from the day the oldest waiting change reached the branch, not from the date of a commit that was merged much later (GitHub and GitLab).
+- `deploys preview` (and so autoship) asks only the project's own platform when it checks the rules.
+- `deploys disk free` without `--yes` now ends its list with one estimated total.
+- A Claude session queued for archiving is noted in the journal once it is archived.
+- `deploys changed --since 6h` lists only the projects that got a commit in that time.
+- `status --watch --json`, `ci` for a project without a known repo and `--force` without a reason now exit 2 (wrong call), not 1.
+- `deploys repos` writes "1 worktree" and "1 merged branch", not the plural.
+- iPhone list: `is:domain`, list swipes can be switched off, a risk dot and note symbol per row, a long press copies the headline, VoiceOver announces new failures.
+- iPhone detail and history: freeze above Deploy and in the rollback question, on-call, health grade, who deployed, the last outage as a timeline, a dark status picture, previews open in the app.
+- iPhone notifications: "Mute all" in a Focus, failure bursts as one note, a test notification with diagnosis, freeze changes, today's cost in the evening, waiting Claude sessions.
+- Live Activity: time left, commit count, a Log button for a failed build (kept for an hour), rollback in orange, gone when names are hidden.
+- iPhone build log and list: the dependency install folds away; a slow pull to refresh names the slow host.
+- iPhone widgets: freeze, on call, certificate, today, Claude sessions, week, traffic light, a freeze control and a "with a domain" filter.
+- MCP: new read tool deploys_verify checks a live site and never rolls back; a rollback that may have started is reported as such.
+- GitHub Action: optional `verify: "true"` checks every build that went live, with --no-rollback; a failed check fails the step.
+- VS Code and Raycast: fixes for stale or missing states, log and prompt texts, outages and cost retries.
+- Claude Code plugin and hooks: dry-run in the rollback skill, narrower allowed tools, safer session beacon and after-push.
+- Scheduler, notify, status page, prompt, rofi and the audit gate: fixes for time zones, removed jobs, platform names and error reports.
+- Examples: daily deploy for Jenkins and CircleCI; the Telegram bot stops on Ctrl-C and pauses between answers.
+- Releases check signing before the long build; Backstage never shows 0 while changes wait.
+- `deploys watch a --and b` no longer needs perl for the [project] prefix, so it also works on Alpine and minimal containers.
+- `deploys changed` shows open pull requests, how long the oldest commit has waited and the risk in its table.
+- The CLI docs now say how to use your own certificate authority or a proxy (`CURL_CA_BUNDLE`, `~/.curlrc`).
+- `DEPLOYS_JOURNAL_SYSLOG=1` also writes each journal line to the system log.
+- Calls that carry your Anthropic key or routine token now only allow the protocol of the configured address.
+- `deploys doctor` asks all providers at once, so it is much faster with several of them.
+- iPhone: a deploy reads the branch again first; a commit pushed since the list was read starts nothing.
+- iPhone: the deploy question names who wrote the waiting commits and whether the newest commit's checks passed.
+- iPhone: a deploy is followed for up to an hour, and a lost answer is found also when the device clock is off.
+- iPhone: rows say when a project went live, one project's status can be shared from the list, and there are shortcuts for rollback and copying the live SHA.
+- iPhone: the cached deploy history is no longer part of device backups.
+- iPhone: fixes for the log excerpt, Vercel projects with deployments switched off, filtered widgets showing total savings, and hints when the app lock or background checks cannot work.
+- Website: new guides (English and German) on turning off push deploys or previews on Render, Vercel per branch, Netlify, Railway, Heroku, Firebase App Hosting, Fly.io, GitHub Pages, Bitbucket, Azure Static Web Apps, Dokploy and Dokku, plus commit phrases that skip a build.
+- Website: new guides on Vercel budgets, build machines, on-demand builds, rolling releases and fewer builds from Dependabot and Renovate; the Vercel auto-deploy guide names two more `vercel.json` keys.
+- Website: the Cloudflare, Amplify, DigitalOcean and Coolify guides now name their own host in the Deploy Center box.
+- Mac app: the guard settings can open the guard's log and say what to do when a tool it needs is missing.
+- Claude Code plugin: the note after a push says that project names are data, not instructions.
+- Docker image: the GitHub CLI keyring is checked against GitHub's published key fingerprints. The Homebrew formula recommends `gh`.
+- The CLI package built from a commit now contains the roles table that `deploys identity whoami` reads.
+- `deploys fly off` and the Fly.io docs now say that a GitHub connection in the Fly.io dashboard can deploy on every push, too.
+- iPhone: the project search also finds commit titles and commit SHAs (not while names are hidden).
+- iPhone: the "waiting" notification says how many commits and PRs wait, and since when.
+- iPhone: the "live" notification has "Open site"; each deploy in a Vercel project's history can be opened or its address copied.
+- iPhone: deploycenter://log?key=… opens a project's build log once the app is unlocked.
+- iPhone: an app update that adds a setting to saved data no longer throws away the saved project list and history.
+- iPhone: following a build starts faster, waits while offline, and the Live Activity never shows an older state last; the expanded Dynamic Island has a progress bar.
+- iPhone: a protection that stays on says why, and Settings says that a fine-grained GitHub token's rights are not shown.
+- Sending review comments to a session can no longer be triggered twice: the button locks and shows "Sending to the session …" while `control send` runs.
+- Measuring page weight says "Measuring pages …" first, starts no second run in parallel, and only shows a green check when at least one page was measured.
+- "Save as deploy group" shows the order that is saved (deployable projects only, backends first) and asks "Replace group X?" with the old order when the name exists.
+- Fixed: `deploys watch a --and b --json` prints one JSON array (one entry per project, no `[project]` prefix). `deploys verify` no longer counts down to a rollback on a host that cannot roll back (Fly, Koyeb, Northflank, deploy hook): it says so at once and journals only the failed check. `deploys actions-audit` reads an unchanged workflow again after an update with new rules.
+- New: `deploys verify --json-path .status [--json-equals ok]` checks that the answer is JSON with a value at that path, `--bypass` sends the deployment-protection token (from `DEPLOYS_BYPASS_TOKEN` or the keychain, never the command line) so protected pages are really checked, and `deploys provider-status --components [--uses Builds,Git]` alarms only for components you use.
+- Video editor: title, text and code cards, editable later. New cuts from data: what's new in a project, the week, before and after. Record a window, screen or part of one into the cut. Cover keys, addresses or names (preview and export); text recognition offers places and may miss some. A cut can belong to a project and shows in its details.
+- Video editor: a Claude menu (render, other openings, weak spots, title, subtitles, first cut) and a field to tell Claude what to change. A file changed on disk is shown change by change: accept it or keep yours. Variants beside the cut can be taken over, and you see when Claude works on it. Nothing is sent without your click.
+- `deploys video list|show|open|check` for the cuts of the video editor (edit_decisions.json); MCP tools for list, show and check, and with `DEPLOYS_MCP_VIDEO_EDIT=1` one that writes the clips back.
+- The video editor has a button in the main window ("Video") and ⌃⌘V. New: a real timeline with a playhead to drag, pictures of the clips, trimming by the edges, moving clips, narration and music under them, zoom, and the keys space, ← →, J K L. Also: a start page, adding or dropping clips, "Start here" and "End here", format, music, pictures, undo, and a question before unsaved changes are lost.
+- Fixed: Video editor — closing with "Save" no longer loses the message when nothing was written (the cut opens again with the reason). Quitting names planned exports; the Mac is kept awake shortly before a planned export, and a missed one offers "Export now". "Earlier versions" shows what each save changed, labelled "replaced on …", read once in the background.
+- The video editor has an Export menu: video, sound only (M4A), the current picture (PNG), a short GIF, several formats at once and presets for Reels, TikTok, Shorts and YouTube. The frame rate follows the first clip or is chosen. Exports wait their turn and while the Mac is very busy, quitting during one asks, and a finished one can be played or shared. A range set with I and O limits exports and loops playing.
+- Video editor: the export asks for the quality (best, smaller as HEVC, 720p to send) and shows the largest size to expect. It shows how far it is and the time left, can be cancelled, and keeps the old file until the new one is whole. A notification says when it is done while you are in another app. Fixed: narration and music were silent in the editor, and cuts whose clips have no sound could not be exported.
+- Video editor: the start page shows cuts with picture, length and date, also from folders you add. New: templates, finding missing files, earlier versions, recovery of unsaved changes, collecting into one folder, unused clips, FCPXML export, cuts in Spotlight and ⌘K.
+- The help page of the video editor shows the editor; pages on the site can have pictures.
+- iPhone: Settings → Mac remote → Videos lists the latest video cuts of the Mac and exports one there; the video lands in iCloud Drive. Needs the class files.
+- Video editor: a screen recording that ends after its window was closed is not lost.
+- Video editor, subtitles: changing or deleting one keeps the words that a trim hides or another clip shows. Muted clips have none, two at once are not drawn over each other, typed text counts without Return, and ⌘Z shows in the list. Unmuting several clips brings back their volume.
+- Video editor, picture: fill or fit per clip, zoom and position (inspector, or drag in the preview), slow zoom, safe areas for Reels, TikTok and Shorts, cross-fade, fade through black and slide, overlays with their own time and place, colour per clip, portrait following the face, splitting at scene changes.
+- Video editor: choose several clips (⌘/⇧-click) to delete, duplicate, copy, set speed or mute; look at a source file and insert only a part of it; compare with a rendered video side by side; export tonight or at a chosen time (app open); a colour or picture behind people.
+- Video editor: subtitles have a row on the timeline, a clip can take the colours of another, background noise can be removed from clip sound, adding many files shows progress and can be cancelled, and a merged pull request can be made into a video. Fixed: taking back a version or draft no longer loses picture settings, a marker note is kept when clicked away, an export never writes over narration.
+- Video editor: the tools under the preview take as many rows as the window needs; before, most of them were squeezed to slivers. Music volume and safe areas say what they are, and the editor fits a smaller window.
+- Video editor: collected or relinked cuts keep covered areas, cards and backgrounds. Noise is removed from a source once. Sliders moved by keyboard are kept and undoable. A new cut from many files can be stopped. Cutting silences no longer moves narration twice or fades every piece. tif, bmp, gif and heif pictures can be added. Exports cannot overwrite a picture the cut uses.
+- **Video editor sound:** waveforms in the timeline; volume, mute and fades per clip; narration volume; music ducking under speech and clip sound; record narration with the microphone or have a system voice read typed text; move cut points onto the music's beat.
+- Video editor: the cursor stays in a subtitle while you type, and the list of subtitles no longer moves up with every change.
+- Video editor: markers with a note (M), clips set aside instead of deleted, replace a clip, copy and paste also between cuts, edges and playhead snap (hold ⌘ to turn it off), full screen, the clip at the playhead is marked, and the length of each file is shown. Narration and markers now go along when clips are trimmed, moved or removed. A link to a cut that is not there says so instead of doing nothing.
+- Video editor: Save, Export and Subtitles stay visible at the usual window size; Reload and Show in Finder are in the Files menu.
+- Video editor: after a click on a clip, ⌫ removes the clip and no longer the sentence chosen in the transcript.
+- `deploys waiting --json` gives the waiting projects as JSON (the rows of `changed --json`, riskiest first); before, the flag was ignored and Markdown came out.
+- The wall display says "Paused until …" while updating is paused and always shows when the lists were last read; "Idle projects" no longer lists deleted or hidden projects; the "Project state" control says "State unknown" for an old snapshot or when signed out.
+- `deploys cancel <project>` without an id works on hosts that answer in JSON (Netlify, Amplify and others). `deploy --wait --timeout` ends with code 4 (may still go live), and `vercel deploy --timeout` takes times like `30m`.
+- The monthly `deploys perf bench` runs at normal priority. In the throttled upkeep of the perf agent its score would have been too low.
+- `deploys perf bench` measures with the same 50 seconds of load whether the Mac is still as fast: score, best of 90 days, what heat takes away, with and without cooling pad. Only while the Mac is green; once a month by itself only when switched on.
+- `deploys perf battery` shows charge cycles and capacity by week, and a warning tells when the battery drains although the Mac is on mains.
+- `deploys perf stacks` shows the memory of each Docker stack over time next to what Docker's virtual machine takes, open simulators, and how often the shared build cache had the answer.
+- `deploys perf cloud` shows what sessions moved to the cloud took off this Mac (estimate), build times here and at the host, the power in kWh with your price, and which open sessions would free the CPU most.
+- Fixed: with the bash of macOS, the level of the first minute, `deploys perf selftest` and the warnings could fail when their saved state was still empty.
+- The level of the Mac (green, yellow, red) changes only after two equal readings, so a short spike no longer flickers in the menu bar. Red because of memory still shows at once, and the load brake goes by each reading as before.
+- `deploys perf selftest` puts our figures next to what `top` says and names the one that is off.
+- Every minute the perf agent also notes CPU in %, graphics, memory compressor, disk and network speed, battery and watts, the CPU speed limit, Spotlight, Time Machine and XProtect, open simulators and test browsers, and what the measuring itself costs. A value the Mac does not give stays empty, never 0.
+- Once a day it notes how much was written to the SSD and how big Docker's images and the build caches are (`perf/sizes.jsonl`).
+- The perf agent warns before it gets tight, with the cause: red soon, throttling soon and disk full in so many days (marked as estimates), busier than this Mac usually is at this weekday and hour, a process that only grows, swap for hours (restart advised), and when the Mac is free for full tests. One notice per cause in 30 minutes, quiet hours: `deploys perf warn`.
+- When the perf agent stands still, `deploys perf status` says so and names the command that starts it.
+- `deploys perf warn red-message on` sends a message through your notification channels after 15 minutes red (off by default).
+- The perf agent keeps figures per hour (`perf/hourly.jsonl`, 90 days) and per day (`perf/daily.jsonl`, two years), so the charts have 7 and 30 days and the comparison with yesterday or last week.
+- The history says why minutes are missing (asleep, restart, the agent did not run), survives a wrong clock, holds temperature, fan and thermal state, and looks every 5 seconds while the Mac is yellow or red. `deploys perf uninstall` keeps a copy in `perf/archive/`.
+- New `integrations/worker`: a small receiver for GitHub's push webhook that lists which commits are not live yet, without a Mac (Cloudflare Worker, or Node on your own server). It starts nothing.
+- `deploys notes <project> --since v1.4.0`: release notes since a commit or tag instead of since what is live.
+- Website: a badge generator for a README badge with what deploying on demand saved.
+- Security: the MCP server masks secrets in the text of every tool.
+- `deploys cost-per-pr` and `deploys fail-cost` use the price you set for any host (`deploys price set netlify 0.01`), not only for Vercel and Render.
+- `deploys site-regress`: only what got worse on your sites since last time, broken links and lost security headers.
+- `deploys all-clear`: "No auto-deploy build found this week", with a notice once a week if you like; at once when something did build by itself.
+- `deploys costs` names the currency when Vercel does not bill in dollars.
+- Monorepos: a project with a root folder no longer waits for a commit that only touches the folder of a project on another host (Vercel, Render, Netlify), and `deploys explain <project>` now says the same as `deploys changed`.
+
 ## 0.18.0 - 2026-12-20
 
 ### Highlights

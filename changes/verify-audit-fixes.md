@@ -1,1 +1,0 @@
-- Fixed: `deploys watch a --and b --json` prints one JSON array (one entry per project, no `[project]` prefix). `deploys verify` no longer counts down to a rollback on a host that cannot roll back (Fly, Koyeb, Northflank, deploy hook): it says so at once and journals only the failed check. `deploys actions-audit` reads an unchanged workflow again after an update with new rules.
