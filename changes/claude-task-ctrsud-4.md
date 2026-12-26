@@ -1,0 +1,1 @@
+- `deploys shot-diff --mobile` compares the pages 390 pixels wide, as a phone shows them; the Mac app's before/after window can show desktop and phone next to each other.

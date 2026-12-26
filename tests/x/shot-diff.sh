@@ -44,8 +44,10 @@ for n in one changed blank wide; do sips -s format png "$tmp/site/$n.bmp" --out 
 # The stand-in browser: ?pic=<name> in the address chooses the picture, ?dom=password a sign-in form.
 cat > "$tmp/bin/chrome" <<'C'
 #!/bin/bash
+printf '%s\n' "$@" > "$PROFILE_LOG.args"
 for a in "$@"; do case "$a" in --screenshot=*) out="${a#*=}" ;; --user-data-dir=*) prof="${a#*=}" ;; http*) url="$a" ;; esac; done
 echo "$prof" >> "$PROFILE_LOG"
+cat "$prof/Default/Preferences" 2>/dev/null >> "$PROFILE_LOG.args"
 pic="$(cat "$SITE/live" 2>/dev/null || echo one)"; case "$url" in *pic=*) pic="${url##*pic=}"; pic="${pic%%&*}" ;; esac
 case "$url" in
   *dom=password*) echo '<form><input name=p type="password"></form>' ;;
@@ -96,4 +98,12 @@ proj() {
 }
 expect "--preview takes the newest ready one" "$(proj shop --preview | jq -c '[.project, .comparedWith, .differentPixels]')" '["vercel:shop","preview",1]'
 contains "an unknown project" "$(proj nope)" "No production address for nope"
+# --mobile: a phone's user agent, a zoom that makes 390 points, pictures of their own
+j="$(run "$u/" --mobile --json)"
+expect "--mobile has a first picture of its own" "$(jq -c '[.state, (.project | endswith(" (phone)")), (.live.picture | test("/mobile/live.png$"))]' <<<"$j")" '["first",true,true]'
+contains "--mobile: the narrowest window Chrome makes" "$(cat "$PROFILE_LOG.args")" "--window-size=500,1082"
+contains "--mobile: zoomed to 390" "$(cat "$PROFILE_LOG.args")" '"default_zoom_level":{"x":1.3626}'
+contains "--mobile: the phone's user agent" "$(cat "$PROFILE_LOG.args")" "--user-agent=Mozilla/5.0 (iPhone"
+run "$u/" >/dev/null
+contains "without it the desktop window" "$(cat "$PROFILE_LOG.args")" "--window-size=1280,1600"
 exit "$fails"
