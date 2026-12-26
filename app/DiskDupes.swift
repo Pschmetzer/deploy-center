@@ -64,6 +64,12 @@ enum DupeRules {
         return FileManager.default.fileExists(atPath: path, isDirectory: &dir) && !dir.boolValue
     }
 
+    /// Both are there and byte for byte the same now. The search can be hours old: a copy edited since is no
+    /// copy any more, and moving it to the Trash would lose the edit. Reads both files: not on the main thread.
+    nonisolated static func sameContent(_ a: String, _ b: String) -> Bool {
+        fileExists(a) && fileExists(b) && FileManager.default.contentsEqual(atPath: a, andPath: b)
+    }
+
     /// "Undo": the copies are back in their groups; a group that had left the list comes back.
     static func restoring(_ paths: Set<String>, from before: [DiskDupes.Group], into now: [DiskDupes.Group]) -> [DiskDupes.Group] {
         var out = now
@@ -111,6 +117,8 @@ final class DiskDupesModel: ObservableObject {
     static let shared = DiskDupesModel()
     @Published var dupes: DiskDupes?
     @Published var searching = false
+    /// Copies are being compared and moved: no second move may start meanwhile (both could pick the other's keeper).
+    @Published var moving = false
     @Published var error: String?
     /// Search threshold in MB (50, 200 or 500) and the folders left out of the list; both are remembered.
     @Published var minMB = UserDefaults.standard.integer(forKey: "diskDupesMinMB") == 0 ? 500 : UserDefaults.standard.integer(forKey: "diskDupesMinMB")
@@ -146,6 +154,8 @@ final class DiskDupesModel: ObservableObject {
 
     /// One group by rule: every copy but the kept one goes to the Trash.
     func trashGroup(_ g: DiskDupes.Group, rule: DupeRules.Keep) async {
+        guard !moving else { return }
+        moving = true; defer { moving = false }
         var m: [String: Date] = [:]
         for p in g.paths { m[p] = (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
         error = nil
@@ -160,7 +170,7 @@ final class DiskDupesModel: ObservableObject {
             return
         }
         guard let keep = here.first(where: { !out.contains($0) }) else { return }
-        var problems: [String] = []
+        var problems: [String] = [], changed: [String] = []
         beginUndo()
         for p in out {
             // The kept copy is checked before every move: it must still be there when the last other one goes.
@@ -168,10 +178,21 @@ final class DiskDupesModel: ObservableObject {
                 problems.append(L("Stopped: the copy to keep is gone (", "Abgebrochen: Die zu behaltende Kopie ist weg (") + DiskMapText.short(keep) + ")")
                 break
             }
+            guard await same(p, keep) else { changed.append(p); continue }
             if let e = await move(p) { problems.append(DiskMapText.short(p) + ": " + e) }
         }
         if undo?.items.isEmpty == true { undo = nil }
-        if !problems.isEmpty { error = L("Could not move to the Trash:", "Ließ sich nicht in den Papierkorb legen:") + "\n" + problems.joined(separator: "\n") }
+        var notes = problems.isEmpty ? [] : [L("Could not move to the Trash:", "Ließ sich nicht in den Papierkorb legen:")] + problems
+        if !changed.isEmpty {
+            dropFromList(changed)
+            notes += [L("Not moved, no longer the same as the kept copy (search again for a fresh list):",
+                        "Nicht verschoben, nicht mehr gleich wie die behaltene Kopie (neu suchen für eine frische Liste):")] + changed.map { DiskMapText.short($0) }
+        }
+        if !notes.isEmpty { error = notes.joined(separator: "\n") }
+    }
+
+    private func same(_ a: String, _ b: String) async -> Bool {
+        await Task.detached { DupeRules.sameContent(a, b) }.value
     }
 
     /// One Undo for several moves (groups or single copies): the first snapshot stays, later moves are added to it,
@@ -207,12 +228,24 @@ final class DiskDupesModel: ObservableObject {
 
     /// Moves one copy to the Trash (never deletes it), and drops it from the list; a group with one file left goes.
     func trash(_ path: String) async {
+        guard !moving else { return }
+        moving = true; defer { moving = false }
         error = nil
         // The last copy that is still there stays: the others may be gone since the (cached) search.
         guard DupeRules.mayTrash(path, in: dupes?.groups ?? [], exists: DupeRules.fileExists) else {
             if let g = dupes?.groups.first(where: { $0.paths.contains(path) }) { dropFromList(g.paths.filter { !DupeRules.fileExists($0) }) }
             error = L("Not moved: it is the last copy that is still there.", "Nicht verschoben: Das ist die letzte Kopie, die noch da ist.")
             return
+        }
+        if let g = dupes?.groups.first(where: { $0.paths.contains(path) }) {
+            let others = g.paths.filter { $0 != path }
+            let twin = await Task.detached { others.contains { DupeRules.sameContent(path, $0) } }.value
+            guard twin else {
+                dropFromList([path])
+                error = L("Not moved: no other copy has the same content any more. Search again for a fresh list.",
+                          "Nicht verschoben: Keine andere Kopie hat noch denselben Inhalt. Neu suchen für eine frische Liste.")
+                return
+            }
         }
         beginUndo()
         if let e = await move(path) { error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + e }
@@ -254,6 +287,7 @@ struct DiskDupesView: View {
                 }
                 .disabled(model.searching)
             }
+            if model.moving { ProgressView(L("Comparing and moving …", "Vergleicht und verschiebt …")).controlSize(.small) }
             HStack {
                 Picker(L("From", "Ab"), selection: Binding(get: { model.minMB }, set: { model.setMinMB($0) })) {
                     ForEach(DupeRules.thresholds, id: \.self) { Text("\($0) MB").tag($0) }
@@ -309,7 +343,7 @@ struct DiskDupesView: View {
                 Spacer()
                 Menu(L("Keep one …", "Eine behalten …")) {
                     ForEach(DupeRules.Keep.allCases, id: \.self) { r in Button(DupeRules.label(r)) { byRule = (g, r) } }
-                }.controlSize(.small).fixedSize()
+                }.controlSize(.small).fixedSize().disabled(model.moving)
             }
             ForEach(g.paths, id: \.self) { p in
                 HStack {
@@ -324,7 +358,7 @@ struct DiskDupesView: View {
                         .accessibilityLabel(L("Leave the folder of \(Demo.file((p as NSString).lastPathComponent)) out of the list", "Ordner von \(Demo.file((p as NSString).lastPathComponent)) aus der Liste ausschließen"))
                     Button(L("Move to Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = p }
                         .controlSize(.small)
-                        .disabled(g.paths.count < 2)
+                        .disabled(g.paths.count < 2 || model.moving)
                         .accessibilityLabel(L("Move \(DiskMapText.short(p)) to the Trash", "\(DiskMapText.short(p)) in den Papierkorb legen"))
                 }
             }

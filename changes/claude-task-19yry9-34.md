@@ -1,0 +1,1 @@
+- Mac app, duplicate files: a copy that was changed after the search is no longer moved to the Trash; contents are compared right before the move.
