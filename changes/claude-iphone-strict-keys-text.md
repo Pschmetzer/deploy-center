@@ -1,0 +1,1 @@
+- iPhone: the security check no longer says strict key protection reads keys only with Face ID; they are readable only while the device is unlocked.
