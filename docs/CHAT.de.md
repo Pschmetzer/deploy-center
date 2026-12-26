@@ -13,7 +13,7 @@ Der Chat braucht das Claude Code CLI und mindestens ein gespeichertes, angemelde
 - Return sendet, ⇧Return beginnt eine neue Zeile.
 - Esc oder der Stopp-Knopf beendet die laufende Antwort.
 - ⌘N öffnet einen neuen Chat.
-- ⌘V fügt ein kopiertes Bild oder eine kopierte Datei ein; eine Datei auf das Feld ziehen tut dasselbe. Bilder sieht der Chat. Jede andere Datei kommt als Pfad hinein, den der Chat selbst nicht lesen kann. Eingefügte Bilder liegen in `~/.config/deploys/chat-images` und verschwinden, wenn du den Chat löschst.
+- ⌘V fügt ein kopiertes Bild oder eine kopierte Datei ein; eine Datei auf das Feld ziehen tut dasselbe. Bilder sieht der Chat. Jede andere Datei kommt als Pfad hinein; zum Lesen fragt dich der Chat dann. Eingefügte Bilder liegen in `~/.config/deploys/chat-images` und verschwinden, wenn du den Chat löschst.
 
 ## Seitenleiste
 
@@ -39,8 +39,16 @@ Bei einer Sitzung, die Deploy Center vergeben hat, zeigt das Fenster ihre Aufgab
 
 **Dieser Sitzung schreiben** öffnet die Seite auf claude.ai, die je Konto einmal nach der Anmeldung fragt. Cloud-Sitzungen, die Deploy Center nicht gestartet hat, können auch in der Liste stehen, ihre Aufgaben und Pull Requests werden aber nicht auf diese Weise gezeigt.
 
-## Er kann nichts live stellen
+## Was er darf
 
-Der Chat darf nur Befehle ausführen, die Aufgaben vergeben oder zurücknehmen und den Stand lesen: `deploys dispatch`, `deploys status`, `deploys waiting`, `deploys tasks repos` und `gh pr list`. Er hat keinen Befehl zum Deployen, Zurückrollen oder Mergen. Du deployst von Hand in Deploy Center.
+Von selbst vergibt der Chat Aufgaben oder nimmt sie zurück und liest: den Stand deiner Projekte (zum Beispiel `deploys status`, `changed`, `why`, `logs`) sowie Pull Requests und Issues auf GitHub (`gh pr view`, `gh issue list`).
+
+Bei allem anderen zeigt eine Karte den genauen Befehl oder Pfad, und nach deiner Antwort macht der Chat weiter:
+
+- **Erlauben**: dieses eine Mal.
+- **Immer erlauben**: genau dieser Befehl, oder das Lesen in diesem Projekt. Das Menü **Modell** listet das unter **Immer erlaubt** auf; ein Klick dort, und der Chat fragt wieder.
+- **Ablehnen**: Es läuft nichts.
+
+Für Befehle, die live stellen, zurückrollen, mergen, pushen, löschen oder senden oder ein Skript starten, gibt es kein **Immer erlauben**. Danach fragt der Chat jedes Mal. Was in einem Skript steht, zeigt die Karte nicht, also lies, was du erlaubst. Dateien mit Schlüsseln (`.env`, `*.pem`, `~/.ssh` und andere) sind ohne Rückfrage gesperrt. Das gilt für das Lesen des Chats und für Befehle wie `cat`, nicht für ein Skript, das du erlaubst.
 
 Er startet Sitzungen, ohne vorher zu fragen, und sie verbrauchen dein Kontingent. Den Sitzungen wird gesagt, dass sie Pull Requests öffnen und nie deployen oder mergen. Wo Auto-Deploy noch an ist oder der von dir eingeschaltete [PR-Wächter](PRS.de.md) einen Pull Request mergt, kann ein Merge ohne dich live gehen: siehe [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md).

@@ -13,7 +13,7 @@ The chat needs the Claude Code CLI and at least one saved Claude account that is
 - Return sends, ⇧Return starts a new line.
 - Esc or the stop button ends the running answer.
 - ⌘N opens a new chat.
-- ⌘V adds a copied picture or file; dropping a file on the field does the same. The chat sees pictures. Any other file comes in as a path, which the chat itself cannot read. Pasted pictures are kept in `~/.config/deploys/chat-images` and go when you delete the chat.
+- ⌘V adds a copied picture or file; dropping a file on the field does the same. The chat sees pictures. Any other file comes in as a path; the chat may ask you to let it read that file. Pasted pictures are kept in `~/.config/deploys/chat-images` and go when you delete the chat.
 
 ## Sidebar
 
@@ -39,8 +39,16 @@ For a session that Deploy Center handed out, the window shows its tasks and the 
 
 **Write to this session** opens the page on claude.ai, which asks for a sign-in once per account. Cloud sessions that Deploy Center did not start can be in the list too, but their tasks and pull requests are not shown this way.
 
-## It cannot put anything live
+## What it may do
 
-The chat may only run commands that hand out or take back tasks and read the state: `deploys dispatch`, `deploys status`, `deploys waiting`, `deploys tasks repos` and `gh pr list`. It has no command to deploy, roll back or merge. You deploy by hand in Deploy Center.
+By itself the chat hands out or takes back tasks and reads: the state of your projects (for example `deploys status`, `changed`, `why`, `logs`) and pull requests and issues on GitHub (`gh pr view`, `gh issue list`).
+
+For everything else a card shows the exact command or path, and the chat goes on after your answer:
+
+- **Allow**: this one time.
+- **Always allow**: this very command, or reading in this project. The **Model** menu lists these under **Always allowed**; a click there makes the chat ask again.
+- **Decline**: nothing runs.
+
+There is no **Always allow** for commands that go live, roll back, merge, push, delete or send, or that start a script. The chat asks for these every time. A command inside a script does not show on the card, so read what you allow. Files with keys (`.env`, `*.pem`, `~/.ssh` and others) are refused without a question. This covers the chat's reading and commands such as `cat`, not a script you allow.
 
 It starts sessions without asking first, and they use your quota. The sessions are told to open pull requests and never to deploy or merge. Where auto-deploy is still on, or a pull request is merged by the [PR watcher](PRS.md) you turned on, a merge can go live without you: see [AUTO-DEPLOY.md](AUTO-DEPLOY.md).
