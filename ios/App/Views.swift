@@ -54,6 +54,7 @@ struct RootView: View {
     @State private var updating = false
     @State private var unread = NoteInbox.load().unread
     @State private var approvalsPage = false
+    @State private var sessionsPage = false
     /// When the app was last unlocked: a deploy question right after it explains its own Face ID (IDEEN-74 ui 1594).
     @State private var unlockedAt = Date.distantPast
     /// The log a link asked for: opened once the app is unlocked, never over the lock.
@@ -62,7 +63,7 @@ struct RootView: View {
     private enum BarButton: Hashable { case recent, settings, more }
 
     private var selected: PhoneProject? { selection.flatMap { key in store.projects.first { $0.key == key } } }
-    private var anySheet: Bool { settings || connect || recent || guide || insightsPage || historyPage || approvalsPage || shortcutsPage }
+    private var anySheet: Bool { settings || connect || recent || guide || insightsPage || historyPage || approvalsPage || sessionsPage || shortcutsPage }
     private var hasData: Bool { store.demo || store.hasAccount }
     private var loadingFirst: Bool { !store.booted && store.projects.isEmpty && !store.demo }
     private var welcome: Bool { !loadingFirst && !store.demo && !store.hasAccount }
@@ -261,6 +262,9 @@ struct RootView: View {
         .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store).doneButton($insightsPage) }.sheetExtras(store) }
         .sheet(isPresented: $historyPage, onDismiss: { unread = NoteInbox.load().unread }) { NavigationStack { NoteInboxView(store: store).doneButton($historyPage) }.sheetExtras(store) }
         .sheet(isPresented: $approvalsPage) { NavigationStack { ApprovalInboxView(store: store) }.sheetExtras(store) }
+        .sheet(isPresented: $sessionsPage) {
+            NavigationStack { RemoteSessionsView().doneButton($sessionsPage).task { RemoteOutbox.shared.refresh(); RemoteOutbox.shared.watch() } }.sheetExtras(store)
+        }
         .sheet(isPresented: $shortcutsPage) {
             NavigationStack { ShortcutsView().doneButton($shortcutsPage) }.presentationSizing(.form).sheetExtras(store)
         }
@@ -572,13 +576,14 @@ struct RootView: View {
             case AppPage.insights: insightsPage = true
             case AppPage.recent: if hasData { recent = true }
             case AppPage.approvals: if hasData { approvalsPage = true }
+            case AppPage.sessions: sessionsPage = true
             default: historyPage = true
             }
         }
     }
 
     private func closeSheets() {
-        settings = false; connect = false; recent = false; guide = false; insightsPage = false; historyPage = false; approvalsPage = false; shortcutsPage = false
+        settings = false; connect = false; recent = false; guide = false; insightsPage = false; historyPage = false; approvalsPage = false; sessionsPage = false; shortcutsPage = false
     }
     /// The lock takes everything with names away: sheets, questions and the log (IDEEN-74 ui 1555).
     private func closeForLock() {

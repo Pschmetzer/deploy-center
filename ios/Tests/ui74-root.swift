@@ -129,6 +129,12 @@ func runUI74ToastChecks() {
 func runUI74AppChecks() {
     check(AppPage.forNote(AppPage.keyNote) == AppPage.keys && AppPage.forNote("evening-summary") == AppPage.insights
           && AppPage.forNote("morning-summary") == AppPage.insights && AppPage.forNote("grouped") == AppPage.history, "ui74 app: a note without a project leads somewhere")
+    check(AppPage.forNote("approval:acme/shop#4") == AppPage.approvals && AppPage.forNote("claudewait:2026-12-1") == AppPage.sessions
+          && AppPage.forNote("budget:2026-12:100") == AppPage.history, "ui74 app: an approval and a waiting session lead to their lists")
+    check(NotePlan.project("feed") == nil && NotePlan.project("site") == "site" && NotePlan.project(nil) == nil
+          && NoteChoice.wanted(id: "approval:a", key: "feed", failuresOnly: false, muted: ["feed", "site"])
+          && !NoteChoice.wanted(id: "waiting:site", key: "site", failuresOnly: false, muted: ["feed", "site"]),
+          "ui74 app: a note about no project is never muted or opened as one")
     check(QuickWords.counts(waiting: 3, failed: 1) == L("3 waiting · 1 failed", "3 warten · 1 Fehler") && QuickWords.counts(waiting: 0, failed: 0) == nil
           && QuickWords.counts(waiting: 0, failed: 2) == L("2 failed", "2 Fehler"), "ui74 app: quick action counts without names")
     check(QuickWords.refused(by: ["Vercel"]).hasPrefix("Vercel") && QuickWords.refused(by: []).contains(L("A key", "Ein Schlüssel"))

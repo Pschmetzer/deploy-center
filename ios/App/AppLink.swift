@@ -115,13 +115,15 @@ enum UndoWords {
 
 /// The page a note without a project, a quick action or the "Open Settings" button of a note leads to (IDEEN-74 ui 1583, 1584, 1593).
 enum AppPage {
-    static let keys = "keys", insights = "insights", history = "history", recent = "recent", approvals = "approvals"
+    static let keys = "keys", insights = "insights", history = "history", recent = "recent", approvals = "approvals", sessions = "sessions"
     /// The id of the note "a key was refused".
     static let keyNote = "key-refused"
     /// A tapped note about no project: its id says where it goes on.
     static func forNote(_ id: String) -> String {
         if id == keyNote || id.hasPrefix(keyNote + ".") { return keys }
         if id == "morning-summary" || id == "evening-summary" { return insights }
+        if id.hasPrefix("approval:") { return approvals }
+        if id.hasPrefix("claudewait:") { return sessions }
         return history
     }
 }

@@ -37,6 +37,11 @@ struct NotePlan: Equatable {
                         summaryArgument: name)
     }
 
+    /// The key of a note about no project (an approval, a certificate, the budget, a waiting session).
+    static let noProject = "feed"
+    /// The project a note names, or nil: the placeholder is never posted or opened as a project.
+    static func project(_ key: String?) -> String? { key == noProject ? nil : key }
+
     /// The identifier of a request: the same news replaces itself instead of piling up.
     static func identifier(id: String?, project: String?) -> String { id ?? "deploy-\(project ?? "")" }
 }
@@ -46,7 +51,7 @@ enum NoteChoice {
     static let failuresOnlyKey = "notifyFailuresOnly", mutedKey = "notifyMutedProjects"
     /// `id` as in `NotePlan.make`. "Failures only" keeps failures and their recovery.
     static func wanted(id: String, key: String, failuresOnly: Bool, muted: [String], hidden: Bool = false, quiet: Bool = false) -> Bool {
-        if muted.contains(key) { return false }
+        if NotePlan.project(key) != nil && muted.contains(key) { return false }
         let kind = id.split(separator: ":").first.map(String.init) ?? ""
         if hidden && (kind == "waiting" || kind == "stale") { return false }
         if quiet { return kind == "failed" }    // quiet hours: only red builds
