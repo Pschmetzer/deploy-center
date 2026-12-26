@@ -161,3 +161,16 @@ test("parseTimeline: entries of the CLI answer, text cleaned, other text refused
   assert.equal(parseTimeline("not json"), null);
   assert.equal(parseTimeline("[]"), null);
 });
+
+test("searchJournal: the time shown on this computer is found, and the journal's UTC time too", () => {
+  const before = process.env.TZ;
+  process.env.TZ = "Europe/Berlin";
+  try {
+    const rows = parseJournal("at,platform,name,result,detail\n2026-07-01T23:30:00Z,vercel,shop,ok,x\n");
+    for (const q of ["2026-07-02 01:30", "2026-07-01T23:30"]) assert.equal(searchJournal(rows, q).length, 1, q);
+    assert.match(readFileSync(join(__dirname, "../../src/journal-search.tsx"), "utf8"), /localDayTime\(r\.at\)/);
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
