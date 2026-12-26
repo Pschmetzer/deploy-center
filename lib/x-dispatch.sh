@@ -34,7 +34,9 @@
 # a tag such as "[erledigt: …]" or "[rejected]", a "– done" at the end, a section under "## Erledigt" or "## Done" and a file
 # called …archiv…/…done… are done. Lines indented under an item and its open sub-items belong to it; code blocks
 # are no items. The queue keeps the order of the list: what stands first goes out first, an item that went
-# out before without a result last. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
+# out before without a result last. A chain: "nach: <id>" (or "after: <id>") in
+# an item, with the id of another item of the same repo (`dispatch list`), holds it until that one is on the default branch:
+# a commit carries its marker, or its list entry is ticked there. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
 # pull request, so before anything goes out Deploy Center checks origin's default branch (git log --grep) and the open
 # pull requests (the marker, or the start of the item in a title or body) and leaves those items out.
 #
@@ -144,14 +146,44 @@ dispatch_join() {
     END { out() }'
 }
 
-# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, title, text}] of the open items of the repo's backlogs at <ref>, in the
-# order of the lists.
+# A chain: "nach: <id>" (or "after: <id>, <id>") in an item holds it until those items are on the default branch.
+DISPATCH_AFTER_RE='[\[(]?\b(nach|after):\s*(\[?(dc-task:)?[0-9]{10}\]?(\s*(,|und|and|\+)\s*)?)+[\])]?'
+
+# dispatch_files <dir> <ref>: the backlog files at <ref>.
+dispatch_files() {
+  git -C "$1" ls-tree --name-only "$2" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$' || true
+}
+
+# dispatch_id <repo key>: stdin [{title, ...}]; each gets its id from the repo and the title.
+dispatch_id() {
+  jq -c --arg r "$1" 'map(. + {id: ("\($r)\u0000\(.title)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
+    | tostring | ("0000000000" + .) | .[-10:])})'
+}
+
+# dispatch_listed_done <dir> <ref> <slug>: the ids of the list entries at <ref> that are ticked or carry "Status: PR/done" and
+# are not turned down: what a chain waits for, when no commit carries the marker (built by hand).
+dispatch_listed_done() {
+  local d="$1" ref="$2" key="${3:-$1}" f out=''
+  for f in $(dispatch_files "$d" "$ref"); do
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | grep -E '^[[:space:]]{0,3}([-*]|[0-9]+[.)])[[:space:]]' \
+      | grep -E '\[[xX]\]|✅|✔|[Ss]tatus:[[:space:]*]*(PR|done|erledigt|umgesetzt|merged|gemergt|fertig)' \
+      | grep -viE 'rejected|verworfen|abgelehnt|nicht (umgesetzt|bauen)|wontfix|dropped' \
+      | jq -Rc --arg a "$DISPATCH_AFTER_RE" '. as $line | gsub($a; ""; "i")
+          | sub("^\\s*([-*]|[0-9]+[.)])\\s+"; "") | sub("^\\[[ xX]\\]\\s+"; "") | gsub("~~|✅|✔"; "") | sub("^\\s+"; "")
+          | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[(]?[Ss]tatus:.*$"; "") | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "")
+          | gsub("\\s+"; " ") | sub("\\s+$"; "") | {title: .[0:400], marked: [$line | scan("dc-task:([0-9]{10})") | .[0]]}')"$'\n'
+  done
+  printf '%s' "$out" | jq -sc . | dispatch_id "$key" | jq -r '.[] | .id, .marked[]'
+}
+
+# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, title, text, after?}] of the open items of the repo's backlogs
+# at <ref>, in the order of the lists.
 dispatch_items() {
   local d="$1" ref="$2" slug="$3" files f out='' key
   key="${slug:-$d}"
-  files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$')" || true
+  files="$(dispatch_files "$d" "$ref")"
   for f in $files; do
-    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" --arg after "$DISPATCH_AFTER_RE" '
       # A box, a tick or a strike says it on the first line only: a wrapped line may just mention one.
       def marked: test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔");
       def done($some): test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")
@@ -159,7 +191,10 @@ dispatch_items() {
           or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
           or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i")));
       def tidy: gsub("\\s*[Ss]tatus:\\s*\\**\\s*(offen|open|todo|new|neu)\\b\\**\\.?"; "") | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ");
-      split("\t") as [$first, $more, $subs]
+      split("\t") as $parts
+      # The ids it waits for come off first: "[dc-task:…]" elsewhere says a line is done.
+      | ([$parts[] | match($after; "gi") | .string | scan("[0-9]{10}")] | unique) as $deps
+      | ($parts | map(if test($after; "i") then gsub($after; ""; "i") | sub("\\s+$"; "") else . end)) as [$first, $more, $subs]
       | ($first | sub("^\\s+"; "")) as $l | ($l + $more) as $all
       | ($all | test("rest offen|teilweise|teils"; "i")) as $some
       | select((($l | marked) or ($l | done($some)) or ($all | done($some))) | not)
@@ -169,12 +204,12 @@ dispatch_items() {
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
       # title: the first line alone, which names the item (its id stays when the lines under it change). A line that only
       # heads a group ("Settings:") names nothing: two of them would be one item, so the whole of it is the name.
-      | {file: $f, title: (if $key | endswith(":") then $t else $key end)[0:400], text: $t[0:1500]}')"$'\n'
+      | {file: $f, title: (if $key | endswith(":") then $t else $key end)[0:400], text: $t[0:1500]}
+        + (if ($deps | length) > 0 then {after: $deps} else {} end)')"$'\n'
   done
-  printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
+  printf '%s' "$out" | jq -sc --arg d "$d" --arg s "$slug" '
     map(select(type == "object")) | to_entries | unique_by(.value.title) | sort_by(.key) | map(.value)
-    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.title)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
-          | tostring | ("0000000000" + .) | .[-10:])})'
+    | map(. + {repo: $s, dir: $d})' | dispatch_id "$key"
 }
 
 # dispatch_places <slug> <repo needs the Mac: reasons, one a line>: stdin the items of a repo: each with place ("local" or "cloud") and
@@ -199,9 +234,9 @@ dispatch_prs() {
 }
 
 # dispatch_queue [<repos, one a line: folder, name or owner/name>]: JSON {items: [...], repos: n}. Each item: id, repo,
-# dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held) and why.
+# dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held, waits: a chain) and why.
 dispatch_queue() {
-  local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
+  local st now ttl d ref slug items prs ghok log built macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   # The items of a local session whose process still lives stay "running", also past ttlHours: else they went out a second time.
   local live="" lp lat lids
@@ -220,11 +255,13 @@ dispatch_queue() {
     [ "$(jq length <<<"$items")" -gt 0 ] || continue
     ghok=true; prs="$(dispatch_prs "$slug")" || { ghok=false; echo "dispatch: the open pull requests of $slug could not be read (gh api: offline, rate limit or signed out); nothing of it goes out now." >&2; }
     log="$(git -C "$d" log "$ref" --grep='dc-task:' --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
+    built=""; ! jq -e 'any(.[]; .after)' >/dev/null <<<"$items" || built="$(dispatch_listed_done "$d" "$ref" "$slug")" || built=""
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
     items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
-    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --argjson live "$live" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
-      (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --argjson live "$live" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") --rawfile built <(printf '%s' "$built") '
+      ([($log | scan("dc-task:([0-9]{10})") | .[0]), ($built | split("\n")[] | select(. != ""))]) as $onmain
+      | (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
         | ($i.title | ascii_downcase | .[0:40]) as $head
         | ($st[0].tasks[$i.id] // null) as $t
@@ -234,6 +271,7 @@ dispatch_queue() {
           elif $t.failed != null and ($now - $t.failed) < 3600 then {status: "failed", why: "its session ended without a result; it goes out again an hour later (deploys dispatch status)"}
           elif $t != null and $t.failed == null and (($live | index($i.id | tostring)) != null or ($now - ($t.at // 0)) < $ttl * 3600) then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
           elif $ghok | not then {status: "held", why: "GitHub did not answer, so an open pull request for it would not be seen"}
+          elif (($i.after // []) - $onmain | length) > 0 then {status: "waits", why: "after: \(($i.after - $onmain) | map("dc-task:\(.)") | join(", ")) is not on the default branch yet"}
           else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
     out="$next"
   done < <(dispatch_repos)

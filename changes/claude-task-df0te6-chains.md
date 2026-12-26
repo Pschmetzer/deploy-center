@@ -1,0 +1,1 @@
+- `deploys dispatch` knows chains: an idea-list item with `nach: <id>` (or `after: <id>`) starts only once that item is on the default branch.
