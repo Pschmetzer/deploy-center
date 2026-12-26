@@ -1820,6 +1820,7 @@ expect "scan: the report is kept" "$(cat "$SCAN_DIR"/logs/*.md | grep -c 'wrong 
 expect "scan: changed and new test files are committed, other new files are not" "$(git -C "$sc/remote.git" show --name-only --format= "$(git -C "$sc/remote.git" branch --list 'claude/scan-*' | tr -d ' *')" | sort | tr '\n' ' ')" "a.js a.test.js "
 SCOPEN='[{"number":7}]'; out="$( ( scan_start me/web main ) 2>&1)"
 expect "scan: an open scan PR blocks the next scan" "$(echo "$out" | grep -c 'open bug-scan PR (#7)')" "1"; SCOPEN='[]'
+expect "scan: installs run without install scripts" "$(SCFIX=0; sc_reset; sc_claude() { echo "${SC_NO_SCRIPTS:-}" > "$sc/noscripts"; }; ( scan_start me/web main ) >/dev/null 2>&1; cat "$sc/noscripts")" "1"
 sc_reset; echo '{"runs":[{"id":"a","repo":"me/web","at":'"$(date +%s)"',"status":"running"}]}' > "$SCAN_STATE"
 expect "scan: no second scan of a repo while one runs" "$( ( scan_start me/web main ) 2>&1 | grep -c 'running already')" "1"
 echo '{"runs":[{"id":"a","repo":"me/web","at":1,"status":"running"}]}' > "$SCAN_STATE"; sc_reap

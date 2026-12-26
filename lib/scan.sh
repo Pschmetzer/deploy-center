@@ -69,6 +69,14 @@ sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. 
   local cleanenv=(-u ANTHROPIC_API_KEY) v
   while IFS= read -r v; do [ -z "$v" ] || cleanenv+=(-u "$v"); done < <(sc_secret_env_names)
   local tools=() prompt="$2"; sc_tools || return 1   # lib/autofixlocal.sh: DEPLOYS_SCAN_NO_RUN
+  # SC_NO_SCRIPTS=1 (the bug scan): npm, pnpm, yarn and bun install without running any package's install scripts, which
+  # would run with your home folder. A variable each; in the environment, so a repo's .npmrc or .yarnrc cannot undo it.
+  if [ -n "${SC_NO_SCRIPTS:-}" ]; then
+    cleanenv+=(npm_config_ignore_scripts=true pnpm_config_ignore_scripts=true yarn_ignore_scripts=true YARN_ENABLE_SCRIPTS=false)
+    prompt="$prompt
+Install scripts are switched off (postinstall and the like, also npm's pre and post scripts). Do not switch them on. If a build or
+test needs a generated file, run its generator yourself (e.g. npx prisma generate); what still cannot run, name in your report."
+  fi
   # limit_run: after the time the whole tree (npm install, vitest ...) ends, not only claude itself.
   ( cd "$1" && limit_run "$SCAN_TIMEOUT" "" env "${cleanenv[@]}" \
       "$(sc_claude_bin)" -p "$prompt" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
@@ -173,7 +181,7 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
   fb="claude/scan-$slug-${sha:0:7}-${id##*-}"; git -C "$work" branch -q -m "$fb"
   sc_update "$id" "$(jq -nc --arg s "$sha" --arg b "$fb" '{step:"claude", sha:$s, branch:$b}')"
   prompt="$(sc_prompt)"; [ -z "$fid" ] || prompt="$prompt$(ck_findings_prompt "$fid")"
-  report="$(sc_claude "$work" "$prompt" 2>>"$SCAN_DIR/logs/$id.err")" || true
+  report="$(SC_NO_SCRIPTS=1 sc_claude "$work" "$prompt" 2>>"$SCAN_DIR/logs/$id.err")" || true
   printf '%s\n' "$report" > "$log"
   if [ -z "$report" ]; then
     sc_update "$id" "$(jq -nc --arg e "Claude gave no answer (logged in? run: claude login). $(tail -c 300 "$SCAN_DIR/logs/$id.err" 2>/dev/null)" '{status:"failed", error:$e}')"
