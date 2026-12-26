@@ -1,0 +1,1 @@
+- iPhone: with "Hide project names" on, the approvals list no longer shows the author, team or client names.

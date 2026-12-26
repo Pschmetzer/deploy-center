@@ -58,6 +58,16 @@ func runApprovalInboxTests(fixtures: String) {
     check(hidden.contains("4") && !hidden.contains("acme"), "inbox text: hidden names leave only the number")
     check(ApprovalInbox.text(all, hideNames: false, partial: false).components(separatedBy: "\n").count == 5, "inbox text: a line each")
 
+    // A row and the client menu with names hidden: no repository, author, team or client.
+    let secret = Approvals.PullRequest(repo: "acme/shop", number: 9, author: "dev-two")
+    let row = [ApprovalInbox.byline(secret, hideNames: true), ApprovalInbox.asks(.team("acme/web"), hideNames: true),
+               ApprovalInbox.clientChoice("North", at: 0, hideNames: true), ApprovalInbox.myClientsLabel(["North", "South"], hideNames: true)]
+        + ApprovalInbox.clientParts(["North", "South"], hideNames: true)
+    check(!row.joined(separator: " ").contains("dev-two") && !row.joined(separator: " ").contains("acme")
+          && !row.joined(separator: " ").contains("North") && !row.joined(separator: " ").contains("South"), "inbox row: hidden names show no person, repository or client")
+    check(ApprovalInbox.clientParts(["North", "South"], hideNames: true).count == 1 && ApprovalInbox.clientParts([], hideNames: true).isEmpty, "inbox row: one stand-in for the clients, none without")
+    check(ApprovalInbox.byline(secret, hideNames: false) == "acme/shop #9 · dev-two" && ApprovalInbox.clientParts(["North"], hideNames: false) == ["North"], "inbox row: names shown when not hidden")
+
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("approvals-\(UUID().uuidString).json")
     let value = ApprovalCount(count: 2, at: Date(timeIntervalSince1970: 1_800_000_000))
     ApprovalCount.write(value, to: url)
