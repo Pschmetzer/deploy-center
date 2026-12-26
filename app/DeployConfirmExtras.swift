@@ -1,6 +1,5 @@
 // Deploy Center — What the deploy question shows below its message (folded): the pull requests each project takes
-// live, and the person's own "before deploying" list per project. Ticks there are only a help to remember: they
-// never hold "Go live" back. "Tonight at 18:00" plans the deploy with `deploys deploy-at`.
+// live. "Tonight at 18:00" plans the deploy with `deploys deploy-at`. The "before deploying" list: DeployChecklist.swift.
 
 import SwiftUI
 
@@ -40,26 +39,6 @@ extension Store {
             }
             done?()
         }
-    }
-}
-
-/// The person's own reminders per project, kept on this Mac.
-enum DeployReminders {
-    static let key = "deployReminders"
-    /// The reminders that count for every project.
-    static let everyProject = "*"
-    static func all(_ d: UserDefaults = .standard) -> [String: [String]] { (d.dictionary(forKey: key) as? [String: [String]]) ?? [:] }
-    static func add(_ text: String, to project: String, defaults d: UserDefaults = .standard) {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        var m = all(d)
-        guard !t.isEmpty, !(m[project] ?? []).contains(t) else { return }
-        m[project, default: []].append(t); d.set(m, forKey: key)
-    }
-    static func remove(_ text: String, from project: String, defaults d: UserDefaults = .standard) {
-        var m = all(d)
-        m[project]?.removeAll { $0 == text }
-        if m[project]?.isEmpty == true { m[project] = nil }
-        d.set(m, forKey: key)
     }
 }
 
@@ -110,17 +89,9 @@ struct ConfirmExtras: View {
     let items: [Item]
     let atHead: Bool
     @State private var showPRs = false
-    @State private var showList = false
-    @State private var reminders = DeployReminders.all()
-    @State private var ticked: Set<String> = []
-    @State private var newText = ""
-    @State private var target = ""
 
     private var withPRs: [Item] { atHead ? items.filter { !($0.pendingList ?? []).isEmpty } : [] }
-    private var shared: [String] { reminders[DeployReminders.everyProject] ?? [] }
-    private var open: Int { shared.count + items.reduce(0) { $0 + (reminders[Store.key($1)]?.count ?? 0) } }
     private func title(_ s: String) -> String { Demo.on ? Demo.scrub(s, items: items) : s }
-    private var chosen: Item? { items.first { Store.key($0) == target } ?? items.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -138,54 +109,7 @@ struct ConfirmExtras: View {
                     .frame(maxHeight: 140)
                 }
             }
-            if !items.isEmpty {
-                DisclosureGroup(open > 0 ? L("Before deploying (\(open))", "Vor dem Deploy (\(open))") : L("Before deploying", "Vor dem Deploy"), isExpanded: $showList) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(shared, id: \.self) { r in
-                            reminderRow(r, project: DeployReminders.everyProject, label: L("All projects", "Alle Projekte"))
-                        }
-                        ForEach(items, id: \.id) { i in
-                            ForEach(reminders[Store.key(i)] ?? [], id: \.self) { r in
-                                reminderRow(r, project: Store.key(i), label: Demo.mask(i.name))
-                            }
-                        }
-                        HStack {
-                            Picker(L("Project", "Projekt"), selection: Binding(get: { targetKey }, set: { target = $0 })) {
-                                ForEach(items, id: \.id) { Text(Demo.mask($0.name)).tag(Store.key($0)) }
-                                Text(L("All projects", "Alle Projekte")).tag(DeployReminders.everyProject)
-                            }
-                            .labelsHidden().frame(maxWidth: 130)
-                            TextField(L("e.g. run the migration first", "z. B. erst die Migration ausführen"), text: $newText)
-                                .onSubmit(add)
-                            Button(L("Add", "Hinzufügen"), action: add).disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                    }
-                    .font(.caption)
-                }
-                .onAppear { if open > 0 { showList = true } }
-            }
         }
         .font(.callout)
-    }
-
-    private var targetKey: String { target == DeployReminders.everyProject ? target : (chosen.map(Store.key) ?? "") }
-
-    private func reminderRow(_ r: String, project: String, label: String) -> some View {
-        let id = project + "\n" + r
-        return HStack {
-            Toggle(isOn: Binding(get: { ticked.contains(id) }, set: { if $0 { ticked.insert(id) } else { ticked.remove(id) } })) {
-                Text(label + ": " + title(r))
-            }
-            .toggleStyle(.checkbox)
-            Spacer()
-            Button { DeployReminders.remove(r, from: project); reminders = DeployReminders.all() } label: { Image(systemName: "minus.circle") }
-                .buttonStyle(.borderless).accessibilityLabel(L("Delete this reminder", "Diese Erinnerung löschen"))
-        }
-    }
-
-    private func add() {
-        let key = targetKey
-        guard !key.isEmpty else { return }
-        DeployReminders.add(newText, to: key); newText = ""; reminders = DeployReminders.all()
     }
 }

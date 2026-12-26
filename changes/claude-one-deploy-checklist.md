@@ -1,0 +1,1 @@
+- Mac app: the deploy question shows one "Before deploying" list, the same as `deploys checklist`; reminders you added in the app move into it.
