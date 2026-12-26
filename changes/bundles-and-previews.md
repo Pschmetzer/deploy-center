@@ -1,4 +1,0 @@
-- `deploys bundles`: everything that waits, sorted into now, a preview first, still collecting and rather in the morning, with the reasons.
-- `deploys preview-label --yes`: builds a preview for your pull requests with the label `preview`, each commit once.
-- `deploys openapi-check`: what a backend deploy took away from its OpenAPI document, and which frontend files still use it.
-- `deploys own-hook <service>`: marks a Render deploy hook as yours, so `deploys triggers` no longer counts its builds as somebody else's.

@@ -1,1 +1,0 @@
-- iPhone: Settings → Mac remote → Videos lists the latest video cuts of the Mac and exports one there; the video lands in iCloud Drive. Needs the class files.

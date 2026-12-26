@@ -1,1 +1,0 @@
-- `deploys quota-pace <name>=<used>/<limit>...` shows how much of a monthly quota is used and where it ends at month end; warns at 80 % or when the projection reaches the limit. Calculates only; calls no provider.

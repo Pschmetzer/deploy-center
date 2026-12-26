@@ -1,1 +1,0 @@
-- iPhone: Settings has a new page "Policy in force" with the rules of your organization and deploy-center.json per project, and "What if I deploy it now?", which only reads and starts nothing. Managed iPhones also report the security check's result to the MDM.

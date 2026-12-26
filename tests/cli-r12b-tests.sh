@@ -107,6 +107,7 @@ hook_record h1 '{"ok":true,"http":200,"at":1000,"sha":"abcdef1234567","msg":"m"}
 printf '#!/bin/bash\ncat >/dev/null; printf '"'"'{"status":"success"}'"'"'\n' > "$tmp/bin/curl"
 row="$(hook_json 2>/dev/null | jq -c '.[] | select(.name == "h1")')"
 expect "changed: a hook build that succeeded is live" "$(jq -nc --argjson r "$row" '[$r + {deployable:true, headSha:"abcdef1234567"}]' | jq "$CHANGED_RULE" | jq -r '.[0].changed')" "false"
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AUTOFIX_FAILED=false; CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/shafail.sh
 atomic_write() { cat > "$1"; }
 shafail_learn '[{"platform":"hook","name":"h1","buildFailed":true,"lastSha":"abcdef1234567","latestSha":"abcdef1234567"}]'
@@ -115,6 +116,7 @@ printf '{"hook/h1":{"abcdef1234567":%s}}' "$(($(date +%s) - 2600000))" > "$(shaf
 shafail_learn '[{"platform":"hook","name":"h1","buildFailed":true,"lastSha":"abcdef1234567","latestSha":"abcdef1234567"}]'
 expect "shafail: a failure still reported is not forgotten by age" "$(jq -r --argjson old "$(($(date +%s) - 60))" '.["hook/h1"].abcdef1234567 > $old' "$(shafail_file)")" "true"
 . lib/schedule.sh
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 expect "skip_failed: a failed hook build of an unknown commit is held" "$( af_rule() { :; }; unset -f shafail_skip_jq; AUTOFIX_REPORT_ONLY=false PREVIEW_ROWS='.'; list='[{"name":"h1","buildFailed":true,"headSha":"abcdef1234567"}]'; skip_failed; jq length <<<"$list")" "0"
 shafail_learn '[{"platform":"hook","name":"h1","lastSha":"abcdef1234567"}]'
 expect "shafail: ... and forgotten once it is live" "$(shafail_hit hook h1 abcdef1234567 >/dev/null || echo gone)" "gone"

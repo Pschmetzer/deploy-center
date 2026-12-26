@@ -1,1 +1,0 @@
-- The "Archive all" button counts only the signed-in account's finished sessions and always queues all finished ones; the confirmation says how many can be archived now and how many wait for another account. The Claude pill and its popover now also show stopped sessions, with the reason and "Open in Claude".

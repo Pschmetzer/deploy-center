@@ -1,1 +1,0 @@
-- README with a shorter feature list and uninstall commands, a maskable icon and German web manifest, clearer NOTARY_DEADLINE errors, and release --finish/--publish-only refuse a changed tree.

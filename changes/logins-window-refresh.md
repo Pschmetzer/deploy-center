@@ -1,1 +1,0 @@
-- The open Logins window follows new sign-ins again: it could stop refreshing right after it opened and keep showing "missing".

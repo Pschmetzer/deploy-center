@@ -533,6 +533,7 @@ cp "$tmp/gh.small" "$tmp/bin/gh"
 cp "$tmp/bin/gh" "$tmp/gh.small"; printf '#!/bin/bash\ntouch "%s/reading"; for i in $(seq 200); do [ -e "%s/go" ] && break; sleep 0.1; done; echo "[]"\n' "$tmp" "$tmp" > "$tmp/bin/gh"
 printf '{"repos":["%s"],"localMax":0,"cloudMax":9}' "$tmp/code/shop" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$tmp/reading" "$tmp/go"
 "$D" dispatch tick --yes --json > "$tmp/tick.json" 2>/dev/null & tick=$!
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 for i in $(seq 200); do [ -e "$tmp/reading" ] && break; sleep 0.1; done
 expect "a second tick does not start next to it" "$(DEPLOYS_SINGLE_KEY="dispatch:dispatch tick --yes --json" "$D" dispatch tick --yes --json | jq -r .note)" "a tick is running already"
 expect "an order goes out while the tick reads" "$("$D" dispatch start --repo acme/shop --yes "Ninth thing" --json | jq -r '"\(.started | length) \(.waiting)"') $([ -e "$tmp/go" ] && echo late || echo now)" "1 0 now"

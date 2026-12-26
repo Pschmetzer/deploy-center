@@ -1,1 +1,0 @@
-- Fixed: `deploys disk idle apply` moves nothing while a process works in the folder (a dev server, a training run), even when no file there changed for weeks.

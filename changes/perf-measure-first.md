@@ -1,2 +1,0 @@
-- Performance: the figures of the Mac come every minute again. The agent measures first and does its upkeep (hung checks, Docker, disk, worktrees) in a run of its own; before, a long upkeep left gaps of up to 15 minutes in the history.
-- The performance warnings also work on macOS (its old bash read an empty default differently).

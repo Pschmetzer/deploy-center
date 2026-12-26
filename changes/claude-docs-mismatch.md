@@ -1,1 +1,0 @@
-- Docs: corrected the default models (in-app Claude and scans use Haiku), the `gh`/`vercel` timeout defaults, a German menu button name, and the German autofix rules ("until it is green" is always on).

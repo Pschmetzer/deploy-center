@@ -1,1 +1,0 @@
-- Netlify: the preview list asks Netlify for preview deploys (`deploy-previews=true`), so production deploys no longer push previews out of it.

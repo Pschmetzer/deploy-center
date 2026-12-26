@@ -1,1 +1,0 @@
-- The Logins overview leaves out apps whose code has no sign-in at all (as `deploys logins test list` finds them), so its number counts only apps you can really sign in to.

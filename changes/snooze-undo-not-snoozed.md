@@ -1,1 +1,0 @@
-- `deploys snooze <project> --undo` for a project that was not snoozed now says "was not snoozed." instead of "is counted again".

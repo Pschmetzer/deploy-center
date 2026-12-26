@@ -1,2 +1,0 @@
-- A project whose waiting files are all docs files (`.md`, `.rst`, `.adoc`, or a `docs/` folder) is marked "docs only" in the app and in `deploys changed`, so you can let that deploy wait.
-- Admin: **Changed:** `deploys deploy`, `rollback` and `cancel` now ask at a terminal and refuse without one unless `--yes` is given. Add `--yes` to your scripts and CI jobs.

@@ -1,1 +1,0 @@
-- CLI: fewer false all-clears (audit, journal chain, branches, CI, Actions), safer checklist and claim writes, team validate works again on macOS, team doctor knows rulesets; new: attack-mode status, holidays --observed.

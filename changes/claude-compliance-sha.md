@@ -1,1 +1,0 @@
-- `deploys compliance` now counts an approval only for the commit it names, like `deploys audit gaps`.
