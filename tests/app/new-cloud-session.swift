@@ -30,4 +30,9 @@ import Foundation
     expect("bridge: nothing to do is ok", ClaudeBridge.cleanupAnswer([], problem: nil)["ok"] as? Bool ?? false, true)
     expect("new session account, unused first", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5]) ?? "nil", "b")
     expect("new session account, oldest", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5, "b": 9]) ?? "nil", "a")
+
+    // A start that failed in Terminal: the list can be had back, without replacing what was typed since.
+    expect("restore: offered with an empty draft", NewCloudSession.canRestore(draft: "", last: "- fix the footer"), true)
+    expect("restore: not over typed tasks", NewCloudSession.canRestore(draft: "a new one", last: "- fix the footer"), false)
+    expect("restore: nothing to restore", NewCloudSession.canRestore(draft: "", last: "  \n"), false)
 }

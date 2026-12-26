@@ -87,6 +87,11 @@ enum NewCloudSession {
                                 configuration: NSWorkspace.OpenConfiguration())
     }
 
+    /// Whether "Restore the last tasks" is offered: there are some, and nothing typed that they would replace.
+    static func canRestore(draft: String, last: String) -> Bool {
+        tasks(draft).isEmpty && !tasks(last).isEmpty
+    }
+
     /// The signed-in account that was used here longest ago (never comes first).
     static func suggested(_ signedIn: [String], lastUsed: [String: Double]) -> String? {
         signedIn.min { (lastUsed[$0] ?? 0) < (lastUsed[$1] ?? 0) }
@@ -98,8 +103,11 @@ struct NewCloudSessionView: View {
     @AppStorage("newCloudSessionRepo") private var repo = ""
     @State private var repos: [String] = []
     @State private var account = ""
-    /// Kept until the session started: Esc or Cancel must not lose a long task list.
+    /// Kept until Terminal opened: Esc or Cancel must not lose a long task list.
     @AppStorage("newCloudSessionDraft") private var text = ""
+    /// What was handed to Terminal last. The script there can still fail (clone, full account, revoked sign-in), and the
+    /// form does not hear of it: the list can be had back.
+    @AppStorage("newCloudSessionLast") private var lastText = ""
     @State private var signedIn: [ClaudeProfile] = []
     @State private var loaded = false
     @State private var loadFailed: [String] = []
@@ -140,6 +148,11 @@ struct NewCloudSessionView: View {
             TextEditor(text: $text).font(.body).frame(minHeight: 160)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
                 .accessibilityLabel(L("Tasks", "Aufgaben"))
+            if NewCloudSession.canRestore(draft: text, last: lastText) {
+                Button(L("Restore the last tasks", "Letzte Aufgaben wiederherstellen")) { text = lastText }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("The tasks of the last start, if it failed in Terminal", "Die Aufgaben des letzten Starts, falls er im Terminal gescheitert ist"))
+            }
             Text(L("Starts right away in Terminal with the saved sign-in. The first time per account and project, Claude asks there whether you trust the folder.",
                    "Startet sofort im Terminal mit der gespeicherten Anmeldung. Beim ersten Mal je Konto und Projekt fragt Claude dort, ob du dem Ordner vertraust."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -189,6 +202,7 @@ struct NewCloudSessionView: View {
             try NewCloudSession.launch(repo: repo, accounts: [account], prompt: NewCloudSession.prompt(tasks))
             var u = used; u[account] = Date().timeIntervalSince1970
             UserDefaults.standard.set(u, forKey: Self.usedKey)
+            lastText = text
             text = ""
             dismiss()
         } catch {

@@ -1,0 +1,1 @@
+- "New cloud session": if the start fails in Terminal, "Restore the last tasks" brings the task list back into the form.
