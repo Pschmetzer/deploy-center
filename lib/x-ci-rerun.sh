@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# lib/x-ci-rerun.sh — `deploys ci-rerun`: start the failed jobs of the newest failed GitHub Actions run again.
+# lib/x-ci-rerun.sh — `deploys ci-rerun`: start the failed jobs of every red GitHub Actions workflow again.
 #
 #   deploys ci-rerun <project> [--yes]
 #
 # The project's repo and branch (deploys list); `gh run list --status failure` then `gh run rerun <id> --failed`
-# (https://cli.github.com/manual/gh_run_rerun). Only the newest failed run of that branch. Actions minutes are billed
+# (https://cli.github.com/manual/gh_run_rerun). Per workflow only its newest run of that branch, when that one failed. Actions minutes are billed
 # by GitHub; asks first. Nothing runs this by itself.
 # Sourced by deploys; uses all_json, die, die_usage, require_write, confirm_live.
-# x-command: ci-rerun | run the failed jobs of a project's newest failed GitHub Actions run again | deploys ci-rerun <project> [--yes]
+# x-command: ci-rerun | run the failed jobs of a project's red GitHub Actions workflows again | deploys ci-rerun <project> [--yes]
 
 x_ci_rerun_main() {
   local p="" yes="" all row repo ref run id title
@@ -37,10 +37,19 @@ x_ci_rerun_main() {
   # hides its older failures: running those again would build an old commit over the newer one.
   run="$(jq -c 'reduce .[] as $r ([]; if any(.[]; .workflowName == $r.workflowName) then . else . + [$r] end)
     | map(select(.conclusion == "failure" or .conclusion == "timed_out"))' <<<"$run")" || die "Could not read the runs of $repo"
-  id="$(jq -r '.[0].databaseId // empty' <<<"$run")"
-  [ -n "$id" ] || { echo "No failed run of $repo on $ref."; return 0; }
-  title="$(jq -r '.[0].displayTitle // ""' <<<"$run")"
-  confirm_live "Run the failed jobs of \"$title\" ($repo, run $id) again?" "$yes" "deploys ci-rerun $p" || return 1
-  gh run rerun "$id" --failed --repo "$repo" || die "Could not start run $id again"
-  echo "Started the failed jobs of run $id again."
+  local ids=() lines="" n bad=""
+  while IFS=$'\t' read -r id title; do
+    [ -n "$id" ] || continue
+    ids+=("$id"); lines="$lines${lines:+, }$title, run $id"
+  done < <(jq -r '.[] | "\(.databaseId)\t\"\(.displayTitle // "" | gsub("[[:cntrl:]]"; " "))\" (\(.workflowName // "" | gsub("[[:cntrl:]]"; " ")))"' <<<"$run")
+  n="${#ids[@]}"
+  [ "$n" -gt 0 ] || { echo "No failed run of $repo on $ref."; return 0; }
+  # One question for all of them, each named: a run left out would stay red without a word.
+  confirm_live "Run the failed jobs of $([ "$n" = 1 ] || echo "$n runs: ")$lines ($repo) again?" "$yes" "deploys ci-rerun $p" || return 1
+  [ "$n" = 1 ] || echo "$n workflows are red on $ref: $lines" >&2
+  for id in "${ids[@]}"; do
+    if gh run rerun "$id" --failed --repo "$repo"; then echo "Started the failed jobs of run $id again."
+    else echo "Could not start run $id again" >&2; bad=1; fi
+  done
+  [ -z "$bad" ]
 }

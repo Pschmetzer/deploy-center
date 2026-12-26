@@ -108,7 +108,7 @@ deploys env-diff <project> [--json]    # variable NAMES that exist in production
 deploys env-diff <project> --cached [--json]   # the same from the names of the last 15 minutes (env-diff-cache.json, names only), always exit 0 (what the app reads)
 deploys traffic <project>   # page views since the live deploy and in the same time before it (Vercel Web Analytics, vercel metrics); reads only
 deploys attack-mode <project> on [--hours <n>]|off [--yes] | status [--json]   # Vercel's Attack Challenge Mode for some hours (default 1; visitors get a challenge page), or off; asks first
-deploys ci-rerun <project> [--yes]   # start the failed jobs of the newest failed GitHub Actions run of the project's branch again (gh run rerun --failed); asks first
+deploys ci-rerun <project> [--yes]   # start the failed jobs of every red GitHub Actions workflow of the project's branch again (the newest run of each; gh run rerun --failed); names them and asks first
 deploys render-scale <service> <instances> [--yes]   # set how many instances a Render service runs (billed per instance; ignored while autoscaling is on); asks first
 deploys render-cost [--json]                          # what the running Render instances cost a month and so far this month: instance type × instances × time, with a dated price table (an estimate, not an invoice; cron jobs, databases, disks, bandwidth not in it); your own prices: DEPLOYS_RENDER_PRICES=<file>; reads only
 deploys render-job <service> "<command>" [--yes]   # start a one-off job on a Render service (billed by Render); asks first

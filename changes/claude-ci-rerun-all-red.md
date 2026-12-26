@@ -1,0 +1,1 @@
+- `deploys ci-rerun` restarts every red workflow of the branch, not just the first, and names them before asking.

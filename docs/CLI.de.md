@@ -107,7 +107,7 @@ deploys env-diff <project> [--json]   # Variablen-NAMEN, die es in Produktion, a
 deploys env-diff <project> --cached [--json]   # dasselbe aus den Namen der letzten 15 Minuten (env-diff-cache.json, nur Namen), immer Exit 0 (das liest die App)
 deploys traffic <project>   # Seitenaufrufe seit dem Live-Deploy und in der gleich langen Zeit davor (Vercel Web Analytics, vercel metrics); nur lesend
 deploys attack-mode <project> on [--hours <n>]|off [--yes] | status [--json]   # Vercels Attack Challenge Mode für einige Stunden (Standard 1; Besucher bekommen eine Challenge-Seite) oder aus; fragt vorher
-deploys ci-rerun <project> [--yes]   # die fehlgeschlagenen Jobs des neuesten gescheiterten GitHub-Actions-Laufs auf dem Branch des Projekts neu starten (gh run rerun --failed); fragt vorher
+deploys ci-rerun <project> [--yes]   # die fehlgeschlagenen Jobs aller roten GitHub-Actions-Workflows auf dem Branch des Projekts neu starten (je der neueste Lauf; gh run rerun --failed); nennt sie und fragt vorher
 deploys render-scale <service> <instances> [--yes]   # wie viele Instanzen ein Render-Dienst laufen lässt (je Instanz berechnet; ohne Wirkung, solange Autoscaling an ist); fragt vorher
 deploys render-cost [--json]                          # was die laufenden Render-Instanzen im Monat und bisher in diesem Monat kosten: Instanztyp × Anzahl × Zeit, mit datierter Preistabelle (eine Schätzung, keine Rechnung; Cron-Jobs, Datenbanken, Disks, Traffic fehlen); eigene Preise: DEPLOYS_RENDER_PRICES=<datei>; liest nur
 deploys render-job <service> "<command>" [--yes]   # einen einmaligen Job auf einem Render-Dienst starten (Render berechnet ihn); fragt vorher
