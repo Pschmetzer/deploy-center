@@ -25,14 +25,23 @@ team_unread() {
   rm -f "$1"
 }
 
+# team_read <error file> <address>: every page of it. HTTP 404 or 410 means there is nothing there; any other failure is 1,
+# gh's message in <error file>: that is not "nothing there".
+team_read() {
+  local out
+  if out="$(gh api --paginate "$2" 2>"$1")"; then printf '%s\n' "$out"; else grep -qE 'HTTP (404|410)' "$1"; fi
+}
+
 # team_label_fresh <repo> <prs json> <number> <labeled at>: for dismissStale. An issue's label stays (the issue names the
 # commit); a pull request's counts only when it was added after the head commit, and both times are known.
+# 1: does not count; 2: GitHub did not say when the head commit was made (gh's message on stderr).
 team_label_fresh() {
   local head hd
   head="$(jq -r --argjson n "$3" '[.[] | select(.number == $n)][0] | if . == null then "issue" else (.head // "") end' <<< "$2")"
   [ "$head" != issue ] || return 0
   [ -n "$head" ] && [ -n "$4" ] || return 1
-  hd="$(gh api "repos/$1/commits/$head" --jq '.commit.committer.date // .commit.author.date // ""' 2>/dev/null | head -n 1)"
+  hd="$(gh api "repos/$1/commits/$head" --jq '.commit.committer.date // .commit.author.date // ""')" || return 2
+  hd="${hd%%$'\n'*}"
   [ -n "$hd" ] || return 1
   jq -en --arg a "$4" --arg h "$hd" '($a | fromdateiso8601) >= ($h | fromdateiso8601)' >/dev/null 2>&1
 }
@@ -40,17 +49,25 @@ team_label_fresh() {
 # team_labeled_issues <repo>: the open issues and pull requests with a deploy-approved-by label, as GitHub's pages. Asked
 # label by label (the repo's own list of labels names them), so a repo with thousands of open issues does not send them all,
 # with their texts, for each check. Labels GitHub does not list now: every open issue, as before; the caller filters both alike.
+# 1 when a page could not be read (gh's message on stderr): that is not "no labels".
 team_labeled_issues() {
   local names l
   if ! names="$(gh api --paginate "repos/$1/labels?per_page=100" 2>/dev/null | jq -s -r '
       if length > 0 and all(.[]; type == "array") then add | .[].name | select(startswith("deploy-approved-by:")) else error("no list") end' 2>/dev/null)"; then
-    gh api --paginate "repos/$1/issues?state=open&per_page=100" 2>/dev/null; return
+    team_issue_pages "$1" ""; return
   fi
   while IFS= read -r l; do
     # A comma separates labels in the address; no login has one.
     case "$l" in ""|*,*) continue ;; esac
-    gh api --paginate "repos/$1/issues?state=open&per_page=100&labels=$(jq -rn --arg l "$l" '$l | @uri')" 2>/dev/null
+    team_issue_pages "$1" "&labels=$(jq -rn --arg l "$l" '$l | @uri')" || return 1
   done <<< "$names"
+}
+# team_issue_pages <repo> <more of the address>: the open issues. HTTP 410: the repo has issues switched off, so none.
+team_issue_pages() {
+  local e out; e="$(mktemp)"
+  if out="$(gh api --paginate "repos/$1/issues?state=open&per_page=100$2" 2>"$e")"; then printf '%s\n' "$out"
+  elif ! grep -q 'HTTP 410' "$e"; then cat "$e" >&2; rm -f "$e"; return 1; fi
+  rm -f "$e"
 }
 
 team_approvals() {
@@ -94,33 +111,46 @@ team_approvals() {
   # Labels: on those PRs, and on open issues that name the commit.
   # An issue names the commit by at least 12 characters (7 collide too easily).
   short="${sha:0:12}"
-  issues="$(team_labeled_issues "$repo" | jq -s -c --arg s "$short" \
-    '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' 2>/dev/null)" || issues='[]'
+  if ! raw="$(team_labeled_issues "$repo" 2>"$e")" || ! issues="$(jq -s -c --arg s "$short" \
+      '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
+    team_unread "$e" "approval labels"; return 0
+  fi
   [ -n "$issues" ] || issues='[]'
-  local item num lbl who by at
+  local item num lbl who by at rc
   while IFS=$'\t' read -r num item lbl; do
     [ -n "$lbl" ] || continue
     who="${lbl#deploy-approved-by:}"
     [ "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$me" | tr '[:upper:]' '[:lower:]')" ] || continue
     case "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" in *"[bot]") continue ;; esac
-    if [ "$mo" = true ] && ! gh api "orgs/${repo%%/*}/members/$who" >/dev/null 2>&1; then continue; fi
-    by="$(gh api --paginate "repos/$repo/issues/$num/events" 2>/dev/null \
+    if [ "$mo" = true ] && ! gh api "orgs/${repo%%/*}/members/$who" >/dev/null 2>"$e"; then
+      ! grep -q 'HTTP 404' "$e" || continue   # not a member
+      team_unread "$e" "membership of $who"; return 0
+    fi
+    raw="$(team_read "$e" "repos/$repo/issues/$num/events")" || { team_unread "$e" "labels of #$num"; return 0; }
+    by="$(printf '%s\n' "$raw" \
       | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | "\(.actor.login // "")\t\(.created_at // "")"' 2>/dev/null)"
     at="${by#*$'\t'}"; by="${by%%$'\t'*}"
     [ "$(printf '%s' "$by" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" ] || continue
-    if [ "$stale" = true ] && ! team_label_fresh "$repo" "$prs" "$num" "$at"; then continue; fi
+    if [ "$stale" = true ]; then
+      rc=0; team_label_fresh "$repo" "$prs" "$num" "$at" 2>"$e" || rc=$?
+      [ "$rc" != 2 ] || { team_unread "$e" "head commit of #$num"; return 0; }
+      [ "$rc" = 0 ] || continue
+    fi
     local nr=false
     if [ "$why" = true ]; then
-      [ "$(gh api --paginate "repos/$repo/issues/$num/comments" 2>/dev/null | jq -s -r --arg u "$who" \
+      raw="$(team_read "$e" "repos/$repo/issues/$num/comments")" || { team_unread "$e" "comments of #$num"; return 0; }
+      [ "$(printf '%s\n' "$raw" | jq -s -r --arg u "$who" \
         '[.[][]? | select(((.user.login // "") | ascii_downcase) == ($u | ascii_downcase) and ((.body // "") | gsub("\\s"; "")) != "")] | length > 0' 2>/dev/null)" = true ] || nr=true
     fi
     have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" --arg at "$at" --argjson nr "$nr" \
       '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)} + (if $nr then {nr:true} else {} end)]' <<< "$have")"
   done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
   # Only people who may push count, reviews and labels alike, and only they can block.
-  local kept='[]' kblocked='[]' u rc
+  local kept='[]' kblocked='[]' u
   for u in $(jq -r '.[].user' <<< "$have" | sort -u); do
-    team_can_write "$repo" "$u" || continue
+    rc=0; team_can_write "$repo" "$u" 2>/dev/null || rc=$?
+    [ "$rc" != 2 ] || { echo "the permission of $u could not be read" > "$e"; team_unread "$e"; return 0; }
+    [ "$rc" = 0 ] || continue
     kept="$(jq -c --arg u "$u" --argjson have "$have" '. + [$have[] | select(.user == $u)]' <<< "$kept")"
   done
   for u in $(jq -r '.[].user' <<< "$blocked" | sort -u); do
