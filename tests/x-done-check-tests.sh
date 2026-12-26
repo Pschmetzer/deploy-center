@@ -32,4 +32,12 @@ out="$( DEPLOYS_LIB=1 . ./deploys; dsess_snapshot() { echo "$snapfix"; }; export
 expect "the resting session is listed with its problems" "$(sed -n 1p <<<"$out" | jq -c '[.claimedNotDone, (.sessions | length), .sessions[0].claimsDone, .sessions[0].problems]')" \
   '[1,1,true,["1 file(s) not committed","1 commit(s) not pushed","commits but no pull request"]]'
 expect "exit 1" "$(sed -n '$p' <<<"$out")" "rc=1"
+# --nudge --json: an object, with and without --yes. control_send is a stand-in: nothing is written for a real session.
+nudge() { ( DEPLOYS_LIB=1 . ./deploys; dsess_snapshot() { echo "$snapfix"; }; export DEPLOYS_CLAUDE_PROJECTS="$tmp/projects"
+  wsess_beats() { echo '[{"pid":7,"session":"s-1","state":"working"}]'; }; control_send() { :; }; control_rests() { [ "$REST" = 1 ]; }
+  x_done_check_main --nudge --json "$@" ); }
+snapfix="$(jq -c '.accounts[0].sessions[0].pids = [7]' <<<"$snapfix")"
+expect "--nudge --json without --yes" "$(nudge | jq -c '[.confirmed, .sent, .waiting, [.wouldSend[].title]]')" '[false,[],[],["Cart"]]'
+expect "--nudge --json: sent" "$(REST=0 nudge --yes | jq -c '[.confirmed, [.sent[] | .session], .waiting]')" '[true,["s-1"],[]]'
+expect "--nudge --json: waiting" "$(REST=1 nudge --yes | jq -c '[.confirmed, .sent, [.waiting[] | .title]]')" '[true,[],["Cart"]]'
 exit "$fails"

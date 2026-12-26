@@ -1,0 +1,1 @@
+- `deploys done-check --nudge --json` prints an object with the sessions it told and those where the message waits, instead of plain text.
