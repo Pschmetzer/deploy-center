@@ -720,19 +720,32 @@ final class Store: ObservableObject {
     nonisolated static let cacheDir: URL = AppDirs.caches
     private func cacheURL(_ p: Platform) -> URL { Self.cacheDir.appendingPathComponent("\(p.cli)-v2.json") }
 
-    private func readCache() {
+    /// Decoded off the main thread: big lists take tens of milliseconds, which held up the first frames.
+    private func readCache() async {
         // Not the copy of a platform switched off at the last start (the provider list comes later).
         let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
-        for p in Platform.allCases where !off.contains(p.cli) {
-            guard let data = try? Data(contentsOf: cacheURL(p)) else { continue }
-            guard let list = try? Self.decode(p, data) else {
-                Log.write("cache of \(p.rawValue) unreadable, removed")
-                try? FileManager.default.removeItem(at: cacheURL(p))
+        let files = Platform.allCases.filter { !off.contains($0.cli) }.map { ($0, cacheURL($0)) }
+        let copies = await Task.detached(priority: .userInitiated) { Self.decodeCache(files) }.value
+        for c in copies {
+            // A list read meanwhile (Reload) is newer than the copy.
+            guard loadedAt[c.platform] == nil else { continue }
+            guard let list = c.list else {
+                Log.write("cache of \(c.platform.rawValue) unreadable, removed")
+                try? FileManager.default.removeItem(at: cacheURL(c.platform))
                 continue
             }
-            items[p] = SelectionMemory.restore(list, remembered: SelectionMemory.load(p))
-            fromCache.insert(p)
-            loadedAt[p] = (try? FileManager.default.attributesOfItem(atPath: cacheURL(p).path)[.modificationDate]) as? Date
+            items[c.platform] = SelectionMemory.restore(list, remembered: SelectionMemory.load(c.platform))
+            fromCache.insert(c.platform)
+            loadedAt[c.platform] = c.at
+        }
+    }
+    /// One saved list: `list` is nil when the file is there but cannot be read; a missing file has no entry.
+    struct CachedList: Sendable { let platform: Platform; let list: [Item]?; let at: Date? }
+    nonisolated static func decodeCache(_ files: [(Platform, URL)]) -> [CachedList] {
+        files.compactMap { p, url in
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            let at = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+            return CachedList(platform: p, list: try? decode(p, data), at: at)
         }
     }
 
@@ -930,7 +943,7 @@ final class Store: ObservableObject {
         }
     }
     private func runStart() async {
-        if items.values.allSatisfy({ $0.isEmpty }) { readCache() }
+        if items.values.allSatisfy({ $0.isEmpty }) { await readCache() }
         do {
             doctor = try await Tool.json(["doctor"], as: Doctor.self); doctorError = nil
             doctorAttempts = 0; doctorRetry?.cancel(); doctorRetry = nil

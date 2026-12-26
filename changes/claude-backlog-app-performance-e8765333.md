@@ -1,0 +1,1 @@
+- Mac app: the saved project lists are read in the background at launch, so a large account no longer holds up the first frames.
