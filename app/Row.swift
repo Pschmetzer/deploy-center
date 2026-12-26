@@ -160,6 +160,7 @@ struct Row: View {
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
+                    if item.selected, item.tickedByFix, !readOnly { FixTickChip(untick: toggle) }
                     if item.hasNewCommits, item.risk?.docsOnly == true {
                         Label(L("docs only", "nur Doku"), systemImage: "doc.text")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -613,6 +614,7 @@ struct Row: View {
     private var spoken: String {
         var parts = [Demo.mask(item.name), Demo.on ? item.platform.rawValue : item.detail]
         if pinned { parts.append(L("pinned", "angeheftet")) }
+        if item.selected, item.tickedByFix { parts.append(FixTickText.mark) }
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
         parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
@@ -1123,6 +1125,36 @@ struct AllowanceBanner: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(Color.orange.opacity(contrast == .increased ? 0.2 : 0.08))   // stronger with "Increase contrast"
+        }
+    }
+}
+
+/// A tick the person did not set: a merged fix did.
+enum FixTickText {
+    static var mark: String { L("ticked by the fix", "vom Fix angehakt") }
+}
+
+/// In the row: says whose tick it is, and takes it away.
+struct FixTickChip: View {
+    let untick: () -> Void
+    var body: some View {
+        Button(action: untick) { Label(FixTickText.mark, systemImage: "xmark.circle") }
+            .buttonStyle(.plain).font(.caption2).foregroundStyle(.secondary)
+            .help(L("A merged fix ticked this project. Click to untick it.", "Ein gemergter Fix hat dieses Projekt angehakt. Ein Klick entfernt den Haken."))
+            .accessibilityHidden(true)   // said in `spoken`; the row's own action unticks
+    }
+}
+
+/// In the footer: how many ticks are a fix's, and one click to take them all away.
+struct FixTickNote: View {
+    let items: [Item]
+    let untick: (Item) -> Void
+    var body: some View {
+        let byFix = items.filter(\.tickedByFix)
+        if !byFix.isEmpty {
+            Button(L("\(byFix.count) ticked by the fix · Untick", "\(byFix.count) vom Fix angehakt · Haken entfernen")) { byFix.forEach(untick) }
+                .buttonStyle(.link).font(.caption).lineLimit(1)
+                .help(L("A merged fix ticked these, not you: ", "Diese hat ein gemergter Fix angehakt, nicht du: ") + byFix.map { Demo.mask($0.name) }.joined(separator: ", "))
         }
     }
 }

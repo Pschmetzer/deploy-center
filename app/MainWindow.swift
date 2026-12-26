@@ -2300,6 +2300,7 @@ struct ContentView: View {
                 .help((count > 0 ? L("\(count) ticked", "\(count) angehakt") + "\n" : "")
                       + L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
             }
+            FixTickNote(items: selectedAll, untick: { store.toggle($0.platform, $0.id) })
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
