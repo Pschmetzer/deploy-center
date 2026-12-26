@@ -35,3 +35,17 @@ func suite_session_control() {
     expect("control: abort list without the young call", SessionControlText.abortList(two[0]), "• 5 min: npm test")
     expect("control: abort names the listed pids", SessionControlText.abortArgs(two[0]), ["control", "abort", "aaaa1111", "--pid", "9", "--yes"])
 }
+
+/// The message never travels as an argument, where `ps` shows it.
+@MainActor func suite_session_send_args() {
+    final class Seen: @unchecked Sendable { var args: [String] = [] }
+    let seen = Seen()
+    Tool.testRunner = { args in seen.args = args; return Data() }
+    defer { Tool.testRunner = nil }
+    var done = false
+    let s = controlSession()
+    Task { @MainActor in _ = await SessionControlStore.shared.send(s, text: "a private note", reread: false); done = true }
+    let end = Date().addingTimeInterval(5)
+    while !done && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+    expect("control send: the text goes through stdin", seen.args, ["control", "send", "aaaa1111", "--stdin"])
+}
