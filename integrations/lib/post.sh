@@ -196,7 +196,9 @@ webhook_body() {
     mattermost|zulip) WEBHOOK_TYPE="application/json"
               # A project name or commit title must not call everybody: a zero-width space after the @ of the group words.
               WEBHOOK_BODY="$(jq -nc --arg f "$format" --arg t "$text" --arg u "$link" --arg l "$label" '
-                ($t | gsub("@(?=\\**(all|channel|here|everyone|stream|topic)\\b)"; "@\u200b"; "i")) as $t
+                # [x](url) in a commit title would be a link of its own, so the brackets go too.
+                ($t | gsub("@(?=\\**(all|channel|here|everyone|stream|topic)\\b)"; "@\u200b"; "i")
+                  | gsub("\\["; "(") | gsub("\\]"; ")")) as $t
                 | if $f == "zulip" then {text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}
                   else {username:"Deploy Center", attachments:[{fallback:$t, text:$t} + (if $u != "" then {title:$l, title_link:$u} else {} end)]} end')" ;;
     signal)   WEBHOOK_TYPE="application/json"
@@ -500,11 +502,6 @@ webhook_send() {
         || { webhook_give_up "DEPLOYS_SIGNAL_RECIPIENTS: \"$r\" is not a number (+491701234567) or group.<id>"; return 1; }
     done
     DC_SN="$sn" DC_SR="$sr" jq -c '. + {number:env.DC_SN, recipients:(env.DC_SR | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")))}' <<<"$WEBHOOK_BODY" > "$f"
-  elif [ "$format" = line ]; then
-    printf '%s' "${DEPLOYS_LINE_TO:-}" | grep -Eq '^[UCR][0-9a-f]{32}$' \
-      || { webhook_give_up "LINE needs DEPLOYS_LINE_TO, the id of a user, group or room (U, C or R and 32 characters)"; return 1; }
-    [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ] || { webhook_give_up "LINE needs DEPLOYS_NOTIFY_TOKEN, the channel access token"; return 1; }
-    DC_TO="$DEPLOYS_LINE_TO" jq -c '{to:env.DC_TO} + .' <<<"$WEBHOOK_BODY" > "$f"
   elif [ "$format" = pagerduty ]; then
     # From the environment inside jq, never as an argument. A routing key is 32 letters and digits.
     printf '%s' "${DEPLOYS_PAGERDUTY_KEY:-}" | grep -Eq '^[A-Za-z0-9]{20,64}$' \
@@ -520,10 +517,12 @@ webhook_send() {
   elif [ "$format" = line ]; then
     [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ] \
       || { webhook_give_up "LINE needs DEPLOYS_NOTIFY_TOKEN, the channel access token"; return 1; }
+    # .../broadcast goes to every follower and takes no receiver; every other URL is a push to one.
     case "$url" in
-      */push) [ -n "${DEPLOYS_LINE_TO:-}" ] || { webhook_give_up "LINE push needs DEPLOYS_LINE_TO, the user or group id (or use .../broadcast)"; return 1; }
-              DC_TO="$DEPLOYS_LINE_TO" jq -c '{to:env.DC_TO} + .' <<<"$WEBHOOK_BODY" > "$f" ;;
-      *) printf '%s' "$WEBHOOK_BODY" > "$f" ;;
+      */broadcast) printf '%s' "$WEBHOOK_BODY" > "$f" ;;
+      *) printf '%s' "${DEPLOYS_LINE_TO:-}" | grep -Eq '^[UCR][0-9a-f]{32}$' \
+           || { webhook_give_up "LINE push needs DEPLOYS_LINE_TO, the id of a user, group or room (U, C or R and 32 characters), or use .../broadcast"; return 1; }
+         DC_TO="$DEPLOYS_LINE_TO" jq -c '{to:env.DC_TO} + .' <<<"$WEBHOOK_BODY" > "$f" ;;
     esac
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""

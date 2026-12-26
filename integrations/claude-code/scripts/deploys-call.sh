@@ -210,6 +210,8 @@ deploys_write_cmd() {
         sync) text="nightly-tests sync" ;;
         window) case "$w3" in ''|-*) ;; *) text="nightly-tests window" ;; esac ;;
       esac ;;
+    todo)   # auto on starts Claude sessions on the open points; auto run needs --yes
+      case "$w2 $w3" in "auto on") text="todo auto" ;; "auto run") [ "$yes" = 0 ] || text="todo auto" ;; esac ;;
     worklog) case "$all" in *" post "*) [ "$yes" = 0 ] || text="worklog post" ;; esac ;;
     prs)
       case "$w2" in

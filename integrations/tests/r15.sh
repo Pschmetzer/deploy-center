@@ -448,6 +448,7 @@ handover --issue|handover --issue acme/notes --yes
 preview-label --yes|preview-label --yes
 own-hook api|own-hook
 thanks|thanks web --yes
+todo auto|todo auto on;todo auto run --yes
 approval-wait|approval-wait --remind --yes
 trial start|trial start --yes
 trial end|trial end --yes
