@@ -108,6 +108,11 @@ final class FakeSecrets: SecretStore {
     expect("window date: no such day", DeployWindowConfig.validDate("2026-02-30"), false)
     expect("window date: not padded", DeployWindowConfig.validDate("2026-1-5"), false)
     expect("window date: text", DeployWindowConfig.validDate("tomorrow"), false)
+    // "Only these projects": the second name can be typed, because the field keeps its own text.
+    expect("window projects: names", DeployWindowSettings.projectNames(" shop-web , blog,, "), ["shop-web", "blog"])
+    expect("window projects: a trailing comma stays while typing", DeployWindowSettings.retypedProjects("shop-web, ", rule: ["shop-web"]) == nil, true)
+    expect("window projects: Revert replaces the typed text", DeployWindowSettings.retypedProjects("shop-web, blog", rule: ["shop-web"]) ?? "nil", "shop-web")
+    expect("window projects: a cleared rule empties the field", DeployWindowSettings.retypedProjects("shop-web", rule: []) ?? "nil", "")
     var bad = DeployWindowConfig(); bad.deny = [.init(dates: ["24.12.2026"])]
     expect("window: a bad date is a problem", bad.problem != nil, true)
     var good = DeployWindowConfig(); good.deny = [.init(dates: ["2026-12-24"], from: "22:00", to: "06:00")]

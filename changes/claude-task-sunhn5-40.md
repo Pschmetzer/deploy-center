@@ -1,0 +1,1 @@
+- Keeping the Mac awake now shows the right time left: with 1:59:59 to go it said "1 h 0 min" instead of "2 h 0 min".

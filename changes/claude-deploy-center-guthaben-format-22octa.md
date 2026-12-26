@@ -1,0 +1,1 @@
+- Mac app: a credit amount typed with thousands marks (1.234 or 1.234,56 in German) is saved as that amount, not as 1.23 or rejected.
