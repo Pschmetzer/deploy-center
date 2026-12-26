@@ -279,7 +279,10 @@ perf_judge() {
          (select($lvl == 2 and ($rate == null)) | "pressure at warn, swap rate not known yet"),
          (select($lvl == 2 and $rate != null and $rate >= $c.maxSwapoutMBPerMin) | "pressure at warn and swapping \($rate) MB/min"),
          (select($lvl == 2 and $sfree != null and $sfree < $c.minSwapFreeMB) | "pressure at warn and only \($sfree) MB swap free"),
-         (select($lpc >= $c.maxLoadPerCore and ($l5 / $cpu) >= $c.maxLoadPerCore and $lpc <= $c.redLoadPerCore) | "load \($l1) is over \($c.maxLoadPerCore) per core"),
+         # Load alone holds only next to a heavy check: with none running, waiting does not make the load of
+         # everything else go away, and the command would only start late. Not while the Mac is red or under pressure.
+         (select($lpc >= $c.maxLoadPerCore and ($l5 / $cpu) >= $c.maxLoadPerCore and $lpc <= $c.redLoadPerCore
+           and ($p.checks > 0 or $lvl != 1 or ($red | length) > 0)) | "load \($l1) is over \($c.maxLoadPerCore) per core"),
          (select($cw >= $maxc) | "\($p.checks) heavy checks already running (weight \($cw), cap \($maxc))") ]) as $hold
     | { time:$t, level:(if ($red | length) > 0 then "red" elif ($warn | length) == 0 and ($rate == null or $rate < 1) then "green" else "yellow" end),
         reasons:(if ($red | length) > 0 then $red else $warn end),
