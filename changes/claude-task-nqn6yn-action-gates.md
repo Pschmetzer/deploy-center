@@ -1,0 +1,1 @@
+- GitHub Action: `max-cost` and `fail-on-risk` now fail when they cannot check (no plan, a build without a price, a risk nothing was compared for, an unreadable project) instead of letting the deploy run; new output `unchecked`.
