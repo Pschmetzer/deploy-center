@@ -115,6 +115,23 @@ export function pickWaiting(
   return { project: hits[0] };
 }
 
+// One project as `deploys <platform> json --one <name>` answered it just now.
+export type FreshRow = ChangedProject & { changed?: boolean; fetchError?: string | null; headError?: string | null };
+
+// What a deploy is asked about and pinned to: the fresh row, never the cached one (its commit can be hours old, and
+// pinning it would put older code live). A read that says too little is a problem, and then nothing is started.
+export function freshTarget(
+  rows: FreshRow[],
+  p: { name: string; platform: string; headSha?: string | null },
+): { row: FreshRow } | { problem: string } {
+  const row = rows.find((x) => x.name === p.name);
+  if (!row) return { problem: `${p.name} was not in the answer of a fresh read.` };
+  const error = row.fetchError ?? row.headError;
+  if (error) return { problem: error };
+  if (p.headSha && !row.headSha) return { problem: "The newest commit of its branch could not be read." };
+  return { row };
+}
+
 export function sortByAge(list: ChangedProject[]): ChangedProject[] {
   return [...list].sort((a, b) => (a.oldestPendingAt ?? Infinity) - (b.oldestPendingAt ?? Infinity));
 }
