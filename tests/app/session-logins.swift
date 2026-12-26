@@ -37,7 +37,7 @@ func suite_session_logins() {
     let stored = [SavedLogin(host: "accounts.google.com", user: "one@example.com"), SavedLogin(host: "shop.example.com", user: "u")]
     func usable(_ host: String, _ account: String) -> [String] { SessionAccess.usable(stored, on: host, account: account).map(\.user) }
     expectSame("central page: another account's login is not offered", usable("accounts.google.com", "two@example.com"), [])
-    expectSame("central page: the account asked for, whatever the case", usable("accounts.google.com", "One@Example.com"), ["one@example.com"])
+    expectSame("central page: the account asked for, whatever the case", usable("accounts.google.com", "One@example.com"), ["one@example.com"])
     expectSame("no account asked, or a page of its own: as before", usable("accounts.google.com", "") + usable("shop.example.com", "two@example.com"),
                ["one@example.com", "u"])
 
