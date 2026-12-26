@@ -119,6 +119,9 @@ final class DeployChatStore: ObservableObject {
         let now = s.now, rows = now.texts.map { AgentMessage(role: "agent", text: $0, at: since) }
         if live[id] ?? [] != rows { live[id] = rows }
         if step[id] != now.step { step[id] = now.step }
+        // The CLI asks again for a command that writes outside the chat's folder, also when a rule allows it.
+        let always = UserDefaults.standard.stringArray(forKey: ChatRights.key) ?? []
+        for a in s.asks where a.tool == "Bash" && a.rule.map(always.contains) == true { answer(id, a, .once) }
         let open = s.asks
         if asks[id] ?? [] != open { asks[id] = open }
     }

@@ -34,7 +34,7 @@ func suite_deploy_chat() {
     expect("chat: the chosen model", C.arguments(session: nil, model: "opus", rules: "r").contains("opus") && C.rules(repos: [], own: "", model: "opus").contains("--model opus"), true)
     expect("chat: an unknown saved model is sonnet", [C.model("gpt"), C.model(nil), C.model("haiku")], ["sonnet", "sonnet", "haiku"])
     expect("cloud: markers and comments are not shown", CloudReport.readable("Fixed [dc-task:0123456789]\n<!-- x -->\n- one"), "Fixed\n\n- one")
-    expect("chat: goes on with its session", args.firstIndex(of: "--resume").map { args[$0 + 1] }, "s1")
+    expect("chat: goes on with its session", Array(C.arguments(session: "s1", rules: "r").suffix(2)), ["--resume", "s1"])
     expect("chat: nothing that deploys or merges is allowed", C.allowed.contains { $0.contains("deploy:") || $0.contains("merge") || $0.contains("rollback") || $0 == "Bash" }, false)
     // What the CLI prints while it answers, cut in the middle of a line as a pipe does it.
     // What it may do: reading goes through, everything else is a question.
@@ -45,14 +45,14 @@ func suite_deploy_chat() {
     let modes = C.arguments(session: nil, rules: "r")
     expect("chat: unknown commands are asked, never skipped", modes[modes.firstIndex(of: "--permission-mode")! + 1], "manual")
     for c in ["deploys deploy shop --yes", "deploys rollback shop", "git push --force", "rm -rf x", "gh pr merge 3", "gh api -X DELETE x", "bash -c 'x'", "ls *", "ls\nls", "/bin/rm x"] {
-        expect("chat: asked every time: " + c, ChatAsk.rule(command: c), nil)
+        expect("chat: asked every time: " + c, ChatAsk.rule(command: c) == nil, true)
     }
     expect("chat: always allow remembers this very command", ChatAsk.rule(command: "deploys logins list"), "Bash(deploys logins list)")
     let project = dir.appendingPathComponent("shop"), code = project.appendingPathComponent("src/a.swift").path
     try? FileManager.default.createDirectory(at: project.appendingPathComponent(".git"), withIntermediateDirectories: true)
     expect("chat: always allow for a file means its project", ChatAsk.rule(path: code), "Read(/\(project.standardizedFileURL.path)/**)")
-    expect("chat: outside a project it is asked every time", ChatAsk.rule(path: dir.path), nil)
-    expect("chat: the home folder is no project", ChatAsk.rule(path: code, home: project), nil)
+    expect("chat: outside a project it is asked every time", ChatAsk.rule(path: dir.path) == nil, true)
+    expect("chat: the home folder is no project", ChatAsk.rule(path: code, home: project) == nil, true)
     let asking = ChatStream()
     func question(_ id: String, _ command: String) -> Data {
         Data("{\"type\":\"control_request\",\"request_id\":\"\(id)\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"Bash\",\"input\":{\"command\":\"\(command)\"}}}\n".utf8)
