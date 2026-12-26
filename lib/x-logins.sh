@@ -126,11 +126,18 @@ logins_access() {  # sets rows: + .access (yes|no|unknown: login stored in the k
 }
 
 logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a session asked for becomes an entry, never with a secret
-  local f="$CONFIG_DIR/logins.json" have="[]"
+  local f="$CONFIG_DIR/logins.json" have="[]" rc=0
+  mkdir -p "$CONFIG_DIR"
+  # Read and written under one lock: two sessions that ask at the same time keep both entries.
+  config_lock "$f"
   [ ! -s "$f" ] || have="$(cat "$f")"
+  # Added by another session in the meantime: not a second time.
   jq --arg h "$1" --arg u "$2" --arg s "$3" --argjson d "$4" \
-    '. + [{id: $h, label: $h, url: $u, proposed: true, by: $s} + (if $d then {discarded: true} else {} end)]' <<<"$have" | atomic_write "$f"
+    'if any(.[]; .id == $h) then map(if .id == $h and $d then .discarded = true else . end)
+     else . + [{id: $h, label: $h, url: $u, proposed: true, by: $s} + (if $d then {discarded: true} else {} end)] end' <<<"$have" | atomic_write "$f" || rc=$?
   chmod 600 "$f" 2>/dev/null || true
+  file_unlock "$f"
+  return "$rc"
 }
 
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
@@ -240,18 +247,23 @@ logins_account() {  # [<id> <account|-> [--url URL] [--note TEXT]]: which accoun
   require_write "logins account"
   case "$id$acc$url$note" in *[[:cntrl:]]*) die "One line each, please." ;; esac
   [ -z "$url" ] || [[ "$url" =~ $re ]] || die "The address must start with https://"
+  [ -n "$url" ] || jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$ents" >/dev/null || die "No login entry '$id'. Add it with --url https://…"
+  local rc=0
+  mkdir -p "$CONFIG_DIR"
+  config_lock "$f"   # read and written under one lock: a session asking for a sign-in writes the same file
   if [ -s "$f" ]; then
-    jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "$f could not be read (damaged JSON): fix it or move it away."
+    jq -e 'type == "array"' "$f" >/dev/null 2>&1 || { file_unlock "$f"; die "$f could not be read (damaged JSON): fix it or move it away."; }
     have="$(cat "$f")"
   fi
-  [ -n "$url" ] || jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$ents" >/dev/null || die "No login entry '$id'. Add it with --url https://…"
   # An entry deploys derives itself (a platform, a Vercel app) is copied once, then the line here replaces it.
   jq --argjson e "$ents" --arg i "$id" --arg a "$acc" --arg u "$url" --arg n "$note" '
     (first(.[] | select(.id == $i)) // first($e[] | select(.id == $i)) // {id: $i, label: $i}) as $old
     | ($old + (if $u != "" then {url: $u} else {} end) + (if $n != "" then {note: $n} else {} end)
         | if $a == "-" then del(.role, .note) else .role = $a end | del(.discarded)) as $new
-    | if any(.[]; .id == $i) then map(if .id == $i then $new else . end) else . + [$new] end' <<<"$have" | atomic_write "$f"
+    | if any(.[]; .id == $i) then map(if .id == $i then $new else . end) else . + [$new] end' <<<"$have" | atomic_write "$f" || rc=$?
   chmod 600 "$f" 2>/dev/null || true
+  file_unlock "$f"
+  [ "$rc" = 0 ] || die "$f could not be written: nothing was changed."
   if [ "$acc" = - ]; then echo "Forgotten: the account of $id."; else echo "Kept: $id uses $acc."; fi
 }
 
