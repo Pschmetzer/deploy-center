@@ -1,0 +1,1 @@
+- iPhone: "Try again" after strict key protection could not be applied writes the keys again instead of only closing Settings.
