@@ -25,8 +25,10 @@ perf() { bash lib/perf.sh "$@"; }
 now="$(date +%s)"; export DEPLOYS_PERF_NOW="$now"
 
 # --- the gate: load 14.55 on 14 cores and 3.4 GB swap in use is no longer "may start" ---
+expect "load just over the cores, nothing heavy running: may start" "$(perf status --json | jq -c '[.level, .admit]')" '["yellow",true]'
+cp "$fx/ps" "$tmp/ps.keep"; printf '900 1 100000 node /w/a/node_modules/.bin/tsc --noEmit\n' >> "$fx/ps"
 j="$(perf status --json)"
-expect "load just over the cores: held" "$(jq -c '[.level, .admit]' <<<"$j")" '["yellow",false]'
+expect "load just over the cores, next to a check: held" "$(jq -c '[.level, .admit]' <<<"$j")" '["yellow",false]'
 expect "swap in use is a yellow reason" "$(jq -r '.reasons | map(select(test("swap in use"))) | length' <<<"$j")" "1"
 expect "swap in use alone is no memory pressure" "$(jq -r .memoryTight <<<"$j")" "false"
 sed -i.bak 's/{ 14.55 14.20 12.00 }/{ 16.00 6.00 5.00 }/' "$fx/sysctl"
@@ -35,6 +37,7 @@ echo '{"maxLoadPerCore":1.2,"maxSwapUsedMB":8192}' > "$DEPLOYS_CONFIG/perf.json"
 sed -i.bak 's/{ 16.00 6.00 5.00 }/{ 15.00 15.00 12.00 }/' "$fx/sysctl"
 expect "both limits come from perf.json" "$(perf status --json | jq -c '[.admit, (.reasons | map(select(test("swap in use"))) | length)]')" '[true,0]'
 echo '{}' > "$DEPLOYS_CONFIG/perf.json"
+mv "$tmp/ps.keep" "$fx/ps"
 sed -i.bak 's/^1$/2/' "$fx/sysctl"
 expect "pressure at warn is memory pressure" "$(perf status --json | jq -r .memoryTight)" "true"
 sed -i.bak 's/^2$/1/' "$fx/sysctl"
