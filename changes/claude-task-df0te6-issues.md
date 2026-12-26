@@ -1,0 +1,1 @@
+- `deploys dispatch add --issue <nr>` turns a GitHub issue into a task, and `dispatch set issueLabel claude` (off by default) takes labelled issues into the queue; the pull request closes the issue.
