@@ -50,6 +50,7 @@ rm_verb_info() {
     autofix.dismiss) echo "ops platform,project" ;;
     deploy-at.cancel) echo "ops project" ;;
     jobs.set) echo "ops name,state" ;;
+    todo.tick) echo "ops id" ;;
     shell.run) echo "shell command" ;;
     screen.open|screen.close) echo "screen -" ;;
     app.list|awake.status) echo "mac -" ;;
@@ -74,7 +75,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs deploy-at.list doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall talk.open talk.close prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss deploy-at.cancel jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs deploy-at.list doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall talk.open talk.close prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss deploy-at.cancel jobs.set todo.tick shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -113,6 +114,7 @@ rm_argv() {
     speed.off) printf '%s\n' speed off ;;
     sim.test) printf '%s\n' sim test --yes ;;
     autofix.dismiss) printf '%s\n' autofix dismiss "$(jq -r '.platform' <<<"$a")" "$p" ;;
+    todo.tick) printf '%s\n' todo tick "$(jq -r '.id' <<<"$a")" ;;
     jobs.set) printf '%s\n' jobs "$(jq -r '.name' <<<"$a")" "$(jq -r '.state' <<<"$a")" ;;
     app.list) printf '%s\n' mac apps ;;
     app.open|app.front|app.quit) printf '%s\n' mac "${1#app.}" "$(jq -r '.app' <<<"$a")" ;;

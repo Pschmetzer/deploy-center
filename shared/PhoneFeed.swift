@@ -42,6 +42,9 @@ struct PhoneFeed: Codable, Equatable {
     struct SLORow: Codable, Equatable { var project: String?; var deploys: Int?; var failures: Int?; var successPercent: Double?; var met: Bool? }
     struct SLO: Codable, Equatable { var days: Int?; var goalPercent: Double?; var below: Int?; var rows: [SLORow]? }
 
+    /// "Your list" of the Mac (deploys todo): what only a person can do.
+    struct TodoRow: Codable, Equatable { var id: String?; var kind: String?; var text: String?; var project: String?; var url: String? }
+    struct Todo: Codable, Equatable { var open: Int?; var list: [TodoRow]? }
     var format: String?
     var version: Int?
     var at: String?
@@ -59,6 +62,7 @@ struct PhoneFeed: Codable, Equatable {
     var health: Health?
     var actions: Actions?
     var slo: SLO?
+    var todo: Todo? = nil
 
     static let format = "deploy-center-phone-feed"
 

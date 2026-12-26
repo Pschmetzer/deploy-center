@@ -28,6 +28,7 @@ public struct RemoteVerb: Equatable, Sendable {
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),
         ("autofix.dismiss", .ops, ["platform", "project"]), ("deploy-at.cancel", .ops, ["project"]), ("jobs.set", .ops, ["name", "state"]),
+        ("todo.tick", .ops, ["id"]),
         ("shell.run", .shell, ["command"]),
         ("screen.open", .screen, []), ("screen.close", .screen, []),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),

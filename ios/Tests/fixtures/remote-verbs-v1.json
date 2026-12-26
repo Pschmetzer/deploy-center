@@ -208,6 +208,13 @@
     ]
   },
   {
+    "verb": "todo.tick",
+    "class": "ops",
+    "args": [
+      "id"
+    ]
+  },
+  {
     "verb": "shell.run",
     "class": "shell",
     "args": [

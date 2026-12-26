@@ -21,7 +21,7 @@ enum RemoteCatalog {
         "prs.run": ("Run the PR round (merge)", "PR-Runde laufen lassen (mergen)"), "speed.on": ("Speed mode on", "Speed-Modus an"), "speed.off": ("Speed mode off", "Speed-Modus aus"),
         "sim.test": ("Run the iOS checks in the simulator", "iOS-Prüfungen im Simulator laufen lassen"), "feed.refresh": ("Write the phone feed now", "Phone-Feed jetzt neu schreiben"),
         "control.abort": ("End a hung test of a session", "Hängenden Test einer Session beenden"), "autofix.dismiss": ("Stop autofix for a project", "Autofix für ein Projekt beenden"),
-        "jobs.set": ("Switch a background job", "Einen Hintergrund-Job schalten"), "deploy": ("Deploy a commit (live)", "Einen Commit deployen (live)"),
+        "jobs.set": ("Switch a background job", "Einen Hintergrund-Job schalten"), "todo.tick": ("Tick off a point of your list", "Einen Punkt deiner Liste abhaken"), "deploy": ("Deploy a commit (live)", "Einen Commit deployen (live)"),
         "shell.run": ("Run a command on the Mac", "Einen Befehl am Mac ausführen"),
         "screen.open": ("Open the Mac screen (see Mac screen)", "Mac-Bildschirm öffnen (siehe Mac-Bildschirm)"), "screen.close": ("Close the Mac screen", "Mac-Bildschirm schließen"),
         "rollback": ("Roll back (live)", "Zurückrollen (live)"),
@@ -47,6 +47,40 @@ enum RemoteCatalog {
     static func matching(_ q: String, in list: [RemoteVerb] = RemoteVerb.all) -> [RemoteVerb] {
         let t = q.trimmingCharacters(in: .whitespaces)
         return t.isEmpty ? list : list.filter { $0.name.range(of: t, options: .caseInsensitive) != nil || title($0).range(of: t, options: .caseInsensitive) != nil }
+    }
+}
+
+/// "Your list" from the Mac's feed: what only you can do, with its page and a tick. The tick goes to the Mac as a command;
+/// the point leaves the list here at once, and for good with the next feed.
+private struct TodoSection: View {
+    let send: (String, [String: String], RemotePin?, String) -> Void
+    @ObservedObject private var store = PhoneStore.shared
+    @State private var ticked: Set<String> = []
+
+    var body: some View {
+        let rows = (store.feed?.todo?.list ?? []).filter { !ticked.contains($0.id ?? "") }
+        if !rows.isEmpty {
+            Section(L("Your list", "Deine Liste")) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                    HStack(spacing: 10) {
+                        Button {
+                            guard let id = r.id else { return }
+                            ticked.insert(id)
+                            send("todo.tick", ["id": id], nil, L("Tick off a point", "Einen Punkt abhaken"))
+                        } label: { Image(systemName: "circle").font(.title3) }
+                            .buttonStyle(.borderless).accessibilityLabel(L("Tick off", "Abhaken"))
+                        VStack(alignment: .leading, spacing: 2) {
+                            // With names hidden, the text stays on the Mac: it may name a project.
+                            Text(verbatim: NameMask.on ? L("A point on your list", "Ein Punkt auf deiner Liste") : r.text ?? "").font(.callout)
+                            if let p = r.project, !NameMask.on { Text(verbatim: p).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer(minLength: 0)
+                        if let u = r.url.flatMap(URL.init(string:)), u.scheme == "https" { Link(L("Open", "Öffnen"), destination: u) }
+                    }
+                }
+                if let f = store.feed, !f.fresh() { Text(L("From an older feed of the Mac.", "Aus einem älteren Feed des Macs.")).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
     }
 }
 
@@ -77,6 +111,7 @@ struct RemoteCommandsView: View {
                        "Sammelt die harmlosen Abfragen (Doctor, Last, Fehlschläge, Sessions, Simulator, dieser Kanal) in einer maskierten Antwort. Nichts wird geändert.")).font(.caption).foregroundStyle(.secondary)
             }
             if query.isEmpty {
+                TodoSection(send: send)
                 let fv = RemoteVerb.all.filter { favs.contains($0.name) }
                 if !fv.isEmpty { Section(L("Favourites", "Favoriten")) { ForEach(fv, id: \.name) { row($0) } } }
                 let rv = recent.compactMap(RemoteVerb.named)
