@@ -170,6 +170,7 @@ clean_main() {
         [ "$wtsonly" = 0 ] || continue
         for d in $CLEAN_DIRS; do
           [ -d "$wt/$d" ] && [ ! -L "$wt/$d" ] || continue
+          [ "$d" != .output ] || [ -f "$wt/package.json" ] || continue   # a general name: only next to what builds it
           git -C "$wt" check-ignore -q "$d" 2>/dev/null || continue
           [ -z "$(git -C "$wt" ls-files -- "$d" 2>/dev/null | head -n 1)" ] || continue
           kb="$(disk_kb "$wt/$d")"

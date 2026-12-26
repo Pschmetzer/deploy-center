@@ -305,7 +305,7 @@ disk_transcripts_old() {
 }
 
 # Dependencies and build output in main checkouts under the clean roots (clean.json, two levels deep) where nothing
-# changed for DEPLOYS_DEPS_DAYS (14) days: node_modules, .next, .turbo, .nuxt, .output,
+# changed for DEPLOYS_DEPS_DAYS (14) days: node_modules, .next, .turbo, .nuxt, .output (next to package.json),
 # .svelte-kit, .angular, .parcel-cache, __pycache__, target (next to Cargo.toml), .build
 # (next to Package.swift), only when git ignores them and tracks nothing in them; install or build brings them back.
 disk_deps_old() {
@@ -326,7 +326,7 @@ disk_deps_old() {
       ! declare -F disk_wt_used >/dev/null || ! disk_wt_used "$cwds" "$rp" || continue
       ! grep -qF -e "$repo/" -e "$rp/" <<<"$procs" || continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
-      { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name .nuxt -o -name .output -o -name .svelte-kit -o -name .angular -o -name .parcel-cache -o -name __pycache__ -o -name target -exec sh -c '[ -f "${1%/*}/Cargo.toml" ]' _ {} \; -o -name .build -exec sh -c '[ -f "${1%/*}/Package.swift" ]' _ {} \; \) -prune ! -path $'*\n*' -print || true; } |
+      { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name .nuxt -o -name .output -exec sh -c '[ -f "${1%/*}/package.json" ]' _ {} \; -o -name .svelte-kit -o -name .angular -o -name .parcel-cache -o -name __pycache__ -o -name target -exec sh -c '[ -f "${1%/*}/Cargo.toml" ]' _ {} \; -o -name .build -exec sh -c '[ -f "${1%/*}/Package.swift" ]' _ {} \; \) -prune ! -path $'*\n*' -print || true; } |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
           # A repo nested in this one is judged on its own (clean_recent above): its folders are not this repo's.

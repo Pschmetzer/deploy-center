@@ -106,7 +106,7 @@ disk_git_bloated() {
 # ignored files to keep exceed 50 MB, stays. Prints "<go-clean|go-dirty|keep>\t<reason>\t<path>\t<repo>".
 # Ignored files that come back by themselves. The names on the first line always do; dist, build, target, coverage,
 # out and .output only next to a file that builds them (else they may hold the only copy of someone's data).
-DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|\.build|\.vercel|__pycache__|\.venv|venv|\.cache|\.parcel-cache|\.nuxt|\.svelte-kit|\.angular)(/|$)'
+DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|\.build|\.vercel|__pycache__|\.venv|venv|\.cache|\.parcel-cache)(/|$)|(^|/)(\.nuxt|\.svelte-kit|\.angular)/'
 disk_has_manifest() {  # disk_has_manifest <folder>
   local f
   for f in package.json Cargo.toml pom.xml build.gradle build.gradle.kts settings.gradle Package.swift pyproject.toml setup.py CMakeLists.txt Makefile go.mod composer.json pubspec.yaml build.sh; do
@@ -122,8 +122,8 @@ disk_ignored_keep() {
   # The folders that hold a dist, build, target, coverage, out or .output and also a manifest.
   while IFS= read -r d; do
     [ -z "$d" ] || ! disk_has_manifest "$d" || built="$built$d"$'\n'
-  done < <(printf '%s\n' "$all" | awk -F/ '{ p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out|\.output)$/) print p; p = p "/" $i } }' | sort -u)
-  printf '%s\n' "$all" | DISK_B="$built" awk -F/ 'BEGIN { b = ENVIRON["DISK_B"] } { p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out|\.output)$/ && index(b, "\n" p "\n")) next; p = p "/" $i } print }'
+  done < <(printf '%s\n' "$all" | awk -F/ '{ p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out)$/ || ($i == ".output" && i < NF)) print p; p = p "/" $i } }' | sort -u)
+  printf '%s\n' "$all" | DISK_B="$built" awk -F/ 'BEGIN { b = ENVIRON["DISK_B"] } { p = "."; for (i = 1; i <= NF; i++) { if (($i ~ /^(dist|build|target|coverage|out)$/ || ($i == ".output" && i < NF)) && index(b, "\n" p "\n")) next; p = p "/" $i } print }'
 }
 disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to the projects (by click only)
   local scope="${1:-claude}"
