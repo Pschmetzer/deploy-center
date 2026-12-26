@@ -130,7 +130,8 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   `Deploy window: closed (…)` from `deploys window`, plus a commit parked with `deploys park` that the deploy would take. It never answers *allow* and never *deny*, so your own permission
   rules stay as they are; it only makes sure a person sees the question. It waits at most `DEPLOYS_HOOK_TIMEOUT`
   seconds (8) for each read and asks without the extra line when the CLI does not answer. Off with the option
-  `deploy_gate` or `DEPLOYS_DEPLOY_GATE=off`. The command is read word by word, so wrappers (`command`, `env`,
+  `deploy_gate` or `DEPLOYS_DEPLOY_GATE=off`. Without `jq` nothing can be read, so every command that names `deploys` (or a
+  rule of the gate), and every edit of a guarded file, is asked with a fixed question. The command is read word by word, so wrappers (`command`, `env`,
   `nohup`, `time`, `sudo`, `xargs`, `eval`), an option with a value (`deploys --config x deploy web`), `(…)` and `{ …; }`,
   `for`/`if` bodies and an unreadable program (`$D deploy web`, `$(which deploys) deploy web`) are all asked about. A
   second class asks before every other command that `deploys readonly` would refuse, also as `deploys <platform> <verb>`:
