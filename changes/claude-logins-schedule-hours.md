@@ -1,0 +1,1 @@
+- `deploys logins schedule on 08` (or `09`) no longer ends with an arithmetic error, and `00` is refused instead of making an interval of nothing.
