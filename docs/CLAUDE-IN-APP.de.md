@@ -54,6 +54,7 @@ deploys ai verify                     # the key works and the model is available
 deploys ai explain my-project         # why the newest build failed, and the likely fix
 deploys ai notes my-project --lang de # plain release notes, English (default) or German
 deploys ai ship my-project            # Risk: low, medium or high, and what to check
+# --lang de (oder fr, es, ...) legt die Sprache der Antwort auch für explain, ship und ask fest; die App schickt ihre mit
 deploys ai model claude-sonnet-5-5    # ein Modell für alle Fragen: claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5 oder eine neuere claude-…-Kennung
 deploys ai model ship claude-opus-5-5 # eigenes Modell für eine Frage (explain, notes, ship, ask, slow); `auto` hebt es auf
 deploys ai cap 500000                 # tokens per month
