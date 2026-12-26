@@ -111,7 +111,7 @@ deployat_plan() {
   [ "$anyc" = 1 ] || [ -n "$sha" ] || die "The branch head of $p is not known, so there is no commit to agree to. With --any-commit whatever is the head then goes out."
   if [ "$yes" = 0 ]; then
     echo "Would deploy $(jq -r '"\(.platform):\(.name)"' <<<"$row") at $(deployat_fmt "$at") (until $((grace / 60)) min later), $(if [ -n "$sha" ]; then echo "only if the branch is still at ${sha:0:7}"; else echo "whatever commit is the head then"; fi)."
-    echo "Nothing was planned. To agree: deploys deploy-at $p \"$(deployat_fmt "$at")\"$([ "$anyc" = 0 ] || echo " --any-commit") --yes"
+    echo "Nothing was planned. To agree: deploys deploy-at $p \"$(deployat_fmt "$at")\"$([ "$anyc" = 0 ] || echo " --any-commit")$([ "$grace" = 1800 ] || if [ $((grace % 60)) = 0 ]; then echo " --grace $((grace / 60))m"; else echo " --grace ${grace}s"; fi) --yes"
     return 0
   fi
   deployat_edit '[.[] | select(.platform != $r.platform or .name != $r.name)] + [$r + {at:$at, sha:(if $s == "" then null else $s end), grace:$g, agreedAt:$now}] | sort_by(.at)' \

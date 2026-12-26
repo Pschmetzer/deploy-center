@@ -29,6 +29,9 @@ expect "stored with the commit" "$(jq -c '.[0] | [.name, .at, .sha, .grace]' "$D
 has "list: the short commit only" "$(c deploy-at list)" "fake:shop                    at abc1234 (starts"
 expect "the job is written" "$(ls "$HOME/Library/LaunchAgents")" "app.deploycenter.deploy-at.plist"
 expect "list --json" "$(c deploy-at list --json | jq length)" "1"
+has "the suggested line keeps --grace" "$(c deploy-at shop 18:00 --grace 2h)" 'deploys deploy-at shop "2027-01-04 18:00" --grace 120m --yes'
+has "also in seconds" "$(c deploy-at shop 18:00 --grace 330)" '--grace 330s --yes'
+has "the default grace is not spelled out" "$(c deploy-at shop 18:00)" 'deploys deploy-at shop "2027-01-04 18:00" --yes'
 has "09:00 is over today, so tomorrow" "$(c deploy-at shop 09:00)" "2027-01-05 09:00"
 has "a date and time" "$(c deploy-at shop '2027-01-06 07:30')" "2027-01-06 07:30"
 c deploy-at shop "2027-01-20 10:00" >/dev/null; expect "more than 7 days: exit 1" "$?" "1"
