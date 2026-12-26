@@ -107,6 +107,13 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"completed","conclusion":"skipped"}]}'
   out="$(gate)"; rc=$?
   expect "requireGreenMain: green: allowed" "$rc" "0"
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"total_count":2,"check_runs":[{"status":"completed","conclusion":"success"}]}
+{"total_count":2,"check_runs":[{"status":"completed","conclusion":"failure"}]}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: a failed check on the second page: refused" "$rc:$(echo "$out" | grep -c 'checks of acme/shop main failed')" "1:1"
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"total_count":101,"check_runs":[{"status":"completed","conclusion":"success"}]}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: not every check run came: refused as unreadable" "$rc:$(echo "$out" | grep -c 'could not be read')" "1:1"
 
   rules '{"requireNoOpenIncident":true}'
   api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[{"number":7,"title":"Checkout down","labels":[{"name":"incident"},{"name":"SEV1"}]},{"number":8,"title":"a PR","pull_request":{},"labels":[]}]'

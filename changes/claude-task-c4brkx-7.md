@@ -1,0 +1,1 @@
+- `requireGreenMain` now reads every check run of the main branch, not only the first 100, and refuses when not all of them came.

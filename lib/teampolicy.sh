@@ -123,10 +123,14 @@ team_incidents() {
 }
 
 # team_main_state <repo> <branch>: green, red, pending or none (no checks at all), from the check runs and the combined
-# status of the branch head. Exit 1 when GitHub cannot be read.
+# status of the branch head. Exit 1 when GitHub cannot be read, or not every check run came (GitHub's total_count):
+# a red one behind the first 100 must not pass for green.
 team_main_state() {
   local cr st
-  cr="$(gh api "repos/$1/commits/$2/check-runs?per_page=100" 2>/dev/null)" || return 1
+  cr="$(gh api --paginate "repos/$1/commits/$2/check-runs?per_page=100" 2>/dev/null)" || return 1
+  # Only the two fields read, so hundreds of runs still fit in one argument (128 KB on Linux).
+  cr="$(jq -sce 'if length == 0 then empty else {total:([.[].total_count // 0] | max), check_runs:[.[].check_runs[]? | {status, conclusion}]} end' <<< "$cr")" || return 1
+  [ "$(jq '.total > (.check_runs | length)' <<< "$cr")" = false ] || return 1
   st="$(gh api "repos/$1/commits/$2/status" 2>/dev/null)" || return 1
   jq -rn --argjson cr "$cr" --argjson st "$st" '
     [($cr.check_runs // [])[] | if .status != "completed" then "pending"
