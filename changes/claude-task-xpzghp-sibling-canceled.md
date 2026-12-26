@@ -1,0 +1,1 @@
+- `deploys sibling-hold` no longer says "Go" when the newest backend build was canceled or skipped: it is unknown (exit 2), with the reason.

@@ -16,7 +16,7 @@ expect "failed holds, any case" "$(lib sibling_verdict Failed)" hold
 expect "READY goes" "$(lib sibling_verdict READY)" go
 expect "a running build holds" "$(lib sibling_verdict building)" hold
 expect "queued holds" "$(lib sibling_verdict queued)" hold
-expect "a canceled build goes" "$(lib sibling_verdict canceled)" go
+expect "a canceled build is not a go" "$(lib sibling_verdict canceled)" unknown
 expect "a state nobody knows is not a go" "$(lib sibling_verdict CRASHED)" unknown
 # whole command: the phase of the host decides, whatever its raw state is called
 for st in pre_deploy_failed:failed deploy:failure:failed CRASHED:failed READY:ready; do
@@ -28,4 +28,10 @@ for st in pre_deploy_failed:failed deploy:failure:failed CRASHED:failed READY:re
   expect "${st%:*}: $want" "$(jq -r .verdict <<<"$out")" "$want"
 done
 expect "no state is unknown" "$(lib sibling_verdict '')" unknown
+out="$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-sibling-hold.sh
+  safe_name() { :; }; resolve() { export PNAME="$1" PID=p1 PLAT=fake; }
+  printf '#!/bin/bash\necho \047[{"id":"p1","name":"api","latestState":"CANCELED","phase":"canceled"}]\047\n' > "$tmp/self"
+  chmod +x "$tmp/self"; export SELF="$tmp/self"; x_sibling_hold_main api web; echo "rc=$?") )"
+expect "canceled says why and exits 2" "$out" "Unknown: the newest build of api was canceled or skipped, so the backend may still be the old one.
+rc=2"
 exit "$fails"
