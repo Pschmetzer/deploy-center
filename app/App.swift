@@ -1216,6 +1216,7 @@ struct MenuBarContent: View {
         if localSessionsIndicator { SessionFlowMenuSection() }
         if localSessionsIndicator { SessionControlMenuSection() }
         Button(L("All Sessions …", "Alle Sitzungen …")) { openWindow(id: "hub"); NSApp.activate(ignoringOtherApps: true) }
+        Button(L("I'm leaving …", "Ich bin jetzt weg …")) { Task { await Leaving.show() } }
         Button(L("Agents …", "Agents …")) { openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true) }
         Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video"); NSApp.activate(ignoringOtherApps: true) }
         StrandedMenuSection()

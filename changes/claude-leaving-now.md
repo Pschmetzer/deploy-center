@@ -1,0 +1,1 @@
+- "I'm leaving …" in the menu bar: open questions, approvals, stuck sessions and unpushed work at a glance, then keep the Mac awake and copy it as a note.
