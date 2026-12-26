@@ -43,7 +43,9 @@ deploys perf wait [--max-wait 10m] [--fail-open] [--light]   # the same, without
 A heavy command starts when all of these hold:
 
 - memory pressure is normal, or at "warn" with a swap-out rate under 20 MB/min and at least 2 GB swap free;
-- load is under 1 per core, now or over the last five minutes (a short spike from one build does not hold the next);
+- load is under 1 per core, now or over the last five minutes (a short spike from one build does not hold the next).
+  With no heavy check running, normal memory pressure and a Mac that is not red, load does not hold: waiting would not
+  lower the load of everything else, so the first in line starts after the usual spacing (the level still says yellow);
 - the heavy checks that run weigh less than the cap (`max(2, cores / 4)`, see below);
 - the last start through the gate was at least 20 s ago (so the new process shows up before the next one starts);
 - it is first in line: commands that had to wait start one after the other, oldest first (`perf/queue`), and a newcomer

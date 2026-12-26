@@ -38,10 +38,13 @@ expect "a start on a red Mac" "$(last .r)" '"failopen"'
 bash lib/perf.sh wait --max-wait 1 2>/dev/null; expect "the hook runs lib/perf.sh on its own: same exit code" "$?" "75"
 expect "and its commands are in the log" "$(wc -l < "$P/gate.jsonl" | tr -d ' ')$(last .r)" '6"refused"'
 load 15.00
+perf wait --max-wait 2 --quiet; expect "load alone, nothing heavy running: starts at once" "$?$(last '[.r,.w <= 1,.l]')" '0["pass",true,"yellow"]'
+printf '900 1 100000 node /w/a/node_modules/.bin/tsc --noEmit\n' >> "$fx/ps"
 perf wait --max-wait 2 --quiet; expect "over the limit, not red: starts after the wait" "$?$(last .r)" '0"anyway"'
 ( sleep 3; load 2.00 ) &
 perf wait --max-wait 60 --quiet; expect "waited, then room" "$?$(last '[.r,.w >= 2]')" '0["waited",true]'
 wait
+printf '1 1 100 /sbin/launchd\n' > "$fx/ps"
 n="$(wc -l < "$P/gate.jsonl")"
 perf wait --nonsense 2>/dev/null; expect "a wrong option is no command" "$?$(( $(wc -l < "$P/gate.jsonl") - n ))" "20"
 DEPLOYS_PERF_GATE=0 perf wait; expect "nor is one with the gate switched off" "$?$(( $(wc -l < "$P/gate.jsonl") - n ))" "00"

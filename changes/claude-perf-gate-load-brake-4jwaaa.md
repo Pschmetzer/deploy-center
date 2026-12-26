@@ -1,0 +1,1 @@
+- The load brake no longer makes a heavy command wait for load alone: with no heavy check running and normal memory pressure, the first in line starts (after the usual spacing) instead of sitting out the whole 10 minutes. The cap, the line and a red Mac behave as before.

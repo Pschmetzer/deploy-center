@@ -47,7 +47,9 @@ antwortet Siri darauf.
 
 `deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <befehl>` und `deploys perf wait [--max-wait 10m] [--fail-open]`
 (ohne Befehl) starten einen schweren Befehl erst, wenn alle Bedingungen gelten: Speicherdruck normal oder „warn“ mit weniger
-als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten);
+als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten;
+läuft keine schwere Prüfung, ist der Speicherdruck normal und der Mac nicht rot, hält die Last allein nicht auf: Warten
+würde die Last der übrigen Programme nicht senken, der Erste in der Reihe startet nach dem üblichen Abstand, die Stufe bleibt gelb);
 die laufenden schweren Prüfungen wiegen weniger als das Limit (`max(2, Kerne / 4)`); der letzte Start durch die Bremse liegt mindestens 20 s zurück; wartende Befehle starten einer nach dem anderen, der älteste
 zuerst (`perf/queue`), ein neuer drängelt sich nicht vor; ein Befehl, der warten musste, braucht zwei Messungen in Folge mit
 Platz (`settle`, 10 s Abstand), damit ein kurzer Lastabfall nicht alle Wartenden auf einmal startet.

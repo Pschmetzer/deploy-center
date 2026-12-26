@@ -135,6 +135,34 @@ echo '{"stagger":0,"pollEvery":1,"maxChecks":2}' > "$DEPLOYS_CONFIG/perf.json"
 expect "the cap on running checks holds" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.admit, .checks.cap]')" '[false,2]'
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
+# --- load alone, with nothing heavy running ---
+cp "$fx/ps" "$fx/ps.keep"
+busy() { printf '%s\n61\n51539607552\n14\n{ 21.00 21.00 2.00 }\ntotal = 8192.00M  used = 1024.00M  free = 7168.00M  (encrypted)\n' "$1" > "$fx/sysctl"; }
+st() { DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.level, .admit, (.hold | length)]'; }
+busy 1
+expect "load alone holds next to a running check" "$(st)" '["yellow",false,1]'
+expect "load next to a check: waits, then starts anyway" "$(perf wait --max-wait 0 2>&1 | grep -c 'load 21 is over.*starting anyway')" "1"
+printf '1 1 100 /sbin/launchd\n' > "$fx/ps"
+expect "load alone, no heavy check: admitted, the level stays yellow" "$(st)" '["yellow",true,0]'
+expect "load alone, no heavy check: starts at once" "$(perf wait --max-wait 0 2>&1; echo $?)" "0"
+expect "load alone: a full run starts too" "$(perf wait --pool --max-wait 0 2>&1; echo $?)" "0"
+busy 2
+expect "load with pressure at warn still holds" "$(st | jq -c '[.[1], .[2] > 0]')" '[false,true]'
+busy 4
+expect "load on a red Mac: still refused" "$(perf wait --max-wait 0 2>/dev/null; echo $?)" "75"
+busy 1
+echo '{"stagger":300,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
+date +%s > "$DEPLOYS_CONFIG/perf/last-admit"
+expect "load alone: the stagger still spaces the starts" "$(perf wait --max-wait 0 2>&1 | grep -c 'started just now')" "1"
+echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
+mkdir -p "$DEPLOYS_CONFIG/perf/queue"; sleep 30 & older=$!
+: > "$DEPLOYS_CONFIG/perf/queue/$(printf '%010d' 1000).$older"
+expect "load alone: the line keeps its order" "$(perf wait --max-wait 0 2>&1 | grep -c 'in line behind 1 earlier')" "1"
+kill "$older" 2>/dev/null; wait "$older" 2>/dev/null
+rm -f "$DEPLOYS_CONFIG/perf/queue"/* "$DEPLOYS_CONFIG/perf/last-admit"
+mv "$fx/ps.keep" "$fx/ps"
+setsys 1 61 3.10 1024.00M
+
 # --- gate and wait ---
 out="$(perf gate --max-wait 5s sh -c 'echo ran; exit 3' 2>&1)"; rc=$?
 expect "green: the command runs, its exit code is kept" "$out $rc" "ran 3"
