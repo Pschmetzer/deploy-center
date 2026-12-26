@@ -1,0 +1,1 @@
+- Slack and Discord answer why a project is not live: `/deploy why <project>` and `/why` (reads only, and only for a project `deploys list` shows). Discord users register the commands again.

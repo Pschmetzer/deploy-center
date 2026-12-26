@@ -1,0 +1,1 @@
+- Slack `/deploy` answers only the user, channel or team ids in `SLACK_ALLOWED_IDS` (set it, or nobody gets an answer). It says "Incomplete" when not everything could be read, and logs an answer Slack refuses or does not take in 10 seconds.
