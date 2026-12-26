@@ -1,0 +1,1 @@
+- Tests: five test files that were never run are in the suite lists now (also the host rollback tests), and `scripts/precheck.sh` fails when a test file is missing from them.

@@ -262,7 +262,13 @@ jobs:
           /bin/bash tests/x-new-errors-tests.sh
           /bin/bash tests/x-on-this-day-tests.sh
           /bin/bash tests/x-park-tests.sh
+          /bin/bash tests/cli-capabilities-tests.sh
           /bin/bash tests/x-promise-tests.sh
+          /bin/bash tests/autofix-stats-tests.sh
+          /bin/bash tests/ignore-expiry-tests.sh
+          /bin/bash tests/bitbucket-tests.sh
+          /bin/bash tests/provider-rollback-tests.sh
+          /bin/bash tests/x-practice-tests.sh
           /bin/bash tests/x-questions-tests.sh
           /bin/bash tests/x-recall-tests.sh
           /bin/bash tests/x-retire-tests.sh
@@ -836,6 +842,14 @@ jobs:
         run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh)
         run: bash tests/x-tests.sh
+      - name: Autofix stats, ignore with an end, Bitbucket, host rollback and practice tests
+        run: |
+          bash tests/cli-capabilities-tests.sh
+          bash tests/autofix-stats-tests.sh
+          bash tests/ignore-expiry-tests.sh
+          bash tests/bitbucket-tests.sh
+          bash tests/provider-rollback-tests.sh
+          bash tests/x-practice-tests.sh
       - name: Repo upkeep tests (deploys repos)
         run: bash tests/repos-tests.sh
       - name: Weekly cleanup tests (deploys repos clean)
