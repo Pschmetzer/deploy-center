@@ -1,0 +1,1 @@
+- A click on a project row now only marks it; tick with its circle or Space (Shift-click still ticks a range). When a tick takes rows with the same commits along, a message names them and offers Undo.

@@ -63,6 +63,11 @@ enum HeaderRules {
         return rows.filter { Store.key($0) != Store.key(item) && $0.hasNewCommits && $0.deployable && !$0.state.isActive && RepoGroup.sharedKey($0) == k }
     }
 
+    /// The message after a tick took other rows with it.
+    static func tickedAlong(_ names: [String]) -> String {
+        L("Also ticked, same commits: \(names.joined(separator: ", "))", "Mit angehakt, gleiche Commits: \(names.joined(separator: ", "))")
+    }
+
     enum StampAge { case fresh, aging, old }
     /// The "as of" time: yellow after 5 minutes, red after twice the refresh interval (whichever is later).
     static func stampAge(minutes age: Int, refreshMinutes: Int) -> StampAge {

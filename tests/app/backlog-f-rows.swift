@@ -51,4 +51,10 @@ import Foundation
 
     // The cache keeps an old answer for showing at once.
     expect("no answer yet", DetailsCache.stale("backlog-f|none") == nil, true)
+
+    // A click on a row only marks it; ticked-along rows are named.
+    expect("row click: marks only", Row.clickTicks(shift: false, active: false, readOnly: false), false)
+    expect("row click: shift ticks the range", Row.clickTicks(shift: true, active: false, readOnly: false), true)
+    expect("row click: never while building or observing", [Row.clickTicks(shift: true, active: true, readOnly: false), Row.clickTicks(shift: true, active: false, readOnly: true)], [false, false])
+    expect("ticked along: names them", HeaderRules.tickedAlong(["web", "api"]), L("Also ticked, same commits: web, api", "Mit angehakt, gleiche Commits: web, api"))
 }

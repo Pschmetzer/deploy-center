@@ -441,7 +441,15 @@ struct ContentView: View {
             // in the order of the list (IDEEN-NACHTRAG 19).
             let on = !item.selected
             store.toggle(item.platform, item.id)
-            for o in HeaderRules.sharing(item, in: visible) where o.selected != on { store.toggle(o.platform, o.id) }
+            let also = HeaderRules.sharing(item, in: visible).filter { $0.selected != on }
+            for o in also { store.toggle(o.platform, o.id) }
+            // Ticked along is said, with a way back: otherwise more goes live than was clicked.
+            if on, !also.isEmpty {
+                store.show(Store.Toast(text: HeaderRules.tickedAlong(also.map { Demo.mask($0.name) }), ok: true,
+                                       undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in
+                    for o in also where store?.itemNow(o)?.selected == true { store?.toggle(o.platform, o.id) }
+                }))
+            }
         }
         // The keyboard highlight follows the click, so ⌘L and the ⌥⌘ keys act on the row just touched.
         cursor = key
@@ -2236,7 +2244,8 @@ struct ContentView: View {
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
             mainRedSince: item.platform == .vercel ? store.autofix?.mainRed[item.name] : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
-            slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
+            slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item),
+            mark: { cursor = Store.key(item); listFocused = true }) { tick(item) }
             .accessibilityActions { spokenRowActions(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
