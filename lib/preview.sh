@@ -20,6 +20,7 @@ preview_from() {
     | (if $unk != "" then $unk
        elif ($c | length) == 0 and ($risk.level // "unknown") == "unknown" then "the waiting commits could not be read" else "" end) as $why
     | { project:$p.name, platform:$p.platform, wouldDeploy:true, preview:false,
+        head:($risk.head // null),
         commits:{count:($c | length), list:($c[0:10] | map({sha:(.sha // null), message:.message, author:(.author // null)}))},
         files:($risk.files // null), lines:($risk.lines // null),
         risk:{level:($risk.level // "unknown"), reasons:(($risk.reasons // []) | map(.text))},

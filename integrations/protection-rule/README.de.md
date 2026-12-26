@@ -10,14 +10,15 @@ antwortet dann.
 | Was er findet | Antwort |
 |---|---|
 | Fenster zu, Budget überschritten, eine `hold`-Regel oder ein fehlgeschlagener Check am Commit | abgelehnt |
-| Urteil `ok` oder `nothing-waits` und alle Checks bestanden | freigegeben |
+| Urteil `ok` oder `nothing-waits`, der Commit des Laufs ist der neueste des Projekt-Branchs, und alle Checks bestanden | freigegeben |
 | Checks laufen noch, rotes Risiko, keine Checks oder etwas war nicht lesbar | bleibt wartend, mit einem Kommentar zum Grund |
 
 **Ohne `--yes` kommentiert er nur**, was er tun würde. Eine Freigabe lässt einen Deploy los, deshalb gibt es sie nie
 ungefragt.
 
-Das Risiko ist das, was auf dem Produktions-Branch des Projekts gegenüber dem Live-Stand wartet; das ist nicht immer der
-Commit des Workflow-Laufs. Die Checks sind die des Commits des Laufs; der fragende Lauf selbst zählt nicht mit.
+Das Risiko ist das, was auf dem Produktions-Branch des Projekts gegenüber dem Live-Stand wartet. Deshalb wird nur ein
+Lauf für den neuesten Commit dieses Branchs freigegeben: jeder andere Commit (ein neu gestarteter alter Workflow, ein
+anderer Branch oder ein Tag) bleibt mit einem Kommentar wartend, für einen Menschen. Die Checks sind die des Commits des Laufs; der fragende Lauf selbst zählt nicht mit.
 
 ## Einrichten
 
