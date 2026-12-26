@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { deployCenterURL, timelineEntries } from "./lib/deploys";
-import { isFailedState, localDayTime } from "./lib/text";
+import { isFailedState, linkRef, localDayTime } from "./lib/text";
 import { TimelineEntry } from "./lib/insights";
 import { ErrorView, platformIcon, platformTag } from "./lib/ui";
 
@@ -52,7 +52,7 @@ export default function Timeline() {
                   ]}
                   actions={
                     <ActionPanel title={e.name}>
-                      <Action.OpenInBrowser title="Show in Deploy Center" url={deployCenterURL(e.name)} />
+                      <Action.OpenInBrowser title="Show in Deploy Center" url={deployCenterURL(linkRef(e.platform, e.name))} />
                       <Action.CopyToClipboard
                         title="Copy Line"
                         content={`${e.at} ${e.platform}:${e.name} ${e.kind} ${e.detail}`.trim()}

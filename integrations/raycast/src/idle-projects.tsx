@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { deployCenterURL, idleProjects, plural } from "./lib/deploys";
-import { idleText } from "./lib/text";
+import { idleText, linkRef } from "./lib/text";
 import { ErrorView, WarningItem, platformIcon, platformTag } from "./lib/ui";
 
 // Projects nobody has deployed for 90 days: candidates to pause. It only reads; pausing is yours to do.
@@ -38,7 +38,7 @@ export default function IdleProjects() {
                 accessories={[platformTag(p.platform)]}
                 actions={
                   <ActionPanel title={p.name}>
-                    <Action.OpenInBrowser title="Show in Deploy Center" url={deployCenterURL(p.name)} />
+                    <Action.OpenInBrowser title="Show in Deploy Center" url={deployCenterURL(linkRef(p.platform, p.name))} />
                     <Action.CopyToClipboard title="Copy Name" content={p.name} />
                     <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
                   </ActionPanel>

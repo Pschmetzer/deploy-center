@@ -25,6 +25,7 @@ import {
   hiddenBy,
   hiddenText,
   isFailed,
+  linkRef,
   localDayTime,
   parseHidden,
   planDrift,
@@ -708,4 +709,14 @@ test("a fresh read that says too little starts nothing", () => {
     assert.ok("problem" in freshTarget(rows, cached));
   // A host without a repository has no commit to lose.
   assert.ok("row" in freshTarget([{ ...row, headSha: null }], { name: "app-web", platform: "hook" }));
+});
+
+test("Show in Deploy Center names the platform, so a twin on another host is not shown", () => {
+  assert.equal(linkRef("render", "shop"), "render:shop");
+  assert.equal(linkRef("", "shop"), "shop");
+  // No view hands the link a bare name where it knows the platform.
+  for (const view of ["certificates", "idle-projects", "timeline"]) {
+    const src = readFileSync(join(__dirname, `../../src/${view}.tsx`), "utf8");
+    assert.match(src, /deployCenterURL\(linkRef\(\w+\.platform, \w+\.name\)\)/, view);
+  }
 });

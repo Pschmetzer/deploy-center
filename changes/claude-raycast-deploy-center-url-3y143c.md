@@ -1,0 +1,1 @@
+- Raycast: "Show in Deploy Center" in Certificates, Idle Projects and Timeline opens the right project when two hosts have one with the same name.
