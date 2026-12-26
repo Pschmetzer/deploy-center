@@ -198,6 +198,20 @@ dispatch_prs() {
     | tr '[:upper:]' '[:lower:]'
 }
 
+# dispatch_known_repo <folder, name or owner/name>: dies, naming the known ones, when no repo matches: a typo would
+# otherwise read as "nothing to do". Matches what dispatch_queue takes.
+dispatch_known_repo() {
+  local d slug known=""
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    slug="$(dispatch_slug "$d")"
+    ! printf '%s\n' "$1" | grep -qixF -e "$d" -e "${d##*/}" -e "${slug:-$d}" || return 0
+    known="$known${known:+, }${slug:-${d##*/}}"
+  done < <(dispatch_repos)
+  [ -n "$known" ] || die "Unknown repo \"$1\": no repo is set up (deploys repos)."
+  die "Unknown repo \"$1\". Known: $known"
+}
+
 # dispatch_queue [<repos, one a line: folder, name or owner/name>]: JSON {items: [...], repos: n}. Each item: id, repo,
 # dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held) and why.
 dispatch_queue() {
@@ -633,6 +647,7 @@ x_dispatch_main() {
   case "$sub" in
     list|ls)
       while [ "$#" -gt 0 ]; do case "$1" in --repo) repo="${2:-}"; [ -n "$repo" ] || die_usage "--repo needs a folder or owner/name."; shift ;; *) die_usage "Usage: deploys dispatch list [--json] [--repo <dir|owner/name>]" ;; esac; shift; done
+      [ -z "$repo" ] || dispatch_known_repo "$repo"
       q="$(dispatch_queue "$repo")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
       if [ "$(jq length <<<"$q")" = 0 ]; then echo "No open backlog item (IDEEN*.md, IDEAS*.md, BACKLOG*.md, TODO*.md, ROADMAP*.md) in the repos of deploys repos."; return 0; fi
