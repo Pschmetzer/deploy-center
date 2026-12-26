@@ -2487,6 +2487,8 @@ case "${1:-} ${2:-}" in
         config_lock "$TEAM_REPOS"; tl=1
         { cat "$TEAM_REPOS" 2>/dev/null || true; echo "$r"; } | sort -u | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
+        central="$(team_central)"
+        [ -z "$central" ] || { echo "$r: added. The central repo $central is set, so only its deploy-center.json counts."; exit 0; }
         # No row (no gh, offline or DEPLOYS_NO_GITHUB, and nothing cached): the repo is saved all the same.
         DEPLOYS_TEAM_REFRESH=1 team_sources "$r" | jq -r --arg r "$r" '[.[] | select(.repo == $r)
           | if .found // .config then "\($r): \(.path) found" elif .error then "\($r): \(.error)" else "\($r): added; no deploy-center.json there (yet)" end][0]

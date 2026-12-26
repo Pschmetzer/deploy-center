@@ -641,6 +641,7 @@ deploys team ack <at|last> "rotated the key, PR 42"   # ein Nachbereitungs-Verme
 deploys changes <project> [--days 90] [--json]   # der Change-Verlauf eines Projekts, neueste zuerst: Deploys, Rollbacks, Freigaben, --force, Abweisungen, Notizen, iPhone-Einträge, mit dem Hash der Regeln von jetzt (der `policy` jeder Journalzeile) und der Eskalationskette
 deploys hygiene [--online] [--min-score <n>] [--json]   # eine Punktzahl für das, was Aufräumen braucht: Projekte (kein Deploy, kein Besitzer, keine Freigaberegel, fehlschlagend), fällige Schlüssel, mit --online ungeschützte Branches und veraltete Previews (Pull Request gemergt oder geschlossen, oder 30 Tage unberührt); keine Punktzahl, wenn kein Abschnitt angesehen werden konnte; Exit 1 unter --min-score. Liest nur
 deploys freeze ics > freezes.ics            # die gesperrten Zeiten aus window.json und die gemeinsamen Freezes und quietDays aus deploy-center.json als Kalender (Wochenregeln wiederholen sich); liest nur
+deploys calendar --month [YYYY-MM] [--project <name>] [--json]   # ein Monat im Terminal: je Tag F (gemeinsamer Freeze), x (durch window.json oder ein gemeinsames Fenster gesperrt) und D (geplanter Deploy), darunter eine Zeile je markiertem Tag; liest nur
 deploys team whoami   # dein GitHub-Login, Teams, die Rolle, die sie geben, Handy- und Break-Glass-Rechte
 deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys audit verify <file> [--json]   # die Hash-Kette eines Journals oder eines iPhone-Audit-Logs (das Handy schreibt das Journal-Format); Exit 1 bei einer Lücke
@@ -1136,6 +1137,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_MASK_IPS` | `1`: maskierte Texte (Logs an Claude, Nachweise, Audit-Listen) verbergen auch IPv4- und IPv6-Adressen als `[ip]`; E-Mail-Adressen sind immer verborgen |
 | `DEPLOYS_MIN_GROUP` | `deploys digest --by-owner` mit weniger Besitzern als dieser Zahl zeigt nur die Summen (wie `--min-group`) |
 | `DEPLOYS_TEAM_TTL` | Sekunden, die eine geteilte `deploy-center.json` zwischengespeichert bleibt (Standard 600) |
+| `DEPLOYS_TEAM_FILE_REPO` | `owner/name`: die `deploy-center.json` dieses Repos ist die gemeinsame Datei jedes Projekts, die Datei eines Projekt-Repos wird nicht gelesen (sonst die erste Zeile von `team-file-repo` im Konfigordner; [TEAM.de.md](TEAM.de.md)) |
 | `DEPLOYS_LOCKS` | die Datei von `deploys lock` (Standard `project-locks.json` im Konfigordner) |
 | `DEPLOYS_DISK_MAP_ROOTS` | Ordner (durch `:` getrennt), die die Plattenkarte statt des Home-Ordners und des Systems durchsucht |
 | `DEPLOYS_TRASH_DIR` | der Papierkorb-Ordner, in den `deploys disk` Dateien und Ordner verschiebt, auch `disk idle apply` und `disk clear app-copies` (Standard `~/.Trash`; Tests zeigen ihn auf einen erfundenen Ordner) |
