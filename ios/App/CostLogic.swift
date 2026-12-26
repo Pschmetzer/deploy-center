@@ -60,7 +60,7 @@ enum CostLogic {
         var reachedOn: String?     // "2026-02-20": the day the limit is reached at this pace
     }
 
-    /// Where the month ends at the pace so far (UTC days, as `deploys forecast`): spent / day × days of the month.
+    /// Where the month ends at the pace so far (UTC days, as `deploys forecast`): spent / complete days × days of the month.
     static func forecast(spent: Double?, limit: Double?, now: Date, warn: Double = 80) -> Forecast {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
         let day = cal.component(.day, from: now)
