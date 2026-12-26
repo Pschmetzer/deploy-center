@@ -1,0 +1,1 @@
+- Security: the bug scan installs a repo's dependencies without running their install scripts (`postinstall` and the like), which had access to your home folder.
