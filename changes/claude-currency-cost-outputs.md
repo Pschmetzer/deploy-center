@@ -1,0 +1,1 @@
+- With a currency set (`deploys currency set EUR`), `costs`, `budget`, `report` and the other cost commands also show the converted amounts on a terminal.
