@@ -1,0 +1,1 @@
+- `deploys rollback <project> --wait [--timeout 30m]`: follows the rollback until the old version is live, then checks the site without rolling back again.

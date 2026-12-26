@@ -35,7 +35,7 @@
 #   deploys deploy <p>|<group> [--preview | --env <name>] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--verify] [--dry-run] [--force "reason"] [--on-success|--on-failure '<cmd>'] [--yes]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
-#   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing; else it asks, --yes in a script)
+#   deploys rollback <p> [<id>] [--dry-run] [--wait [--timeout 30m]]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing; else it asks, --yes in a script)
 #   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on (asks; --yes in a script)
 #   deploys journal verify [--expect <hash>] [--json]   check the chain of the journal (each line holds the hash of the one before)
@@ -2126,7 +2126,7 @@ case "${1:-} ${2:-}" in
   "ci "*)          usage_if_short $# 2 "ci <owner/repo>|<project> [<sha or branch>] [--wait 30m] [--json]" ;;
   "details "*)     usage_if_short $# 2 "details <owner/repo> [<live sha>] [<branch>]" ;;
   "deploy "*)      usage_if_short $# 2 "deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--dry-run] [--force \"reason\"]" ;;
-  "rollback "*)    usage_if_short $# 2 "rollback <project> [<deploy>] [--dry-run]" ;;
+  "rollback "*)    usage_if_short $# 2 "rollback <project> [<deploy>] [--dry-run] [--wait [--timeout 30m]]" ;;
   "cancel "*)      usage_if_short $# 2 "cancel <project> [<deploy>]" ;;
   "vercel map")    usage_if_short $# 4 "vercel map <project> <owner/repo> [branch]" ;;
 esac
@@ -2428,9 +2428,12 @@ case "${1:-} ${2:-}" in
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
     need_cap "$plat" "$verb" "$verb $name"; [ "$verb" != cancel ] || cancel_pick "$name" "$plat" "$pid" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
+    [ -z "$RB_TIMEOUT" ] || [ -n "$RB_WAIT" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
+    [ -z "$RB_WAIT" ] || declare -F rollback_wait >/dev/null || die "lib/verify.sh is not next to deploys."
     confirm_live "$(go_question "$verb" "$name")" "$yes" "deploys $verb $name" || exit 1
     # The global flags the parser took (--json, --force "why", --color) go along: the provider run reads its own command line.
     gfl=(); [ "$json" != 1 ] || gfl+=(--json); [ "$forced" != 1 ] || gfl+=(--force "$force_reason")
+    [ -z "$RB_WAIT" ] || rollback_wait "$plat" "$pid" "$name" "$RB_TIMEOUT" "${@:3}" ${gfl[@]+"${gfl[@]}"}
     exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" --yes ${gfl[@]+"${gfl[@]}"} ;;
 
   "config export"*|"config import"*)
