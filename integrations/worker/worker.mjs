@@ -66,12 +66,14 @@ async function onPush(request, env) {
   const found = await load(env, repo), old = found.v ?? { commits: [], dropped: 0 };
   const now = new Date().toISOString();
   const fresh = p.commits.filter((c) => SHA.test(c?.id ?? "")).map((c) => ({ sha: c.id, title: line(c.message, 100), author: line(c.author?.name, 60), at: now }));
-  // A forced push replaces the branch: what waited before may be gone, so only what came with it counts.
-  const kept = p.forced ? [] : old.commits.filter((c) => !fresh.some((f) => f.sha === c.sha));
+  // A forced push rewrites the branch but names only the new commits: an amend of the last one would drop every earlier
+  // one that still waits. They stay, and the list says its history was rewritten: better one too many than one hidden.
+  const kept = old.commits.filter((c) => !fresh.some((f) => f.sha === c.sha));
+  const rewritten = old.commits.length > 0 && Boolean(p.forced || old.rewritten);
   const all = [...kept, ...fresh], cut = Math.max(0, all.length - MAX_COMMITS);
   const commits = all.slice(cut);
-  await save(env, found, { repo, head: p.after, commits, dropped: (p.forced ? 0 : old.dropped) + cut });
-  return answer(200, { repo, waiting: commits.length });
+  await save(env, found, { repo, head: p.after, commits, dropped: old.dropped + cut, rewritten });
+  return answer(200, { repo, waiting: commits.length, ...(rewritten ? { rewritten } : {}) });
 }
 
 async function onLive(request, env) {
@@ -84,7 +86,7 @@ async function onLive(request, env) {
   // A commit that was never seen (an older one, a rollback) takes nothing off the list: better one too many than one hidden.
   if (at < 0 && p.sha !== old.head) return answer(200, { repo: p.repo, waiting: old.commits.length, known: false });
   const commits = p.sha === old.head ? [] : old.commits.slice(at + 1);
-  await save(env, found, { repo: found.was ?? p.repo, ...old, commits, dropped: 0 });
+  await save(env, found, { repo: found.was ?? p.repo, ...old, commits, dropped: 0, rewritten: commits.length > 0 && Boolean(old.rewritten) });
   return answer(200, { repo: p.repo, waiting: commits.length, known: true });
 }
 
@@ -95,13 +97,13 @@ async function onWaiting(request, env, format) {
     const page = await env.WAITING.list({ cursor });
     for (const { name } of page.keys) {
       const v = await env.WAITING.get(name, "json");
-      if (v?.commits?.length) repos.push({ repo: v.repo ?? name, waiting: v.commits.length + (v.dropped ?? 0), since: v.commits[0].at, commits: v.commits });
+      if (v?.commits?.length) repos.push({ repo: v.repo ?? name, waiting: v.commits.length + (v.dropped ?? 0), since: v.commits[0].at, commits: v.commits, ...(v.rewritten ? { rewritten: true } : {}) });
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
   repos.sort((a, b) => (a.since < b.since ? -1 : 1));
   if (format === "badge") return answer(200, { schemaVersion: 1, label: "waiting", message: String(repos.length), color: repos.length ? "yellow" : "brightgreen" });
-  if (format === "text") return answer(200, repos.length ? repos.map((r) => `${r.repo}: ${r.waiting} waiting since ${r.since.slice(0, 10)}, newest: ${r.commits.at(-1).title}`).join("\n") + "\n" : "Nothing is waiting.\n");
+  if (format === "text") return answer(200, repos.length ? repos.map((r) => `${r.repo}: ${r.waiting} waiting since ${r.since.slice(0, 10)}, newest: ${r.commits.at(-1).title}${r.rewritten ? " (history rewritten)" : ""}`).join("\n") + "\n" : "Nothing is waiting.\n");
   return answer(200, { repos });
 }
 

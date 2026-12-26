@@ -40,7 +40,10 @@ expect("the read token cannot say what is live, and the other way round", [(awai
 expect("live up to the first commit", [(await (await live({ repo: "acme/web", sha: sha("a") })).json()).waiting, (await names()).find((r) => r[0] === "acme/web")[1]], [1, 1]);
 expect("an unknown commit hides nothing", await (await live({ repo: "acme/web", sha: sha("e") })).json(), { repo: "acme/web", waiting: 1, known: false });
 await hook(push({ forced: true, after: sha("d"), commits: [{ id: sha("d"), message: "rewritten", author: { name: "Kim" } }] }));
-expect("a forced push replaces the list", (await names()).find((r) => r[0] === "acme/web"), ["acme/web", 1]);
+// An amend and push --force names only the new commit: the earlier ones still wait.
+expect("a forced push keeps what waited", (await names()).find((r) => r[0] === "acme/web"), ["acme/web", 2]);
+const forced = async () => (await (await list()).json()).repos.find((r) => r.repo === "acme/web");
+expect("and marks the history as rewritten", [(await forced()).rewritten, /acme\/web: 2 waiting .*\(history rewritten\)/.test(await (await list("?format=text")).text())], [true, true]);
 await live({ repo: "acme/web", sha: sha("d") }); await live({ repo: "acme/api", sha: sha("b") });
 expect("the head is live: nothing waits", await (await list("?format=text")).text(), "Nothing is waiting.\n");
 // The case of a repo's name does not matter; the list shows it as GitHub writes it.
