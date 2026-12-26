@@ -33,6 +33,15 @@ JQ_REPO='def repo_slug: if type == "string" then (sub("^https?://";"") | sub("/$
   | if test("^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$") then . else null end) else null end;'
 : "$JQ_REPO"  # read by the providers
 
+# log_page <platform> <id>: where to look when deploys cannot read a host's log: <p>_log_url when the provider
+# has one, else its dashboard. Nothing when no address can be had: the refusal stands on its own.
+log_page() {
+  local u what=Dashboard
+  if declare -F "${1}_log_url" >/dev/null; then what="Log page"; u="$( ("${1}_log_url" "$2") 2>/dev/null </dev/null )" || u=""
+  else u="$( ("${1}_url" "$2" --dashboard) 2>/dev/null </dev/null )" || u=""; fi
+  case "$u" in https://*) printf '. %s: %s' "$what" "$u" ;; esac
+}
+
 # start_post <call...>: a start, rollback or restart request. When it fails without a definite "no" (no answer,
 # a time-out, a server error), say that it may have gone through: a second try would start it twice.
 start_note() {

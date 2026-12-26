@@ -140,5 +140,10 @@ expect "doctor" "$(echo "$doc" | jq -c '[.key, .keyOk, .project, .sites, .expire
 expect "doctor: a command that prints a token counts as a key" "$(env -u FIREBASE_ACCESS_TOKEN FIREBASE_ACCESS_TOKEN_CMD='echo x' bash -c '. ./providers/firebase.sh; firebase_doctor' | jq -r .key)" "command"
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 firebase_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
+# deploys logs cannot read this host's log: it says where to read it.
+mkdir -p "$tmp/logs"; DEPLOYS_CONFIG="$tmp/logs" bash ./deploys providers enable firebase >/dev/null 2>&1
+msg="$(DEPLOYS_LIB='' DEPLOYS_CONFIG="$tmp/logs" bash ./deploys firebase logs alpha 2>&1)"; rc=$?
+expect "cli logs: refused, with the address" "$rc:$(printf '%s' "$msg" | grep -cF '. Dashboard: https://')" "1:1"
+expect "cli logs: the address" "$(printf '%s' "$msg" | grep -cF '/hosting/sites/alpha')" "1"
 echo
 [ "$fails" = 0 ] && echo "All Firebase Hosting tests passed." || { echo "$fails failed."; exit 1; }

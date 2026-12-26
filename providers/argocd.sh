@@ -320,7 +320,7 @@ argocd_rollback() {  # argocd_rollback <application> [history id]
     '{id:$i, state:"requested", phase:"queued", message:"Argo CD is going back to \($s[0:7])"}'
 }
 
-argocd_logs() { die "Argo CD cannot show build logs: it does not build. See the pod logs in Argo CD"; }
+argocd_logs() { die "Argo CD cannot show build logs: it does not build. See the pod logs in Argo CD$(log_page argocd "${1:-}")"; }
 
 argocd_history() {
   local n="${2:-20}" app

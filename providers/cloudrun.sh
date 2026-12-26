@@ -196,7 +196,7 @@ cloudrun_json() {
 
 cloudrun_off() { die "Cloud Run cannot turn auto-deploy off from here: a continuous deployment is a Cloud Build trigger (or your CI)"; }
 cloudrun_cancel() { die "Cloud Run cannot cancel a rollout from here"; }
-cloudrun_logs() { die "Cloud Run cannot show logs from here: they are in Cloud Logging (the Logs tab of the service in the console)"; }
+cloudrun_logs() { die "Cloud Run cannot show logs from here: they are in Cloud Logging (the Logs tab of the service in the console)$(log_page cloudrun "${1:-}")"; }
 
 # cloudrun_service <service id>: the service object, checked.
 cloudrun_service() {
@@ -365,6 +365,11 @@ cloudrun_history() {
     | (printf 'WHEN (UTC)\tSTATE\tVERSION\n'; cat) | table
 }
 
+# The Logs tab of the service in the console (deploys logs names it: it cannot read them).
+cloudrun_log_url() {
+  local u; u="$(cloudrun_url "$1" --dashboard)" || return 1
+  printf '%s/logs?%s\n' "${u%%\?*}" "${u#*\?}"
+}
 cloudrun_url() {
   local p u
   cloudrun_id "${1:-}" || die "Cloud Run: \"${1:-}\" is not a service id (<service>.<region>)"

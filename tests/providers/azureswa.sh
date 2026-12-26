@@ -50,5 +50,8 @@ fx="$tmp/fx"; mkdir -p "$fx"; cp -R tests/fixtures/azureswa "$fx/"
 expect "a foreign next page link is refused" "$rc:$(grep -c 'evil.example' "$CALLS")" "1:0"
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 azureswa_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
+# The log cannot be read from here: the message says where to look.
+msg="$((azureswa_logs alpha.example-rg) 2>&1)"
+expect "logs: refused with the dashboard address" "$(printf '%s' "$msg" | grep -cF 'https://portal.azure.com/#resource/subscriptions/')" "1"
 echo
 [ "$fails" = 0 ] && echo "All Azure Static Web Apps tests passed." || { echo "$fails failed."; exit 1; }

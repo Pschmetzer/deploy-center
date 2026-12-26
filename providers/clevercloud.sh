@@ -186,7 +186,7 @@ clevercloud_json() {
 
 clevercloud_off() { die "Clever Cloud cannot turn deploys on push off from here: stop pushing to the Clever Cloud remote, or unlink the GitHub repository in the Console"; }
 clevercloud_rollback() { die "Clever Cloud cannot roll back from here: deploy the earlier commit again (deploys clevercloud deploy <app> --sha <commit>)"; }
-clevercloud_logs() { die "Clever Cloud cannot read build logs from here: open the application in the Console, or use clever logs"; }
+clevercloud_logs() { die "Clever Cloud cannot read build logs from here: open the application in the Console, or use clever logs$(log_page clevercloud "${1:-}")"; }
 
 # clevercloud_cancel <app id> <deployment id>: stop a deployment that is still running. A finished one is refused
 # with the reason, and nothing is sent for it.

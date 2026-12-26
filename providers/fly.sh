@@ -168,7 +168,7 @@ fly_json() {
 fly_off() { die "Fly.io cannot turn auto-deploy off: change the workflow that runs \`fly deploy\`, or turn auto-deploy off in the app's deployment settings in the dashboard"; }
 fly_cancel() { die "Fly.io cannot cancel a restart from here"; }
 fly_rollback() { die "Fly.io cannot roll back from here: use \`fly releases\` and \`fly deploy --image <earlier image>\`"; }
-fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`"; }
+fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`$(log_page fly "${1:-}")"; }
 
 # The API's wait takes at most 60 s: a longer FLY_WAIT_SECS asks again. curl waits 15 s longer, so a
 # slow start is not read as "no answer" and asked again.

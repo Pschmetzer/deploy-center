@@ -77,5 +77,8 @@ for bad in 987654321 abc; do
 done
 expect "history: a table, newest first" "$(run 'argocd_history web 5' | sed -n 2p | grep -c 'bbbbbbb.*manual.*30s')" "1"
 
+# The log cannot be read from here: the message says where to look.
+msg="$(run "argocd_logs web"; cat "$tmp/err")"
+expect "logs: refused with the dashboard address" "$(printf '%s' "$msg" | grep -cF '/applications/argocd/web')" "1"
 echo
 if [ "$fails" = 0 ]; then echo "All Argo CD provider tests passed."; else echo "$fails failed."; exit 1; fi

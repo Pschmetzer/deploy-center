@@ -48,5 +48,10 @@ has "a 401 names the fix" "$( (CURLSTUB=401 clevercloud_json) 2>&1 )" "check CC_
 has "an application of no owner is said" "$( (clevercloud_url app_nope) 2>&1 )" "no application app_nope"
 expect "set-key: a refused token is not saved" "$(: > "$CALLS"; echo bad_token | ( CURLSTUB=401 clevercloud_set_key ) >/dev/null 2>&1; echo $?:"$(grep -c 'security -i' "$CALLS")")" "1:0"
 
+# deploys logs cannot read this host's log: it says where to read it.
+mkdir -p "$tmp/logs"; DEPLOYS_CONFIG="$tmp/logs" bash ./deploys providers enable clevercloud >/dev/null 2>&1
+msg="$(DEPLOYS_LIB='' DEPLOYS_CONFIG="$tmp/logs" bash ./deploys clevercloud logs app_alpha 2>&1)"; rc=$?
+expect "cli logs: refused, with the address" "$rc:$(printf '%s' "$msg" | grep -cF '. Dashboard: https://')" "1:1"
+expect "cli logs: the address" "$(printf '%s' "$msg" | grep -cF 'https://')" "1"
 echo
 [ "$fails" = 0 ] && echo "All Clever Cloud tests passed." || { echo "$fails failed."; exit 1; }

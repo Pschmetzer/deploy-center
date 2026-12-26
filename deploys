@@ -2735,7 +2735,7 @@ case "${1:-} ${2:-}" in
     [ -z "$lerrors" ] || [ -z "$follow" ] || die "--errors searches what is there now, not with --follow"
     # --errors looks further back: the first error is often far above the end.
     [ -z "$lerrors" ] || [ -n "$nset" ] || n=300
-    resolve "$p"; need_cap "$PLAT" logs "read build logs"
+    resolve "$p"; meta_flag "$PLAT" logs || die "$(meta_str "$PLAT" label) cannot read build logs$(log_page "$PLAT" "$PID")"
     [ "${#comp[@]}" = 0 ] || meta_flag "$PLAT" componentLogs || die "$(meta_str "$PLAT" label) has one log per build: --component is for DigitalOcean"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
