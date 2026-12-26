@@ -4239,7 +4239,7 @@ async function startOne(args, platform, name) {
 }
 
 // Session control (deploys control): message a Claude Code session on this Mac or end its hung test. Off unless
-// DEPLOYS_MCP_SESSION_CONTROL=1 (the Claude Code plugin sets it); ending a call still asks the human itself.
+// DEPLOYS_MCP_SESSION_CONTROL=1 (integrations/mcp/README.md lists every tool it adds); ending a call still asks the human itself.
 if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_CONTROL ?? "").toLowerCase())) {
   const loginRun = (sub, rest) => async (a) => maskSecrets(await textOf(["logins", sub, "--", checkLogin(a.id), ...rest(a)], { timeoutMs: LOGIN_WAIT_MS, queue: false }));
   const loginNote = { readOnlyHint: false, idempotentHint: false, openWorldHint: true };

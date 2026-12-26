@@ -1,0 +1,1 @@
+- MCP: the README now lists all nine tools `DEPLOYS_MCP_SESSION_CONTROL` adds, and the example config no longer switches it on. If you copied that file, remove the line unless you want them.
