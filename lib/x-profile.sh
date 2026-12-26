@@ -22,7 +22,7 @@ x_profile_main() {
       if [ "$n" = "[]" ]; then echo "No profiles: deploys profile create work"; return 0; fi
       jq -r --arg a "${DEPLOYS_PROFILE:-}" '.[] | (if . == $a then "* " else "  " end) + .' <<<"$n" ;;
     create)
-      n="${2:-}"; [ $# = 2 ] && [[ "$n" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || die_usage "Usage: deploys profile create <name> (lowercase letters, digits and dashes)"
+      n="${2:-}"; [ $# = 2 ] && [[ "$n" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] && [ "$n" != default ] || die_usage "Usage: deploys profile create <name> (lowercase letters, digits and dashes)"
       [ ! -e "$base/profiles/$n" ] || die "There is a profile $n already."
       ( umask 077; mkdir -p "$base/profiles/$n" ) || die "Could not make $base/profiles/$n"
       for f in $PROFILE_COPIED; do [ ! -s "$base/$f" ] || cp "$base/$f" "$base/profiles/$n/$f" || die "Could not copy $f"; done

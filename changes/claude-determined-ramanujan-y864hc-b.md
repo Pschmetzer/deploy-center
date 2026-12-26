@@ -1,0 +1,1 @@
+- With `DEPLOYS_PROFILE`, keychain names end in `@<profile>` once, not twice (a key saved as `…@work@work` must be saved again), and `DEPLOYS_PROFILE=default` means the main config.

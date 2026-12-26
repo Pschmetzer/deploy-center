@@ -314,8 +314,10 @@ fi
 # DEPLOYS_PROFILE=<name>: a second account per platform, with its own <config>/profiles/<name> and keychain items
 # deploy-center-<p>@<name>. No fallback to the default ones: a missing key must not act on the other account.
 KC_SUFFIX=""
+[ "${DEPLOYS_PROFILE:-}" != default ] || unset DEPLOYS_PROFILE   # "default" is the main config, not a profile
 if [ -n "${DEPLOYS_PROFILE:-}" ]; then   # a second set of accounts (lib/x-profile.sh)
-  [[ "$DEPLOYS_PROFILE" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] && { [ "${DEPLOYS_BASE_CONFIG:+$DEPLOYS_BASE_CONFIG/profiles/$DEPLOYS_PROFILE}" = "$CONFIG_DIR" ] || [ -d "$CONFIG_DIR/profiles/$DEPLOYS_PROFILE" ]; } \
+  [[ "$DEPLOYS_PROFILE" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "Error: DEPLOYS_PROFILE is a name of lowercase letters, digits and \"-\", not \"$DEPLOYS_PROFILE\"." >&2; exit 2; }
+  { [ "${DEPLOYS_BASE_CONFIG:+$DEPLOYS_BASE_CONFIG/profiles/$DEPLOYS_PROFILE}" = "$CONFIG_DIR" ] || [ -d "$CONFIG_DIR/profiles/$DEPLOYS_PROFILE" ]; } \
     || { echo "Error: no profile \"$DEPLOYS_PROFILE\". Make it: env -u DEPLOYS_PROFILE deploys profile create <name>" >&2; exit 2; }
   [ -n "${DEPLOYS_BASE_CONFIG:-}" ] || { export DEPLOYS_BASE_CONFIG="$CONFIG_DIR"; CONFIG_DIR="$CONFIG_DIR/profiles/$DEPLOYS_PROFILE"; export DEPLOYS_CONFIG="$CONFIG_DIR" DEPLOYS_JOURNAL="${DEPLOYS_JOURNAL:-$CONFIG_DIR/journal.jsonl}"; }
   [ ! -e "$DEPLOYS_BASE_CONFIG/readonly" ] || export DEPLOYS_READONLY=1

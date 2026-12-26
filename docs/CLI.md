@@ -1407,10 +1407,11 @@ See [examples/](../examples/) for a daily deploy from GitHub Actions.
 
 ## Profiles: a second account
 
-Two Vercel teams, or two Render accounts: `DEPLOYS_PROFILE=<name>` (letters, digits, `-`, `_`) gives the CLI a second
-set of accounts.
+Two Vercel teams, or two Render accounts: `deploys profile create <name>` (lowercase letters, digits, `-`) makes a second
+set of accounts, and `DEPLOYS_PROFILE=<name>` uses it (`default` means the main config).
 
 ```bash
+deploys profile create work
 DEPLOYS_PROFILE=work deploys render set-key < key.txt
 DEPLOYS_PROFILE=work deploys changed
 ```

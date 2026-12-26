@@ -1368,10 +1368,11 @@ Siehe [examples/](../examples/) für ein tägliches Deploy aus GitHub Actions.
 
 ## Profile: ein zweites Konto
 
-Zwei Vercel-Teams oder zwei Render-Konten: `DEPLOYS_PROFILE=<name>` (Buchstaben, Ziffern, `-`, `_`) gibt der CLI einen
-zweiten Satz Konten.
+Zwei Vercel-Teams oder zwei Render-Konten: `deploys profile create <name>` (Kleinbuchstaben, Ziffern, `-`) legt einen
+zweiten Satz Konten an, `DEPLOYS_PROFILE=<name>` benutzt ihn (`default` ist die Hauptkonfiguration).
 
 ```bash
+deploys profile create work
 DEPLOYS_PROFILE=work deploys render set-key < key.txt
 DEPLOYS_PROFILE=work deploys changed
 ```

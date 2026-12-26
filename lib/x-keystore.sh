@@ -60,11 +60,12 @@ kst_security() {  # the `security` calls this program makes; the exit codes of t
     *) return 1 ;;   # internet passwords (test logins) need a real keychain
   esac
 }
-# With a profile the service names of a real keychain carry it; everything else passes through.
+# With a profile the service names of a real keychain carry it (once: most callers add KC_SUFFIX themselves); everything else
+# passes through.
 kst_profiled() {
   local a=() x prev="" t="@$DEPLOYS_PROFILE"
-  if [ "${1:-}" = -i ]; then sed -E "s/ -s \"?(deploy-center[A-Za-z0-9._:-]*)\"?/ -s \\1$t/" | command security -i; return; fi
-  for x in "$@"; do case "$prev$x" in -sdeploy-center*) x="$x$t" ;; esac; a+=("$x"); prev="$x"; done
+  if [ "${1:-}" = -i ]; then sed -E "s/ -s \"?(deploy-center[A-Za-z0-9._:-]*)($t)?\"?/ -s \\1$t/" | command security -i; return; fi
+  for x in "$@"; do case "$prev$x" in -sdeploy-center*) x="${x%"$t"}$t" ;; esac; a+=("$x"); prev="$x"; done
   command security ${a[@]+"${a[@]}"}
 }
 if kst_wanted; then security() { kst_security "$@"; }
