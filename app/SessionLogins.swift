@@ -93,10 +93,50 @@ enum SessionAccess {
         WebPolicy.under(host, "google.com") ? "Google" : WebPolicy.under(host, "shopify.com") ? "Shopify" : host
     }
 
+    /// A visible sign-in form: exactly one password field to be seen in it, and not one to set a new password.
+    static let signInFormJS = """
+    const signInForm = () => { const p = [...document.querySelectorAll('input[type=password]')].filter(shown);
+      return p.some(e => !/new-password|one-time-code/i.test(e.autocomplete || '') && p.filter(o => o.form === e.form).length === 1); };
+
+    """
+
+    /// What one tab of a site showed of the sign-in.
+    struct Seen { var onHost = false, onCentral = false, form = false, code = false, passkey = false, challenge = false, link = false }
+
+    /// signed-in | signed-out | needs-person | unknown, from all tabs of the site. `kept`: the browser has a login for the host
+    /// (cookie or storage). Where nothing shows it, it is unknown, not signed in.
+    static func verdict(_ tabs: [Seen], kept: Bool) -> String {
+        if tabs.contains(where: { $0.code || (!$0.form && ($0.passkey || $0.challenge)) }) { return "needs-person" }
+        if kept, tabs.contains(where: { $0.onHost && !$0.form && !$0.link }) { return "signed-in" }
+        if tabs.contains(where: { $0.form || $0.onCentral }) || !kept && tabs.contains(where: { $0.link }) { return "signed-out" }
+        return "unknown"
+    }
+
+    /// Is this tab one of the site's? A central sign-in page serves many: only the site's own tab, or one that leads back to it.
+    static func belongs(own: Bool, on: String, url: String, host: String) -> Bool {
+        if own || on == host { return true }
+        return on == central(for: host) && (url.removingPercentEncoding?.removingPercentEncoding ?? url).contains("//" + host)
+    }
+
+    /// The addresses whose sign-in state any program on this Mac may ask for: those in the logins list and those with a stored login.
+    static func mayCheck(_ host: String, listed: Set<String>, stored: Set<String>) -> Bool { listed.contains(host) || stored.contains(host) }
+
+    /// The stored verdicts without the host's, and without those of the sites that sign in there.
+    static func forgetting(_ kept: [String: [String]], _ host: String) -> [String: [String]] {
+        kept.filter { $0.key != host && central(for: $0.key) != host }
+    }
+
+    /// A passkey note ends with its tab; a refused password stays.
+    static func releasing(_ stuck: [String: String], open: (String) -> Bool) -> [String: String] {
+        stuck.filter { $0.value != "passkey" || open($0.key) }
+    }
+
     /// What a page shows of a sign-in: a password field, a field for a one-time code, its text.
-    static let look = common + """
+    static let look = common + signInFormJS + """
+    const link = [...document.querySelectorAll('a,button,[role=button]')].some(e => vis(e) && /^(sign ?in|log ?in|anmelden|einloggen)\\b/i.test(norm(e.innerText)));
     return {result: 'ok', url: location.href, text: ((document.body && document.body.innerText) || '').slice(0, 5000),
-      password: [...document.querySelectorAll('input[type=password]')].some(shown), code: [...document.querySelectorAll('input[autocomplete=one-time-code]')].some(shown)};
+      password: [...document.querySelectorAll('input[type=password]')].some(shown), code: [...document.querySelectorAll('input[autocomplete=one-time-code]')].some(shown),
+      signIn: signInForm(), link};
     """
 
     /// What a session calls itself, safe to show: one short line without control or direction characters.
@@ -195,13 +235,13 @@ enum SessionAccess {
 
     /// The visible text of the page, the names of its fields (never their values) and of its buttons without a text (icons, switches),
     /// also those in web components: `innerText` has neither.
-    static let read = common + """
+    static let read = common + signInFormJS + """
     const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
     const icons = deep(document).filter(e => e.matches('button,summary,[role=button],[role=switch]') && vis(e) && !norm(e.innerText))
       .map(e => norm(e.getAttribute('aria-label') || e.title)).filter(n => n && n.length <= 80);
     return {result: 'ok', url: location.href, title: document.title, text: (document.body && document.body.innerText) || '',
       fields: inputs.filter(e => !closed(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100),
-      buttons: [...new Set(icons)].slice(0, 100), signIn: secret()};
+      buttons: [...new Set(icons)].slice(0, 100), signIn: signInForm()};
     """
 
     /// Finds the one element with that text (with `row`: the one whose own row also has that text as a line); clicks it only when `expected` is what was found (and approved) before.
@@ -243,6 +283,8 @@ enum SessionAccess {
         switch result {
         case "denied": return "the person said no"
         case "discarded": return "the person does not want this site here; do not ask again"
+        case "unknown": return "Deploy Center cannot tell whether this site is signed in; read it: deploys logins page <id>"
+        case "not-listed": return "only sites in the logins list or with a stored login can be checked"
         case "needs-person": return "the page needs the person (second factor, CAPTCHA or a refused password); it is open in Deploy Center"
         case "signed-out": return "signed out: this site signs in on a central page (Google, Shopify) and no automatic sign-in fits; ask for it: deploys logins request <id>"
         case "no-login": return "no login stored for this host; the person can add one in Deploy Center (Logins)"
@@ -632,6 +674,7 @@ struct SessionAskForm: View {
         if cmd == "login-stored" { return await stored(req["entries"] as? [[String: Any]] ?? []) }
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
         lastUse[host] = Date()
+        stuck = SessionAccess.releasing(stuck) { shownTab($0) != nil }
         let session = SessionAccess.name(req["session"] as? String)
         var answer: [String: Any]
         let account = SessionAccess.name(req["account"] as? String, empty: "")
@@ -642,7 +685,8 @@ struct SessionAskForm: View {
             answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false, account: account)
             if answer["result"] as? String == "ok" {
                 // Only a site with a central sign-in page surely leaves for it when signed out.
-                await keep(answer["signInForm"] as? Bool == true ? "signed-out" : SessionAccess.central(for: host) == nil ? nil : "signed-in", host)
+                // Without a form the page proves nothing either way: what was stored is dropped.
+                await keep(answer["signInForm"] as? Bool == true ? "signed-out" : nil, host)
             }
         case "login-show":
             guard show(host) else { return Self.result("no-page") }
@@ -653,18 +697,35 @@ struct SessionAskForm: View {
             }
             return Self.result("ok")
         // Only says whether the site is signed in: nothing of the page, no question, not logged (it is polled).
-        case "login-check": return Self.result(await check(url, host))
+        case "login-check":
+            guard await mayCheck(host) else { return Self.result("not-listed") }
+            var checked = Self.result(await check(url, host))
+            passkeyHint(&checked, host)
+            return checked
         case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", row: req["field"] as? String ?? "", host, session))
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
         }
         lastUse[host] = Date()
         if let r = answer["result"] as? String, ["signed-in", "signed-out", "needs-person"].contains(r) { await keep(r, host) }
-        if answer["result"] as? String == "needs-person", stuck[host] == "passkey" || SessionAccess.central(for: host).map({ stuck[$0] }) == "passkey" {
-            answer["error"] = SessionAccess.passkeyTodo.en
-        }
+        passkeyHint(&answer, host)
         AutoLogins.log(host, "\(cmd.dropFirst(6)): \(answer["result"] as? String ?? "failed")", session: session)
         return answer
+    }
+
+    private func passkeyHint(_ answer: inout [String: Any], _ host: String) {
+        guard answer["result"] as? String == "needs-person", stuck[host] == "passkey" || SessionAccess.central(for: host).map({ stuck[$0] }) == "passkey" else { return }
+        answer["error"] = SessionAccess.passkeyTodo.en
+    }
+
+    /// Hosts of the logins list, read again only for a host it does not have yet.
+    private var listed: Set<String> = []
+    private func mayCheck(_ host: String) async -> Bool {
+        let stored = Set(BrowserLogins.store.list().map(\.host))
+        if SessionAccess.mayCheck(host, listed: listed, stored: stored) { return true }
+        let entries = LoginEntry.parse(try? await Tool.run(["logins", "list", "--json"], timeout: 60)) ?? []
+        listed = Set(entries.compactMap { SessionAccess.target($0.url)?.host })
+        return SessionAccess.mayCheck(host, listed: listed, stored: stored)
     }
 
     private static func result(_ r: String) -> [String: Any] {
@@ -793,6 +854,9 @@ struct SessionAskForm: View {
                 if let central = SessionAccess.central(for: host) { unstick(central) }
             }
             waiting[host] = nil
+            // Signed in by hand: often only storage or session cookies change, so the old verdict is dropped.
+            UserDefaults.standard.set(SessionAccess.forgetting(Self.checkedKept, host), forKey: "loginsChecked")
+            stuck = SessionAccess.releasing(stuck) { shownTab($0) != nil }
             Notify.remove(Notify.loginId(host))
         }
     }
@@ -894,6 +958,8 @@ struct SessionAskForm: View {
 
     private func request(_ url: URL, _ host: String, _ session: String, proposed: Bool, account: String) async -> String {
         if canSignIn(host, account: account) { return await automatic(url, host) }
+        // Asked again while the window is still up (`logins wait` that ran out): one window, not a second one.
+        if SessionAsks.shared.queue.contains(where: { $0.host == host && ($0.kind == .signIn || $0.isStore) }) { return "needs-person" }
         let logins = SessionAccess.usable(BrowserLogins.store.list(), on: host, account: account)
         guard let first = logins.first else {
             switch await SessionAsks.shared.ask(SessionAsk(kind: .store(proposed: proposed), host: host, session: session, account: account)) {
@@ -931,7 +997,7 @@ struct SessionAskForm: View {
             var r = await signIn(host, t.web, central: SessionAccess.isCentral(host) && BrowserCredentials.host(url.absoluteString) != host)
             if r != "signed-in", let page = t.web.url, let on = BrowserCredentials.host(page.absoluteString) {
                 let seen = await run(SessionAccess.look, ["host": on], in: t.web)
-                if SessionAccess.wantsPasskey(url: page.absoluteString, text: seen["text"] as? String ?? "") { r = "passkey" }
+                if seen["signIn"] as? Bool != true, SessionAccess.wantsPasskey(url: page.absoluteString, text: seen["text"] as? String ?? "") { r = "passkey" }
             }
             AutoLogins.log(host, "sign-in: \(r)", session: "Deploy Center")
             if r == "signed-in" { await keep(r, host) }
@@ -1057,12 +1123,14 @@ struct SessionAskForm: View {
         }
     }
 
-    /// signed-in | signed-out | needs-person. Looks at tabs that are open already and never loads them again, so a confirmation
-    /// the person is in the middle of stays. Without one, the site's front page is opened in the background.
+    /// signed-in | signed-out | needs-person | unknown. Looks at the site's tabs that are open already; only an old central
+    /// sign-in tab is loaded again, so a confirmation the person is in the middle of stays. Without one, the front page is opened.
     private func check(_ url: URL, _ host: String) async -> String {
         let central = SessionAccess.central(for: host), hosts = [host, central].compactMap { $0 }
-        var open = AppBrowser.shared.tabs.filter { t in tabs.contains { hosts.contains($0.key) && $0.value == t.id }
-            || BrowserCredentials.host(t.web.url?.absoluteString ?? "").map(hosts.contains) == true }
+        var open = AppBrowser.shared.tabs.filter { t in
+            SessionAccess.belongs(own: tabs[host] == t.id, on: BrowserCredentials.host(t.web.url?.absoluteString ?? "") ?? "",
+                                  url: t.web.url?.absoluteString ?? "", host: host)
+        }
         if open.isEmpty {
             var root = URLComponents(url: url, resolvingAgainstBaseURL: false)
             root?.path = "/"; root?.query = nil; root?.fragment = nil
@@ -1070,30 +1138,33 @@ struct SessionAskForm: View {
             await settle(t.web)
             open = [t]
         }
+        let underWay = SessionAccess.busyUntil(hosts.compactMap { waitingSince[$0] }) != nil
         let cookies = await Self.cookies()
-        var verdict = "signed-out"
+        var kept = ["connected", "expiring"].contains(SessionAccess.state(host: host, cookies: cookies, seenBefore: false))
+        var seen: [SessionAccess.Seen] = []
         for t in open {
+            if !underWay, central != nil, BrowserCredentials.host(t.web.url?.absoluteString ?? "") == central { t.web.reload() }
             if t.web.isLoading { await settle(t.web) }
             hosts.forEach { lastUse[$0] = Date() }
             guard let on = BrowserCredentials.host(t.web.url?.absoluteString ?? ""), hosts.contains(on) else { continue }
             let r = await run(SessionAccess.look, ["host": on], in: t.web)
             guard r["result"] as? String == "ok" else { continue }
-            if SessionAccess.wantsPasskey(url: r["url"] as? String ?? "", text: r["text"] as? String ?? "") {
-                stuck[on] = "passkey"; verdict = "needs-person"
-            } else if r["code"] as? Bool == true || (r["password"] as? Bool == false && (r["url"] as? String ?? "").contains("/challenge/")) {
-                verdict = "needs-person"
-            } else if on == host, r["password"] as? Bool == false {
-                var kept = ["connected", "expiring"].contains(SessionAccess.state(host: host, cookies: cookies, seenBefore: false))
-                if !kept, central == nil { kept = await lookInStorage(host, t.web) }
-                if kept || central != nil {
-                    hosts.forEach { stuck[$0] = nil }
-                    await keep("signed-in", host)
-                    return "signed-in"
-                }
-            }
+            let page = r["url"] as? String ?? ""
+            let tab = SessionAccess.Seen(onHost: on == host, onCentral: on == central, form: r["signIn"] as? Bool == true, code: r["code"] as? Bool == true,
+                                         passkey: SessionAccess.wantsPasskey(url: page, text: r["text"] as? String ?? ""),
+                                         challenge: page.contains("/challenge/"), link: r["link"] as? Bool == true)
+            // A password field first: a passkey button beside it asks for nothing, and the automatic sign-in may go on.
+            if tab.form, stuck[on] == "passkey" { stuck[on] = nil } else if tab.passkey, !tab.form { stuck[on] = "passkey" }
+            if !kept, central == nil, tab.onHost, !tab.form { kept = await lookInStorage(host, t.web) }
+            seen.append(tab)
         }
-        if hosts.contains(where: { stuck[$0] != nil }) { verdict = "needs-person" }
-        await keep(verdict, host)
+        var verdict = SessionAccess.verdict(seen, kept: kept)
+        if verdict == "signed-in" {
+            hosts.forEach { stuck[$0] = nil }
+        } else if stuck[host] != nil || seen.contains(where: \.onCentral) && central.map({ stuck[$0] != nil }) == true {
+            verdict = "needs-person"
+        }
+        await keep(verdict == "unknown" ? nil : verdict, host)
         if verdict == "needs-person" { needsPerson(host) }
         return verdict
     }

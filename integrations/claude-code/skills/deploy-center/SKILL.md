@@ -77,7 +77,7 @@ information, not a gate. When you decide something the next session should know,
 
 Check a sign-in yourself: `deploys logins page <id>` reads the page, `deploys logins wait <id> [--timeout SEC]` waits
 until it is signed in. Never ask the user whether they are signed in. Only a second factor, a passkey or a CAPTCHA is theirs:
-say what the command says, then keep waiting with `logins wait`.
+say what the command says, then keep waiting with `logins wait` (it returns after 100 s with code 3: call it again).
 
 ## Why auto-deploy is off
 

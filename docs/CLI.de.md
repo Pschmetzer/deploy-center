@@ -829,7 +829,7 @@ deploys logins list [--json]             # jede Plattform und App mit Stand: sig
 deploys logins check [<id>] [--json]     # fragt GitHub, Vercel oder Render, ob der Schlüssel gilt (ohne <id>: jede Plattform der Liste)
 deploys logins open <id>                 # öffnet die Anmeldeseite in Chrome (macOS); anmelden tust du dort selbst
 deploys logins show <id>                 # holt den Tab, der auf dich wartet, in Deploy Center nach vorn, ohne ihn neu zu laden
-deploys logins wait <id> [--timeout SEK] # bis die Seite in Deploy Center angemeldet ist (Exit 0; 3 bei Zeitablauf, Vorgabe 600 s)
+deploys logins wait <id> [--timeout SEK] # bis die Seite in Deploy Center angemeldet ist (Exit 0; 3 bei Zeitablauf, Vorgabe 100 s; zum Weiterwarten erneut aufrufen)
 deploys logins mark <id>                 # du sagst „dort bin ich angemeldet“, für Apps, die man nicht fragen kann; die Uhr beginnt
 deploys logins watch                     # für einen Zeitplan: Mitteilung und Exit 1, wenn eine Anmeldung bald abläuft oder abgelaufen ist
 deploys logins schedule on [Stunden]|off|status   # lässt watch von selbst laufen (Standard alle 4 Stunden)
@@ -845,7 +845,7 @@ deploys logins account shop-a -                                 # vergessen
 
 `DEPLOYS_LOGIN_DAYS` (Standard 14): wie viele Tage eine Anmeldung in `deploys logins` als aktuell gilt.
 
-Eine Session prüft den Anmeldestand selbst, mit `deploys logins page <id>` oder `deploys logins wait <id>`; sie fragt dich nicht, ob du angemeldet bist. `wait` stellt höchstens eine Anmelde-Anfrage und lädt eine Seite, die auf dich wartet, nie neu. Was eine Seite wirklich gezeigt hat (abgemeldet, braucht dich, angemeldet), zählt in `logins list` und in der Übersicht mehr als die Schätzung aus Cookie-Namen, bis sich die Anmelde-Cookies ändern.
+Eine Session prüft den Anmeldestand selbst, mit `deploys logins page <id>` oder `deploys logins wait <id>`; sie fragt dich nicht, ob du angemeldet bist. `wait` prüft nur Seiten aus der Anmeldungsliste oder mit gespeichertem Zugang; zeigt die Seite weder eine Anmeldung noch ein Anmeldeformular, ist der Stand „unbekannt“, nicht „angemeldet“. `wait` stellt höchstens eine Anmelde-Anfrage und lädt eine Seite, die auf dich wartet, nie neu. Was eine Seite wirklich gezeigt hat (abgemeldet, braucht dich, angemeldet), zählt in `logins list` und in der Übersicht mehr als die Schätzung aus Cookie-Namen, bis sich die Anmelde-Cookies ändern.
 
 `deploys logins request <id> [/pfad]` bittet dich in Deploy Center, eine Anmeldung ausfüllen zu lassen; `page <id> [/pfad]` liest eine Seite dieser App im eingebauten Browser, `click <id> <text> [<zeile>]` (`<zeile>`: ein anderer Text derselben Zeile, wenn mehrere Knöpfe gleich heißen) und `type <id> <feld> <text>` bedienen sie. Die App muss laufen und fragt dich vorher ([SECURITY-MODEL.de.md](SECURITY-MODEL.de.md#was-es-nicht-von-selbst-tut)). `--session NAME` ist der Name, den du siehst (Standard: der Ordner). `request` nimmt auch eine Adresse (`https://shop.example.com`): Eine noch nicht gelistete Seite wird ein Eintrag, und die App fragt dich einmal nach dem Zugang; was du verwirfst, wird nicht wieder vorgeschlagen. Auf Seiten, die für das automatische Anmelden ausgewählt sind, wird nichts gefragt. Die Spalte ACCESS in `deploys logins list` sagt, ob ein Zugang im Schlüsselbund liegt: yes, no oder unknown, solange die App zu ist. Die Adressen deiner Apps stehen in `~/.config/deploys/logins.json`.
 

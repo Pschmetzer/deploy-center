@@ -124,7 +124,7 @@ logins_access() {  # sets rows: + .access (yes|no|unknown: login stored in the k
   rows="$(jq -c --argjson a "$a" 'map(.id as $i | .access = (if .kind != "app" then null elif $a.stored[$i] == true then "yes" elif $a.stored[$i] == false then "no" else "unknown" end)
     | .browser = ($a.browser[$i] // null)
     # What a page in the app really showed beats the guess from cookie names.
-    | if $a.checked[$i] then .checked = $a.checked[$i] | .state = (if $a.checked[$i] == "signed-in" then "signed-in" else "expired" end) else . end)' <<<"$rows")"
+    | if $a.checked[$i] then .checked = $a.checked[$i] | .state = (if $a.checked[$i] == "signed-in" then "signed-in" elif .state == "missing" and .browser != "expired" then "missing" else "expired" end) else . end)' <<<"$rows")"
 }
 
 logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a session asked for becomes an entry, never with a secret
@@ -136,7 +136,7 @@ logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a se
 }
 
 logins_wait() {  # <id> [--timeout SEC]: until the site is really signed in. One sign-in request at most; a waiting page is not reloaded.
-  local js="${json:-0}" who="" id="" max=600 url req r="" asked=false end left u="Usage: deploys logins wait <id> [--timeout SEC] [--session NAME] [--json]"
+  local js="${json:-0}" who="" id="" max=100 url req r="" asked=false end left said=0 u="Usage: deploys logins wait <id> [--timeout SEC] [--session NAME] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) js=1 ;;
@@ -159,10 +159,15 @@ logins_wait() {  # <id> [--timeout SEC]: until the site is really signed in. One
     r="$(jq -r '.result // "failed"' <<<"$XCLAUDE_OUT")"
     case "$r" in
       signed-in) if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; else echo "Signed in: $id"; fi; return 0 ;;
-      signed-out|needs-person) ;;
+      signed-out|needs-person|unknown) ;;
       *) echo "logins wait: $(jq -r '.error // "failed"' <<<"$XCLAUDE_OUT")" >&2; return 1 ;;
     esac
     left=$((end - $(date +%s))); [ "$left" -gt 0 ] || break
+    # A line at once and every 30 s, so a waiting session sees what it waits for.
+    if [ "$(date +%s)" -ge "$said" ]; then
+      said=$(($(date +%s) + 30))
+      echo "logins wait: $id is $r$([ "$r" != needs-person ] || printf ' (%s)' "$(jq -r '.error // ""' <<<"$XCLAUDE_OUT")"), waiting up to $left s more" >&2
+    fi
     # "needs-person": the page already waits for the person, asking again would load it anew.
     if [ "$r" = signed-out ] && [ "$asked" = false ]; then
       asked=true
