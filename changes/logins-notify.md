@@ -1,0 +1,1 @@
+- When a sign-in needs you (second factor, a button to press, a Google page a session's click led to), a notification and the menu bar take you to that tab. `deploys logins show <id>` does the same. Reading a page no longer loads over a sign-in that is under way. The app is not restarted while a sign-in is open (15 minutes at most).

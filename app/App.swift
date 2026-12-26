@@ -790,6 +790,7 @@ struct SettingsView: View {
     // Before the launch ends, so the click on a notification that started the app is not lost.
     func applicationWillFinishLaunching(_ notification: Notification) {
         if Notify.available { NotifyRouter.shared.install() }
+        Task { @MainActor in SessionLogins.shared.reopenSignIns() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -861,7 +862,7 @@ struct DeployCenterApp: App {
         _store = StateObject(wrappedValue: store)
         JournalRowActions.shared = JournalRowActions.make(store: store)
         // A speed round runs the script inside the app bundle: a restart waits for its end too.
-        SoftwareUpdate.shared.isBusy = { [weak store] in (store?.deploysBusy ?? false) || SpeedWatch.shared.status?.now?.at != nil }
+        SoftwareUpdate.shared.isBusy = { [weak store] in (store?.deploysBusy ?? false) || SpeedWatch.shared.status?.now?.at != nil || SessionLogins.shared.signInOpen }
         // No menu bar and no Dock icon would leave the app without any way in.
         let d = UserDefaults.standard
         if d.object(forKey: "showMenuBar") as? Bool == false && d.bool(forKey: "hideDock") { d.set(false, forKey: "hideDock") }
@@ -1117,6 +1118,7 @@ struct MenuBarContent: View {
         let failed = connected.filter { store.lastLoadError[$0] != nil }
         let unread = connected.filter { store.listState($0) == .notLoaded }
         MenuStateLine(store: store, failedRows: failedRows, openMain: openMain)
+            WaitingLogins()
         Divider()
         ChromeSignInTools()
         if store.doctor == nil, store.doctorError != nil {

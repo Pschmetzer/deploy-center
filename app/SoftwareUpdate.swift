@@ -57,7 +57,7 @@ final class SoftwareUpdate: NSObject, ObservableObject, SPUUpdaterDelegate {
                              untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
         MainActor.assumeIsolated {
             guard Updater.postponeRestart(busy: isBusy()) else { return false }
-            Log.write("update \(item.displayVersionString): waiting for running deploys")
+            Log.write("update \(item.displayVersionString): waiting for running deploys or an open sign-in")
             waitingSince = waitingSince ?? Date()
             installNow = installHandler
             Task { @MainActor [weak self] in

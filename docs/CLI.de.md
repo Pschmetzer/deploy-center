@@ -828,6 +828,7 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 deploys logins list [--json]             # jede Plattform und App mit Stand: signed-in, expiring, expired oder missing
 deploys logins check [<id>] [--json]     # fragt GitHub, Vercel oder Render, ob der Schlüssel gilt (ohne <id>: jede Plattform der Liste)
 deploys logins open <id>                 # öffnet die Anmeldeseite in Chrome (macOS); anmelden tust du dort selbst
+deploys logins show <id>                 # holt den Tab, der auf dich wartet, in Deploy Center nach vorn, ohne ihn neu zu laden
 deploys logins mark <id>                 # du sagst „dort bin ich angemeldet“, für Apps, die man nicht fragen kann; die Uhr beginnt
 deploys logins watch                     # für einen Zeitplan: Mitteilung und Exit 1, wenn eine Anmeldung bald abläuft oder abgelaufen ist
 deploys logins schedule on [Stunden]|off|status   # lässt watch von selbst laufen (Standard alle 4 Stunden)
