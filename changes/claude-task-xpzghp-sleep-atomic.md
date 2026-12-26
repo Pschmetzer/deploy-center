@@ -1,0 +1,1 @@
+- `deploys sleep-session` writes its list safely and no longer replaces a damaged one, which lost every other sleep time.

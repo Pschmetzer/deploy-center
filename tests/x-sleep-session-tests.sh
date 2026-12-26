@@ -27,4 +27,13 @@ expect "asked after waking" "$(q | jq '.questions|length')" 1
 n="$(date +%s)"; t="$(run sleep_session_epoch 09:00)"
 expect "a time of day is the next one" "$([ "$t" -gt "$n" ] && [ $((t - n)) -le 90000 ] && echo yes)" yes
 expect "a date" "$(run sleep_session_epoch 2030-01-02T07:30 | perl -ne '@t=localtime($_); printf "%d-%02d:%02d", $t[3], $t[2], $t[1]')" "2-07:30"
+# a damaged list is left as it is, not replaced by the one new entry
+f="$DEPLOYS_CONFIG/session-sleep.json"
+echo '{"local_2": 99' > "$f"
+rc=0; bash ./deploys sleep-session local_3 --for 2h >/dev/null 2>&1 || rc=$?
+expect "a damaged list: nothing is changed" "$rc:$(cat "$f")" '1:{"local_2": 99'
+rc=0; bash ./deploys sleep-session --wake local_2 >/dev/null 2>&1 || rc=$?
+expect "nor by --wake" "$rc:$(cat "$f")" '1:{"local_2": 99'
+rm -f "$f"; bash ./deploys sleep-session local_3 --for 2h >/dev/null
+expect "written whole, for this user only" "$(jq -r 'keys | join(",")' "$f") $(ls -l "$f" | cut -c1-10)" "local_3 -rw-------"
 exit "$fails"

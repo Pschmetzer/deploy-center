@@ -6,7 +6,7 @@
 #   deploys sleep-session [--json]                the sessions that sleep
 #
 # A sleeping session is left out of `deploys questions` until its time; it comes back by itself. Nothing is sent to the
-# session. Kept in session-sleep.json. Sourced by deploys; uses CONFIG_DIR, die, die_usage, json.
+# session. Kept in session-sleep.json. Sourced by deploys; uses CONFIG_DIR, atomic_write, json_keep, die, die_usage, json.
 # x-command: sleep-session | put a waiting session aside until a time: it leaves `deploys questions` till then | deploys sleep-session <id> --until 09:00 | --for 2h | --wake <id> [--json]
 
 # sleep_session_map: {id: until (epoch)} of the sessions that still sleep.
@@ -48,7 +48,10 @@ x_sleep_session_main() {
   if [ -n "$id$wake" ]; then
     [ -n "$wake" ] || [ -n "$at" ] || die_usage "$usage"
     mkdir -p "$CONFIG_DIR"
-    jq -c --arg i "$id" --arg w "$wake" --argjson a "${at:-0}" 'del(.[$w]) | if $i != "" then .[$i] = $a else . end' <<<"$m" > "$CONFIG_DIR/session-sleep.json"
+    # A damaged file reads as empty above: never write over it, the other sleep times would be gone.
+    json_keep "$CONFIG_DIR/session-sleep.json"
+    jq -c --arg i "$id" --arg w "$wake" --argjson a "${at:-0}" 'del(.[$w]) | if $i != "" then .[$i] = $a else . end' <<<"$m" \
+      | atomic_write "$CONFIG_DIR/session-sleep.json" || die "Could not save the sleep list."
     if [ -n "$wake" ]; then echo "Awake: $wake"; else echo "$id sleeps until $(jq -nr --argjson a "$at" '$a | strflocaltime("%Y-%m-%d %H:%M")')."; fi
     return 0
   fi
