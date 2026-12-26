@@ -320,6 +320,14 @@ pf_slo() {
   slo_from "$1" 30 "$goal" 2>/dev/null | jq -c '{days, goalPercent, below, rows: (.rows | .[0:20] | map(.project |= .[0:120]))}' 2>/dev/null || echo null
 }
 
+# pf_promises: the open promises of `deploys promise` (project and day only, never the text), soonest first, at most 10;
+# [] without any, null when the file cannot be read.
+pf_promises() {
+  [ -s "$CONFIG_DIR/promises.json" ] || { echo '[]'; return 0; }
+  jq -c '[.[] | select((.project | type) == "string" and (.due | type) == "string" and (.due | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")))
+    | {project: .project[0:120], due}] | sort_by(.due, .project) | .[0:10]' "$CONFIG_DIR/promises.json" 2>/dev/null || echo null
+}
+
 # pf_build <now>: the whole feed.
 pf_build() {
   local now="$1" jf local_ parts="{}" p cc slo
@@ -332,8 +340,8 @@ pf_build() {
   slo="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_slo "$now")"
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \
-    --argjson ro "$(pf_readonly)" --argjson parts "$parts" --argjson slo "${slo:-null}" \
-    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro, slo: $slo} + $parts' <<<"$local_"
+    --argjson ro "$(pf_readonly)" --argjson parts "$parts" --argjson slo "${slo:-null}" --argjson pr "$(pf_promises)" \
+    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro, slo: $slo, promises: $pr} + $parts' <<<"$local_"
 }
 
 pf_print() {

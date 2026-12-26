@@ -21,6 +21,12 @@ extension DeploySnapshot {
         func left(at date: Date) -> Int { days - max(0, Int(date.timeIntervalSince(at) / 86400)) }
     }
 
+    /// iPhone: the promise of `deploys promise` that is due first, from the Mac's feed. No project when names are hidden.
+    struct PromiseNote: Codable, Equatable {
+        var due: String
+        var project: String? = nil
+    }
+
     struct Team: Codable, Equatable {
         /// When the Mac read the rules.
         var at: Date
@@ -90,6 +96,7 @@ extension DeploySnapshot {
             s.catalog = nil
             s.team?.owners = nil
             s.team?.onCall = nil
+            s.promise?.project = nil
             s.team?.approvals = nil
         }
         if p.hideCommits == true {

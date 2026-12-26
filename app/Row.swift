@@ -14,6 +14,8 @@ struct Row: View {
     var perBuild: Double? = nil
     var pinned = false
     var note: String? = nil
+    /// `deploys promise` for this project: "due Friday" and what was promised.
+    var promise: (words: String, text: String)? = nil
     var showDetails: (() -> Void)? = nil
     var showLog: (() -> Void)? = nil
     var onCancel: (() -> Void)? = nil
@@ -182,6 +184,10 @@ struct Row: View {
                     Text(highlighted(item.detail)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(compact ? 1 : 2).help(note) }
+                if let promise {
+                    Label(promise.words, systemImage: "flag").font(.caption).foregroundStyle(Color.warningText).lineLimit(1)
+                        .help(L("Promised: ", "Versprochen: ") + promise.text)
+                }
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
@@ -659,6 +665,7 @@ struct Row: View {
         parts.append(contentsOf: commitTexts)
         if let costText { parts.append(costText) }
         if let note { parts.append(L("note: ", "Notiz: ") + note) }
+        if let promise { parts.append(L("promised, ", "versprochen, ") + promise.words) }
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 

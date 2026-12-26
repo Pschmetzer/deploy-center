@@ -1,5 +1,6 @@
 // Deploy Center — widgets for the iPhone only, from what the app puts into the snapshot out of the Mac's feed: freeze,
-// today's deploys, Claude sessions, on call, the next certificate, the week and a big traffic light. All only show.
+// today's deploys, Claude sessions, on call, the next certificate, the week, a big traffic light and
+// the next promise. All only show.
 
 #if os(iOS)
 import SwiftUI
@@ -27,6 +28,7 @@ struct PhoneWidgets: WidgetBundle {
         PhoneSessionsWidget()
         WeekWidget()
         LightWidget()
+        PromiseWidget()
     }
 }
 
@@ -90,6 +92,22 @@ struct OnCallWidget: Widget {
         }
         .configurationDisplayName(galleryWords("On call", "Bereitschaft"))
         .description(galleryWords("Who is on call and until when.", "Wer Bereitschaft hat und bis wann."))
+        .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct PromiseWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "app.deploycenter.ios.promise", provider: Provider()) { entry in
+            Framed(entry: entry) { s, w in
+                let value: String = s.promise.flatMap { p -> String? in
+                    PromiseDue.words(p.due, now: entry.date, german: w.german).map { $0 + (p.project.map { " · " + $0 } ?? "") }
+                } ?? w("none known", "keine bekannt")
+                Fact(symbol: "flag", title: w("Promised", "Versprochen"), value: value)
+            }
+        }
+        .configurationDisplayName(galleryWords("Next promise", "Nächstes Versprechen"))
+        .description(galleryWords("What you promised next, and when it is due.", "Was du als Nächstes versprochen hast, und bis wann."))
         .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
     }
 }

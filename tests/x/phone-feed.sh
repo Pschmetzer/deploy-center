@@ -29,6 +29,10 @@ expect "failed a day" "$(jq -c '.deploys.failedPerDay' <<<"$o")" '[1,0,0,0,0,0,0
 expect "costs: 7 days of build minutes, no price set" "$(jq -c '.costs | [.builds, .minutes, .usd, .complete, .priced]' <<<"$o")" '[5,7.5,null,false,false]'
 expect "network parts unknown before a refresh" "$(jq -c '[.budget, .savings, .domains, .dns, .claude, .secrets, .health, .actions]' <<<"$o")" '[null,null,null,null,null,null,null,null]'
 expect "no window, nobody on call" "$(jq -c '[.freeze.configured, .freeze.closedNow, .oncall]' <<<"$o")" '[false,false,null]'
+expect "no promises: an empty list" "$(jq -c '.promises' <<<"$o")" '[]'
+echo '[{"id":2,"project":"atlas","due":"2026-12-24","text":"secret plan"},{"id":1,"project":"api-demo","due":"2026-12-19","text":"x"}]' > "$DEPLOYS_CONFIG/promises.json"
+expect "promises: soonest first, no text" "$(cli phone-feed --json | jq -c '.promises')" '[{"project":"api-demo","due":"2026-12-19"},{"project":"atlas","due":"2026-12-24"}]'
+rm -f "$DEPLOYS_CONFIG/promises.json"
 expect "observer mode off" "$(jq -c '.readonly' <<<"$o")" '{"on":false,"by":null}'
 expect "observer mode from the environment" "$(DEPLOYS_READONLY=1 cli phone-feed --json | jq -c '.readonly')" '{"on":true,"by":"env"}'
 : > "$DEPLOYS_CONFIG/readonly"
@@ -127,6 +131,7 @@ expect "slo: null without a goal" "$(cli phone-feed --json | jq -c .slo)" "null"
 o="$( ( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e; set -o pipefail; head -c 1000000 /dev/zero | pf_slo 1773030600; echo "$?" ) 2>/dev/null | tr '\n' ' ')"
 expect "slo: a large journal without a goal" "$o" "null 0 "
 cli slo set 99.9 >/dev/null 2>&1
+echo '[{"id":1,"project":"atlas","due":"2026-12-19","text":"made up"}]' > "$DEPLOYS_CONFIG/promises.json"
 o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --refresh --json)"
 expect "slo: the goal, and each project's deploys and failures of 30 days, the worst first" \
   "$(jq -c '.slo | [.days, .goalPercent, .below, [.rows[] | [.project, .deploys, .failures, .met]]]' <<<"$o")" \

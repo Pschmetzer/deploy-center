@@ -276,7 +276,7 @@ deploys claude-perms [--accept] [--json]            # did Claude Code's permissi
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # a profile per project: purpose, domain, revenue, contact, level (critical|normal|playground), goal date and what is left; critical first
-deploys promise [add <project> <YYYY-MM-DD> "text"|kept <id>] [--json]   # what you promised per project and by when, soonest first, with the days left
+deploys promise [add <project> <YYYY-MM-DD> "text"|kept <id>] [--json]   # what you promised per project and by when, soonest first, with the days left; the Mac app shows "due …" on the project's row and notifies the day before, the iPhone widget "Next promise" shows the one due first (after `phone-feed` handed it over; the project and the day, never the text)
 deploys park [<project> <commit> ["reason"]|remove <project> <commit>|check [<project>]] [--json]   # mark a waiting commit "not yet"; check exits 1 when the next deploy would take one along; `deploy`, `deploy-changed`, `plan`, `changed --why` and the Claude Code plugin's question name it then (reads GitHub only, blocks nothing)
 deploys effort [--days 7] [focus <project>|focus --clear] [--json]   # estimated work blocks and hours per project (session and deploy times), and the share of your focus project
 deploys emergency <project> [--json]   # a printable page for a stand-in: what runs where, how to roll back, whom to call (reads only)
