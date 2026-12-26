@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# lib/x-launch-check.sh — `deploys launch-check <domain>`: the traffic light before a new site goes live.
+# lib/x-launch-check.sh — `deploys launch-check <domain|project>`: the traffic light before a new site goes live.
 #
-#   deploys launch-check <domain> [--json]
+#   deploys launch-check <domain|project> [--json]
 #
 # Imprint and privacy page, favicon, a real 404, analytics, robots.txt and sitemap. GET requests
 # only. Exit 1 when something is red, 2 when the site did not answer. Sourced by deploys; uses die_usage, json.
-# x-command: launch-check | before a new site goes live: imprint, favicon, 404, analytics, robots, sitemap (exit 1: red) | deploys launch-check <domain> [--json]
+# x-command: launch-check | before a new site goes live: imprint, favicon, 404, analytics, robots, sitemap (exit 1: red) | deploys launch-check <domain|project> [--json]
 
 launch_get() { curl -fsSL --max-time 15 --max-filesize 8000000 --proto '=http,https' "$1" 2>/dev/null; }
 
@@ -28,7 +28,7 @@ launch_page() {
 }
 
 x_launch_check_main() {
-  local usage="Usage: deploys launch-check <domain> [--json]" d="" base home rows="" code robots out
+  local usage="Usage: deploys launch-check <domain|project> [--json]" d="" base home rows="" code robots out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -37,6 +37,7 @@ x_launch_check_main() {
     esac
     shift
   done
+  [ -z "$d" ] || d="$(probe_domain "$d")" || return 1
   d="${d#https://}"; d="${d%/}"
   [[ "$d" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die_usage "$usage"
   base="https://$d"

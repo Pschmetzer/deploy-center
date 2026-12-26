@@ -1,16 +1,16 @@
 # shellcheck shell=bash
-# lib/x-webhook-check.sh — `deploys webhook-check <domain>`: do the webhook paths refuse an unsigned request?
+# lib/x-webhook-check.sh — `deploys webhook-check <domain|project>`: do the webhook paths refuse an unsigned request?
 #
-#   deploys webhook-check <domain> [--path /api/webhooks/x]... [--save] [--json]
+#   deploys webhook-check <domain|project> [--path /api/webhooks/x]... [--save] [--json]
 #
 # One POST with the body {} and no signature per path; redirects are not followed. 400, 401 or 403 is what a signature
 # check answers; 2xx means the request was taken. Paths come from --path, else from webhook-check.json (--save writes
 # it). Exit 1 when a path did not refuse, 2 when the site did not answer. Sourced by deploys; uses die_usage,
 # atomic_write, json, CONFIG_DIR.
-# x-command: webhook-check | does each webhook path refuse an unsigned POST (exit 1: one did not) | deploys webhook-check <domain> [--path /p]... [--save] [--json]
+# x-command: webhook-check | does each webhook path refuse an unsigned POST (exit 1: one did not) | deploys webhook-check <domain|project> [--path /p]... [--save] [--json]
 
 x_webhook_check_main() {
-  local usage="Usage: deploys webhook-check <domain> [--path /p]... [--save] [--json]" d="" save=0 paths=() p code state rows="" f all out
+  local usage="Usage: deploys webhook-check <domain|project> [--path /p]... [--save] [--json]" d="" save=0 paths=() p code state rows="" f all out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -21,6 +21,7 @@ x_webhook_check_main() {
     esac
     shift
   done
+  [ -z "$d" ] || d="$(probe_domain "$d")" || return 1
   d="${d#https://}"; d="${d%/}"
   [[ "$d" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die_usage "$usage"
   f="$CONFIG_DIR/webhook-check.json"

@@ -1,17 +1,17 @@
 # shellcheck shell=bash
-# lib/x-leak-check.sh — `deploys leak-check <domain>`: does the live site hand out what it should not?
+# lib/x-leak-check.sh — `deploys leak-check <domain|project>`: does the live site hand out what it should not?
 #
-#   deploys leak-check <domain> [--json]
+#   deploys leak-check <domain|project> [--json]
 #
 # Asks for /.env and /.git/HEAD, reads the home page and up to 20 of its own scripts, and looks for reachable source
 # maps, secret or Stripe test keys and localhost addresses in them. GET requests only. Exit 1 with findings, 2 when the
 # site did not answer. Sourced by deploys; uses die, die_usage, json.
-# x-command: leak-check | are .env, .git or source maps public, or test keys in the live scripts (exit 1: findings) | deploys leak-check <domain> [--json]
+# x-command: leak-check | are .env, .git or source maps public, or test keys in the live scripts (exit 1: findings) | deploys leak-check <domain|project> [--json]
 
 leak_get() { curl -fsSL --max-time 15 --max-filesize 8000000 --proto '=http,https' "$1" 2>/dev/null; }
 
 x_leak_check_main() {
-  local usage="Usage: deploys leak-check <domain> [--json]" d="" base page body src url found="" n=0 out
+  local usage="Usage: deploys leak-check <domain|project> [--json]" d="" base page body src url found="" n=0 out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -20,6 +20,7 @@ x_leak_check_main() {
     esac
     shift
   done
+  [ -z "$d" ] || d="$(probe_domain "$d")" || return 1
   d="${d#https://}"; d="${d%/}"
   [[ "$d" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die_usage "$usage"
   base="https://$d"
