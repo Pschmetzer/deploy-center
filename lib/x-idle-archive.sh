@@ -212,6 +212,7 @@ x_idle_archive_main() {
       *) die_usage "Usage: deploys idle-archive [--yes] [--minutes 60] | on|off|status | duplicates [--yes] | duplicates on|off|status" ;;
     esac
   done
+  [ -n "$act" ] || [ "$yes" != 1 ] || [ "${json:-0}" != 1 ] || die_usage "--json only lists and does nothing: use --yes without --json."
   if [ "$dup" = 1 ]; then
     case "$act" in
       on) dsess_conf_set bundleDuplicates true || return 1

@@ -119,6 +119,7 @@ x_cloud_move_main() {
     esac
     shift
   done
+  [ -n "$act" ] || [ "$yes" != 1 ] || [ "${json:-0}" != 1 ] || die_usage "--json only lists and does nothing: use --yes without --json."
   case "$act" in
     on) dsess_conf_set cloudMove true || return 1
         echo "Sessions that need nothing of this Mac are asked to continue in the cloud, by the perf agent." ;;

@@ -218,6 +218,7 @@ x_opus_saver_main() {
     esac
     shift
   done
+  [ -n "$act" ] || [ "$yes" != 1 ] || [ "${json:-0}" != 1 ] || die_usage "--json only lists and does nothing: use --yes without --json."
   case "$act" in
     on) dsess_conf_set opusSaver true || return 1
         echo "While the week's usage runs ahead, idle Opus sessions are asked to use Sonnet, by the perf agent." ;;
