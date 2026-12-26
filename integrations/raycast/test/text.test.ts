@@ -22,6 +22,7 @@ import {
 import {
   compareURL,
   followStep,
+  watchStep,
   hiddenBy,
   hiddenText,
   isFailed,
@@ -708,4 +709,13 @@ test("a fresh read that says too little starts nothing", () => {
     assert.ok("problem" in freshTarget(rows, cached));
   // A host without a repository has no commit to lose.
   assert.ok("row" in freshTarget([{ ...row, headSha: null }], { name: "app-web", platform: "hook" }));
+});
+
+test("a start is not reported live from the deploy before", () => {
+  // No build ever showed: what reads READY is the old deploy.
+  assert.equal(followStep({ building: false, state: "READY" }, false, 8), "gone");
+  assert.equal(watchStep('{"phase":"ready","state":"READY"}'), "live");
+  assert.equal(watchStep('{"phase":"ready","state":"READY, not live"}'), "unknown");
+  assert.equal(watchStep('{"phase":"timeout"}'), "building");
+  assert.equal(watchStep("not json"), "unknown");
 });

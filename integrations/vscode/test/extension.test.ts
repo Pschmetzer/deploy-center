@@ -69,6 +69,8 @@ test("a confirmed deploy starts it, then follows it to live", async () => {
   assert.match(cliCalls(), /vercel\ndeploy-json\napp-web/);
   assert.equal(said("info")[0], "app-web: started (QUEUED)");
   await until(() => said("info").includes("app-web is live."));
+  // Followed by the id of the started deploy, not by the project's newest state.
+  assert.match(cliCalls(), /watch\napp-web\ndpl_1\n--timeout/);
 });
 
 test("a second click while the first dialog is open opens no second one", async () => {
@@ -119,6 +121,8 @@ test("deploy this repo: one confirmation, then each waiting project; failures ar
   assert.match(detail, /• app-web: .*\n {4}Rule "weekend" says hold\.\n[^]* {4}Risk: high/);
   assert.match(cliCalls(), /render\ndeploy-json\napi[\s\S]*vercel\ndeploy-json\napp-web/);
   assert.match(said("error")[0], /^1 started, 1 failed to start\. api: /);
+  // Its following ends before the temporary folder goes.
+  await until(() => said("info").includes("app-web is live."));
 });
 
 test("copy for AI: the first error block of the log, read further back than the log that is shown", async () => {

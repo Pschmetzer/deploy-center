@@ -38,6 +38,7 @@ import {
   cancelBuild,
   deploy,
   deployCenterURL,
+  watchDeploy,
   deployPreview,
   mayHaveStarted,
   openProject,
@@ -214,7 +215,33 @@ async function once(p: { name: string; platform: string }, action: () => Promise
   }
 }
 
-// After a start: look every 15 s (at most 15 minutes, while the command stays loaded) and say how the build ended.
+// How a followed build ended, in the toast that said it started.
+async function sayEnd(
+  name: string,
+  step: "live" | "failed" | "canceled" | "building" | "unknown",
+  toast: Toast,
+  onDone?: () => void,
+) {
+  const titles = {
+    live: `${name} is live`,
+    failed: `${name}: build failed`,
+    canceled: `${name}: build canceled`,
+    building: `${name} is still building`,
+    unknown: `${name}: result not known`,
+  };
+  toast.style = step === "live" ? Toast.Style.Success : Toast.Style.Failure;
+  toast.title = titles[step];
+  if (step === "unknown") toast.message = "Check its state in Deploy Status.";
+  await toast.show();
+  onDone?.();
+}
+
+// After a start that named its deploy: that one is followed, so the deploy before is never reported as this one.
+async function followStarted(p: { name: string; platform: string }, id: string, toast: Toast, onDone?: () => void) {
+  await sayEnd(p.name, await watchDeploy(p, id).catch(() => "unknown" as const), toast, onDone);
+}
+
+// After a start without an id: look every 15 s (at most 15 minutes, while the command stays loaded) and say how the build ended.
 async function followBuild(p: { name: string; platform: string }, toast: Toast, onDone?: () => void) {
   let seen = false;
   let missing = 0;
@@ -234,21 +261,10 @@ async function followBuild(p: { name: string; platform: string }, toast: Toast, 
     const step = followStep(now, seen, looks);
     if (step === "wait") continue;
     if (step === "gone") break;
-    toast.style = step === "live" ? Toast.Style.Success : Toast.Style.Failure;
-    toast.title =
-      step === "live"
-        ? `${p.name} is live`
-        : step === "failed"
-          ? `${p.name}: build failed`
-          : `${p.name}: build canceled`;
-    await toast.show();
-    onDone?.();
+    await sayEnd(p.name, step, toast, onDone);
     return;
   }
-  toast.style = Toast.Style.Failure;
-  toast.title = `${p.name}: result not known`;
-  toast.message = "Check its state in Deploy Status.";
-  await toast.show();
+  await sayEnd(p.name, "unknown", toast);
 }
 
 // One project, after the person confirmed. Shows a toast with what deploy-json answered.
@@ -273,7 +289,7 @@ export async function deployOne(
       title: "Show in Deploy Center",
       onAction: () => open(deployCenterURL(p.projectRef ?? p.name)),
     };
-    void followBuild(p, toast, onDone);
+    void (r.id ? followStarted(p, r.id, toast, onDone) : followBuild(p, toast, onDone));
   } catch (e) {
     toast.style = Toast.Style.Failure;
     toast.title = mayHaveStarted(e) ? `${p.name}: result not known` : `${p.name}: deploy did not start`;

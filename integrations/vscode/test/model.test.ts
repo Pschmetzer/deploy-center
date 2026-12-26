@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backendsFirst, safeExternalUrl, age, costLine, describe, mergeProjects, parseArray, platformLabel, statusText, summarize, followStep } from "../src/model";
+import { backendsFirst, safeExternalUrl, age, costLine, describe, mergeProjects, parseArray, platformLabel, statusText, summarize, followStep, watchStep } from "../src/model";
 
 test("parseArray keeps an array, refuses anything else", () => {
   assert.deepEqual(parseArray('[{"a":1}]'), [{ a: 1 }]);
@@ -97,12 +97,13 @@ test("followStep: wait for the build, then live or failed", () => {
   assert.equal(followStep({ building: false, failed: false }, true, 2), "live");
   assert.equal(followStep({ building: false, failed: true }, true, 2), "failed");
   assert.equal(followStep({ building: false, failed: false }, false, 4), "wait");
-  assert.equal(followStep({ building: false, failed: false }, false, 8), "live");
+  // The build never showed: the newest state is the deploy before, not this one.
+  assert.equal(followStep({ building: false, failed: false }, false, 8), "gone");
 });
 
 test("followStep: a canceled build is not live", () => {
   assert.equal(followStep({ building: false, failed: false, canceled: true }, true, 2), "canceled");
-  assert.equal(followStep({ building: false, failed: false, canceled: true }, false, 8), "canceled");
+  assert.equal(followStep({ building: false, failed: false, canceled: true }, false, 8), "gone");
   assert.equal(followStep({ building: false, failed: false, canceled: true }, false, 2), "wait");
   assert.equal(followStep({ building: false, failed: true, canceled: false }, true, 2), "failed");
 });
@@ -155,4 +156,13 @@ test("backendsFirst: a Vercel project waits for the other hosts of its repo, the
   // One repo in two spellings is one repo; the same path on another host is not.
   assert.deepEqual(backendsFirst([p("vercel", "web", "Me/App"), p("render", "api", "me/app")]).map((x) => x.name), ["api", "web"]);
   assert.deepEqual(backendsFirst([p("vercel", "web", "me/app"), p("render", "api", "gitlab.com/me/app")]).map((x) => x.name), ["web", "api"]);
+});
+
+test("watchStep: what `deploys watch --json` says about the started deploy", () => {
+  assert.equal(watchStep('{"phase":"ready","state":"READY"}'), "live");
+  assert.equal(watchStep('{"phase":"ready","state":"READY, not live"}'), "unknown");
+  assert.equal(watchStep('{"phase":"failed"}'), "failed");
+  assert.equal(watchStep('{"phase":"canceled"}'), "canceled");
+  assert.equal(watchStep('{"phase":"timeout"}'), "building");
+  for (const x of ['{"phase":"unreachable"}', "", "Error: nope", "null"]) assert.equal(watchStep(x), "unknown", x);
 });

@@ -43,6 +43,9 @@ JSON
     ;;
   "history api 20 --json") echo '[{"when":"2026-11-18 14:00","state":"live","commit":"dddd444","trigger":"api","took":"90s","platform":"render"}]' ;;
   "vercel deploy-json app-web") echo '{"id":"dpl_1","url":"https://app-web-abc.vercel.app","state":"QUEUED"}' ;;
+  "watch app-web dpl_1 --timeout 15m --json --quiet")
+    [ "${DEPLOYS_FAKE_FAIL:-}" = app-web ] && { echo '{"project":"app-web","id":"dpl_1","phase":"failed","state":"ERROR"}'; exit 1; }
+    echo '{"project":"app-web","id":"dpl_1","phase":"ready","state":"READY","url":"https://app-web-abc.vercel.app"}' ;;
   "vercel deploy-json app-web --preview") echo '{"id":"dpl_p","url":"https://app-web-p.vercel.app","state":"QUEUED"}' ;;
   "help")
     # an older CLI's help has no --dry-run for rollback: the extension must then never send it

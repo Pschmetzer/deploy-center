@@ -216,17 +216,26 @@ export function age(seconds: number): string {
 
 export type FollowState = "wait" | "live" | "failed" | "canceled" | "gone";
 
+/** How `deploys watch <p> <id> --json` says one deploy ended. An answer that does not say is "unknown". */
+export function watchStep(stdout: string): "live" | "failed" | "canceled" | "building" | "unknown" {
+  let w: { phase?: unknown; state?: unknown } = {};
+  try { w = JSON.parse(stdout.trim()) as typeof w; } catch { /* an older CLI, or it could not say */ }
+  // "ready" but held back by the platform (Vercel's checks) is not live.
+  if (w?.phase === "ready") return /not live/i.test(String(w.state ?? "")) ? "unknown" : "live";
+  if (w?.phase === "failed" || w?.phase === "canceled") return w.phase;
+  return w?.phase === "timeout" ? "building" : "unknown";
+}
+
 /**
- * One look at a deploy that was just started. A new build may show up only after a while (the
- * platform queues it), so "live" needs either a build that was seen running and is done now, or
- * eight looks without any build (then the newest state is what there is).
+ * One look at the project's state after a start that named no deploy (a rollback, or a host that has not listed
+ * the new build yet). Only a build that was seen running and is done now says how it ended: without one, the
+ * newest state is the old deploy's, so after eight looks the result is not known ("gone").
  */
 export function followStep(p: Pick<Project, "building" | "failed" | "canceled"> | undefined, seenBuilding: boolean, looks: number): FollowState {
   if (!p) return "gone";
   if (p.building) return "wait";
-  // Eight looks (two minutes) for a build to appear: a queue longer than that is rare, and the old
-  // deploy's state (live, or failed) would otherwise be reported as this one's.
-  if (!seenBuilding && looks < 8) return "wait";
+  // Eight looks (two minutes) for a build to appear.
+  if (!seenBuilding) return looks < 8 ? "wait" : "gone";
   // A canceled build is neither live nor a failure: its own message, never "is live".
   return p.failed ? "failed" : p.canceled ? "canceled" : "live";
 }
