@@ -1,0 +1,1 @@
+- Mac app: "Preview this commit" in the main window builds the chosen commit, not the newest one.

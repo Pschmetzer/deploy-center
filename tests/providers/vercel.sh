@@ -253,6 +253,8 @@ lib 'vercel_cli_unpause alpha' >/dev/null; rc=$?
 expect "unpause without a terminal and without --yes: nothing sent" "$rc:$(calls '--method POST')" "1:0"
 fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null; rc=$?
 expect "unpause --yes: one POST" "$rc:$(calls 'projects/prj_alpha/unpause.*--method POST')" "0:1"
+fresh; out="$(lib 'DEPLOYS_JOURNAL="$DEPLOYS_CONFIG/j.jsonl"; vercel_cli_unpause alpha --yes >/dev/null; jq -r .result "$DEPLOYS_JOURNAL"')"
+expect "unpause: journaled as a note, no deploy" "$out" "note"
 printf '{"id":"prj_alpha","name":"alpha","paused":false}\n200\n' > "$fx/GET_v9_projects_alpha.json"
 fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null
 expect "not paused: nothing sent" "$(calls '--method POST')" "0"
@@ -324,6 +326,22 @@ expect "latestSha: a newer build without a commit has none, the live one keeps i
 cp tests/fixtures/vercel/GET_v6_deployments_limit_100_target_production.json "$fx/"
 fresh; lib 'vercel_json' >/dev/null
 expect "one page that is not full: no second one" "$(calls 'until=')" "0"
+
+# --- Rolling Releases: asked only where the project has them set up ---
+fresh
+expect "no rolling release set up: not asked, no field" "$(lib 'vercel_json' | jq -c '[.[] | has("rollout")] | any'):$(calls 'rolling-release')" "false:0"
+sed 's/"name": *"alpha"/&,"rollingRelease":{"target":"production"}/' tests/fixtures/vercel/GET_v10_projects_limit_100.json > "$fx/GET_v10_projects_limit_100.json"
+rr="$fx/GET_v1_projects_alpha_rolling-release_state_ACTIVE.json"
+printf '%s\n200\n' '{"rollingRelease":{"state":"ACTIVE","substate":null,"activeStage":{"index":0,"targetPercentage":10},"stages":[{},{},{}]}}' > "$rr"
+fresh
+expect "rolling release: percentage and stage on the row" "$(lib 'vercel_json' | jq -cS '.[] | select(.name == "alpha") | .rollout')" '{"paused":false,"percent":10,"stage":1,"stages":3}'
+expect "rolling release: one read, no write" "$(calls 'rolling-release'):$(calls 'POST')" "1:0"
+printf '%s\n200\n' '{"rollingRelease":null}' > "$rr"
+fresh
+expect "rolling release: none active, no field" "$(lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | has("rollout")')" "false"
+fresh
+expect "rolling release unreadable: said on the row" "$(VFAIL=rolling-release lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | .fetchWarn')" "rolling release could not be read"
+cp tests/fixtures/vercel/GET_v10_projects_limit_100.json "$fx/"; rm -f "$rr"
 
 # --- PRV-027: connected but not written down: shown, not deployable, nothing started ---
 fresh

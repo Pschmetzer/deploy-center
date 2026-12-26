@@ -40,6 +40,8 @@ enum DeployGate {
         var login: String? = nil
         /// The login's teams as "@org/slug" (the team file's roles); nil: not asked or not readable.
         var teams: [String]? = nil
+        /// The members of the teams in "observers" and "approverGroups"; nil: not asked, a missing team: not readable.
+        var teamMembers: TeamRules.Members? = nil
         /// GitHub's word on the commit's signature (requireSignedCommits); nil: not asked or not readable.
         var verified: Bool? = nil
         /// The Mac's block cannot stand in for an unreadable team file: it does not say who may change something.
@@ -117,7 +119,7 @@ enum DeployGate {
         if let f = i.feed, f.fresh(now: i.now) { c.macObserver = f.readonly?.on == true }
         if case .found(let data) = i.team { c.macOnly = TeamPolicy.macOnly(data, project: i.project) }
         c.lastLive = i.lastLive
-        c.teams = i.teams.map(Set.init); c.verified = i.verified
+        c.teams = i.teams.map(Set.init); c.teamMembers = i.teamMembers ?? [:]; c.verified = i.verified
         return c
     }
 
@@ -180,7 +182,7 @@ enum DeployGate {
                 }
             case "approval.groups":
                 let groups = r?.approverGroups ?? [:]
-                let covered = TeamRules.groupsCovered(have, groups: groups)
+                let covered = TeamRules.groupsCovered(have, groups: groups, members: c.teamMembers)
                 let open = groups.keys.sorted().filter { !covered.contains($0) }.joined(separator: ", ")
                 let n = r?.approvalsFromGroups ?? 0
                 lines.append(L("Locked: approvals from \(covered.count) of \(n) groups. Still open: \(open).",
@@ -190,6 +192,14 @@ enum DeployGate {
                 if let end = c.macFreezeUntil {
                     let span = Freeze.Span(start: i.now, end: end, sources: [.mac], reason: i.feed?.freeze?.reason)
                     lines.append(Freeze.banner(span, now: i.now, zone: i.local))
+                }
+            case "role.observer":
+                lines.append("\(reason.text) \(reason.todo)")
+                let lost = (r.map(TeamRules.teamsNamed) ?? []).filter { t in c.teamMembers[t] == nil && (r?.observers.contains { $0.login.lowercased() == t } ?? false) }
+                if !lost.isEmpty {
+                    let names = lost.joined(separator: ", ")
+                    lines.append(L("The members of \(names) could not be read (the token needs read:org), so you count as an observer.",
+                                   "Die Mitglieder von \(names) waren nicht lesbar (das Token braucht read:org), daher giltst du als Beobachter."))
                 }
             case "role.team":
                 lines.append("\(reason.text) \(reason.todo)")
@@ -231,6 +241,11 @@ enum DeployGate {
         i.team = team
         if i.login == nil, needsLogin(i), s.hasToken { i.login = await ApprovalFetch.me(s).0 }
         if i.teams == nil, s.hasToken, needsTeams(i) { i.teams = await ApprovalFetch.teams(s) }
+        if i.teamMembers == nil, s.hasToken, let r = rules(i).rules {
+            var found: TeamRules.Members = [:]
+            for t in TeamRules.teamsNamed(r) { found[t] = await ApprovalFetch.members(s, team: t) }
+            i.teamMembers = found
+        }
         if rules(i).extras.directory.requireSignedCommits, i.kind == .deploy || i.kind == .bulk, let repo, let sha = i.sha, !sha.isEmpty {
             i.verified = await ApprovalFetch.verified(s, repo: repo, sha: sha)
         }

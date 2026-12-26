@@ -154,6 +154,7 @@ team_expire() {
 # count must come from N different groups of "approverGroups" ({"dev": [logins], "ops": [logins]}, read from the team's
 # file only). Adds groupsNeed, groupsHave and groupsMissing (group names) to <approvals>; without it nothing changes.
 # A file that asks for more groups than it names can never be met: refused (exit 1), the deploy stays shut.
+# <repo> (4th): for a GitLab repo a GitHub team names nobody, as a GitLab username is not a GitHub login.
 team_groups() {
   local g n from
   g="$(jq -r --arg p "$2" '.projects[$p].approvalsFromGroups.value // 0' <<< "$1")"
@@ -164,10 +165,25 @@ team_groups() {
   local twice; twice="$(jq -r --arg p "$2" '[.projects[$p].approverGroups.value | to_entries[] | .key as $g | .value[]? | strings | {l:ascii_downcase, g:$g}]
     | group_by(.l) | map(select(length > 1) | "\(.[0].l) (\(map(.g) | sort | join(", ")))") | join("; ")' <<< "$1")"
   [ -z "$twice" ] || die "\"approverGroups\" names one person in more than one group: $twice. Someone in two groups would cover both alone. Fix the file; until then $2 is not deployed."
-  jq -c --argjson g "$g" --argjson gs "$(jq -c --arg p "$2" '.projects[$p].approverGroups.value' <<< "$1")" '
-    [.have[] | .user | ascii_downcase] as $who
-    | ($gs | to_entries | map({key, value:[.value[] | strings | ascii_downcase]})) as $all
-    | .groupsNeed = $g | .groupsHave = [$all[] | select(any(.value[]; IN($who[]))) | .key]
+  local gs t m members='{}'
+  gs="$(jq -c --arg p "$2" '.projects[$p].approverGroups.value' <<< "$1")"
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    if team_is_gitlab "${4:-}"; then m='[]'
+    elif ! m="$(team_members "$t")"; then
+      # As with approvals GitHub does not give: nothing goes live, and with --force the team counts as empty.
+      [ -n "${DEPLOYS_FORCE_REASON:-}" ] || die "The members of $t (\"approverGroups\") could not be read from GitHub (gh auth refresh -s read:org). Until then $2 is not deployed."
+      m='[]'
+    fi
+    members="$(jq -c --arg t "$t" --argjson m "$m" '.[$t] = $m' <<< "$members")"
+  done < <(jq -r '[.[] | arrays | .[] | strings | select(startswith("@")) | ascii_downcase] | unique[]' <<< "$gs")
+  # One person covers one group, also when teams put them in several: those in the fewest groups are placed first.
+  jq -c --argjson g "$g" --argjson gs "$gs" --argjson m "$members" '
+    ([.have[] | .user | ascii_downcase] | unique) as $who
+    | ($gs | to_entries | map({key, value:[.value[] | strings | ascii_downcase | if startswith("@") then ($m[.] // [])[] else . end]})) as $all
+    | (reduce ($who | map(. as $u | {u:$u, g:[$all[] | select(.value | index($u)) | .key] | sort}) | sort_by([(.g | length), .u]))[] as $a
+        ([]; . as $have | ($a.g - $have) as $free | if ($free | length) > 0 then . + [$free[0]] else . end)) as $cov
+    | .groupsNeed = $g | .groupsHave = [$all[] | .key | select(IN($cov[]))]
     | .groupsMissing = ([$all[] | .key] - .groupsHave)' <<< "$3"
 }
 

@@ -69,7 +69,7 @@ enum TickSets {
     /// The rows of a set that can be ticked now and are not yet.
     static func toTick(_ keys: [String], in items: [Item]) -> [Item] {
         let want = Set(keys)
-        return items.filter { want.contains("\($0.platform.cli)/\($0.id)") && !$0.selected && $0.deployable && !$0.state.isActive }
+        return items.filter { want.contains("\($0.platform.cli)/\($0.id)") && !$0.selected && $0.releasable && !$0.state.isActive }
     }
 }
 

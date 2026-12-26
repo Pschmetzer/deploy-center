@@ -114,15 +114,17 @@ struct Row: View {
                 Image(systemName: item.selected ? "checkmark.square.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(item.selected ? Color.good : .secondary)   // a green square: the blue selection of the row does not hide it
-                    .opacity(item.deployable ? 1 : 0.3)
+                    .opacity(item.releasable ? 1 : 0.3)
             }
             .buttonStyle(.plain)
-            .disabled(!item.deployable || item.state.isActive || readOnly)
+            .disabled(!item.releasable || item.state.isActive || readOnly)
             .opacity(readOnly ? 0 : 1)
             .accessibilityHidden(readOnly)
             .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
                   : !item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
+                  : item.nothingNewer ? L("Nothing newer to put live. After a rollback, the newer version can be released again.",
+                                          "Nichts Neueres zum Live-Stellen. Nach einem Zurückrollen lässt sich die neuere Version wieder veröffentlichen.")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
             .accessibilityLabel(Demo.mask(item.name))
             .accessibilityValue(item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
@@ -155,11 +157,12 @@ struct Row: View {
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
                         // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
-                        Label(Self.riskWord(r), systemImage: "exclamationmark.triangle.fill")
+                        Label(Self.riskWord(r), systemImage: Self.riskSymbol(r))
                             .font(.caption2).foregroundStyle(Color.dangerText)
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
+                    if item.selected, item.tickedByFix, !readOnly { FixTickChip(untick: toggle) }
                     if item.hasNewCommits, item.risk?.docsOnly == true {
                         Label(L("docs only", "nur Doku"), systemImage: "doc.text")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -200,6 +203,13 @@ struct Row: View {
                             .help(L("The preview build of main fails. Production is not affected.", "Der Preview-Build von main schlägt fehl. Die Live-Seite ist nicht betroffen."))
                     }
                     EnvChangedNote(item: item, onRedeploy: onRedeploy)
+                    if let r = item.rollout {
+                        Label(r.text, systemImage: "chart.pie.fill")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("Vercel Rolling Release: only this share of the visitors gets the new deploy. Advance it on the iPhone or at Vercel.",
+                                    "Vercel Rolling Release: Nur dieser Anteil der Besucher bekommt den neuen Stand. Weiterschalten am iPhone oder bei Vercel."))
+                            .accessibilityHidden(true)   // said with the row's other notes (gapTexts)
+                    }
                     if item.paused {
                         Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
@@ -412,11 +422,11 @@ struct Row: View {
         // Voice Control and Switch Control name the row by the project, not by the whole sentence.
         .accessibilityInputLabels([Demo.mask(item.name)])
         // A ticked row carries the "selected" trait, so VoiceOver's rotor finds it; no second "selected" as value.
-        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : readOnly || item.selected ? "" : L("not selected", "nicht ausgewählt"))
-        .accessibilityAddTraits(item.deployable && !readOnly ? .isButton : [])
-        .accessibilityAddTraits(item.deployable && !readOnly && item.selected ? .isSelected : [])
+        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : item.nothingNewer ? L("nothing newer to put live", "nichts Neueres zum Live-Stellen") : readOnly || item.selected ? "" : L("not selected", "nicht ausgewählt"))
+        .accessibilityAddTraits(item.releasable && !readOnly ? .isButton : [])
+        .accessibilityAddTraits(item.releasable && !readOnly && item.selected ? .isSelected : [])
         // Observer mode has no tick, for VoiceOver either.
-        .accessibilityAction { if item.deployable && !item.state.isActive && !readOnly { toggle() } }
+        .accessibilityAction { if item.releasable && !item.state.isActive && !readOnly { toggle() } }
         .accessibilityActions {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
             // The hover popover, for the keyboard and VoiceOver.
@@ -521,11 +531,26 @@ struct Row: View {
     }
 
     /// Whole days the oldest waiting commit has waited, from a week on; else nil.
+    /// The kind of the strongest red reason: what the chip names.
+    private static func topRisk(_ r: Risk) -> String? {
+        let order = ["destructive", "migrations", "env", "runtime", "size", "lockfile", "config"]
+        return r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }?.kind
+    }
+
+    /// The chip's symbol: its own one for a change that deletes data.
+    static func riskSymbol(_ r: Risk) -> String {
+        topRisk(r) == "destructive" ? "trash.fill" : "exclamationmark.triangle.fill"
+    }
+
+    /// What VoiceOver says for a red risk; a change that deletes data is named.
+    static func riskSpoken(_ r: Risk) -> String {
+        L("risky to ship", "riskant zum Ausliefern") + (topRisk(r) == "destructive" ? ": " + riskWord(r) : "")
+    }
+
     /// The strongest red reason as the chip's word.
     static func riskWord(_ r: Risk) -> String {
-        let order = ["migrations", "env", "runtime", "size", "lockfile", "config"]
-        let top = r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }
-        switch top?.kind {
+        switch topRisk(r) {
+        case "destructive": return L("Deletes data", "Löscht Daten")
         case "migrations": return L("migration", "Migration")
         case "env": return L("env files", "Env-Dateien")
         case "runtime": return L("runtime", "Laufzeit")
@@ -598,12 +623,13 @@ struct Row: View {
     private var spoken: String {
         var parts = [Demo.mask(item.name), Demo.on ? item.platform.rawValue : item.detail]
         if pinned { parts.append(L("pinned", "angeheftet")) }
+        if item.selected, item.tickedByFix { parts.append(FixTickText.mark) }
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
         parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.hasNewCommits, let by = AuthorAvatars.spoken(item.pendingAuthors ?? []) { parts.append(by) }
         if item.headUnknown { parts.append(item.unknownText) }
-        if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
+        if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(Self.riskSpoken(r)) }
         if item.hasNewCommits, item.risk?.docsOnly == true { parts.append(L("docs only", "nur Doku")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
         if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(contentsOf: r.reasons.prefix(3).map { r.text($0) }) }
@@ -676,6 +702,7 @@ struct Row: View {
             out.append(L("The newest builds could not be read: a build under way may not show",
                          "Die neuesten Builds waren nicht lesbar: ein laufender Build fehlt vielleicht"))
         }
+        if let r = i.rollout { out.append(r.text) }
         if let w = i.fetchWarn { out += w.components(separatedBy: " · ").map { CLIText.shown($0) } }
         if i.budgetLow {
             out.append(L("GitHub's hourly budget was nearly spent: waiting commits were not counted this time",
@@ -938,7 +965,7 @@ struct AgentChips: View {
     /// The line of a build that needs a person (NeedsYou): a "Needs you" chip with the fix, and no Claude button.
     var needsYou: String? = nil
     var onFix: (() -> Void)? = nil
-    /// A merged fix: the chip ticks the row and asks to put it live (the PR is in the row's menu).
+    /// A merged fix: the chip asks to put this project live, and only this one (the PR is in the row's menu).
     var onDeployMerged: (() -> Void)? = nil
     /// "Dismiss": the chip goes until a newer hand-over (Store.dismissAutofix).
     var onDismiss: (() -> Void)? = nil
@@ -1059,7 +1086,7 @@ struct AgentChips: View {
         if case .merged = a, let onDeployMerged {
             Button(action: onDeployMerged) { Label(label(a), systemImage: icon) }
                 .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
-                .help(L("Tick it and put the fix live", "Anhaken und den Fix live schalten"))
+                .help(L("Put the fix of this project live, after a confirmation", "Den Fix dieses Projekts live schalten, nach einer Rückfrage"))
         } else if let u = Self.link(a), !Demo.on {
             Button { SafeLink.open(u) } label: { Label(label(a), systemImage: icon) }
                 .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
@@ -1108,6 +1135,36 @@ struct AllowanceBanner: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(Color.orange.opacity(contrast == .increased ? 0.2 : 0.08))   // stronger with "Increase contrast"
+        }
+    }
+}
+
+/// A tick the person did not set: a merged fix did.
+enum FixTickText {
+    static var mark: String { L("ticked by the fix", "vom Fix angehakt") }
+}
+
+/// In the row: says whose tick it is, and takes it away.
+struct FixTickChip: View {
+    let untick: () -> Void
+    var body: some View {
+        Button(action: untick) { Label(FixTickText.mark, systemImage: "xmark.circle") }
+            .buttonStyle(.plain).font(.caption2).foregroundStyle(.secondary)
+            .help(L("A merged fix ticked this project. Click to untick it.", "Ein gemergter Fix hat dieses Projekt angehakt. Ein Klick entfernt den Haken."))
+            .accessibilityHidden(true)   // said in `spoken`; the row's own action unticks
+    }
+}
+
+/// In the footer: how many ticks are a fix's, and one click to take them all away.
+struct FixTickNote: View {
+    let items: [Item]
+    let untick: (Item) -> Void
+    var body: some View {
+        let byFix = items.filter(\.tickedByFix)
+        if !byFix.isEmpty {
+            Button(L("\(byFix.count) ticked by the fix · Untick", "\(byFix.count) vom Fix angehakt · Haken entfernen")) { byFix.forEach(untick) }
+                .buttonStyle(.link).font(.caption).lineLimit(1)
+                .help(L("A merged fix ticked these, not you: ", "Diese hat ein gemergter Fix angehakt, nicht du: ") + byFix.map { Demo.mask($0.name) }.joined(separator: ", "))
         }
     }
 }

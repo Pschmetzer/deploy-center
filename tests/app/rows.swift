@@ -170,4 +170,20 @@ import AppKit
     """.utf8))
     expect("no price from a short count", partial.perBuild("app") == nil, true)
 
+    // A change that deletes data has its own word and symbol, alone and next to a migration.
+    func risk(_ kinds: String...) -> Risk {
+        Risk(level: "red", reasons: kinds.map { Risk.Reason(kind: $0, level: "red", files: nil, text: "x") }, files: nil, lines: nil)
+    }
+    let gone = L("Deletes data", "Löscht Daten"), risky = L("risky to ship", "riskant zum Ausliefern")
+    for r in [risk("destructive"), risk("migrations", "destructive")] {
+        expect("destructive: word", Row.riskWord(r), gone)
+        expect("destructive: symbol", Row.riskSymbol(r), "trash.fill")
+        expect("destructive: spoken", Row.riskSpoken(r), risky + ": " + gone)
+    }
+    expect("migration alone: word", Row.riskWord(risk("migrations")), L("migration", "Migration"))
+    expect("migration alone: symbol", Row.riskSymbol(risk("migrations")), "exclamationmark.triangle.fill")
+    expect("migration alone: spoken", Row.riskSpoken(risk("migrations")), risky)
+    expect("other kinds: word", ["env", "runtime", "size", "lockfile", "config", "new"].map { Row.riskWord(risk($0)) },
+           [L("env files", "Env-Dateien"), L("runtime", "Laufzeit"), L("large diff", "großer Diff"),
+            L("dependencies", "Abhängigkeiten"), L("config", "Konfiguration"), L("risky", "riskant")])
 }

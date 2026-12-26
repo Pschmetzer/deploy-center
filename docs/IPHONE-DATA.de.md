@@ -86,6 +86,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/orgs/{}/members/{}` | ob die Person eines Labels Mitglied ist (nur mit membersOnly) | - |
 | `GET` | api.github.com | `/orgs/{}` | 2FA-Pflicht und Basisrechte, unter „Org-Hygiene“ | - |
 | `GET` | api.github.com | `/orgs/{}/members` | Zahl der Mitglieder, Inhaber und Mitglieder ohne 2FA; wer der wartenden Autoren Mitglied ist | - |
+| `GET` | api.github.com | `/orgs/{}/teams/{}/members` | wer in einem GitHub-Team ist, für die Freigabeliste | - |
 | `GET` | api.github.com | `/orgs/{}/outside_collaborators` | Zahl der externen Mitarbeiter | - |
 | `GET` | api.github.com | `/orgs/{}/installations` | Zahl der installierten GitHub-Apps und derer mit allen Repositories | - |
 | `GET` | api.github.com | `/repos/{}/branches/{}` | ob der Produktionszweig geschützt ist, unter „Repository-Schutz“ | - |
@@ -155,6 +156,7 @@ Wie die App mit ihnen spricht:
 | Zustand von Schlüsseln und Limits | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (Host und Fingerabdruck von Schlüsseln, die du als bekannt gemeldet hast, nie ein Schlüssel), `providerLoadedAt`, `keyHealth.reminderAt`, `keyHealth.expiry.` + host (wann ein Token endet), `keyExpiryNoted.` + host (welche Erinnerung kam), `keyStrict.` + key (ob ein Schlüssel unter strengem Schutz gesichert wurde) | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
 | Einrichtung und Rundgang | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `adminCardClosed`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
 | Zeitpunkte für Hintergrund und Widgets | `backgroundLastRun`, `widgetReloadAt` | App-Einstellungen | überschrieben |
+| Einstellungen fürs Sprechen über Kopfhörer | `talkLanguage`, `talkMusic`, `talkHeadsetMic` (Wahl von Sprache, Musik und Mikrofon; kein Ton, kein Text) | App-Einstellungen | App löschen |
 | Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben und das Ergebnis des Sicherheits-Checks) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
 
 „Alle Schlüssel entfernen“ ist Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“: das leert auch die Liste, die

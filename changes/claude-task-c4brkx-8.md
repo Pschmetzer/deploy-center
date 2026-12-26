@@ -1,0 +1,1 @@
+- Resuming a paused Vercel project is now written to the history as a note, so it no longer counts as a deploy or ends an outage in the figures.

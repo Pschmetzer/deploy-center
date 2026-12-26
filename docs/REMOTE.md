@@ -68,9 +68,9 @@ Each is switched on or off on the Mac (`deploys remote classes set <class> on|of
 
 | Class | Default | What |
 | --- | --- | --- |
-| `read` | on | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs`; troubleshooting: `doctor`, `perf.status`, `failing`, `sim.status`, `local-sessions`, `remote.journal`, `why`, `explain`, `error-kind`, `logs` (50, 100 or 200 lines), and `diagnose`, the bundle of the harmless reads in one masked answer (24000 characters) |
-| `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`. The phone asks for Face ID from here on. |
-| `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (write the phone feed now), `control.abort` (end a session's hung test), `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
+| `read` | on | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs`, `deploy-at.list` (planned deploys); troubleshooting: `doctor`, `perf.status`, `failing`, `sim.status`, `local-sessions`, `remote.journal`, `why`, `explain`, `error-kind`, `logs` (50, 100 or 200 lines), and `diagnose`, the bundle of the harmless reads in one masked answer (24000 characters) |
+| `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`, `talk.open <key>`, `talk.close` (see Talk). The phone asks for Face ID from here on. |
+| `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (write the phone feed now), `control.abort` (end a session's hung test), `autofix.dismiss`, `deploy-at.cancel` (take back a planned deploy; nothing starts), `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
 | `live` | **off** | `deploy <project> <sha>`, `rollback <project> <id>` |
 | `shell` | **off** | `shell.run <command>`: any command, as you, in the home folder, 60 seconds at most, no input, output cut at 8000 characters while it is read (so `yes` fills nothing) and masked; at the time limit the whole process group ends, children included; every command is in the journal with its text. Switched on on the Mac only on purpose (`deploys remote classes set shell on --yes`, a warning in the app). The phone asks for Face ID for each one. A command that names autoship or `speed set deploy` is refused, after the line is resolved the way the shell reads it (`auto''ship`, `"auto"ship`, `auto\ship` and `AUTOSHIP` are all autoship). So is a line that builds words while it runs (`eval`, `source`, `xargs`, a decoder such as `base64 -d`, a shell reading a pipe or `-c`, escapes such as `$'\x61'`, brace lists, `${…}` operations, an expansion glued to letters), and a `deploys` command with `$`, a backtick or a wildcard in it. Still a best-effort rule, not a wall: a free command has your rights, and two commands in a row (a script written first, run next) get past any check of one line. |
 | `mac` | **off** | `app.list`, `app.open|front|quit <app>`, `volume.set <0-100>`, `brightness.set <0-100>` (needs `brew install brightness`), `dnd.set on|off` (runs the Shortcuts "Deploy Center DND on" / "Deploy Center DND off" that you create), `awake.set on|off` (caffeinate, 8 hours at most), `awake.status`. Each becomes `deploys mac …`, one fixed command; the app name is one argument (letters, digits, space, `. _ + & -`). |
@@ -98,6 +98,23 @@ mode (`deploys readonly on`) still applies: the child command refuses.
 
 The phone shows each command as sent, accepted, done or rejected (with the reason), and when the Mac was last seen.
 
+## Talk
+
+Settings → Mac remote → **Talk** on the phone: put it in your pocket, headphones on. The play button records, the chat of Deploy
+Center on the Mac answers, and the phone reads the answer and every notification of the Mac out. The Mac has to be awake with
+Deploy Center open.
+
+The paired key cannot sign while the phone is locked. So `talk.open` (signed with it, after Face ID, class `session`) tells the
+Mac the public half of a second key that is made for this session and stays in the phone's memory. What was said travels as
+`say.<uuid>`: `{"c","s"}` like a command, with `c` = `{"at","lang","n","session","text"}`, signed with that key. The Mac takes it
+only for the open session, with `n` above the last one and at most 5 minutes old, and deletes it. Answers and updates are the
+last 20 lines of one item, `talk.feed`. A session ends after 6 hours, when the Mac app quits, when the phone is unpaired and when the
+class `session` is switched off. By voice from the phone nothing goes live: that needs the signed `deploy` command with its pin.
+
+The microphone stays open during a session, because iOS lets no app start recording in the background; what is heard is
+used only after a press. iOS turns it into text on the device where it can do the
+language there, otherwise Apple does; no recording is kept. With "Keep my music playing" the play button belongs to the music: speak with the shortcut "Talk to Claude".
+
 ## Videos from the Mac
 
 Settings → Mac remote → **Videos** on the phone lists the last video cuts of the Mac (up to twelve, by folder name) with an
@@ -110,7 +127,7 @@ Center may use iCloud Drive; until you allow it, the export fails.
 
 ## Siri, waking the Mac, widgets, watch
 
-- **Siri and Shortcuts** (`ios/App/RemoteIntents.swift`): "How is the Mac in Deploy Center" (`perf.status`, a read), "Stop all sessions in Deploy Center" (`session.stopall`, class session, Face ID) and "Lock the Mac with Deploy Center" (`mac.lock`, class power, Face ID). Each waits up to 24 seconds for the Mac and says what it answered; a class that is off on the Mac says so. Nothing deploys.
+- **Siri and Shortcuts** (`ios/App/RemoteIntents.swift`): "How is the computer in Deploy Center" (`perf.status`, a read), "Stop all sessions in Deploy Center" (`session.stopall`, class session, Face ID) and "Lock the computer with Deploy Center" (`mac.lock`, class power, Face ID). Each waits up to 24 seconds for the Mac and says what it answered; a class that is off on the Mac says so. Nothing deploys.
 - **Wake-on-LAN**: the Mac app puts the card's address and the network's broadcast address (`deploys mac wolinfo`) into `remote.state`; the phone's "Wake the Mac" button sends the magic packet (UDP, ports 9 and 7) to that broadcast address. It works on the same network when the Mac's "Wake for network access" is on. Over Tailscale alone a sleeping Mac cannot be woken: a sleeping Mac has no Tailscale. The phone says "Sent" or shows the system's error. iOS allows a broadcast only to apps with Apple's multicast permission (`com.apple.developer.networking.multicast`, asked for from Apple); the project does not carry it, so on a real iPhone the button is expected to report an error until it does. Not run for real (it needs a sleeping Mac).
 - **Widgets and Live Activity**: the build widgets and the Live Activity of a running build exist already (`DeployCenterWidgets`, `Common/DeployActivity.swift`). ⏭ A Live Activity for a running Claude *session*: a Live Activity updates only from the app in the foreground or by push, and this channel has no push server (nothing outside iCloud, by design). The sessions list and the answers stay in the Remote screen.
 - **Apple Watch**: ⏭ A watch companion is a second app target with its own signing and provisioning; it cannot be built and checked here without a watch. The Not-Stop works from the phone (the `panic` command and the Siri phrase, which the Watch's Siri also speaks to the phone's shortcuts).

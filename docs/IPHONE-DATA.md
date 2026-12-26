@@ -93,6 +93,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/orgs/{}/members/{}` | whether a label's approver is a member (only with membersOnly) | - |
 | `GET` | api.github.com | `/orgs/{}` | two-factor requirement and base permission, on "Organisation hygiene" | - |
 | `GET` | api.github.com | `/orgs/{}/members` | how many members, owners and members without two factors (counted); who of the waiting authors is a member | - |
+| `GET` | api.github.com | `/orgs/{}/teams/{}/members` | who is in a GitHub team, for the approvals list | - |
 | `GET` | api.github.com | `/orgs/{}/outside_collaborators` | how many outside collaborators | - |
 | `GET` | api.github.com | `/orgs/{}/installations` | how many GitHub Apps are installed, and how many see every repository | - |
 | `GET` | api.github.com | `/repos/{}/branches/{}` | whether the production branch is protected, on "Repository protection" | - |
@@ -159,6 +160,7 @@ How the app talks to them:
 | Key and limit health | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (host and fingerprint of keys you reported as known, never a key), `providerLoadedAt`, `keyHealth.reminderAt`, `keyHealth.expiry.` + host (when a token ends), `keyExpiryNoted.` + host (which reminder was given), `keyStrict.` + key (whether a key was saved under strict protection) | app preferences | with the key; "Remove all keys" |
 | Setup and tour state | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `adminCardClosed`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
 | Background and widget timing | `backgroundLastRun`, `widgetReloadAt` | app preferences | overwritten |
+| Headphone talk settings | `talkLanguage`, `talkMusic`, `talkHeadsetMic` (language, music and microphone choice; no audio, no text) | app preferences | delete the app |
 | Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings and the result of the security check) | app preferences, set by iOS | with the MDM profile |
 
 "Remove all keys" is Settings → "Remove all keys from this device": it also clears the list, the caches, the widget

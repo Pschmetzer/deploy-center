@@ -130,7 +130,7 @@ Routine behält ihren alten Prompt: `deploys prs cloud prompt` neu einfügen.
 
 Kürzer erklärt: [Rückstau von Hunderten Pull Requests abarbeiten](https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/).
 
-`deploys speed on` (oder der Blitz im Kopf des Hauptfensters) ist für einen Rückstau von Hunderten Pull Requests.
+`deploys speed on` (oder **Fenster → Speed-Modus** im Hauptfenster) ist für einen Rückstau von Hunderten Pull Requests.
 Standardmäßig ist er aus. Solange er an ist, lässt launchd Runden ohne Pause laufen statt eines Durchlaufs alle
 5 Minuten: GitHub wird einmal gelesen, und jedes Repo mit Arbeit bekommt einen eigenen Worker (`prs run` für dieses
 Repo, mit eigener Sperre `locks/prs.<owner>__<name>`), so viele gleichzeitig, wie der Mac CPU-Kerne hat
