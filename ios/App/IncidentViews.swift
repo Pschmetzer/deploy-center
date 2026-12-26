@@ -94,11 +94,11 @@ struct SinceBrokenSection: View {
                 if let why { Text(why).font(.callout).foregroundStyle(Color.errorText) }
                 if let records {
                     let live = HistoryRows.wentLive(records, before: when)
-                    if live.isEmpty {
+                    if live.isEmpty && why == nil {   // a saved, shorter list proves nothing
                         Text(L("Nothing went live in the 48 hours before that (in the last 60 deploys).",
                                "In den 48 Stunden davor ging nichts live (in den letzten 60 Deploys)."))
                             .font(.callout).foregroundStyle(.secondary)
-                    } else {
+                    } else if !live.isEmpty {
                         ForEach(live) { r in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.title ?? r.sha.map { String($0.prefix(7)) } ?? r.id).font(.callout).lineLimit(2)
@@ -117,12 +117,13 @@ struct SinceBrokenSection: View {
                 }
             }
         }
-        // Read once the section is opened; the time only filters what was read.
-        .task(id: open ? project.key : "") {
-            guard open, records == nil else { return }
+        // Read when the section is opened, and again when what is live may have changed; the time only filters.
+        .task(id: open ? [project.key, project.liveSha ?? "", store.running[project.key] == nil ? "" : "busy"].joined(separator: "|") : "") {
+            guard open else { return }
             reading = true; why = nil
-            records = await store.history(project, limit: 60) { why = $0.localizedDescription }
-            reading = false
+            let read = await store.history(project, limit: 60) { if !Task.isCancelled { why = $0.localizedDescription } }
+            guard !Task.isCancelled else { return }
+            records = read; reading = false
         }
     }
 }

@@ -624,7 +624,8 @@ struct ProjectDetail: View {
             DeployHistorySection(item: item)   // the last ten deploys from the journal
             ShippedSection(item: item, observer: store.observer)   // which PRs the next deploy takes live, and which the last ones did
             WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
-            SinceBrokenSection(item: live, rollBack: store.observer || store.provider(item.platform)?.caps.rollback == false ? nil : { rollingBack = true })
+            SinceBrokenSection(item: live, rollBack: store.observer || !live.deployable || live.state.isActive || store.provider(item.platform)?.caps.rollback == false ? nil : { rollingBack = true })
+                .id(Store.key(item))   // one project's answer never shows under another
             EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
             ProjectCuts(project: item.platform.rawValue + "/" + item.id)   // videos cut for this project
             if let error {

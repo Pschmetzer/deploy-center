@@ -81,6 +81,8 @@ struct SinceBrokenSection: View {
         }
         .font(.callout)
         .padding(.horizontal, 16).padding(.vertical, 8)
+        // An answer belongs to the time it was asked for.
+        .onChange(of: when) { _, _ in deploys = nil; problem = nil }
     }
 
     private func row(_ d: SinceIncidentReport.Deploy) -> some View {
@@ -97,17 +99,20 @@ struct SinceBrokenSection: View {
 
     private func load() {
         busy = true
-        let name = item.name, host = item.platform.rawValue, at = SinceIncidentReport.argument(when)
+        let name = item.name, host = item.platform.rawValue, asked = when, at = SinceIncidentReport.argument(when)
         Task {
             defer { busy = false }
             do {
                 let data = try await Tool.run(["since-incident", at, "--project", name, "--json"], timeout: 60)
+                guard asked == when else { return }
                 guard let r = SinceIncidentReport.parse(data) else {
-                    problem = L("The answer could not be read.", "Die Antwort ließ sich nicht lesen."); return
+                    deploys = nil; problem = L("The answer could not be read.", "Die Antwort ließ sich nicht lesen."); return
                 }
                 problem = nil
                 deploys = r.of(host: host)
             } catch {
+                guard asked == when else { return }
+                deploys = nil
                 problem = LogTools.maskSecrets(error.localizedDescription)
             }
         }
