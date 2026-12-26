@@ -1,0 +1,1 @@
+- Hand out tasks: "Take back" puts the waiting task's text into the task field again (or on the clipboard when the field holds tasks for another project) instead of discarding it.
