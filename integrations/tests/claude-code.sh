@@ -173,6 +173,15 @@ check "mcp example: mcpServers.deploys runs the server in the app bundle, deploy
 unknown=""
 for v in $(jq -r '.mcpServers.deploys.env | keys[]' "$plug/mcp/deploys.mcp.json"); do grep -q "env\.$v\b" integrations/mcp/server.mjs || unknown="$unknown $v"; done
 [ -z "$unknown" ] && ok "mcp example: the server reads every variable it sets" || fail "mcp example: the server reads every variable it sets" "$unknown"
+check "mcp example: session control is not switched on" jq -e '.mcpServers.deploys.env | has("DEPLOYS_MCP_SESSION_CONTROL") | not' "$plug/mcp/deploys.mcp.json"
+# The README row of the switch names every tool it adds.
+missing=""
+for t in $(awk '/^if .*DEPLOYS_MCP_SESSION_CONTROL/{on=1} on && /^}/{exit} on' integrations/mcp/server.mjs | sed -nE 's/^    name: "(deploys_[a-z_]+)",$/\1/p'); do
+  for r in integrations/mcp/README.md integrations/mcp/README.de.md; do
+    grep -F '| `DEPLOYS_MCP_SESSION_CONTROL`' "$r" | grep -qF "\`$t\`" || missing="$missing $r:$t"
+  done
+done
+[ -z "$missing" ] && ok "mcp: the session-control row lists every tool it adds" || fail "mcp: the session-control row lists every tool it adds" "$missing"
 # The same file build.sh copies into the bundle.
 grep -q 'Resources/mcp' build.sh && grep -q 'integrations/mcp/server.mjs' build.sh \
   && ok "mcp example: build.sh ships server.mjs to Resources/mcp" || fail "mcp example: build.sh ships server.mjs to Resources/mcp" "path changed"
