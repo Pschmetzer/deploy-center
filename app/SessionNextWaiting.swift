@@ -38,3 +38,47 @@ struct AnswerNextWaiting: ViewModifier {
         else { store.say(L("No session is waiting.", "Keine Sitzung wartet.")) }
     }
 }
+
+extension SessionControlText {
+    /// Who gets the message to "all waiting": those of them the person left ticked (all, until one is unticked).
+    static func pickedTargets(_ live: [ControlSession], without: Set<String>) -> [ControlSession] {
+        waitingTargets(live).filter { !without.contains($0.session) }
+    }
+    /// The ready-made common answer. A message like any other: it approves no permission question.
+    static var nextStepAnswer: String { L("Yes, do the next step.", "Ja, mach den nächsten Schritt.") }
+}
+
+/// The top of the "all waiting" sheet: who gets the message (each with what it was last at, unticked ones are left out)
+/// and the ready-made answer. It only fills the field; nothing is sent from here.
+struct SessionRecipients: View {
+    let live: [ControlSession]
+    @Binding var unpicked: Set<String>
+    @Binding var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(SessionControlText.targetsLine(SessionControlText.pickedTargets(live, without: unpicked)))
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(SessionControlText.waitingTargets(live)) { s in
+                        Toggle(isOn: Binding(get: { !unpicked.contains(s.session) },
+                                             set: { on in if on { unpicked.remove(s.session) } else { unpicked.insert(s.session) } })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(Demo.mask(s.folder))
+                                if !Demo.on, let c = SessionControlText.sheetContext(s) {
+                                    Text(c).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 180)
+            Button(SessionControlText.nextStepAnswer) { text = SessionControlText.nextStepAnswer }
+                .controlSize(.small)
+                .help(L("Fills the message; it is sent only after Queue", "Füllt die Nachricht; gesendet wird erst nach Vormerken"))
+        }
+    }
+}
