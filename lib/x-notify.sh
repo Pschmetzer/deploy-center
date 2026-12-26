@@ -95,10 +95,10 @@ notify_findings() {  # notify_findings <hours>
   # a red build: the newest build entry of a project is a failed one, within the window
   j="$(journal_all_file)"; red='[]'
   if [ -f "$j" ]; then
-    red="$(tail -n 3000 "$j" 2>/dev/null | jq -Rsc --argjson h "$1" --argjson now "$now" '
+    red="$(tail -n 3000 "$j" 2>/dev/null | jq -Rsc --argjson h "$1" --argjson now "$now" "$ZONE_JQ"'
       [split("\n")[] | select(. != "") | (try fromjson catch empty) | select(type == "object" and (.result == "live" or .result == "failed"))]
       | group_by([.platform, .name]) | map(last) | map(select(.result == "failed" and ((.at | fromdateiso8601? // 0) >= $now - $h * 3600)))
-      | map({key: "red:\(.platform)/\(.name)@\(.at)", kind: "red-build", text: "Build of \(.name) (\(.platform)) failed at \(.at | sub("T"; " ") | sub("Z"; " UTC")). Look: deploys explain \(.name)"})' 2>/dev/null)" || red='[]'
+      | map({key: "red:\(.platform)/\(.name)@\(.at)", kind: "red-build", text: "Build of \(.name) (\(.platform)) failed at \(.at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | "\(strflocaltime("%Y-%m-%d %H:%M")) \(zone)"). Look: deploys explain \(.name)"})' 2>/dev/null)" || red='[]'
     [ -n "$red" ] || red='[]'
     # A project with "none" (`deploys notify-rule`) sends nothing; "failures" lets a red build through.
     if [ "$red" != '[]' ] && [ -s "$CONFIG_DIR/notify-rules.json" ] && declare -F nrule_load >/dev/null; then

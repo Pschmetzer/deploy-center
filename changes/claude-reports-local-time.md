@@ -1,0 +1,1 @@
+- `trend`, `heatmap`, `bursts`, `spikes`, `why-expensive`, `evening` and the red-build message now count local days and show local times, with the zone in the header (they used UTC).

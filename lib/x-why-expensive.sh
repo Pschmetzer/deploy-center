@@ -21,11 +21,11 @@ why_exp_from() {
     | ($cur | mins) as $total | ($prev | mins) as $before
     | ($cur | group_by(key) | map({project: .[0] | key, minutes: (mins | r1), builds: length}) | sort_by(-.minutes)) as $proj
     | ($cur | map(select(.result == "failed")) | {minutes: (mins | r1), builds: length}) as $failed
-    | ($cur | group_by(.t | strftime("%Y-%m-%d")) | map({day: (.[0].t | strftime("%Y-%m-%d")), builds: length, minutes: (mins | r1)})) as $perday
+    | ($cur | group_by(.t | strflocaltime("%Y-%m-%d")) | map({day: (.[0].t | strflocaltime("%Y-%m-%d")), builds: length, minutes: (mins | r1)})) as $perday
     | ($perday | map(.builds) | sort) as $b
     | (if ($b | length) == 0 then 0 else $b[(($b | length) / 2 | floor)] end) as $median
     | ($perday | sort_by(-.builds) | first) as $busy
-    | {days: $days, minutes: ($total | r1), before: ($before | r1),
+    | {days: $days, zone: ($now | zone), minutes: ($total | r1), before: ($before | r1),
        causes: ([
          (if ($proj | length) > 0 and $total > 0 then {kind: "project", project: $proj[0].project, minutes: $proj[0].minutes, builds: $proj[0].builds,
             share: ($proj[0].minutes * 100 / $total | round)} else empty end),
@@ -36,8 +36,8 @@ why_exp_from() {
 
 why_exp_print() {
   jq -r '
-    if .minutes == 0 then "No timed builds in the journal for the last \(.days) days."
-    else "The last \(.days) days took \(.minutes) build minutes\(if .before > 0 then " (\(.before) in the \(.days) days before)" else "" end). The biggest causes:",
+    if .minutes == 0 then "No timed builds in the journal for the last \(.days) days (\(.zone))."
+    else "The last \(.days) days (\(.zone)) took \(.minutes) build minutes\(if .before > 0 then " (\(.before) in the \(.days) days before)" else "" end). The biggest causes:",
       (.causes[] | "  - " + (if .kind == "project" then "\(.project) used \(.minutes) minutes in \(.builds) builds, \(.share)% of all."
         elif .kind == "failed" then "\(.builds) failed builds burned \(.minutes) minutes, \(.share)% of all."
         else "\(.day) was a busy day: \(.builds) builds against \(.usual) on a usual day." end)),

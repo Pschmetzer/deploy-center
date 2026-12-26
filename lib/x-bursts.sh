@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# lib/x-bursts.sh — `deploys bursts [--days 90] [--factor 3] [--min 5] [--json]`: days (UTC) with far more deploys than
+# lib/x-bursts.sh — `deploys bursts [--days 90] [--factor 3] [--min 5] [--json]`: local days with far more deploys than
 # usual, a deploy storm, with the failures and the projects of that day.
 #
 # The usual day is the median number of deploys on the days that had any in the period. A day is a burst when it had at
@@ -13,12 +13,12 @@ bursts_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --argjson factor "$3" --argjson min "$4" "$INSIGHTS_JQ"'
     def med: sort | if length == 0 then null elif length % 2 == 1 then .[length / 2 | floor] else (.[length / 2 - 1] + .[length / 2]) / 2 end;
     [ lines($now; $days)[] | select(started or .result == "failed")
-      | {day: (.t | strftime("%Y-%m-%d")), d: started, f: (.result == "failed"), n: (.name // "" | clean)} ]
+      | {day: (.t | strflocaltime("%Y-%m-%d")), d: started, f: (.result == "failed"), n: (.name // "" | clean)} ]
     | group_by(.day)
     | map({day: .[0].day, deploys: (map(select(.d)) | length), failures: (map(select(.f)) | length),
            projects: (map(select(.d) | .n) | unique)}) as $all
     | ($all | map(select(.deploys > 0) | .deploys) | med) as $usual
-    | {days: $days, factor: $factor, min: $min, usualPerDay: $usual, activeDays: ($all | map(select(.deploys > 0)) | length),
+    | {days: $days, zone: ($now | zone), factor: $factor, min: $min, usualPerDay: $usual, activeDays: ($all | map(select(.deploys > 0)) | length),
        bursts: (if $usual == null then [] else
          [ $all[] | select(.deploys >= $min and .deploys >= $factor * $usual)
            | . + {projectCount: (.projects | length), projects: .projects[0:10]} ] | sort_by(.day) | reverse end)}'
@@ -26,7 +26,7 @@ bursts_from() {
 
 bursts_print() {
   jq -r '
-    "Deploy storms of the last \(.days) days (UTC): \(.factor)x the usual day or more, at least \(.min) deploys",
+    "Deploy storms of the last \(.days) days (\(.zone)): \(.factor)x the usual day or more, at least \(.min) deploys",
     (if .usualPerDay == null then "  No deploys in the journal for this time."
      else "  Usually \(.usualPerDay) deploy(s) on a day with any (\(.activeDays) such days).",
        (if (.bursts | length) == 0 then "  No storm." else

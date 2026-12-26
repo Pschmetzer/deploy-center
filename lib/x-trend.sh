@@ -3,7 +3,7 @@
 # (▁▂▃▄▅▆▇█), oldest day first, and a second line under it with ! on the days that had a failure.
 #
 # Counted as `deploys digest` counts (a "deploy" is a line with the result live or a journaled start; "failed" is a
-# failure) and in UTC, as the journal writes it. Read-only: the journal is only read. Sourced by deploys; uses
+# failure) in local days (the Mac's time zone). Read-only: the journal is only read. Sourced by deploys; uses
 # journal_file, INSIGHTS_JQ (lib/insights.sh), die and die_usage.
 # x-command: trend | deploys a day as a sparkline per project, failures marked below | deploys trend [<project>] [--days 30] [--json]
 
@@ -11,11 +11,11 @@
 # oldest day first; at most 20 rows, the busiest first.
 trend_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
-    ($now / 86400 | floor) as $today | ($today - $days + 1) as $start
+    ($now | localday) as $today | ($today - $days + 1) as $start
     | [ lines($now; $days + 1)[] | select($project == "" or ((.name // "") | tostring) == $project)
-        | {p: (.platform // "" | clean), n: (.name // "" | clean), d: (.t / 86400 | floor), s: started, f: (.result == "failed")}
+        | {p: (.platform // "" | clean), n: (.name // "" | clean), d: (.t | localday), s: started, f: (.result == "failed")}
         | select(.d >= $start and (.s or .f)) ] as $ev
-    | { days: $days,
+    | { days: $days, zone: ($now | zone),
         rows: ($ev | group_by([.p, .n]) | map(. as $g
               | {platform: $g[0].p, name: $g[0].n, deploys: ($g | map(select(.s)) | length), failures: ($g | map(select(.f)) | length),
                  perDay: [range($start; $today + 1) as $d | $g | map(select(.d == $d and .s)) | length],
@@ -27,7 +27,7 @@ trend_from() {
 trend_print() {
   jq -r '
     def bar($n; $max): if $n == 0 then "·" else (["▁","▂","▃","▄","▅","▆","▇","█"] | .[((($n * 8 / $max) | ceil) - 1) | if . < 0 then 0 elif . > 7 then 7 else . end]) end;
-    "Deploys a day, the last \(.days) days (UTC), oldest first",
+    "Deploys a day, the last \(.days) days (\(.zone)), oldest first",
     (if (.rows | length) == 0 then "  nothing in the journal for this time" else
       (.rows[] | . as $r | ($r.perDay | max) as $m
        | "  \($r.platform)/\($r.name)  \([$r.perDay[] | bar(.; $m)] | join(""))  \($r.deploys) deploy\(if $r.deploys == 1 then "" else "s" end), \($r.failures) failed",
