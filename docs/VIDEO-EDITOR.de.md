@@ -8,7 +8,7 @@ und schreibt deine Änderungen in dieselbe Datei zurück.
 
 ## Öffnen
 
-- **Video-Editor …** im Menü der Menüleiste oder in den Menüs der App (⌃⌘V), oder der Knopf „Video“.
+- **Video-Editor …** im Menü der Menüleiste oder in den Menüs der App (⌃⌘V), oder **Fenster → Video-Editor** im Hauptfenster.
 - Die Startseite: **Neuer Schnitt aus Videos …**, **Aus Vorlage** (Reel 9:16, Produktvideo 16:9,
   Erklärvideo 16:9), **Öffnen …**, die letzten Schnitte und Ordner, in denen nach Schnitten gesucht wird.
 - Ein Link: `deploycenter://video?path=/Users/me/film/edit_decisions.json` (Pfad URL-kodiert).

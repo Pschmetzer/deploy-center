@@ -4,7 +4,7 @@ Write what should be done. The chat finds the project and hands the work to Clau
 
 ## Where to find it
 
-The **Chat** button in the main window, or **All Sessions …** in the menu. In that window, pick **New chat** or an earlier chat in the list on the left.
+**Windows → Chat** in the main window, or **All Sessions …** in the menu. In that window, pick **New chat** or an earlier chat in the list on the left.
 
 The chat needs the Claude Code CLI and at least one saved Claude account that is signed in (`deploys prs claude add work`, see [PRS.md](PRS.md)). The CLI's own login alone is not used.
 

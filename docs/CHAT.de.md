@@ -4,7 +4,7 @@ Schreib, was erledigt werden soll. Der Chat findet das Projekt und gibt die Arbe
 
 ## Wo du ihn findest
 
-Der Knopf **Chat** im Hauptfenster oder **Alle Sitzungen …** im Menü. In diesem Fenster wählst du links **Neuer Chat** oder einen früheren Chat.
+**Fenster → Chat** im Hauptfenster oder **Alle Sitzungen …** im Menü. In diesem Fenster wählst du links **Neuer Chat** oder einen früheren Chat.
 
 Der Chat braucht das Claude Code CLI und mindestens ein gespeichertes, angemeldetes Claude-Konto (`deploys prs claude add arbeit`, siehe [PRS.de.md](PRS.de.md)). Die eigene Anmeldung des CLI allein wird nicht benutzt.
 
