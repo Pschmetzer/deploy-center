@@ -1,3 +1,0 @@
-- Fix: `deploys comment-next` stops when its memory file is damaged instead of commenting twice on every waiting pull request; `comment-live` now saves after each comment, so a stopped run does not repeat them.
-- Fix: `deploys config-check` no longer calls `npm install --force` or `prisma --force-reset` a cache killer; only `turbo ... --force` and `vercel build --force` count.
-- Improved: `deploys compress-check` and `deploys cookie-check` check six sites at a time.

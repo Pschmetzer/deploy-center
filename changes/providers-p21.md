@@ -1,1 +1,0 @@
-- `deploys legal-check` checks that the production sites have an imprint and a privacy page, and lists the trackers the home page loads (exit 1 if a page is missing). Read-only.

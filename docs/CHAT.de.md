@@ -13,7 +13,11 @@ Der Chat braucht das Claude Code CLI und mindestens ein gespeichertes, angemelde
 - Return sendet, ⇧Return beginnt eine neue Zeile.
 - Esc oder der Stopp-Knopf beendet die laufende Antwort.
 - ⌘N öffnet einen neuen Chat.
-- Dateien, die du auf das Feld ziehst, kommen als Pfade hinein. Der Chat selbst kann sie nicht lesen.
+- ⌘V fügt ein kopiertes Bild oder eine kopierte Datei ein; eine Datei auf das Feld ziehen tut dasselbe. Bilder sieht der Chat. Jede andere Datei kommt als Pfad hinein, den der Chat selbst nicht lesen kann. Eingefügte Bilder liegen in `~/.config/deploys/chat-images` und verschwinden, wenn du den Chat löschst.
+
+## Seitenleiste
+
+- Ganz unten: wie viel der Woche alle Konten zusammen noch frei haben (der Durchschnitt, unabhängig vom Abo). Ein Klick zeigt jedes Konto und wann sein neues Kontingent beginnt.
 
 ## Modell
 

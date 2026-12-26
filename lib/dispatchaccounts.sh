@@ -227,7 +227,7 @@ dispatch_show() {
   prs="$(gh api "repos/$(jq -r .repo <<<"$b")/pulls?state=all&sort=created&direction=desc&per_page=100&page=1" </dev/null 2>/dev/null)" || die "GitHub did not answer (gh auth status)."
   prs="$(for p in 2 3; do gh api "repos/$(jq -r .repo <<<"$b")/pulls?state=all&sort=created&direction=desc&per_page=100&page=$p" </dev/null 2>/dev/null || true; done | cat <(printf '%s' "$prs") - \
     | jq -s --argjson b "$b" --arg s "$id" 'add // [] | unique_by(.number) | reverse | map(select((.created_at | fromdateiso8601) >= $b.at)
-      | (.title + "\n" + (.body // "")) as $t | [$b.tasks[].id | select(. as $i | $t | contains("dc-task:" + $i))] as $of
+      | (.title + "\n" + (.body // "")) as $t | [$b.tasks[].id | select(. as $i | $t | test("dc-task:" + $i + "(?![0-9])"))] as $of
       | select(($t | contains($s)) or ($of | length) > 0)
       | {number, title, url: .html_url, body: (.body // "")[0:6000], state: (if .merged_at then "merged" else .state end), tasks: $of, updated: (.updated_at | fromdateiso8601)})')"
   b="$(printf '%s' "$prs" | jq -c --argjson b "$b" '. as $p | $b | .prs = $p

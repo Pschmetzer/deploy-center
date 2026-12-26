@@ -148,6 +148,7 @@ coolify_call() {
   # The request is http_call's (lib/http.sh, PRV-130). The doctor asks for the headers with COOLIFY_HEADERS=<file>.
   # shellcheck disable=SC2034  # read by http_call
   local COOLIFY_CA; COOLIFY_CA="$(coolify_cacert "$base")" || return 1
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
   local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${COOLIFY_HEADERS:-}" HTTP_CACERT="${COOLIFY_CA:-}" HTTP_FIX="deploys coolify set-key" HTTP_HINT_FN=coolify_hint \
     HTTP_MSG_JQ='.message // .error // empty' HTTP_SHOW="${path%%\?*}"
   # A plain-http instance the user allowed: http_call takes plain http only when told so.

@@ -1,1 +1,0 @@
-- Einstellungen > Mitteilungen zeigt eine Vorschau, wie eine fertige und eine fehlgeschlagene Deploy-Mitteilung aussieht (auch neutral), mit Knopf für eine Test-Mitteilung.

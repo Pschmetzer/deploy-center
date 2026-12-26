@@ -1,2 +1,0 @@
-- `lib/http.sh`: `http_paginate` reads a paged list (page number, `Link: rel=next` or cursor) with guards against a stuck pointer, endless pages and foreign hosts.
-- Notifications: new formats for Mattermost attachments, Zulip, WeCom and LINE.

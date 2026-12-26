@@ -1,2 +1,0 @@
-- Docs: a cheat sheet to print, and a list that says with which release each `deploys` command came.
-- Website: a shell loop that disconnects every Vercel project without a tool, a check of platforms and certificates in the setup guide, and six questions before you turn auto-deploy off on the home page.

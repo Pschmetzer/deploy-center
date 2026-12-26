@@ -1,1 +1,0 @@
-- Menu bar and Shortcuts no longer report "all live" or "no failed builds" when muted projects wait or a list could not be read; muted PRs are left out of the menu's count. A notification's action works when it starts the app, a hidden project leaves Spotlight at once, and the Shortcuts deploy checks the project again after its question.

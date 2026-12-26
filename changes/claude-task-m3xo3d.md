@@ -1,2 +1,0 @@
-- `deploys disk clear caches` also keeps the cache of a running app whose name is longer than 16 characters.
-- Ctrl-C during `deploys disk clear docker|caches|pip|bun|trash` no longer leaves a temp folder behind.

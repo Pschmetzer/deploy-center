@@ -1,1 +1,0 @@
-- examples/slack-home: a Slack app's Home tab that shows what fails and what waits to the members you list. Read-only; nothing in Slack can start a deploy.

@@ -13,7 +13,11 @@ The chat needs the Claude Code CLI and at least one saved Claude account that is
 - Return sends, ⇧Return starts a new line.
 - Esc or the stop button ends the running answer.
 - ⌘N opens a new chat.
-- Files dropped on the field are added as paths. The chat itself cannot read them.
+- ⌘V adds a copied picture or file; dropping a file on the field does the same. The chat sees pictures. Any other file comes in as a path, which the chat itself cannot read. Pasted pictures are kept in `~/.config/deploys/chat-images` and go when you delete the chat.
+
+## Sidebar
+
+- At the foot: how much of the week all accounts together have free (the average, whatever their plan). A click shows each account and when its new quota starts.
 
 ## Model
 

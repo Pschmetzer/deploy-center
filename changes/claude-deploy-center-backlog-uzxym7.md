@@ -1,5 +1,0 @@
-- The CLI reference now lists the basic `deploys logins` commands (list, check, open, mark, watch, schedule), in English and German.
-- The first-start page now describes the "Connect platforms" step and the fourth step, the autopilot (speed mode, autofix, morning report).
-- `deploys deploy` now says when a deploy is not a new build (Fly.io and Heroku restart, Koyeb and Deno Deploy rebuild, Firebase releases): in `--dry-run`, in `--json` (`deployMeans`), at the start, and in the VS Code, Raycast and MCP integrations.
-- Mac app: the General tab of Settings gets a dot when notifications are switched on in Deploy Center but blocked in System Settings.
-- Mac app: the "Nothing connected yet" screen also offers the other enabled platforms (Netlify, Fly.io, …), each with a button to its tab.

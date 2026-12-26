@@ -13,7 +13,12 @@ struct TodoList: Decodable {
         let note: String?
         let at: Double
         let done: Double?
+        /// What Auto Claude made of it: running, solved, needs_you, failed.
+        struct Claude: Decodable { let status: String; let note: String? }
+        let claude: Claude?
     }
+    struct Auto: Decodable { let on: Bool; let running: Bool }
+    let auto: Auto?
     let refreshed: Double?
     let open: Int
     let items: [Item]
@@ -56,7 +61,7 @@ struct TodoButton: View {
         let n = todo.list?.open ?? 0
         Button { openWindow(id: "todo") } label: {
             HStack(spacing: 5) {
-                Image(systemName: "checklist")
+                Image(systemName: todo.list?.auto?.on == true ? "sparkles" : "checklist")
                 Text(n == 0 ? L("Your list", "Deine Liste") : L("Your list: \(n)", "Deine Liste: \(n)")).lineLimit(1)
             }
             .padding(.horizontal, 10).padding(.vertical, 4)
@@ -84,6 +89,11 @@ struct TodoView: View {
                 Button(L("Look again", "Neu suchen")) { Task { await todo.run(["refresh"], timeout: 300) } }.disabled(todo.busy)
                 if todo.busy { ProgressView().controlSize(.small) }
             }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Toggle(L("Auto Claude", "Auto-Claude"), isOn: Binding(get: { todo.list?.auto?.on == true }, set: { on in Task { await todo.run(["auto", on ? "on" : "off"]) } }))
+                    .toggleStyle(.switch).disabled(todo.busy || todo.list == nil)
+                Text(autoText).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if let e = todo.error { Text(verbatim: e).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
             List {
                 if items(done: false).isEmpty, todo.list != nil { Text(L("Nothing waits for you.", "Nichts wartet auf dich.")).foregroundStyle(.secondary) }
@@ -96,7 +106,28 @@ struct TodoView: View {
             }
         }
         .padding(14).frame(minWidth: 460, minHeight: 320)
-        .task { await todo.load() }
+        .task {
+            // The window follows a running session; the main window's round looks only every two minutes.
+            while !Task.isCancelled { await todo.load(); try? await Task.sleep(nanoseconds: 15_000_000_000) }
+        }
+    }
+
+    private var autoText: String {
+        guard let a = todo.list?.auto, a.on || a.running else {
+            return L("Claude tries every open point by itself and ticks off what it solved. What only you can do stays, with the next step.",
+                     "Claude versucht jeden offenen Punkt selbst und hakt Gelöstes ab. Was nur du kannst, bleibt mit dem nächsten Schritt stehen.")
+        }
+        if !a.on { return L("Off. The running session finishes its points.", "Aus. Die laufende Sitzung macht ihre Punkte noch fertig.") }
+        return a.running ? L("Claude is working on your list.", "Claude arbeitet an deiner Liste.") : L("On. Claude looks for new points every 10 minutes.", "An. Claude sieht alle 10 Minuten nach neuen Punkten.")
+    }
+
+    static func claude(_ c: TodoList.Item.Claude, running: Bool) -> String? {
+        switch c.status {
+        case "running": return running ? L("Claude is on it …", "Claude ist dran …") : nil
+        case "solved": return L("Solved by Claude", "Von Claude gelöst") + (c.note.map { ": " + $0 } ?? "")
+        case "failed": return L("Claude tries again in an hour", "Claude versucht es in einer Stunde erneut") + (c.note.map { ": " + $0 } ?? "")
+        default: return L("Claude needs you", "Claude braucht dich") + (c.note.map { ": " + $0 } ?? "")
+        }
     }
 
     private var trimmed: String { new.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -125,6 +156,9 @@ struct TodoView: View {
                 let about = [Self.kind(i.kind), i.project].compactMap { $0 }.joined(separator: " · ")
                 if !about.isEmpty { Text(verbatim: about).font(.caption).foregroundStyle(.secondary) }
                 if let n = i.note, i.done == nil { Text(verbatim: n).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                if let c = i.claude.flatMap({ Self.claude($0, running: todo.list?.auto?.running == true) }) {
+                    Label { Text(verbatim: c).textSelection(.enabled) } icon: { Image(systemName: "sparkles") }.font(.caption).foregroundStyle(Color.accentColor)
+                }
             }
             Spacer(minLength: 0)
             if let u = i.url.flatMap(URL.init(string:)), u.scheme == "https" { Link(L("Open", "Öffnen"), destination: u) }

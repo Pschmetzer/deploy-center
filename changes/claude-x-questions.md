@@ -1,1 +1,0 @@
-- `deploys questions` shows every open question of your Claude sessions as one list, longest wait first, and sends your answer.

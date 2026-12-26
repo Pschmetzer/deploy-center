@@ -1,2 +1,0 @@
-- A project whose very first deploy failed says "First deploy failed" with its build log, no longer "Never deployed", and counts as failed in the window title, the "Failed" sorting and the jump to the next failure, as in the menu bar.
-- Control room: failed projects follow the same rule as the menu bar, so a deploy you cancelled yourself is not among them.

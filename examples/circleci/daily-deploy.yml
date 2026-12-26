@@ -10,7 +10,7 @@ jobs:
     docker: [{ image: "debian:bookworm-slim" }]
     environment:
       DEPLOYS_SOURCE: circleci
-      DEPLOYS_VERSION: "0.18.0"   # pin a release; update it by hand
+      DEPLOYS_VERSION: "0.19.0"   # pin a release; update it by hand
       VERCEL_CLI_VERSION: "65.12.1"
     steps:
       - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates git nodejs npm >/dev/null

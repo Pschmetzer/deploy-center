@@ -29,4 +29,30 @@ REV="[]"; todo_refresh; REV='[{"id":"pr-a-b-4","kind":"review","text":"Fix","pro
 expect "settled and back: it is on the list again" "$(n '[.items[] | select(.kind == "review")] | length')" "1"
 REV=""; todo_refresh 2>/dev/null
 expect "a source that cannot be read settles nothing" "$(n '[.items[] | select(.kind == "review")] | length')" "1"
+
+# Auto Claude: a stand-in session that solves the first point it gets, leaves the second and names one it never got.
+job_on() { echo "$*" >> "$CONFIG_DIR/job-on"; }; job_off() { echo off >> "$CONFIG_DIR/job-off"; }; lg_snapshot() { echo '{"level":"yellow"}'; }; cp_auto_on() { false; }
+todo_logins() { echo '[{"id":"login-x","kind":"login","text":"Render","project":null,"url":null,"note":null}]'; }
+SAYS=1
+todo_auto_claude() {
+  local in; in="$(cat)"; echo x >> "$CONFIG_DIR/sessions"
+  [ "$SAYS" = 1 ] || { echo '{"is_error":true,"result":"limit reached"}'; return 1; }
+  printf '%s\n' "$in" | sed '1,/^The points:$/d' | jq -c '{structured_output:{points:([{id:.[0].id, status:"solved", note:"done"}] + [.[1:][] | {id, status:"needs_you", note:"your turn"}] + [{id:"99", status:"solved", note:"made up"}])}}'
+}
+rm -f "$TODO_FILE"; echo '{"next":1,"projects":{},"issues":[]}' > "$LE_FILE"; REV='[]'
+x_todo_main add "First" --project ads >/dev/null; x_todo_main add "Second" --project ads >/dev/null; x_todo_main add "Third" --project shop >/dev/null
+x_todo_main auto run --yes >/dev/null
+expect "auto: off, a run starts no session" "$(cat "$CONFIG_DIR/sessions" 2>/dev/null)" ""
+expect "auto: a run needs --yes" "$( (x_todo_main auto run) >/dev/null 2>&1; echo $?)" "2"
+x_todo_main auto on >/dev/null
+expect "auto on: said in the list, the job is installed" "$(n .auto.on):$(grep -c 'todo auto run --yes' "$CONFIG_DIR/job-on")" "true:1"
+x_todo_main auto run --yes >/dev/null
+expect "auto: one session per project" "$(wc -l < "$CONFIG_DIR/sessions" | tr -d ' ')" "2"
+expect "auto: solved is ticked off, the rest says what is missing, sign-ins are left alone" "$(n '[.items[] | [.kind, .claude.status, .claude.note]] | sort')" '[["login",null,null],["own","needs_you","your turn"]]'
+x_todo_main auto run --yes >/dev/null
+expect "auto: what needs you is not tried again" "$(wc -l < "$CONFIG_DIR/sessions" | tr -d ' ')" "2"
+SAYS=0; x_todo_main auto on >/dev/null; x_todo_main auto run --yes >/dev/null; x_todo_main auto run --yes >/dev/null
+expect "auto: on anew tries again; a failed session waits an hour" "$(wc -l < "$CONFIG_DIR/sessions" | tr -d ' '):$(n '[.items[] | select(.kind == "own") | .claude.status]')" '3:["failed"]'
+x_todo_main auto off >/dev/null
+expect "auto off: the job is gone" "$(n .auto.on):$(tail -n 1 "$CONFIG_DIR/job-off")" "false:off"
 exit "$fails"

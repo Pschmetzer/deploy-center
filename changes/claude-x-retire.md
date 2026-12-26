@@ -1,1 +1,0 @@
-- `deploys retire <project>` keeps a checklist for shutting a project down cleanly.

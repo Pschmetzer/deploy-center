@@ -1,2 +1,0 @@
-- `deploys ledger` fails when no project can be read, instead of answering zero.
-- `deploys ledger` counts no skipped builds for a project whose build history cannot be read and says why, and history older than GitHub's one year of activity is marked partial.

@@ -1,1 +1,0 @@
-- Demo mode now also masks project names inside a project's note in the deploy question. Notification delivery is decided by one tested function.
