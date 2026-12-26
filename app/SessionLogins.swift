@@ -80,9 +80,10 @@ enum SessionAccess {
         WebPolicy.under(host, "google.com") ? "Google" : WebPolicy.under(host, "shopify.com") ? "Shopify" : host
     }
 
-    /// Where the tab is and whether it still asks for something.
-    static let asking = common + """
-    return {result: 'ok', asks: [...document.querySelectorAll('input[type=password],input[autocomplete=one-time-code]')].some(shown)};
+    /// What a page shows of a sign-in: a password field, a field for a one-time code, its text.
+    static let look = common + """
+    return {result: 'ok', url: location.href, text: ((document.body && document.body.innerText) || '').slice(0, 5000),
+      password: [...document.querySelectorAll('input[type=password]')].some(shown), code: [...document.querySelectorAll('input[autocomplete=one-time-code]')].some(shown)};
     """
 
     /// What a session calls itself, safe to show: one short line without control or direction characters.
@@ -585,7 +586,7 @@ struct SessionAskForm: View {
             guard show(host) else { return Self.result("no-page") }
             // A notification only while the tab really asks for something.
             if let t = shownTab(host), let on = BrowserCredentials.host(t.web.url?.absoluteString ?? "") {
-                let asks = await run(SessionAccess.asking, ["host": on], in: t.web)["asks"] as? Bool == true
+                let asks = await asks(on, t.web) == true
                 if SessionAccess.isCentral(on) || asks { needsPerson(host) }
             }
             return Self.result("ok")
@@ -713,14 +714,20 @@ struct SessionAskForm: View {
                 lastUse[host] = Date()
                 guard !t.web.isLoading, t.web.url?.absoluteString != was,
                       let on = BrowserCredentials.host(t.web.url?.absoluteString ?? ""), !SessionAccess.isCentral(on) else { continue }
-                let r = await run(SessionAccess.asking, ["host": on], in: t.web)
-                guard r["asks"] as? Bool == false else { continue }
+                guard await asks(on, t.web) == false else { continue }
                 unstick(host)
                 if let central = SessionAccess.central(for: host) { unstick(central) }
             }
             waiting[host] = nil
             Notify.remove(Notify.loginId(host))
         }
+    }
+
+    /// Whether the page still asks for a password or a code; nil when it could not be read.
+    private func asks(_ host: String, _ web: WKWebView) async -> Bool? {
+        let r = await run(SessionAccess.look, ["host": host], in: web)
+        guard r["result"] as? String == "ok" else { return nil }
+        return r["password"] as? Bool == true || r["code"] as? Bool == true
     }
 
     /// Brings the window or tab that waits for the person to the front. Loads nothing; false when there is none.
