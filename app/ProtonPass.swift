@@ -63,14 +63,31 @@ enum ProtonPass {
         guard let found else { return note }
         var saved = 0
         var failed: [(host: String, why: String)] = []
-        for row in found {
+        let plan = split(found, stored: BrowserLogins.store.list())
+        for row in plan.add {
             if let why = BrowserLogins.store.save(host: row.host, user: row.user, password: row.password) {
                 failed.append((row.host, why))
             } else {
                 saved += 1
             }
         }
-        return report(hosts: hosts, found: found.map(\.host), saved: saved, failed: failed) + (note.isEmpty ? "" : " " + note)
+        var text = report(hosts: hosts, found: found.map(\.host), saved: saved, failed: failed)
+        func names(_ h: [String]) -> String { Set(h).sorted().map { Demo.mask($0) }.joined(separator: ", ") }
+        if !plan.kept.isEmpty { text += " " + L("Stored already, not replaced (remove the entry to take it over): ", "Schon gespeichert, nicht ersetzt (zum Übernehmen den Eintrag entfernen): ") + names(plan.kept) }
+        if !plan.unclear.isEmpty { text += " " + L("Several passwords for one user, none taken: ", "Mehrere Passwörter für einen Benutzer, keines übernommen: ") + names(plan.unclear) }
+        return text + (note.isEmpty ? "" : " " + note)
+    }
+
+    /// Nothing stored is replaced, and of two passwords for one user none is guessed. `kept` and `unclear` are host names.
+    static func split(_ rows: [BrowserCredentials.Row], stored: [SavedLogin]) -> (add: [BrowserCredentials.Row], kept: [String], unclear: [String]) {
+        var add: [BrowserCredentials.Row] = [], kept: [String] = [], unclear: [String] = []
+        for row in rows {
+            let twins = rows.filter { $0.host == row.host && $0.user.lowercased() == row.user.lowercased() }
+            if stored.contains(where: { $0.host == row.host && $0.user.lowercased() == row.user.lowercased() }) { kept.append(row.host) }
+            else if twins.contains(where: { $0.password != row.password }) { unclear.append(row.host) }
+            else if !add.contains(where: { $0.host == row.host && $0.user.lowercased() == row.user.lowercased() }) { add.append(row) }
+        }
+        return (add, kept, unclear)
     }
 
     /// One run at a time: a second one would take the first one's sign-in for the person's own and lose it halfway.
