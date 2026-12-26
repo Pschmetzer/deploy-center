@@ -343,19 +343,14 @@ struct TasksSettings: View {
         } message: {
             Text(L("Nothing more is sent for it. You can undo this right after.", "Dafür wird nichts mehr gesendet. Gleich danach kannst du es rückgängig machen."))
         }
-        .alert(L("Import the shared task?", "Geteilte Aufgabe importieren?"),
-               isPresented: Binding(get: { pasted != nil }, set: { if !$0 { pasted = nil } })) {
-            if pasted?.needsRepo == true {
-                TextField(L("owner/repo", "Besitzer/Repo"), text: $pastedRepo)
+        // A sheet, not an alert: the blocks can be opened and read before they come in.
+        .sheet(isPresented: Binding(get: { pasted != nil }, set: { if !$0 { pasted = nil } })) {
+            if let p = pasted {
+                SharedTaskPreview(pasted: p, repo: $pastedRepo) { yes in
+                    pasted = nil
+                    if yes { Task { await run(TaskShare.importArgs(p, repo: pastedRepo), stdin: p.text) } }
+                }
             }
-            Button(L("Import", "Importieren")) {
-                if let p = pasted { Task { await run(TaskShare.importArgs(p, repo: pastedRepo), stdin: p.text) } }
-                pasted = nil
-            }
-            .disabled(pasted?.needsRepo == true && !TaskShare.validRepo(pastedRepo))
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { pasted = nil }
-        } message: {
-            Text(pasted.map { TaskShare.summary($0) + ($0.needsRepo ? L(" Which repo is it for?", " Für welches Repo ist sie?") : "") } ?? "")
         }
         .confirmationDialog(L("Delete the block “\(deletingBlock?.name ?? "")”?", "Baustein „\(deletingBlock?.name ?? "")“ löschen?"),
                             isPresented: Binding(get: { deletingBlock != nil }, set: { if !$0 { deletingBlock = nil } }), titleVisibility: .visible) {
@@ -1050,6 +1045,55 @@ struct TaskBlockEditor: View {
     }
 }
 
+/// One block of an import, closed to its name; opened, the whole text as it will be sent.
+private struct ImportedBlock: View {
+    let block: TaskBlock
+    var body: some View {
+        DisclosureGroup {
+            Text(verbatim: block.text).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+        } label: {
+            Label(block.name, systemImage: "text.alignleft")
+        }
+    }
+}
+
+private var readBeforeImport: String {
+    L("Claude later runs this text on your repos. Open each block and read it before you import.",
+      "Diesen Text führt Claude später auf deinen Repos aus. Klapp jeden Baustein auf und lies ihn vor dem Import.")
+}
+
+/// A shared task from the clipboard; nothing is changed until "Import".
+private struct SharedTaskPreview: View {
+    let pasted: TaskShare.Pasted
+    @Binding var repo: String
+    let done: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Import the shared task?", "Geteilte Aufgabe importieren?")).font(.headline)
+            Text(TaskShare.summary(pasted)).font(.caption).foregroundStyle(.secondary)
+            Text(readBeforeImport).font(.callout)
+            List {
+                ForEach(Array(pasted.contents.enumerated()), id: \.offset) { ImportedBlock(block: $0.element) }
+            }
+            .frame(minHeight: 220)
+            if pasted.needsRepo {
+                TextField(L("Which repo is it for? owner/repo", "Für welches Repo ist sie? Besitzer/Repo"), text: $repo)
+                    .textFieldStyle(.roundedBorder)
+            }
+            HStack {
+                Spacer()
+                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(false) }.keyboardShortcut(.cancelAction)
+                Button(L("Import", "Importieren")) { done(true) }.keyboardShortcut(.defaultAction)
+                    .disabled(pasted.needsRepo && !TaskShare.validRepo(repo))
+            }
+        }
+        .padding()
+        .frame(width: 520)
+    }
+}
+
 /// What an import would add; nothing is changed until "Import".
 private struct TasksImportPreview: View {
     let blocks: [TaskBlock]
@@ -1061,8 +1105,9 @@ private struct TasksImportPreview: View {
             Text(L("Import tasks", "Aufgaben importieren")).font(.headline)
             Text(L("New here (added next to what you have; tasks come switched off):",
                    "Neu (kommt zu deinen dazu; Aufgaben kommen ausgeschaltet):")).font(.caption).foregroundStyle(.secondary)
+            if !blocks.isEmpty { Text(readBeforeImport).font(.callout) }
             List {
-                ForEach(blocks) { b in Label(b.name, systemImage: "text.alignleft") }
+                ForEach(blocks) { b in ImportedBlock(block: b) }
                 ForEach(tasks) { t in Label(Demo.mask(t.repo) + " · " + TasksSettings.scheduleText(t.schedule), systemImage: "clock") }
             }
             .frame(minHeight: 180)
