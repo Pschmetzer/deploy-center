@@ -72,6 +72,7 @@ cmd_deploy() {
       r="$(lookup "$p")" || group_stop "$p" "$count"
       plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"; label="$(meta_str "$plat" label)"
       frozen_for "$p"
+      [ "$count" = 1 ] || sha=""   # the commit pinned for one member is not the next one's
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
       if [ -n "$ref" ]; then
         [ "$count" = 1 ] || die "--ref is for one project, not a group"
@@ -92,6 +93,11 @@ cmd_deploy() {
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
+      # The two-person rule, as deploy_one and `<p> deploy` ask it; a preview needs no approval.
+      if [ -z "$pv" ] && team_on; then
+        gsha="$(DEPLOYS_FORCE_REASON="$force" team_gate_start "$plat" "${p#*:}" "$pid" "$sha")" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
+        [ -z "$gsha" ] || sha="$gsha"
+      fi
       out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
       ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
       journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
