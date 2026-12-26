@@ -69,11 +69,11 @@ enum SessionAccess {
         !reload && !automatic && !finished && current != nil && current == central(for: host)
     }
 
-    /// The host's login cookies by name, domain and expiry date (no values): a new one since the person was asked means the
+    /// The host's login cookies by name, domain and day of expiry (no values): a new one since the person was asked means the
     /// sign-in is through, also when the tab still shows the sign-in page.
     static func loginKeys(_ cookies: [(name: String, domain: String, expires: Date?)], host: String) -> Set<String> {
         Set(cookies.filter { covers($0.domain, host) && looksLikeLogin($0.name) }
-            .map { "\($0.name) \($0.domain) \(Int($0.expires?.timeIntervalSince1970 ?? 0))" })
+            .map { "\($0.name) \($0.domain) \(Int(($0.expires?.timeIntervalSince1970 ?? 0) / 86_400))" })
     }
 
     /// How long an open sign-in holds off a restart: long enough to confirm on the phone, short enough for a forgotten tab.
