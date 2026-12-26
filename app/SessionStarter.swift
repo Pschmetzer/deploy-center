@@ -53,6 +53,19 @@ enum Starter {
     static func arguments(repo: String, sessions: Int) -> [String] {
         ["dispatch", "start", "--repo", repo] + (sessions > 0 ? ["--sessions", String(sessions)] : []) + ["--yes", "-", "--json"]
     }
+    /// A start without an answer may run anyway: its project is held for a while, like an unsure deploy. Kept over a restart.
+    static let unsureKey = "starterUnsure"
+    /// The saved holds that still count, by project (seconds since 1970). Pure.
+    static func holds(_ saved: [String: Double], now: Date) -> [String: Double] {
+        saved.filter { now.timeIntervalSince1970 - $0.value < Timing.unsureWait }
+    }
+    /// Said instead of "try again" after a start that got no answer. Pure.
+    static func unsureNote(since: Double) -> String {
+        let until = uiTime(Date(timeIntervalSince1970: since + Timing.unsureWait))
+        return L("No answer in time. The sessions may already be running: look under “Waiting for room” and at claude.ai/code first. Start is locked for this project until \(until).",
+                 "Keine Antwort in der Zeit. Die Sitzungen können schon laufen: erst unter „Warten auf Platz“ und auf claude.ai/code nachsehen. Starten ist für dieses Projekt bis \(until) gesperrt.")
+    }
+
     static func approve() throws {
         try NewCloudSession.openTerminal("#!/bin/zsh -l\n\(ChatGPTHandover.quoted(Tool.path)) dispatch approve\n")
     }
@@ -68,6 +81,7 @@ struct SessionStarterView: View {
     @State private var result: StarterResult?
     @State private var failure: String?
     @State private var busy = false
+    @State private var unsure = Starter.holds(UserDefaults.standard.dictionary(forKey: Starter.unsureKey) as? [String: Double] ?? [:], now: Date())
     private static let draft = "starter"
 
     private var tasks: [String] { NewCloudSession.tasks(drafts.texts[Self.draft] ?? "") }
@@ -97,11 +111,12 @@ struct SessionStarterView: View {
                 HStack {
                     Button(L("Start", "Starten")) { Task { await start() } }
                         .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
-                        .disabled(busy || tasks.isEmpty || !NewCloudSession.validRepo(repo))
+                        .disabled(busy || tasks.isEmpty || !NewCloudSession.validRepo(repo) || unsure[repo] != nil)
                     if busy { ProgressView().controlSize(.small); Text(L("Starting …", "Starte …")).font(.callout).foregroundStyle(.secondary) }
                     if let result, !busy { Text(result.summary).font(.callout) }
                 }
                 if let failure { ErrorText(failure) }
+                if let since = unsure[repo] { ErrorText(Starter.unsureNote(since: since)) }
                 if let result, !busy { started(result) }
                 if !waiting.isEmpty { waitingList }
                 Divider()
@@ -112,6 +127,8 @@ struct SessionStarterView: View {
         .task {
             repos = (try? await Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)) ?? []
             while !Task.isCancelled {
+                let live = Starter.holds(unsure, now: Date())
+                if live != unsure { unsure = live }
                 if !PollPace.screensAsleep, !busy { await load() }
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
@@ -179,13 +196,18 @@ struct SessionStarterView: View {
     }
 
     private func start() async {
-        let text = drafts.texts[Self.draft] ?? "", list = tasks
+        let text = drafts.texts[Self.draft] ?? "", list = tasks, project = repo
+        guard Starter.holds(unsure, now: Date())[project] == nil else { return }
         busy = true; failure = nil; result = nil
         do {
             // Every account may be asked for its quota first, and each session takes a few seconds.
             let d = try await Tool.run(Starter.arguments(repo: repo, sessions: sessions), stdin: list.joined(separator: "\n") + "\n", timeout: 600)
             result = try JSONDecoder().decode(StarterResult.self, from: d)
             drafts.sent(text, from: Self.draft)
+        } catch let e as ToolError where e.timedOut {
+            unsure = Starter.holds(unsure, now: Date())
+            unsure[project] = Date().timeIntervalSince1970
+            UserDefaults.standard.set(unsure, forKey: Starter.unsureKey)
         } catch { failure = (error as? ToolError)?.message ?? error.localizedDescription }
         busy = false
         await load()

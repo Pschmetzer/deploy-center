@@ -1,0 +1,1 @@
+- Hand out tasks: when a start gets no answer in time, the app no longer says "try again". It says the sessions may already run and locks Start for that project for 10 minutes.
