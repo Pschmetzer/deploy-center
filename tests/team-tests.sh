@@ -575,7 +575,34 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
   jq -c '. + {approvalsFromGroups:0}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
   expect "groups: overrides.json cannot lower it" "$("${D[@]}" config --json | jq -r '.projects.web.approvalsFromGroups.value')" "1"
   cp "$tmp/ov.g" "$DEPLOYS_CONFIG/overrides.json"
-  printf '%s\n' '{"version":1,"approverGroups":{"ops":["@acme/ops", 3, "dev-one"],"dev":["Dev-One"]},"projects":{"a":{"approvalsFromGroups":11}}}' > "$tmp/grp-bad.json"
+  # GitHub teams in approverGroups and observers: members read from GitHub, not readable stays closed.
+  members() { local t="$1"; shift; jq -nc '$ARGS.positional | map({login:.})' --args "$@" > "$FIX/api/orgs_acme_teams_${t}_members_per_page_100.json"; }
+  ask() { rm -rf "$DEPLOYS_CONFIG/team-cache"; GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null | jq -c '[.ready, .groups.have]'; }
+  setg '{"dev":["@acme/dev"],"ops":["@Acme/Ops"]}' 2
+  members dev Dev-Two dev-three; members ops dev-five
+  expect "group teams: their members' approvals count for the group" "$(ask)" '[true,["dev","ops"]]'
+  members ops dev-two; members dev dev-two
+  expect "group teams: one person in both teams covers one group only" "$(ask)" '[false,["dev"]]'
+  rm "$FIX/api/orgs_acme_teams_ops_members_per_page_100.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --yes 2>&1)"; rc=$?
+  expect "group teams: an unreadable team shuts the deploy" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+  has "group teams: it names the team" "$out" 'The members of @acme/ops ("approverGroups") could not be read'
+  # A GitHub team says nothing about GitLab usernames: for a GitLab repo it counts nobody.
+  members ops dev-two
+  got="$(export DEPLOYS_LIB=1; . ./deploys >/dev/null 2>&1; set +e
+    team_groups '{"projects":{"web":{"approvalsFromGroups":{"value":1},"approverGroups":{"value":{"ops":["@acme/ops"]}}}}}' web '{"have":[{"user":"dev-two"}]}' gitlab.com/acme/shop | jq -c .groupsHave)"
+  expect "group teams: not counted for a GitLab repo" "$got" '[]'
+  cp "$tmp/shop.keep" "$f"
+  echo '{"observers":["@acme/interns"]}' > "$DEPLOYS_CONFIG/overrides.json"
+  ro() { rm -rf "$DEPLOYS_CONFIG/team-cache"; "${D[@]}" config --json | jq -r '.readonly | "\(.value) \(.from)"'; }
+  members interns Dev-One
+  expect "observer team: a member is an observer" "$(ro)" "true observers in overrides.json"
+  members interns someone-else
+  expect "observer team: not a member, not an observer" "$(ro)" "false default"
+  rm "$FIX/api/orgs_acme_teams_interns_members_per_page_100.json"
+  has "observer team: not readable counts as observer" "$(ro)" "true observers listed, and the members of @acme/interns cannot be read"
+  cp "$tmp/ov.g" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+  printf '%s\n' '{"version":1,"approverGroups":{"ops":["@acme", 3, "dev-one"],"dev":["Dev-One"]},"projects":{"a":{"approvalsFromGroups":11}}}' > "$tmp/grp-bad.json"
   out="$("${D[@]}" team validate "$tmp/grp-bad.json" 2>&1)"; rc=$?
   expect "validate: approverGroups takes logins, approvalsFromGroups 0 to 10" "$rc:$(echo "$out" | grep -c 'is not a GitHub login\|approvalsFromGroups: must be a whole number\|dev-one is in dev and ops; a person belongs to one group')" "1:4"
   exit "$fails"
