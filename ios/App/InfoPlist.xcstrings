@@ -18,8 +18,15 @@
     "NSFaceIDUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Face ID bestätigt jeden Deploy, jeden Abbruch und jedes Zurückrollen." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Face ID confirms each deploy, cancel and rollback." } }
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Face ID bestätigt jeden Deploy, jeden Abbruch, jedes Zurückrollen und jeden Befehl, der auf deinem Mac etwas ändert." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Face ID confirms each deploy, cancel and rollback, and every command that changes something on your Mac." } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Der Mac-Bildschirm wird angezeigt und ein schlafender Mac geweckt, über dein eigenes Netzwerk oder Tailscale; nichts verlässt es." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The Mac screen is shown, and a sleeping Mac is woken, over your own network or Tailscale; nothing leaves it." } }
       }
     },
     "NSMicrophoneUsageDescription" : {
