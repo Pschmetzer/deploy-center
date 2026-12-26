@@ -99,7 +99,7 @@
     "name": "Fragt deploys rollback, bevor es startet?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Das Projekt zu nennen ist das Ja, es startet also sofort. Führ es vorher mit --dry-run aus, um das Deploy zu sehen, zu dem es zurückginge."
+     "text": "Ja. Im Terminal fragt es [y/N]; ohne Terminal (Skript, Cron, CI) bricht es ab, außer du gibst --yes an. Führ es vorher mit --dry-run aus, um das Deploy zu sehen, zu dem es zurückginge."
     }
    },
    {
@@ -167,8 +167,8 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Im Terminal: zuerst die Liste"><code class="language-bash">deploys deploy-changed              # die Liste: was live ginge, und warum
 deploys deploy-changed --yes        # jetzt startet es
 deploys rollback shop-web --dry-run # wohin ein Rollback zurückginge
-deploys rollback shop-web           # der Befehl ist das Ja</code></pre>
-<p><code>deploy-changed</code> ohne <code>--yes</code> zeigt, was gehen würde, und startet nichts. Ein einfaches <code>deploys deploy shop-web</code> oder <code>deploys rollback shop-web</code> nennt ein Projekt, also ist der Befehl selbst das Ja; <code>--dry-run</code> zeigt vorher das Ziel eines Rollbacks. In Skripten ändert sich nichts: Ein Skript tut nur, was du hineingeschrieben hast.</p>
+deploys rollback shop-web           # fragt vorher [y/N]</code></pre>
+<p><code>deploy-changed</code> ohne <code>--yes</code> zeigt, was gehen würde, und startet nichts. Ein einfaches <code>deploys deploy shop-web</code> oder <code>deploys rollback shop-web</code> nennt ein Projekt und fragt im Terminal [y/N]; <code>--dry-run</code> zeigt vorher das Ziel eines Rollbacks. Ohne Terminal, etwa in einem Skript, startet nichts, außer der Befehl enthält <code>--yes</code>.</p>
 <h2 id="schedules">Zeitpläne sind ein Ja, das du einmal gibst</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Zeitpläne sind ein Ja, das du einmal gibst"><code class="language-bash">deploys schedule daily 09:00 --when-green   # das hast du einmal so gewählt
 deploys prepare on 08:30                    # prüft und speichert die Liste; startet nichts
@@ -179,7 +179,7 @@ deploys speed set deploy off                # der Speed-Modus mergt, du deployst
 <h2 id="limits">Was es nicht ist</h2>
 <p>Es ist keine Grenze und keine Sperre für deine eigenen Entscheidungen: Sagst du Ja, geht es los, auch für viele Projekte auf einmal. Und es schützt nicht vor anderen Werkzeugen. Ein Vercel-Deploy-Hook, ein GitHub-Workflow oder der Klick eines Teammitglieds im Dashboard baut weiter; <code>deploys triggers</code> listet die Hooks und Workflows, die es sieht.</p>
 <h2 id="faq">Fragen</h2>
-  <details><summary>Fragt deploys rollback, bevor es startet?</summary><p>Nein. Das Projekt zu nennen ist das Ja, es startet also sofort. Führ es vorher mit <code>--dry-run</code> aus, um das Deploy zu sehen, zu dem es zurückginge.</p></details>
+  <details><summary>Fragt deploys rollback, bevor es startet?</summary><p>Ja. Im Terminal fragt es [y/N]; ohne Terminal (Skript, Cron, CI) bricht es ab, außer du gibst <code>--yes</code> an. Führ es vorher mit <code>--dry-run</code> aus, um das Deploy zu sehen, zu dem es zurückginge.</p></details>
   <details><summary>Kann Claude ohne mich deployen?</summary><p>Nur, wenn du <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> setzt, und dann fragt der Server dich selbst vor jedem Deploy oder Rollback; ein Agent kann nicht für dich antworten.</p></details>
   <details><summary>Ist ein täglicher Zeitplan eine Ausnahme?</summary><p>Nein. Er ist das Ja, das du beim Einrichten einmal gegeben hast. <code>deploys schedule daily</code> ist aus, bis du es einschaltest, und <code>schedule skip-next</code> lässt einen Lauf aus.</p></details>
 
