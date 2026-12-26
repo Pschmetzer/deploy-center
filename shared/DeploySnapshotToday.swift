@@ -73,6 +73,12 @@ extension DeploySnapshot {
         struct Control: Codable, Equatable {
             let stuck: Int, asking: Int, waiting: Int
         }
+        /// What the control room's heading is made of, counted before the list is grouped and cut. `old`: stopped or
+        /// stuck for more than `oldHours`, counted apart from `stopped`. Nil from older apps.
+        struct Counts: Codable, Equatable {
+            var failed = 0, waiting = 0, stopped = 0, old = 0, conflicts = 0, mac = 0
+            static let oldHours = 7 * 24
+        }
         /// The start of the day the numbers belong to: on another day the widget shows them as unknown.
         let day: Date
         var sessions: Sessions? = nil
@@ -89,6 +95,7 @@ extension DeploySnapshot {
         var attention: [Item] = []
         /// How many items there were before the cut to eight, for "+N more".
         var attentionTotal: Int = 0
+        var counts: Counts? = nil
 
         static let maxItems = 8
         /// Most urgent first: failed deploys, a red Mac, conflicts, sessions that wait on you, stopped, stuck.

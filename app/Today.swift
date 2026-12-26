@@ -83,6 +83,8 @@ enum TodaySummary {
         typealias Item = DeploySnapshot.Today.Item
         var items: [Item] = failed.map { Item(kind: .failed, title: $0.name, detail: $0.platform) }
 
+        var counts = DeploySnapshot.Today.Counts()
+        counts.failed = failed.count
         var sessions: DeploySnapshot.Today.Sessions?
         if let d = desktop {
             let t = d.totals
@@ -92,6 +94,9 @@ enum TodaySummary {
             for a in d.accounts {
                 let account = d.accounts.count > 1 ? (demo ? L("Account", "Konto") : a.label) : ""
                 for s in a.sessions where s.state == "waiting" || s.state == "stopped" {
+                    if s.state == "waiting" { counts.waiting += 1 }
+                    else if (s.idleHours ?? 0) > DeploySnapshot.Today.Counts.oldHours { counts.old += 1 }
+                    else { counts.stopped += 1 }
                     let name = mask(s.title.isEmpty ? s.folder : s.title)
                     let kind: DeploySnapshot.Today.Item.Kind = s.state == "waiting" ? .waiting : .stopped
                     if let i = rows.firstIndex(where: { $0.kind == kind && $0.name == name && $0.account == account }) {
@@ -117,6 +122,9 @@ enum TodaySummary {
             sessions?.cloudWaiting = c.summary.waiting
             sessions?.cloudStuck = c.summary.stuck
             for r in c.sessions where r.state == "waiting" || r.state == "stuck" {
+                if r.state == "waiting" { counts.waiting += 1 }
+                else if (r.idleMinutes ?? 0) > DeploySnapshot.Today.Counts.oldHours * 60 { counts.old += 1 }
+                else { counts.stopped += 1 }
                 let title = mask(r.title ?? r.branch), ref: String? = demo ? nil : r.id
                 items.append(r.state == "waiting" ? Item(kind: .waiting, title: title, detail: L("cloud, waits on you", "Cloud, wartet auf dich"), ref: ref)
                                                   : Item(kind: .stuck, title: title, detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still"), ref: ref))
@@ -127,6 +135,7 @@ enum TodaySummary {
         if let p = prs, let s = p.summary {
             prRow = .init(mergedToday: s.mergedToday ?? 0, conflicts: s.conflicts ?? (p.conflicts?.count ?? 0),
                           partial: (p.errors ?? []).isEmpty ? nil : true)
+            counts.conflicts = p.conflicts?.count ?? 0
             for r in p.conflicts ?? [] {
                 items.append(Item(kind: .conflict, title: "\(mask(r.repo))#\(r.pr)",
                                   detail: demo ? L("merge conflict", "Merge-Konflikt") : (r.title ?? L("merge conflict", "Merge-Konflikt"))))
@@ -139,13 +148,14 @@ enum TodaySummary {
                         checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil, swapUsedGB: extra.swapUsedGB,
                         loadPerCore: extra.loadPerCore, celsius: extra.celsius, history: extra.history.isEmpty ? nil : extra.history)
             if level == "red" {
+                counts.mac = 1
                 items.append(Item(kind: .mac, title: L("Mac is overloaded", "Mac ist überlastet"),
                                   detail: memory?.freeGB.map { L("\($0) GB free", "\($0) GB frei") } ?? L("load is red", "Last ist rot")))
             }
         }
 
         return .init(day: calendar.startOfDay(for: now), sessions: sessions, deploys: deploys(journal, now: now, calendar: calendar),
-                     prs: prRow, mac: mac, attention: DeploySnapshot.Today.sorted(items), attentionTotal: items.count)
+                     prs: prRow, mac: mac, attention: DeploySnapshot.Today.sorted(items), attentionTotal: items.count, counts: counts)
     }
 }
 

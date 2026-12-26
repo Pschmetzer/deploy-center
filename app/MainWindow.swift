@@ -467,7 +467,8 @@ struct ContentView: View {
             Divider()
             SinceCardView(waiting: store.waiting.projects, history: { journalKind = $0; showJournal = true }, showWaiting: { showAllNow = true; onlyChangedNow = true })
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
+            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } },
+                        showFailed: { showAllNow = true; if !search.lowercased().contains("is:failed") { search = SearchQuery.toggledFailed(search) } })   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {

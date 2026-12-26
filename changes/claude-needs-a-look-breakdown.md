@@ -1,0 +1,1 @@
+- Mac app: the control room's heading now says what needs a look (failed builds, waiting and stopped sessions, conflicts), each number leads there, and sessions stopped for over a week are counted apart.
