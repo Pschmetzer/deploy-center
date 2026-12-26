@@ -1,0 +1,1 @@
+- Mac app: in the question to save a new Anthropic key at Vercel, Return now cancels instead of saving.

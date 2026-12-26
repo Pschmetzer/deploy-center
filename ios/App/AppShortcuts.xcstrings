@@ -223,36 +223,36 @@
         }
       }
     },
-    "How is the Mac in ${applicationName}": {
+    "How is the computer in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie geht es dem Mac in ${applicationName}"
+            "value": "Wie geht es dem Computer in ${applicationName}"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How is the Mac in ${applicationName}"
+            "value": "How is the computer in ${applicationName}"
           }
         }
       }
     },
-    "How is my Mac in ${applicationName}": {
+    "How is my computer in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie geht es meinem Mac in ${applicationName}"
+            "value": "Wie geht es meinem Computer in ${applicationName}"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How is my Mac in ${applicationName}"
+            "value": "How is my computer in ${applicationName}"
           }
         }
       }
@@ -274,19 +274,19 @@
         }
       }
     },
-    "Lock the Mac with ${applicationName}": {
+    "Lock the computer with ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sperre den Mac mit ${applicationName}"
+            "value": "Sperre den Computer mit ${applicationName}"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lock the Mac with ${applicationName}"
+            "value": "Lock the computer with ${applicationName}"
           }
         }
       }

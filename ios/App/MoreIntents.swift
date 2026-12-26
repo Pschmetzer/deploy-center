@@ -13,7 +13,7 @@ import Foundation
 
 struct FreezeTodayIntent: AppIntent {
     static let title: LocalizedStringResource = "Is there a freeze?"
-    static let description = IntentDescription("Whether deploys are closed right now, from what the Mac said last.")
+    static let description = IntentDescription("Whether deploys are closed right now, from what your computer said last.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
@@ -24,7 +24,7 @@ struct FreezeTodayIntent: AppIntent {
 
 struct OnCallIntent: AppIntent {
     static let title: LocalizedStringResource = "Who is on call?"
-    static let description = IntentDescription("Who is on call, from what the Mac said last.")
+    static let description = IntentDescription("Who is on call, from what your computer said last.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
@@ -36,7 +36,7 @@ struct OnCallIntent: AppIntent {
 /// Read only, so not named like the intents that act on a host (check-security.py holds those to opening the app).
 struct TodayCountIntent: AppIntent {
     static let title: LocalizedStringResource = "Deploys today"
-    static let description = IntentDescription("How many deploys ran today, from what the Mac counted.")
+    static let description = IntentDescription("How many deploys ran today, from what your computer counted.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     /// Not known is an error, not 0: an automation would read 0 as "nothing ran".
@@ -49,7 +49,7 @@ struct TodayCountIntent: AppIntent {
 
 struct MonthCostIntent: AppIntent {
     static let title: LocalizedStringResource = "What does it cost this month?"
-    static let description = IntentDescription("The month's build costs, from what the Mac worked out.")
+    static let description = IntentDescription("The month's build costs, from what your computer worked out.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Double> {

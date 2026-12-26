@@ -44,7 +44,7 @@ It needs Node.js and Chrome; `setup` installs `playwright-core` from npm into th
 
 ## Your list
 
-Some things no code change settles: a missing key, a database migration, a review, an expired sign-in. They are on one list to tick off, behind the chip **Your list** in the main window (`deploys todo`).
+Some things no code change settles: a missing key, a database migration, a review, an expired sign-in. They are on one list to tick off, under **Windows → Your list** in the main window (`deploys todo`).
 
 - **By itself**: live errors where Claude found nothing to change in the code or gave up, with what it says you have to do; pull requests that wait for a review; expired sign-ins. They go by themselves once they are settled. The app looks every 15 minutes while its main window is open.
 - **Your own**: type it in the window, or `deploys todo add "text" --project <p> --url <https…> --note "how"`. A Claude session can add points the same way.

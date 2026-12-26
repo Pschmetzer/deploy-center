@@ -253,6 +253,8 @@ lib 'vercel_cli_unpause alpha' >/dev/null; rc=$?
 expect "unpause without a terminal and without --yes: nothing sent" "$rc:$(calls '--method POST')" "1:0"
 fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null; rc=$?
 expect "unpause --yes: one POST" "$rc:$(calls 'projects/prj_alpha/unpause.*--method POST')" "0:1"
+fresh; out="$(lib 'DEPLOYS_JOURNAL="$DEPLOYS_CONFIG/j.jsonl"; vercel_cli_unpause alpha --yes >/dev/null; jq -r .result "$DEPLOYS_JOURNAL"')"
+expect "unpause: journaled as a note, no deploy" "$out" "note"
 printf '{"id":"prj_alpha","name":"alpha","paused":false}\n200\n' > "$fx/GET_v9_projects_alpha.json"
 fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null
 expect "not paused: nothing sent" "$(calls '--method POST')" "0"
