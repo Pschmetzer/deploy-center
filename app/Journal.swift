@@ -592,11 +592,23 @@ struct JournalRowActions {
     /// A `deploycenter://` link that shows the project in the main window or opens its build log.
     var inApp: ((JournalEntry, DeepLink.Kind) -> URL?)?
 
+    /// Why deploy and rollback cannot happen for this entry's project now, nil when they can.
+    var blocked: ((JournalEntry) -> String?)?
+
+    /// The same conditions the main window asks before it opens its question (`ListKeys.canDeploy`). Pure.
+    @MainActor static func blockedReason(_ i: Item?, observer: Bool) -> String? {
+        if observer { return L("observer mode", "Beobachter-Modus") }
+        guard let i else { return L("project is not in the list", "Projekt ist nicht in der Liste") }
+        if !i.deployable { return L("cannot be deployed from here", "von hier nicht deploybar") }
+        return i.state.isActive ? L("a deploy is running", "ein Deploy läuft") : nil
+    }
+
     /// Set once by the app at start; the history picks it up without its callers passing a store.
     @MainActor static var shared = JournalRowActions()
 
     enum Kind: String, Equatable { case redeploy, rollback, openURL, diff, show, log }
-    struct Entry: Equatable { let kind: Kind; let title: String }
+    /// `blocked`: the line shows greyed out, with this reason.
+    struct Entry: Equatable { let kind: Kind; let title: String; var blocked: String? = nil }
 
     /// The entry each project serves now, by entry id: the newest of live, forced and rollback per project,
     /// when that one is a deploy (after a rollback no older line is the current one). Pure.
@@ -612,11 +624,12 @@ struct JournalRowActions {
 
     /// The menu lines for an entry, in order. Pure. A rollback always starts from what is live now, so it is
     /// offered on that entry only (`serving`); a deploy not for one that was skipped or cancelled.
-    func entries(for e: JournalEntry, serving: Set<String>) -> [Entry] {
+    @MainActor func entries(for e: JournalEntry, serving: Set<String>) -> [Entry] {
         var out: [Entry] = []
+        let why = blocked?(e)
         let ran: Bool = [.live, .forced, .failed, .preview, .rollback].contains(e.kind)
-        if redeploy != nil, ran { out.append(Entry(kind: .redeploy, title: L("Deploy the newest state …", "Neuesten Stand deployen …"))) }
-        if rollback != nil, serving.contains(e.id) { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
+        if redeploy != nil, ran { out.append(Entry(kind: .redeploy, title: L("Deploy the newest state …", "Neuesten Stand deployen …"), blocked: why)) }
+        if rollback != nil, serving.contains(e.id) { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"), blocked: why)) }
         if url?(e) != nil { out.append(Entry(kind: .openURL, title: L("Open the site", "Seite öffnen"))) }
         if diff?(e) != nil { out.append(Entry(kind: .diff, title: L("Show the changes on GitHub", "Änderungen auf GitHub zeigen"))) }
         if inApp?(e, .select) != nil { out.append(Entry(kind: .show, title: L("Show in the main window", "Im Hauptfenster zeigen"))) }
@@ -643,6 +656,7 @@ struct JournalRowActions {
         var a = JournalRowActions()
         a.redeploy = { e in if let i = item(e), ListKeys.canDeploy(i, observer: store.observer) { store.pendingAskDeploy = i } }
         a.rollback = { e in if let i = item(e), i.deployable { store.pendingRollback = Store.key(i) } }
+        a.blocked = { e in blockedReason(item(e), observer: store.observer) }
         a.url = { e in
             guard let i = item(e), let d = i.domain ?? i.link, let u = URL(string: d.contains("://") ? d : "https://" + d), u.scheme == "https" || u.scheme == "http" else { return nil }
             return u
@@ -936,7 +950,9 @@ struct JournalView: View {
         let more = JournalRowActions.shared.entries(for: e, serving: serving)
         if !more.isEmpty {
             Divider()
-            ForEach(more, id: \.kind) { m in Button(m.title) { run(m.kind, e) } }
+            ForEach(more, id: \.kind) { m in
+                Button(m.blocked.map { m.title + " (" + $0 + ")" } ?? m.title) { run(m.kind, e) }.disabled(m.blocked != nil)
+            }
         }
     }
 

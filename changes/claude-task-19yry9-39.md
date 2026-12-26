@@ -1,0 +1,1 @@
+- Mac app, history: "Deploy" and "Roll back" are greyed out with the reason for removed or not deployable projects and in observer mode, instead of closing the history and doing nothing.

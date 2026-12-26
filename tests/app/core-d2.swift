@@ -95,6 +95,16 @@ import AppKit
     expect("row menu: live offers deploy, rollback, site", acts.entries(for: live, serving: now).map(\.kind.rawValue), ["redeploy", "rollback", "openURL"])
     expect("row menu: skipped offers only the site", acts.entries(for: skipped, serving: now).map(\.kind.rawValue), ["openURL"])
     expect("row menu: nothing wired, nothing shown", JournalRowActions().entries(for: live, serving: now).count, 0)
+    // A project that is gone, cannot be deployed or is watched only: deploy and rollback are greyed out with the reason.
+    var idle = item(); idle.lastState = "READY"
+    var fixed = idle; fixed.deployable = false
+    var running = idle; running.lastState = "BUILDING"
+    expect("row menu: a deployable project is not blocked", JournalRowActions.blockedReason(idle, observer: false) == nil, true)
+    expect("row menu: removed, not deployable, running, observer are blocked",
+           [JournalRowActions.blockedReason(nil, observer: false), JournalRowActions.blockedReason(fixed, observer: false),
+            JournalRowActions.blockedReason(running, observer: false), JournalRowActions.blockedReason(idle, observer: true)].map { $0 != nil }, [true, true, true, true])
+    var watching = acts; watching.blocked = { _ in "why" }
+    expect("row menu: the reason is on deploy and rollback only", watching.entries(for: live, serving: now).map { $0.blocked ?? "-" }, ["why", "why", "-"])
     func menuEntry(_ t: Double, _ result: String, _ platform: String = "vercel") -> JournalEntry {
         JournalEntry(at: Date(timeIntervalSince1970: t), platform: platform, name: "p", result: result, seconds: nil, detail: nil)
     }
