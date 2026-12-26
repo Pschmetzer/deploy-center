@@ -64,8 +64,10 @@ mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4,
 `tsc` mit 4 GB Heap oder mehr und jeder Lauf über 4 GB Speicher wiegen mindestens 2, alles andere 1. Ein Lauf ist der
 ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf status` zeigt die Läufe mit Gewicht. Ebenso zählen
 Compiler- und Testläufe außerhalb von node (`cargo build|test|check|clippy|nextest`, `swift build|test`,
-`go build|test|vet`, `pytest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`), nicht aber die Hintergrund-Builds eines Editors; sie werden nur gezählt,
-nie beendet, angehalten oder heruntergestuft.
+`go build|test|vet`, `pytest`, `python -m unittest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`, `deno test`,
+`dotnet build|test|publish`, `rspec`, `mix test`, `flutter build|test`, Build- und Testläufe von `gradle` und `mvn`,
+`vite|nuxt|astro|ng build`, `vue-tsc`), nicht aber die Hintergrund-Builds eines Editors, Watcher oder wartende
+Build-Daemons; sie werden nur gezählt, nie beendet, angehalten oder heruntergestuft.
 
 ### Claude-Code-Hook
 

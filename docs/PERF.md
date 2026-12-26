@@ -59,8 +59,10 @@ weighs 1. A run is the whole tree, so `npm run test` with its shell and its vite
 `vitest run` with 13 workers weighs 3.25 and holds the next heavy command until it is done; three `eslint` runs fit
 side by side. `deploys perf status` lists the runs with their weight. Compiler and
 test runs outside node count the same way (`cargo build|test|check|clippy|nextest`, `swift build|test`,
-`go build|test|vet`, `pytest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`), but not an editor's background builds; they are only counted, never
-stopped, paused or lowered.
+`go build|test|vet`, `pytest`, `python -m unittest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`, `deno test`,
+`dotnet build|test|publish`, `rspec`, `mix test`, `flutter build|test`, `gradle` and `mvn` build and test runs,
+`vite|nuxt|astro|ng build`, `vue-tsc`), but not an editor's background builds, watchers or idle build daemons; they are only
+counted, never stopped, paused or lowered.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
 red one does not (exit 75) unless `--fail-open` is given. Any error of the guard itself lets the command run.
