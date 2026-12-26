@@ -1,0 +1,1 @@
+- The main window stays smooth with many projects: the list is filtered and sorted once per redraw instead of for header, list, footer and menu each, and the "who deployed" check no longer runs over all projects for every row.

@@ -291,9 +291,20 @@ struct ContentView: View {
         Self.listed(scopes.flatMap { store.items[$0] ?? [] }, onlyChanged: onlyChanged, hidden: { store.isHidden($0) })
     }
 
-    /// The sorted list with the favourite repos lifted to the top (RepoFavorites.swift).
-    private var visible: [Item] { RepoFavorites.lift(visibleSorted, favorites: favoriteRepos) }
-    private var visibleSorted: [Item] {
+    /// The sorted list with the favourite repos lifted to the top (RepoFavorites.swift). Worked out on each call:
+    /// for clicks and keys. A redraw takes `listRows` once and hands it on.
+    private var visible: [Item] { RepoFavorites.lift(sorted(listable), favorites: favoriteRepos) }
+
+    /// The rows of one redraw: header, list, footer and More menu read the same ones, so the list is filtered and
+    /// sorted once per redraw, not once for each of them.
+    private struct ListRows { let listable: [Item]; let visible: [Item]; let shown: [Item] }
+    private var listRows: ListRows {
+        let listable = self.listable
+        let visible = RepoFavorites.lift(sorted(listable), favorites: favoriteRepos)
+        return ListRows(listable: listable, visible: visible, shown: HiddenTicks.unfolded(visible, collapsed: collapsedRepos))
+    }
+
+    private func sorted(_ listable: [Item]) -> [Item] {
         var all = listable
         if let key = exactKey {
             all = all.filter { Store.key($0) == key }
@@ -466,8 +477,9 @@ struct ContentView: View {
     var body: some View { dialogs.commandPalette(store: store) }
 
     private var chrome: some View {
-        VStack(spacing: 0) {
-            header.toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
+        let rows = listRows
+        return VStack(spacing: 0) {
+            header(rows).toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
             operatorSuggestions
             Divider()
             SinceCardView(waiting: store.waiting.projects, history: { journalKind = $0; showJournal = true }, showWaiting: { showAllNow = true; onlyChangedNow = true })
@@ -495,7 +507,7 @@ struct ContentView: View {
                 SavedSearchBar(search: $search)
             }
             if !nothingConnected { SavingsEntry(store: store) }
-            content
+            content(rows)
                 // Over the list, not above it: the list does not jump when the line comes and goes.
                 .overlay(alignment: .top) {
                     if let msg = store.busyMessage {
@@ -508,7 +520,7 @@ struct ContentView: View {
                 }
             PauseBanner(store: store)
             Divider()
-            footer
+            footer(rows)
         }
         .frame(minWidth: Self.chromeMinWidth, minHeight: 540)
         .overlay(alignment: .bottom) {
@@ -891,7 +903,7 @@ struct ContentView: View {
     }
 
     @AppStorage("compactRows") private var compactHeader = false
-    private var header: some View {
+    private func header(_ rows: ListRows) -> some View {
         HStack(spacing: 12) {
             // Compact: the tabs move up into the window's toolbar (below).
             if !compactHeader { tabPicker }
@@ -945,7 +957,7 @@ struct ContentView: View {
                 .buttonStyle(.link).font(.caption)
             }
             if !appliedSearch.isEmpty {
-                let total = listable.count, found = visible.count
+                let total = rows.listable.count, found = rows.visible.count
                 Text("\(found)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     .help(L("Rows that match the search, of all rows", "Zeilen, die zur Suche passen, von allen Zeilen"))
                     .accessibilityLabel(L("\(found) of \(total) match", "\(found) von \(total) passen"))
@@ -1591,9 +1603,8 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
-        // Filtered and sorted once per render; the list and the empty states both use it.
-        let visible = self.visible
+    @ViewBuilder private func content(_ rows: ListRows) -> some View {
+        let visible = rows.visible
         // With lists on screen a failed check is a banner above them, not the whole window.
         if let err = store.doctorError, scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
             Setup(title: L("Something is missing", "Etwas fehlt"),
@@ -1716,6 +1727,8 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             let found = SearchQuery(appliedSearch).text
             let failedLists = Set(store.lastLoadError.keys)
+            // Over all projects once, not once per row.
+            let team = Row.severalDeployers(among: store.items.values.lazy.flatMap { $0 }.map(\.lastBy))
             // Made once for all rows (RowMenu.swift).
             let act: RowAct = { perform($0, $1) }
             let pinnedOrder: () -> [String] = { pinnedKeys() }
@@ -1729,16 +1742,16 @@ struct ContentView: View {
                         Section {
                             if !collapsedRepos.contains(repo) {
                                 let repeated = RepoGroup.repeated(g.items)
-                                ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, act, pinnedOrder, repeated: repeated.contains(Store.key(item))) }
+                                ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, team: team, act, pinnedOrder, repeated: repeated.contains(Store.key(item))) }
                             }
                     } header: {
                             repoHeader(repo, g.items)
                         }
                     } else {
-                        ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, act, pinnedOrder) }
+                        ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, team: team, act, pinnedOrder) }
                     }
                 }
-                let parked = sortOrder == "waiting" && appliedSearch.isEmpty ? listable.filter { !store.isPinned($0) && ParkedRows.parks($0) }.count : 0
+                let parked = sortOrder == "waiting" && appliedSearch.isEmpty ? rows.listable.filter { !store.isPinned($0) && ParkedRows.parks($0) }.count : 0
                 if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
@@ -1748,7 +1761,7 @@ struct ContentView: View {
             } primaryAction: { keys in
                 if let i = ListKeys.item(keys.first, in: visible), ListKeys.canOpen(i) { detailItem = i }
             }
-            .modifier(StateRotors(rows: shownRows))
+            .modifier(StateRotors(rows: rows.shown))
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
@@ -2050,10 +2063,9 @@ struct ContentView: View {
             }
         }
         // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
-        let base = listable
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)|\(SeenHeads.revision)") {
-            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, SearchJournal.recent()) })
+            SearchFilter.count(listable, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, SearchJournal.recent()) })
         }
         ForEach(Array(savedSearches.enumerated()), id: \.element) { n, q in
             Button(SearchFilter.title(q, count: counts[q] ?? 0) + (n < 9 ? "   ⌃⌘\(n + 1)" : "")) { search = q }
@@ -2218,7 +2230,7 @@ struct ContentView: View {
     private func pinnedKeys() -> [String] { shownRows.filter { store.isPinned($0) }.map { Store.key($0) } }
 
     private func row(_ item: Item, _ costRows: [String: Costs.Project], _ complete: Bool, _ found: String,
-                     _ failedLists: Set<Platform>, _ act: @escaping RowAct, _ pinnedOrder: @escaping () -> [String],
+                     _ failedLists: Set<Platform>, team: Bool, _ act: @escaping RowAct, _ pinnedOrder: @escaping () -> [String],
                      repeated: Bool = false) -> some View {
         // A local: a closure that names `self.store` would hold a copy of the whole view.
         let store = self.store
@@ -2226,7 +2238,7 @@ struct ContentView: View {
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
         return Row(item: item, showPlatform: showsAll, sharedChanges: repeated,
-            deployedBy: Row.teamDeployer(item.lastBy, among: store.items.values.flatMap { $0 }.map(\.lastBy)), cost: c?.build,
+            deployedBy: Row.teamDeployer(item.lastBy, several: team), cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
             pinned: store.isPinned(item), note: store.note(item),
             showDetails: item.repo == nil ? nil : { act(.detail, item) },
@@ -2280,8 +2292,8 @@ struct ContentView: View {
     }
 
     /// Ticked, but not on screen (another filter, a folded repo).
-    private var hiddenTickedItems: [Item] {
-        let keys = Set(shownRows.map(Store.key))
+    private func hiddenTickedItems(_ shown: [Item]) -> [Item] {
+        let keys = Set(shown.map(Store.key))
         return selectedAll.filter { !keys.contains(Store.key($0)) }
     }
 
@@ -2299,7 +2311,7 @@ struct ContentView: View {
         return cost.isEmpty ? split : split + " · " + cost
     }
 
-    private var footer: some View {
+    private func footer(_ rows: ListRows) -> some View {
         let count = selectedAll.count
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
         return HStack {
@@ -2318,10 +2330,10 @@ struct ContentView: View {
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
             BatchProgressNote(store: store)
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
-            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
+            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: rows.shown)
             if hiddenTicks > 0 {
                 // A list to look at and untick; the search stays unless "Show them in the list" is picked.
-                TickedCount(items: hiddenTickedItems, onRemove: { store.toggle($0.platform, $0.id) },
+                TickedCount(items: hiddenTickedItems(rows.shown), onRemove: { store.toggle($0.platform, $0.id) },
                             onShow: { search = ""; onlyChanged = false; expandTicked() }) {
                     Text(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen"))
                         .font(.caption).foregroundStyle(Color.accentColor).lineLimit(1)
@@ -2362,7 +2374,7 @@ struct ContentView: View {
                 Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
             }
-            moreMenu(count: count, changedHere: changedHere)
+            moreMenu(count: count, changedHere: changedHere, listed: rows)
             if store.observer {
                 // Observer mode (Settings → Team): the deploy buttons are gone, and the script refuses anyway.
                 Label(L("Observer", "Beobachter"), systemImage: "eye")
@@ -2411,7 +2423,7 @@ struct ContentView: View {
         }
     }
 
-    private func moreMenu(count: Int, changedHere: Int) -> some View {
+    private func moreMenu(count: Int, changedHere: Int, listed: ListRows) -> some View {
         Menu {
             // ⌘A belongs to the hidden button below the footer only: two items with one shortcut could
             // both fire. The title names the key instead.
@@ -2419,7 +2431,7 @@ struct ContentView: View {
                                      : L("Tick all changed (⌘A)", "Alle mit Änderungen anhaken (⌘A)")) { selectAllCommand() }
                 .disabled(changedHere == 0 || waitsForFreshList)
             // Ticks only; the deploy still needs its own click and confirmation.
-            let fixed = shownRows.filter { $0.releasable && $0.hasNewCommits && !$0.state.isActive && !$0.selected && isMerged(store.autofixState($0)) }
+            let fixed = listed.shown.filter { $0.releasable && $0.hasNewCommits && !$0.state.isActive && !$0.selected && isMerged(store.autofixState($0)) }
             if !fixed.isEmpty && !store.observer {
                 Button(fixed.count == 1 ? L("Tick the merged fix", "Den gemergten Fix anhaken")
                        : L("Tick the \(fixed.count) merged fixes", "Die \(fixed.count) gemergten Fixes anhaken")) {
@@ -2427,7 +2439,7 @@ struct ContentView: View {
                 }
             }
             // Every failed row shown, over all repos. Ticks only.
-            let red = shownRows.filter { $0.releasable && !$0.state.isActive && !$0.selected && Row.keyFigure($0) == .failed }
+            let red = listed.shown.filter { $0.releasable && !$0.state.isActive && !$0.selected && Row.keyFigure($0) == .failed }
             if !red.isEmpty && !store.observer {
                 Button(L("Tick the failed (\(red.count))", "Fehlgeschlagene anhaken (\(red.count))")) {
                     red.forEach { store.toggle($0.platform, $0.id) }
@@ -2445,7 +2457,7 @@ struct ContentView: View {
                 previewScopes.forEach { store.deploySelected($0, preview: true) }
             }
             .disabled(previewScopes.isEmpty || store.observer)
-            let groupRepos = RepoGroup.groups(visible).filter(\.showsHeader).compactMap(\.repo)
+            let groupRepos = RepoGroup.groups(listed.visible).filter(\.showsHeader).compactMap(\.repo)
             if !groupRepos.isEmpty {
                 if groupRepos.contains(where: { !collapsedRepos.contains($0) }) {
                     Button(L("Collapse all repo groups", "Alle Repo-Gruppen zuklappen")) {
@@ -2458,7 +2470,7 @@ struct ContentView: View {
                     }
                 }
             }
-            let rows = visible
+            let rows = listed.visible
             let waitingRows = rows.filter { $0.hasNewCommits }
             let errorRows = rows.filter { ListKeys.errorText($0) != nil }
             Menu(L("Copy", "Kopieren")) {

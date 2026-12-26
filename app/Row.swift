@@ -385,7 +385,19 @@ struct Row: View {
     /// Who made the last deploy, when the platform's list shows deploys by more than one person;
     /// alone at it, a name on every row says nothing.
     static func teamDeployer(_ by: String?, among all: [String?]) -> String? {
-        guard let by, !by.isEmpty, Set(all.compactMap { $0 }.filter { !$0.isEmpty }).count > 1 else { return nil }
+        teamDeployer(by, several: severalDeployers(among: all))
+    }
+    /// The list asks this once and then each row the one below: over all projects for every row was quadratic.
+    static func severalDeployers(among all: some Sequence<String?>) -> Bool {
+        var first: String?
+        for name in all {
+            guard let name, !name.isEmpty else { continue }
+            if let first { if name != first { return true } } else { first = name }
+        }
+        return false
+    }
+    static func teamDeployer(_ by: String?, several: Bool) -> String? {
+        guard several, let by, !by.isEmpty else { return nil }
         return by
     }
 
