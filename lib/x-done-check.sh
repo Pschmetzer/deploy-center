@@ -3,7 +3,8 @@
 #
 #   deploys done-check [--hours 72] [--json]     the sessions that rest, with files not committed, commits on no
 #                                                remote, or a branch with commits and no pull request
-#   deploys done-check --nudge --yes             tell those that claimed "done" to finish it (`deploys control send`)
+#   deploys done-check --nudge --yes             tell those that claimed "done" to finish it (`deploys control send`);
+#                                                --json: {confirmed, sent, waiting} (without --yes also wouldSend)
 #
 # Only Claude desktop sessions that do not work right now and were active in the last --hours. "claimsDone": the last
 # words of the session say done, pushed, merged or fertig. Exit 1 when a session claimed done and is not. Reads only;
@@ -39,7 +40,7 @@ done_check_git() {
 }
 
 x_done_check_main() {
-  local hours=72 nudge=0 yes=0 snap row rows="" cwd cli g dirty unpushed ahead branch claims out sid beats n=0
+  local hours=72 nudge=0 yes=0 snap row rows="" cwd cli g dirty unpushed ahead branch claims out sid beats n=0 sent="" waiting="" item
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -69,7 +70,11 @@ x_done_check_main() {
       | {id, title: (.title // "" | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]), cwd, folder, state, idleMin, prs: (.prs | length), pids, cli: (.cli | last // "")}' <<<"$snap")
   out="$(printf '%s' "$rows" | jq -sc 'map(del(.pids) + {pids}) | sort_by((.claimsDone | not), .idleMin) | {sessions: ., claimedNotDone: (map(select(.claimsDone)) | length)}')"
   if [ "$nudge" = 1 ]; then
-    [ "$yes" = 1 ] || { echo "Nothing is sent without --yes; list: deploys done-check"; return 0; }
+    if [ "$yes" != 1 ]; then
+      if [ "${json:-0}" = 1 ]; then jq -c '{confirmed: false, sent: [], waiting: [], wouldSend: [.sessions[] | select(.claimsDone) | {id, title, folder, problems}]}' <<<"$out"
+      else echo "Nothing is sent without --yes; list: deploys done-check"; fi
+      return 0
+    fi
     beats="$(wsess_beats)"
     while IFS= read -r row; do
       [ -n "$row" ] || continue
@@ -77,10 +82,12 @@ x_done_check_main() {
       [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
       control_send "$sid" note "Deploy Center: you reported this task as done, but: $(jq -r '.problems | join(", ")' <<<"$row"). Commit, push and open the pull request, or say what is still open." auto
       n=$((n + 1))
-      if control_rests "$sid"; then echo "  queued: $(jq -r .title <<<"$row") (read only once you type there)"
-      else echo "  told: $(jq -r .title <<<"$row")"; fi
+      item="$(jq -c --arg s "$sid" '{id, session: $s, title, folder, problems}' <<<"$row")"$'\n'
+      if control_rests "$sid"; then waiting="$waiting$item"; [ "${json:-0}" = 1 ] || echo "  queued: $(jq -r .title <<<"$row") (read only once you type there)"
+      else sent="$sent$item"; [ "${json:-0}" = 1 ] || echo "  told: $(jq -r .title <<<"$row")"; fi
     done < <(jq -c '.sessions[] | select(.claimsDone)' <<<"$out")
-    echo "Sent to $n session(s)."
+    if [ "${json:-0}" = 1 ]; then jq -nc --slurpfile s <(printf '%s' "$sent") --slurpfile w <(printf '%s' "$waiting") '{confirmed: true, sent: $s, waiting: $w}'
+    else echo "Sent to $n session(s)."; fi
     return 0
   fi
   if [ "${json:-0}" = 1 ]; then jq -c 'del(.sessions[].pids)' <<<"$out"
