@@ -67,6 +67,8 @@ struct Row: View {
     /// The last build took this many percent longer than usual.
     var slower: Int? = nil
     var slowerTimes: (last: Int, usual: Int)? = nil
+    /// A click on the row itself: only the highlight moves. Before `toggle`, which stays the trailing closure.
+    var mark: () -> Void = {}
     let toggle: () -> Void
     /// Settings → General: one line per project (FEA-130).
     @AppStorage("compactRows") private var compact = false
@@ -102,6 +104,9 @@ struct Row: View {
     }
 
     var body: some View { forVoiceOver(layout) }
+
+    /// Does a click on the row (not on its circle) tick it? Only with Shift, for the range. Pure.
+    static func clickTicks(shift: Bool, active: Bool, readOnly: Bool) -> Bool { shift && !active && !readOnly }
 
     /// The row's texts: under each other, or in the compact view side by side, one line per project.
     private var lines: AnyLayout {
@@ -341,8 +346,11 @@ struct Row: View {
             if !open { hoverTask?.cancel(); Self.hoverQuietUntil = Date().addingTimeInterval(3) }
         }
         // Not dimmed as a whole (the text would fall under 3:1): the tick is faint and a line says why.
-        .onTapGesture { if !item.state.isActive && !readOnly { toggle() } }
-        // A double click opens the details; the two single clicks inside it tick and untick again.
+        // A click marks the row (to look at it or press a key); ticking is the circle or Space. Shift-click still ticks a range.
+        .onTapGesture {
+            if Self.clickTicks(shift: NSEvent.modifierFlags.contains(.shift), active: item.state.isActive, readOnly: readOnly) { toggle() } else { mark() }
+        }
+        // A double click opens the details.
         .simultaneousGesture(TapGesture(count: 2).onEnded { showDetails?() })
     }
 
