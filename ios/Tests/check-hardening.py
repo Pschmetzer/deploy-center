@@ -14,6 +14,8 @@
  7 files       Every `.write(to:` names a file protection (`completeFileProtection…`, `FileProtect.option()`); the macOS
                branch of a test build (`#else`) is left out. F458, F459.
  8 links       SafeLink.hosts in ios/App/SafeLink.swift are check-hosts.py's PAGES. F494.
+ 9 retry       "Try again" of the alert "Could not save every key" repeats a failed rewriteKeys(): save() alone has
+               nothing typed to write and only closes the page, with the keys under their old protection.
 
     python3 -I ios/Tests/check-hardening.py [repo root]
 """
@@ -52,6 +54,9 @@ def check(root):
                     problems.append(f"{rel}:{n}: pasteboard: write through Clip.copy (local only, expires)")
                 if "UIPasteboard.general.setItems(" in line and not (".localOnly: true" in nxt and ".expirationDate" in nxt):
                     problems.append(f"{rel}:{n}: pasteboard: setItems without .localOnly: true and .expirationDate")
+            # 9 retry
+            if "isPresented: $saveFailed" in line and "rewriteKeys()" not in nxt:
+                problems.append(f"{rel}:{n}: retry: \"Try again\" does not repeat rewriteKeys()")
             # 2 logging
             if "os_log(" in line:
                 problems.append(f"{rel}:{n}: logging: use Logger with privacy, not os_log")
@@ -101,6 +106,7 @@ def selftest():
                            'try? d.write(to: u, options: [.atomic])\n',
         "ios/App/ClientX.swift": 'let u = "https://api.vercel.com/v6?token=\\(t)"\n',
         "ios/App/SettingsKeysX.swift": 'TextField(p, text: f)\n',
+        "ios/App/SettingsViewX.swift": '.alert(t, isPresented: $saveFailed) {\nButton(r) { if save() { dismiss() } }\n}\n',
     }
     with tempfile.TemporaryDirectory() as d:
         r = pathlib.Path(d)
@@ -112,7 +118,7 @@ def selftest():
         for f, t in bad.items():
             (r / f).write_text(t)
         found = check(r)
-    want = ["pasteboard: write", "pasteboard: setItems", "logging: \\(name)", "logging: use Logger", "sync:", "reasons:", "files:", "header:", "fields:", "hosts"]
+    want = ["pasteboard: write", "pasteboard: setItems", "logging: \\(name)", "logging: use Logger", "sync:", "reasons:", "files:", "header:", "fields:", "hosts", "retry:"]
     missing = [w for w in want if not any(w in p for p in found)]
     return missing
 
@@ -125,7 +131,7 @@ def main():
     problems = check(root)
     for p in problems:
         print("FAIL", p)
-    print(f"hardening: 8 rules, {len(problems)} problems")
+    print(f"hardening: 9 rules, {len(problems)} problems")
     return 1 if problems or missing else 0
 
 

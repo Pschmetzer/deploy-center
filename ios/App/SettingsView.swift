@@ -77,6 +77,8 @@ struct SettingsView: View {
     @State var teamChoices: [(id: String, name: String)] = []
     @State var typedScopes: [String]? = nil
     @State var saveFailed = false
+    /// The failed write was the switch's (rewriteKeys): "Try again" repeats that one.
+    @State var rewriteFailed = false
     @State var badKeys: [(name: String, why: String)] = []
     @State var badFocus: Key? = nil
     @State var refused: [String] = []
@@ -158,7 +160,9 @@ struct SettingsView: View {
             } message: { Text(SettingsLogic.problemMessage(badKeys)) }
             .modifier(RefusedKeysAlert(refused: $refused))
             .alert(L("Could not save every key", "Konnte nicht jeden Schlüssel sichern"), isPresented: $saveFailed) {
-                Button(L("Try again", "Erneut versuchen")) { if save() { dismiss() } }    // IDEEN-74 ui 1201
+                // Nothing is typed after a failed rewrite, so save() would only close the page and leave the old protection.
+                // In a Task: the alert is gone first, so a second failure can show it again.
+                Button(L("Try again", "Erneut versuchen")) { if rewriteFailed { Task { rewriteKeys() } } else if save() { dismiss() } }    // IDEEN-74 ui 1201
                 Button("OK", role: .cancel) {}
             } message: {
                 Text([Keychain.lastFailure.map(Keychain.reason), L("The device's keychain refused it. The keys that were there before are kept.",
@@ -270,6 +274,7 @@ struct SettingsView: View {
     func rewriteKeys() {
         Keychain.lastFailure = nil
         let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
+        rewriteFailed = !ok
         if !ok { saveFailed = true; return }
         AuditTrail.record(.init(at: Date(), event: .keysRewritten, platform: "iPhone", name: "", detail: "strict key protection switched"))
     }
@@ -345,7 +350,7 @@ struct SettingsView: View {
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
         Task { await store.reload(); await store.keepOldIfRefused(replaced) }
-        if !ok { saveFailed = true; return false }
+        if !ok { rewriteFailed = false; saveFailed = true; return false }
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
         clearPastedKey(Key.allCases)
         saved = fields
