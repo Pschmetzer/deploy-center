@@ -701,6 +701,7 @@ deploys github host [<host>|--clear]    # the GitHub Enterprise Server every gh 
 deploys bitbucket set-token             # a Bitbucket token into the keychain, read from stdin (GITLAB.md; forget-token removes it)
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
+deploys cost-history [--months 24] [--json|--csv]   # Vercel's charges per month over years, each beside the same month a year before, and the sum per year; a month that is over is kept in cost-months.json and not read again, so run it now and then
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
 deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)

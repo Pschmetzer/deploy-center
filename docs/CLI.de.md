@@ -682,6 +682,7 @@ deploys github host [<host>|--clear]    # der GitHub Enterprise Server, den jede
 deploys bitbucket set-token              # ein Bitbucket-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md; forget-token entfernt ihn)
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
 deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
+deploys cost-history [--months 24] [--json|--csv]   # Vercels Kosten je Monat über Jahre, jeder neben demselben Monat des Vorjahres, und die Summe je Jahr; ein abgeschlossener Monat bleibt in cost-months.json und wird nicht neu gelesen, also ab und zu ausführen
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist
 deploys ledger --project web   # nur ein Projekt (simulate und ledger; auch --platform vercel)
