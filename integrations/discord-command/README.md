@@ -3,19 +3,20 @@
 [Deutsch](README.de.md)
 
 `/waiting` in a chat: what is merged and not live yet. An example to run on a server of yours; Deploy Center has none.
-**It only reads.** No word typed in the chat can start a deploy, and only the person who asked sees the answer.
+**It only reads.** Nothing typed in the chat can start a deploy, and only the person who asked sees the answer.
 
 | Typed | Runs |
 |---|---|
 | `/waiting` | `deploys changed` |
 | `/failing` | `deploys failing` |
 | `/status` | `deploys status` |
+| `/why <project>` | `deploys why <project>`, for a name (or `platform:name`) that `deploys list` shows |
 
 ## Set up
 
 1. A machine with Node 22 and `deploys` set up (its keys are the ones used).
 2. In the Discord developer portal: create an application. Note its application id and public key, and add a bot token.
-3. Register the commands once, with `DISCORD_APP_ID` and `DISCORD_BOT_TOKEN` in the environment:
+3. Register the commands once (again after an update that adds one), with `DISCORD_APP_ID` and `DISCORD_BOT_TOKEN` in the environment:
    `node integrations/discord-command/discord.mjs --register`. Then install the app in your server
    (OAuth2 URL with the scope `applications.commands`).
 4. Start it with `DISCORD_PUBLIC_KEY` and `DISCORD_ALLOWED_IDS` in the environment:

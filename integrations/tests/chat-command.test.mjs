@@ -21,7 +21,8 @@ test("only a fresh request with the right signature", () => {
 test("only the known words, never what was typed", () => {
   assert.deepEqual(commandFor(""), ["status"]);
   assert.deepEqual(commandFor(" Waiting shop --yes"), ["changed"]);
-  for (const word of ["deploy shop", "constructor", "--yes", "deploy-changed --yes"]) assert.equal(commandFor(word), null);
+  assert.deepEqual(commandFor("WHY Shop-web"), ["why", "Shop-web"]);
+  for (const word of ["why", "why --yes", "why a b", "why $(id)", "deploy shop", "constructor", "--yes", "deploy-changed --yes"]) assert.equal(commandFor(word), null);
 });
 
 test("the answer cannot ping or leave its block, and goes to Slack only", () => {
@@ -49,7 +50,7 @@ async function ask(app, fields) {
 test("a request from end to end", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "slash-"));
   const cli = join(dir, "deploys");
-  writeFileSync(cli, `#!/bin/sh\necho "$*" >> "${dir}/calls"; echo "ran: $*"; echo "/secret/path" >&2; exit 1\n`);
+  writeFileSync(cli, `#!/bin/sh\nif [ "$1" = list ]; then echo '[{"platform":"vercel","name":"shop"}]'; exit 0; fi\necho "$*" >> "${dir}/calls"; echo "ran: $*"; echo "/secret/path" >&2; exit 1\n`);
   chmodSync(cli, 0o755);
   process.env.DEPLOYS = cli;
   const logged = [];
@@ -75,7 +76,12 @@ test("a request from end to end", async (t) => {
   answered = next();
   await ask(app, { text: "waiting", user_id: "U1" });
   assert.match((await answered)[1], /^```Incomplete: .*\nran: changed```$/);
-  assert.equal(readFileSync(`${dir}/calls`, "utf8"), "failing\nchanged\n");
+  for (const [text, want] of [["why vercel:shop", /ran: why vercel:shop/], ["why nothing", /No project of that name/]]) {
+    answered = next();
+    await ask(app, { text, user_id: "U1" });
+    assert.match((await answered)[1], want);
+  }
+  assert.equal(readFileSync(`${dir}/calls`, "utf8"), "failing\nchanged\nwhy vercel:shop\n");
   await new Promise((done) => setImmediate(done));
   assert.ok(logged.includes("Slack did not take the answer: HTTP 429"));
 });

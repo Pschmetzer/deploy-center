@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// A Discord slash command that answers "what waits, what failed": /waiting, /failing and /status, over HTTP interactions.
+// A Discord slash command that answers "what waits, what failed": /waiting, /failing, /status and /why, over HTTP interactions.
 //
 //   DISCORD_PUBLIC_KEY=… DISCORD_ALLOWED_IDS="…" node discord.mjs     listens on 127.0.0.1:8788 (put your own HTTPS in front)
-//   DISCORD_APP_ID=… DISCORD_BOT_TOKEN=… node discord.mjs --register  registers the three commands once
+//   DISCORD_APP_ID=… DISCORD_BOT_TOKEN=… node discord.mjs --register  registers the four commands once
 //
-// Read-only on purpose: the commands below are the only ones it runs, none of them starts anything, and nothing typed in the
-// chat reaches a command line. Every request must carry Discord's signature and be younger than five minutes.
+// Read-only on purpose: the commands below are the only ones it runs, none of them starts anything, and the one thing typed in
+// the chat that reaches a command line is the project of /why, after `deploys list` shows it. Every request must carry Discord's signature and be younger than five minutes.
 //
 // Env: DISCORD_PUBLIC_KEY, DISCORD_ALLOWED_IDS (user, channel or server ids; without one nobody gets an answer),
 // PORT (8788), DEPLOYS (the CLI, default "deploys"), SLASH_TIMEOUT seconds (60).
@@ -19,7 +19,13 @@ const COMMANDS = {
   waiting: { words: ["changed"], description: "What waits to go live (reads only)" },
   failing: { words: ["failing"], description: "What failed last (reads only)" },
   status: { words: ["status"], description: "What builds, what failed, what waits (reads only)" },
+  why: {
+    words: ["why"],
+    description: "Why a project is not live (reads only)",
+    options: [{ type: 3, name: "project", description: "Its name, or platform:name", required: true }],
+  },
 };
+const PROJECT = /^[A-Za-z0-9_][A-Za-z0-9._:@/-]{0,99}$/; // never a leading dash: not an option for the CLI
 const PRIVATE = 64; // message flag: only the person who asked sees it
 
 /** Discord's signature: Ed25519 over the timestamp and the body; older than five minutes is refused (a replay). */
@@ -33,9 +39,12 @@ export function signed(publicKey, headers, body, now = Date.now() / 1000) {
   return verify(null, Buffer.concat([Buffer.from(time), body]), key, Buffer.from(signature, "hex"));
 }
 
-/** The words of the CLI for a command's name, or null. */
-export function commandFor(name) {
-  return Object.hasOwn(COMMANDS, name) ? COMMANDS[name].words : null;
+/** The words of the CLI for a command's name (and the project of /why), or null. */
+export function commandFor(name, options) {
+  if (!Object.hasOwn(COMMANDS, name)) return null;
+  if (name !== "why") return COMMANDS[name].words;
+  const project = options?.find((o) => o?.name === "project")?.value;
+  return typeof project === "string" && PROJECT.test(project) ? ["why", project] : null;
 }
 
 /** Whether this person, channel or server is listed. No list, no answers. */
@@ -71,6 +80,30 @@ function run(words) {
   });
 }
 
+/** Whether `deploys list` shows this project (name or platform:name); null when the list cannot be read. */
+function listed(project) {
+  return new Promise((done) => {
+    execFile(process.env.DEPLOYS || "deploys", ["list", "--json"], { timeout: 60000, maxBuffer: 4e6 }, (error, out) => {
+      try {
+        const found = JSON.parse(out).some((p) => p.name === project || `${p.platform}:${p.name}` === project);
+        // A list with a platform missing cannot say that a project does not exist.
+        done(found ? true : error ? null : false);
+      } catch {
+        if (error) console.error(error.message);
+        done(null);
+      }
+    });
+  });
+}
+
+/** `why` runs only for a listed project, so nothing typed reaches the command line unchecked. */
+async function answer(words) {
+  if (words[0] !== "why") return run(words);
+  const known = await listed(words[1]);
+  if (known) return run(words);
+  return known === null ? "The projects could not be read. Look at the server's own terminal." : "No project of that name. /waiting lists what waits.";
+}
+
 export function server(publicKey, ids, post = fetch) {
   return createServer((request, response) => {
     const chunks = [];
@@ -94,12 +127,12 @@ export function server(publicKey, ids, post = fetch) {
       if (interaction?.type === 1) return send(200, { type: 1 }); // Discord's ping when the address is saved
       if (interaction?.type !== 2) return send(400, { error: "not a slash command" });
       if (!allowed(ids, interaction)) return say("Not listed. Add your user, channel or server id to DISCORD_ALLOWED_IDS.");
-      const words = commandFor(interaction.data?.name);
+      const words = commandFor(interaction.data?.name, interaction.data?.options);
       const url = answerUrl(interaction);
-      if (!words || !url) return say("Try /waiting, /failing or /status. It only reads.");
+      if (!words || !url) return say("Try /waiting, /failing, /status or /why <project>. It only reads.");
       // Discord waits three seconds; the platforms can take longer. So: "thinking" now, the answer afterwards.
       send(200, { type: 5, data: { flags: PRIVATE } });
-      const text = await run(words);
+      const text = await answer(words);
       await post(url, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -119,7 +152,7 @@ export async function register(app, token, post = fetch) {
   const answer = await post(`${API}/applications/${app}/commands`, {
     method: "PUT",
     headers: { "content-type": "application/json", authorization: `Bot ${token}` },
-    body: JSON.stringify(Object.entries(COMMANDS).map(([name, { description }]) => ({ name, description, type: 1 }))),
+    body: JSON.stringify(Object.entries(COMMANDS).map(([name, { description, options }]) => ({ name, description, options, type: 1 }))),
     redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
@@ -129,7 +162,7 @@ export async function register(app, token, post = fetch) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === "--register") {
     register(process.env.DISCORD_APP_ID, process.env.DISCORD_BOT_TOKEN).then(
-      () => console.log("Registered /waiting, /failing and /status."),
+      () => console.log("Registered /waiting, /failing, /status and /why."),
       (error) => {
         console.error(error.message);
         process.exit(1);

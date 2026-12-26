@@ -3,13 +3,14 @@
 [English](README.md)
 
 `/deploy status` im Chat: was baut, was gescheitert ist, was wartet. Ein Beispiel für einen eigenen Server; Deploy Center hat
-keinen. **Es liest nur** und antwortet nur den Personen, Kanälen oder Workspaces auf deiner Liste. Kein Wort aus dem Chat kann einen Deploy starten, und die Antwort sieht nur, wer gefragt hat.
+keinen. **Es liest nur** und antwortet nur den Personen, Kanälen oder Workspaces auf deiner Liste. Nichts aus dem Chat Getippte kann einen Deploy starten, und die Antwort sieht nur, wer gefragt hat.
 
 | Getippt | Führt aus |
 |---|---|
 | `/deploy` oder `/deploy status` | `deploys status` |
 | `/deploy waiting` | `deploys changed` |
 | `/deploy failing` | `deploys failing` |
+| `/deploy why <projekt>` | `deploys why <projekt>`, für einen Namen (oder `platform:name`), den `deploys list` zeigt |
 
 ## Einrichten
 

@@ -3,19 +3,20 @@
 [English](README.md)
 
 `/waiting` im Chat: was gemergt und noch nicht live ist. Ein Beispiel für deinen eigenen Server; Deploy Center hat keinen.
-**Es liest nur.** Kein Wort im Chat kann einen Deploy starten, und nur wer fragt, sieht die Antwort.
+**Es liest nur.** Nichts im Chat Getippte kann einen Deploy starten, und nur wer fragt, sieht die Antwort.
 
 | Getippt | Führt aus |
 |---|---|
 | `/waiting` | `deploys changed` |
 | `/failing` | `deploys failing` |
 | `/status` | `deploys status` |
+| `/why <projekt>` | `deploys why <projekt>`, für einen Namen (oder `platform:name`), den `deploys list` zeigt |
 
 ## Einrichten
 
 1. Ein Rechner mit Node 22 und eingerichtetem `deploys` (seine Schlüssel werden benutzt).
 2. Im Discord-Entwicklerportal eine Anwendung anlegen. Application-ID und Public Key notieren, ein Bot-Token anlegen.
-3. Die Befehle einmal anmelden, mit `DISCORD_APP_ID` und `DISCORD_BOT_TOKEN` in der Umgebung:
+3. Die Befehle einmal anmelden (nach einem Update mit neuem Befehl erneut), mit `DISCORD_APP_ID` und `DISCORD_BOT_TOKEN` in der Umgebung:
    `node integrations/discord-command/discord.mjs --register`. Dann die App im Server installieren
    (OAuth2-URL mit dem Scope `applications.commands`).
 4. Mit `DISCORD_PUBLIC_KEY` und `DISCORD_ALLOWED_IDS` in der Umgebung starten:

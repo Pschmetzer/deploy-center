@@ -51,6 +51,24 @@ try {
   const sent = JSON.parse(options.body);
   check("the answer goes to Discord", url === "https://discord.com/api/v10/webhooks/123456/tok.en-1/messages/@original" && options.method === "PATCH", url);
   check("it ran only `changed` and pings nobody", sent.content.includes("ran changed") && sent.allowed_mentions.parse.length === 0, options.body);
+  writeFileSync(process.env.DEPLOYS, '#!/bin/sh\nif [ "$1" = list ]; then echo \'[{"platform":"vercel","name":"shop"}]\'; exit 0; fi\necho "ran $*"\n');
+  const why = [];
+  const third = server(hex, "111", async (url, options) => why.push(JSON.parse(options.body).content));
+  await new Promise((resolve) => third.listen(0, "127.0.0.1", resolve));
+  for (const project of ["shop", "other", "--yes"]) {
+    const text = JSON.stringify({ ...command("why"), data: { name: "why", options: [{ name: "project", value: project }] } });
+    const time = Math.floor(Date.now() / 1000);
+    const before = why.length;
+    await fetch(`http://127.0.0.1:${third.address().port}/`, {
+      method: "POST",
+      body: text,
+      headers: { "x-signature-timestamp": String(time), "x-signature-ed25519": sign(null, Buffer.from(`${time}${text}`), privateKey).toString("hex") },
+    });
+    if (project !== "--yes") for (let i = 0; i < 200 && why.length === before; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  third.closeAllConnections();
+  third.close();
+  check("/why runs for a listed project only", why.length === 2 && why[0].includes("ran why shop") && why[1].includes("No project") && !why[1].includes("ran"), JSON.stringify(why));
   writeFileSync(process.env.DEPLOYS, '#!/bin/sh\necho "half"\nexit 1\n');
   const answers = [];
   const second = server(hex, "111", async (url, options) => answers.push(JSON.parse(options.body).content));
@@ -75,7 +93,7 @@ try {
     registered = { to, opts };
     return { ok: true };
   });
-  check("register sends three commands", JSON.parse(registered.opts.body).length === 3 && registered.to.endsWith("/applications/123456/commands"), registered.to);
+  check("register sends four commands, /why with its project", JSON.parse(registered.opts.body).length === 4 && JSON.parse(registered.opts.body)[3].options[0].required && registered.to.endsWith("/applications/123456/commands"), registered.to);
   const refused = await register("123456", "t0ken", async () => ({ ok: false, status: 401 })).then(() => "", (error) => error.message);
   check("register says what Discord answered", refused.includes("401"), refused);
 } finally {

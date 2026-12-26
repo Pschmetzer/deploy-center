@@ -3,13 +3,14 @@
 [Deutsch](README.de.md)
 
 `/deploy status` in a chat: what builds, what failed, what waits. An example to run on a server of yours; Deploy Center has
-none. **It only reads,** and it answers only the people, channels or workspaces you list. No word typed in the chat can start a deploy, and only the person who asked sees the answer.
+none. **It only reads,** and it answers only the people, channels or workspaces you list. Nothing typed in the chat can start a deploy, and only the person who asked sees the answer.
 
 | Typed | Runs |
 |---|---|
 | `/deploy` or `/deploy status` | `deploys status` |
 | `/deploy waiting` | `deploys changed` |
 | `/deploy failing` | `deploys failing` |
+| `/deploy why <project>` | `deploys why <project>`, for a name (or `platform:name`) that `deploys list` shows |
 
 ## Set up
 
