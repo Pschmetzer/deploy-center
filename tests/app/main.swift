@@ -31,6 +31,7 @@ MainActor.assumeIsolated {
     suite_ux()
     suite_local_sessions()
     suite_session_control()
+    suite_session_send_args()
     suite_round15_features()
 suite_core_c()
     suite_round15_code()

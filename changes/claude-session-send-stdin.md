@@ -1,0 +1,1 @@
+- A message to a Claude Code session from the sessions window is no longer visible in the process list: the text goes to the script through stdin.

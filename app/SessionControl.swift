@@ -1578,7 +1578,7 @@ final class SessionControlStore: ObservableObject {
     @discardableResult
     func send(_ s: ControlSession, text: String, reread: Bool = true) async -> Bool {
         sending.insert(s.session); defer { sending.remove(s.session) }
-        let ok = await act(["control", "send", s.session, text], done: SessionControlText.sentDone(live.first { $0.session == s.session } ?? s), reread: reread)
+        let ok = await act(["control", "send", s.session, "--stdin"], stdin: text, done: SessionControlText.sentDone(live.first { $0.session == s.session } ?? s), reread: reread)  // stdin: `ps` shows arguments
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
         return ok
     }
@@ -1686,9 +1686,9 @@ final class SessionControlStore: ObservableObject {
     }
 
     @discardableResult
-    private func act(_ args: [String], done: String, reread: Bool = true) async -> Bool {
+    private func act(_ args: [String], stdin: String? = nil, done: String, reread: Bool = true) async -> Bool {
         var ok = false
-        do { _ = try await Tool.run(args, timeout: 30); message = done; ok = true }
+        do { _ = try await Tool.run(args, stdin: stdin, timeout: 30); message = done; ok = true }
         catch { message = LogTools.maskSecrets(error.localizedDescription) }
         if reread { await refresh() }
         return ok
