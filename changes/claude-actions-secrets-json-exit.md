@@ -1,0 +1,1 @@
+- `deploys actions-secrets --json` now exits 1 while a secret is old, like the text output (`--exit-zero`: 0).

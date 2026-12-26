@@ -30,7 +30,9 @@ j="$(run 1)"; rc=$?
 expect "only the old ones, oldest first" "$(jq -c '.repos | map([.repo, .total, .old, (.secrets | map([.name, .days]))])' <<<"$j")" '[["acme/shop",3,2,[["VERCEL_TOKEN",912],["NPM_TOKEN",394]]]]'
 expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["other/theirs"]'
 expect "each repo once" "$(grep -c 'acme/shop' "$GH_LOG")" "1"
-expect "exit 0" "$rc" "0"
+expect "--json: exit 1 while one is old, as the text" "$rc" "1"
+run 1 --exit-zero >/dev/null; expect "--json --exit-zero: 0" "$?" "0"
+run 1 --days 5000 >/dev/null; expect "--json, none old: 0" "$?" "0"
 expect "--all lists every secret" "$(run 1 --all | jq -c '[.repos[] | [.repo, (.secrets | length)]]')" '[["acme/shop",3],["acme/api",1]]'
 expect "--days 300: the api key too" "$(run 1 --days 300 | jq -c '[.repos[].repo]')" '["acme/shop","acme/api"]'
 expect "--repo" "$(run 1 --repo acme/api --days 1 | jq -c '[.repos[].repo]')" '["acme/api"]'

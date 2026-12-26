@@ -76,7 +76,8 @@ struct ActionsSecretsCard: View {
 
     private func check() async {
         checking = true; failed = nil
-        let a = await Tool.answer(["actions-secrets", "--json"], timeout: 180)
+        // --exit-zero: an old secret is an answer here, not a failure.
+        let a = await Tool.answer(["actions-secrets", "--json", "--exit-zero"], timeout: 180)
         let r = ActionsSecretsReport.parse(a.data)
         report = r; failed = r == nil ? a.why : nil; checking = false
     }
