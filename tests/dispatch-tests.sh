@@ -556,4 +556,57 @@ expect "answer: silence until the time limit may be a session" "$(ans 124 '')" 0
 expect "answer: another error starts nothing" "$(ans 1 'boom')" 403
 unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
+# --- what became of your own tasks: pr, merged, no result; said once each ---
+export DEPLOYS_DISPATCH_CLI="$tmp/cli" DEPLOYS_DISPATCH_ACCOUNTS='[{"name":"fresh","account":"u-fresh","week":0.0,"ready":true,"allowed":true}]'
+export DEPLOYS_NOTIFY_CMD="cat >> '$tmp/said'" DEPLOYS_DISPATCH_WAIT_SECS=0
+printf '{"repos":[],"localMax":0,"cloudMax":0}' > "$DEPLOYS_CONFIG/dispatch.json"
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$DEPLOYS_CONFIG/dispatch-own.json" "$tmp/said" "$tmp/cli-code-"*
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"\n[ ! -f "%s/gh-down" ] || exit 1\ncase "$*" in *"page=1"*) cat "%s/prs.json" ;; *) echo "[]" ;; esac\n' "$tmp" "$tmp" "$tmp" > "$tmp/bin/gh"
+pr() {  # pr <number> <body> <open|merged|closed> [fork]
+  jq -nc --argjson n "$1" --arg b "$2" --arg s "$3" --arg h "${4:-acme/shop}" '{number: $n, html_url: "https://github.com/acme/shop/pull/\($n)", body: $b,
+    state: (if $s == "open" then "open" else "closed" end), merged_at: (if $s == "merged" then "2099-01-02T00:00:00Z" else null end),
+    created_at: "2099-01-01T00:00:00Z", updated_at: "2099-01-01T00:00:00Z", head: {repo: {full_name: $h}}, base: {repo: {full_name: "acme/shop"}}}'
+}
+prs() { jq -sc . > "$tmp/prs.json"; }
+told() { cat "$tmp/said" 2>/dev/null | grep -c "$1" || true; }
+order() { jq -r '.bundles[-1] | .status' "$DEPLOYS_CONFIG/dispatch-state.json"; }
+"$D" dispatch start --repo acme/shop --sessions 1 --yes "Alpha task" "Beta task" >/dev/null
+a="$(jq -r '.bundles[-1].tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"; b="$(jq -r '.bundles[-1].tasks[1]' "$DEPLOYS_CONFIG/dispatch-state.json")"
+link="https://claude.ai/code/session_fresh"
+jq --arg s "$link" '.bundles[-1].session = $s' "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/st" && mv "$tmp/st" "$DEPLOYS_CONFIG/dispatch-state.json"
+{ pr 11 "$link [dc-task:$a]" open; pr 12 "$link [dc-task:$b]" open mallory/shop; } | prs
+"$D" dispatch tick --yes >/dev/null
+expect "follow: one of two tasks has a pull request, a fork's does not count" "$(order) $(told Dispatch)" "fired 0"
+expect "list: each task with its state" "$("$D" dispatch list --json | jq -r '[.[] | select(.own) | "\(.text)=\(.status)"] | join(",")')" "Alpha task=pr,Beta task=fired"
+{ pr 11 "$link [dc-task:$a]" merged; pr 13 "$link [dc-task:$b]" open; } | prs
+"$D" dispatch tick --yes >/dev/null; "$D" dispatch tick --yes >/dev/null
+expect "follow: every task has a pull request: said once" "$(order) $(told 'are done')" "pr 1"
+expect "list: text shows merged and open" "$("$D" dispatch list | grep -cE '^  (merged|pr)  acme/shop  (Alpha|Beta) task')" 2
+j="$("$D" dispatch wait "$link" --json)"; rc=$?
+expect "wait: ends with each task's pull request" "$rc $(jq -r '[.done, (.tasks[] | .state, .pr)] | join(" ")' <<<"$j")" "0 true merged 11 pr 13"
+{ pr 11 "$link [dc-task:$a]" merged; pr 13 "$link [dc-task:$b]" merged; } | prs
+"$D" dispatch tick --yes >/dev/null
+expect "follow: merged, and nothing more is said" "$(order) $(told Dispatch)" "merged 1"
+: > "$tmp/gh.log"; "$D" dispatch tick --yes >/dev/null
+expect "follow: a merged hand-out is not asked about again" "$(grep -c 'state=all' "$tmp/gh.log")" 0
+
+# no result after resultHours; GitHub not read says nothing
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/said"; echo '[]' > "$tmp/prs.json"
+"$D" dispatch set resultHours 2 >/dev/null; "$D" dispatch start --repo acme/shop --yes "Gamma task" >/dev/null
+jq --arg s "$link" '.bundles[-1].session = $s' "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/st" && mv "$tmp/st" "$DEPLOYS_CONFIG/dispatch-state.json"
+later=$(( $(date +%s) + 3 * 3600 ))
+touch "$tmp/gh-down"; DEPLOYS_NOW=$later "$D" dispatch tick --yes >/dev/null 2>&1
+expect "follow: GitHub not read: no verdict" "$(order) $(told Dispatch)" "fired 0"
+rm -f "$tmp/gh-down"; DEPLOYS_NOW=$later "$D" dispatch tick --yes >/dev/null; DEPLOYS_NOW=$later "$D" dispatch tick --yes >/dev/null
+expect "follow: no result after the time set: said once" "$(order) $(told 'no result')" "noresult 1"
+"$D" dispatch wait session_fresh >/dev/null; expect "wait: exit 1 when there is no result" "$?" 1
+"$D" dispatch wait session_other >/dev/null 2>&1; expect "wait: a session without a task of yours is refused" "$?" 1
+
+# hand-outs from before are updated without a message
+rm -f "$tmp/said"; jq 'del(.bundles[].track) | .bundles[].status = "fired" | del(.bundles[].told, .bundles[].results)' "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/st" && mv "$tmp/st" "$DEPLOYS_CONFIG/dispatch-state.json"
+{ pr 14 "$link" open; } | prs
+"$D" dispatch tick --yes >/dev/null
+expect "follow: an old hand-out is updated, not reported" "$(order) $(told Dispatch)" "pr 0"
+unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI DEPLOYS_NOTIFY_CMD DEPLOYS_DISPATCH_WAIT_SECS
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

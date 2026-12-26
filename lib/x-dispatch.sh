@@ -15,7 +15,10 @@
 #                                                   (a cloud bundle gives its place back once every item is in a pull
 #                                                   request, on main or out of the list; else after ttlHours; one whose
 #                                                   send got no clear answer counts too and is not sent again that long)
-#   deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>
+#   deploys dispatch set perSession|cloudMax|localMax|ttlHours|resultHours <n> | model <haiku|sonnet|opus>
+#                                                   resultHours: a task of `dispatch start` with no pull request after that
+#                                                   long counts as "no result" (default 24); the tick says so, and that it is
+#                                                   done, once each
 #                                                   perSession: items per session (default 3, at most 10): more items use
 #                                                   the same place longer, when the account allows few sessions at once;
 #                                                   cloudMax: cloud sessions at once (default 25, at most 99); localMax:
@@ -48,7 +51,7 @@
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
-# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|start|show|wait|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]
 # shellcheck source=lib/netbound.sh
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
@@ -75,10 +78,10 @@ dispatch_conf() {
   { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | def n($k; $d; $max): ($f[$k] | if type == "number" and . >= 0 then ([floor, $max] | min) else $d end);
     {perSession: ([n("perSession"; 3; 10), 1] | max), cloudMax: n("cloudMax"; 25; 99), localMax: n("localMax"; 2; 8),
-     ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: ($f.model | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
+     resultHours: ([n("resultHours"; 24; 720), 1] | max), ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: ($f.model | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
      repos: [$f.repos[]? | strings],
      localTools: ([$f.localTools[]? | strings | select(test("^[A-Za-z]+(\\([^()]*\\))?$"))] | if length == 0 then $tools else . end)}' \
-     --argjson tools "$DISPATCH_TOOLS" 2>/dev/null || echo '{"perSession":3,"cloudMax":25,"localMax":2,"ttlHours":6,"model":"sonnet","repos":[],"localTools":[]}'
+     --argjson tools "$DISPATCH_TOOLS" 2>/dev/null || echo '{"perSession":3,"cloudMax":25,"localMax":2,"ttlHours":6,"resultHours":24,"model":"sonnet","repos":[],"localTools":[]}'
 }
 dispatch_state() { { [ -s "$DISPATCH_STATE" ] && jq -c 'if type == "object" then . else {} end' "$DISPATCH_STATE" 2>/dev/null; } || echo '{}'; }
 # The texts of the tasks stay with the newest 60 bundles only: the state is read on every run.
@@ -495,6 +498,8 @@ dispatch_tick() {
   st="$(dispatch_state)"
   # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
   [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
+  # What became of your own tasks (a repo GitHub does not answer for is looked at again with the next tick).
+  [ -n "$dry" ] || { dispatch_follow || true; st="$(dispatch_state)"; }
   # Your own tasks first; they are asked for one by one, so cloudMax does not hold them.
   if [ -z "$dry" ] && [ "$(dispatch_own | jq length)" -gt 0 ]; then dispatch_accounts_load "$st"; st="$(dispatch_own_run "$st")"; fi
   per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"
@@ -571,8 +576,9 @@ dispatch_set() {
     cloudMax) [[ "$v" =~ ^[0-9]{1,2}$ ]] || die_usage "deploys dispatch set cloudMax <0-99>" ;;
     localMax) [[ "$v" =~ ^[0-8]$ ]] || die_usage "deploys dispatch set localMax <0-8>" ;;
     ttlHours) [[ "$v" =~ ^[0-9]{1,3}$ ]] && [ "$v" -ge 1 ] && [ "$v" -le 168 ] || die_usage "deploys dispatch set ttlHours <1-168>" ;;
+    resultHours) [[ "$v" =~ ^[0-9]{1,3}$ ]] && [ "$v" -ge 1 ] && [ "$v" -le 720 ] || die_usage "deploys dispatch set resultHours <1-720>" ;;
     model) case "$v" in haiku|sonnet|opus) ;; *) die_usage "deploys dispatch set model haiku|sonnet|opus" ;; esac ;;
-    *) die_usage "deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>" ;;
+    *) die_usage "deploys dispatch set perSession|cloudMax|localMax|ttlHours|resultHours <n> | model <haiku|sonnet|opus>" ;;
   esac
   json_keep "$DISPATCH_FILE"
   ( umask 077; { if [ -s "$DISPATCH_FILE" ]; then cat "$DISPATCH_FILE"; else echo '{}'; fi; } | jq -c --arg k "$k" --arg v "$v" \
@@ -588,7 +594,9 @@ x_dispatch_main() {
     list|ls)
       while [ "$#" -gt 0 ]; do case "$1" in --repo) repo="${2:-}"; [ -n "$repo" ] || die_usage "--repo needs a folder or owner/name."; shift ;; *) die_usage "Usage: deploys dispatch list [--json] [--repo <dir|owner/name>]" ;; esac; shift; done
       q="$(dispatch_queue "$repo")"
-      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
+      local own; own="$(dispatch_own_orders "$repo")" || own='[]'
+      if [ "${json:-0}" = 1 ]; then printf '%s\n%s\n' "$q" "$own" | jq -sc add; return 0; fi
+      [ "$own" = '[]' ] || jq -r '"Your tasks:", (.[] | "  \(.status)  \(.repo)  \(.text[0:90])\(if .why != "" then "  (\(.why))" else "" end)")' <<<"$own"
       if [ "$(jq length <<<"$q")" = 0 ]; then echo "No open backlog item (IDEEN*.md, IDEAS*.md, BACKLOG*.md, TODO*.md, ROADMAP*.md) in the repos of deploys repos."; return 0; fi
       jq -r '"\(map(select(.status == "queued")) | length) queued (\(map(select(.status == "queued" and .place == "local")) | length) on this Mac, \(map(select(.status == "queued" and .place == "cloud")) | length) in the cloud), \(map(select(.status != "queued")) | length) left out",
         (group_by(.dir)[] | "\(.[0].repo // (.[0].dir | split("/") | last))",
@@ -620,7 +628,7 @@ x_dispatch_main() {
         (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
-    accounts|waiting|drop|start|approve|show) dispatch_accounts_main "$sub" "$@" ;;
+    accounts|waiting|drop|start|approve|show|wait) dispatch_accounts_main "$sub" "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
     schedule)
       case "${1:-status}" in
@@ -632,6 +640,6 @@ x_dispatch_main() {
           if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
         *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
       esac ;;
-    *) die_usage "Usage: deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]" ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|start|show|wait|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]" ;;
   esac
 }
