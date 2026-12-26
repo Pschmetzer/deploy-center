@@ -532,6 +532,12 @@ export function followStep(
   return isFailed(p) ? "failed" : "live";
 }
 
+// What a "Show in Deploy Center" link names: platform:name, so of two projects with one name the right one is shown.
+// A journal line without a platform keeps the name alone.
+export function linkRef(platform: string, name: string): string {
+  return platform ? `${platform}:${name}` : name;
+}
+
 // What a run of deploy-changed did beyond the shown list: started without being shown, and shown but not started.
 export function planDrift(
   shown: { platform: string; name: string }[],
