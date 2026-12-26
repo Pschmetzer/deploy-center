@@ -168,6 +168,8 @@ rm -f "$DEPLOYS_CONFIG/dispatch-state.json"   # nothing out: the signed-in accou
 j="$("$D" dispatch tick --yes --json)"
 expect "429: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
 expect "the account at its limit waits" "$("$D" dispatch status --json | jq -r '.cooldown | keys | join(",")')" "acct-one-0001"
+expect "status --json: the limited account, by name, with its time" "$("$D" dispatch status --json | jq -r '.limited[] | "\(.account) \(.name) \(.until > now)"')" "acct-one-0001 one true"
+case "$("$D" dispatch status)" in *"Accounts at their limit: 1"*"  one  free again "*" min)"*) ok "status: names the limited account and when it is free" ;; *) fail "status: names the limited account and when it is free" "$("$D" dispatch status)" ;; esac
 
 rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; touch "$tmp/fire-401-trig_aaaa1111"
 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notes'" "$D" dispatch tick --yes --json >/dev/null

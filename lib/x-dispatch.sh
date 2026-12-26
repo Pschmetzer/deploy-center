@@ -627,6 +627,21 @@ dispatch_set() {
   dispatch_conf | jq -r '"Bundles of up to \(.perSession), at most \(.cloudMax) cloud and \(.localMax) local sessions at once, \(.model); an item counts as running for \(.ttlHours) h."'
 }
 
+# dispatch_limited <status JSON> <state>: adds .limited, [{account, name, until}] of the accounts in .cooldown, the one free
+# first on top. name: the saved account's, else the one given to its routine, else the start of its id.
+dispatch_limited() {
+  local a t n saved rows='[]'
+  if [ "$(jq '.cooldown | length' <<<"$1")" != 0 ]; then
+    saved="$(dispatch_accounts "$2")" || saved='[]'
+    while IFS=$'\t' read -r a t; do
+      n="$(jq -r --arg a "$a" 'first(.[] | select(.account == $a) | .name) // ""' <<<"$saved")"
+      [ -n "$n" ] || n="$(tasks_account_label "$a")"
+      rows="$(jq -c --arg a "$a" --arg n "$n" --argjson t "$t" '. + [{account: $a, name: $n, until: $t}]' <<<"$rows")"
+    done < <(jq -r '.cooldown | to_entries | sort_by(.value) | .[] | "\(.key)\t\(.value)"' <<<"$1")
+  fi
+  jq -c --argjson l "$rows" '.limited = $l' <<<"$1"
+}
+
 x_dispatch_main() {
   local sub="${1:-list}" yes=0 dry="" repo="" q st run
   [ "$#" -eq 0 ] || shift
@@ -659,9 +674,11 @@ x_dispatch_main() {
         sessions: ([.bundles[]? | select(.place == "cloud" and .session != null) | {repo, session, account, at, tasks: (.tasks | length), out: (.status == "fired" and ($now - .at) < $c.ttlHours * 3600)}] | .[-60:])}
         | (([.last[].allow[]?] | unique) - .settings.localTools) as $more
         | .localToolsToAllow = (if ($more | length) > 0 then .settings.localTools + $more else null end)' <<<"$st")"
+      q="$(dispatch_limited "$q" "$st")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
       jq -r --arg file "$DISPATCH_FILE" '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
-        (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
+        (if (.limited | length) > 0 then "Accounts at their limit: \(.limited | length)",
+          (.limited[] | "  \(.name)  free again \(.until | strflocaltime("%m-%d %H:%M")) (in \((.until - now) / 60 | ceil | if . < 0 then 0 else . end) min)") else empty end),
         (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)\(if .why then "  \(.status): \(.why)" else "" end)\(if .denied then "  \(.denied) call\(if .denied == 1 then "" else "s" end) refused" else "" end)"),
         (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
