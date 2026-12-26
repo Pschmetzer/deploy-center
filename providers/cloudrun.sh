@@ -293,15 +293,22 @@ cloudrun_rollback_target() {
   printf '%s\n' "$t"
 }
 
-# All traffic to the earlier revision (tags stay, with no share). Only .traffic is sent.
-cloudrun_rollback() {
-  local id="${1:-}" lock="" svc t rev body path out
+# All traffic to the earlier revision, or to the one named (tags stay, with no share). Only .traffic is sent.
+cloudrun_rollback() {  # cloudrun_rollback <service id> [revision]
+  local id="${1:-}" want="${2:-}" lock="" svc t rev revs body path out
   path="$(cloudrun_path "$id")" || exit 1
   if declare -F start_lock >/dev/null; then lock="$(start_lock "cloudrun-$id")" || exit 1; fi
   svc="$(cloudrun_service "$id")" || { rm -f "$lock"; die "Cloud Run: could not read the service $id"; }
-  t="$(cloudrun_target "$svc" "$id")" || { rm -f "$lock"; die "Cloud Run: could not read the revisions of $id"; }
-  [ -n "$t" ] || { rm -f "$lock"; die "Cloud Run: $id has no earlier ready revision to go back to"; }
-  rev="$(printf '%s' "$t" | jq -r .id)"
+  if [ -n "$want" ]; then
+    revs="$(cloudrun_revisions "$id")" || { rm -f "$lock"; die "Cloud Run: could not read the revisions of $id"; }
+    printf '%s' "$revs" | jq -e --arg r "$want" "$CLOUDRUN_JQ"'any(.[]; (.name | short) == $r and rready == "CONDITION_SUCCEEDED")' >/dev/null \
+      || { rm -f "$lock"; die "Cloud Run: $id has no ready revision \"$want\" (see: deploys history $id). Nothing was changed."; }
+    rev="$want"
+  else
+    t="$(cloudrun_target "$svc" "$id")" || { rm -f "$lock"; die "Cloud Run: could not read the revisions of $id"; }
+    [ -n "$t" ] || { rm -f "$lock"; die "Cloud Run: $id has no earlier ready revision to go back to"; }
+    rev="$(printf '%s' "$t" | jq -r .id)"
+  fi
   cloudrun_valid "$rev" || { rm -f "$lock"; die "Cloud Run sent a revision name that cannot be used"; }
   body="$(printf '%s' "$svc" | jq -c --arg r "$rev" '{name, etag,
       traffic: ([{type:"TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision:$r, percent:100}]

@@ -217,6 +217,17 @@ for f in providers/*.sh; do
   case "$p" in vercel|render|hook) expect "$p: flat _doctor without expiresAt/rateLimit" "$(echo "$doc" | jq -c '[has("expiresAt"), has("rateLimit")]')" "[false,false]" ;;
     *) expect "$p: _doctor has expiresAt and rateLimit" "$(echo "$doc" | jq -c '[has("expiresAt"), has("rateLimit")]')" "[true,true]" ;; esac
 
+  # A deploy named for rollback is used or refused, never swapped for one the provider picks: an id no host
+  # knows either stops it with nothing written, or shows in what is sent (address or body).
+  : > "$CALLS"; : > "$tmp/bodies"; rm -rf "$tmp/config-$p/locks"
+  BODIES="$tmp/bodies" lib "$p" "${p}_rollback $CONTRACT_ID 987654321" >/dev/null; rc=$?
+  w="$(grep -cE '^curl (POST|PUT|PATCH|DELETE) |--method (POST|PATCH|DELETE)|start-job' "$CALLS")"
+  verdict=ok
+  if grep -q 987654321 "$CALLS" "$tmp/bodies"; then :
+  elif [ "$rc" = 0 ] || { [ "$w" != 0 ] && [ "$p" != railway ]; }; then verdict="rc $rc, $w write(s) without the id"; fi
+  expect "$p: a given rollback id is used or refused" "$verdict" "ok"
+  rm -rf "$tmp/config-$p/locks"
+
   label="$(echo "$meta" | jq -r .label)"
   for cap in $(echo "$meta" | jq -r '.caps | to_entries[] | select(.value == false) | .key'); do
     : > "$CALLS"; rm -rf "$tmp/config-$p/locks"
