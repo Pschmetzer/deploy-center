@@ -491,6 +491,8 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
   ist, als der Server sammelt). `deploys_changed`, `deploys_status`, `deploys_plan` und `deploys_list` antworten
   kompaktes JSON und werden nie mitten darin abgeschnitten: Passt die Liste nicht, fallen ganze Einträge weg, und die
   Antwort ist `{"projects": [...], "truncated": n, "total": N, "note": "..."}`.
+  Auch die anderen JSON-Werkzeuge kürzen ihre Listen: Jede behält ihre ersten Einträge, und `omitted` sagt, wie viele
+  weitere ausgelassen wurden (`deploys_video_show` bleibt vollständig, weil seine Liste zurückgeschrieben wird).
 - **Maskierter Text.** Logs, Notizen, Diffs, Historie, Risiko und die Ausgabe von explain laufen durch denselben
   Maskierer wie `deploys` autofix (bekannte Token-Präfixe, `NAME=secret`, `Bearer x`, `user:password@` in URLs,
   E-Mail-Adressen), bevor der Agent sie sieht. JSON-Antworten werden Wert für Wert maskiert: Ein String unter einem
