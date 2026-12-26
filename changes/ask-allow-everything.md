@@ -1,0 +1,1 @@
+- The window in which a session asks has a button “Always allow everything”: one click and Touch ID, and it does not come again. Switch it off in Logins.
