@@ -2122,5 +2122,10 @@ let detail = WaitingDetail.text(commits: 3, prs: 2, since: noteNow.addingTimeInt
 check(detail.hasPrefix(" (3 ") && detail.contains("2 PRs") && detail.hasSuffix(")") && WaitingDetail.text(commits: nil, prs: 0, since: noteNow, now: noteNow) == "",
       "waiting note: commits, PRs and age; nothing when unknown")
 
+let ten = [TenCard(kind: .deploy, key: "shop", title: "shop", waited: 9), TenCard(kind: .broken, key: "blog", title: "blog", waited: 1),
+           TenCard(kind: .broken, key: "docs", title: "docs", waited: 5), TenCard(kind: .question, key: "s1", title: "s1")]
+check(TenCard.ranked(ten).map(\.key) == ["s1", "docs", "blog", "shop"] && TenCard.ranked(ten, done: ["0:s1"]).first?.key == "docs",
+      "ten minutes: questions, then red builds by age, deploys last; a done card stays away")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
