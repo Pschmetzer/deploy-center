@@ -33,6 +33,7 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
     python3 -I ios/Tests/check-security.py [repo root]
 """
 import pathlib
+import json
 import plistlib
 import re
 import sys
@@ -289,6 +290,14 @@ def check(root):
     project = root / "ios/DeployCenter.xcodeproj/project.pbxproj"
     if project.exists() and "INFOPLIST_KEY_NSFaceIDUsageDescription" not in project.read_text(encoding="utf-8"):
         bad.append("plist: the Face ID purpose text (NSFaceIDUsageDescription) is missing")
+    # Every permission question of the system is asked in German too, with the same English text as the project's.
+    catalog = root / "ios/App/InfoPlist.xcstrings"
+    if project.exists() and catalog.exists():
+        strings = json.loads(catalog.read_text(encoding="utf-8"))["strings"]
+        for key, text in sorted(set(re.findall(r'INFOPLIST_KEY_(NS\w+UsageDescription) = "((?:[^"\\]|\\.)*)";', project.read_text(encoding="utf-8")))):
+            words = {lang: v["stringUnit"]["value"] for lang, v in strings.get(key, {}).get("localizations", {}).items()}
+            if words.get("en") != text or not words.get("de"):
+                bad.append(f"plist: {key} needs an entry in InfoPlist.xcstrings with a German text and the project's English one")
     for path, allowed in ENTITLEMENTS.items():
         p = root / path
         if p.exists():

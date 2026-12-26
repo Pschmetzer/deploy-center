@@ -223,7 +223,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSCameraUsageDescription = "The camera scans the code that the Mac app shows, to connect to it.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID confirms each deploy, cancel and rollback.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID confirms each deploy, cancel and rollback, and every command that changes something on your Mac.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The Mac screen is shown, and a sleeping Mac is woken, over your own network or Tailscale; nothing leaves it.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talk: what you say after pressing the button of your headphones goes to the chat on your Mac.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talk: turns what you say into text for the chat on your Mac.";
@@ -255,7 +255,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSCameraUsageDescription = "The camera scans the code that the Mac app shows, to connect to it.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID confirms each deploy, cancel and rollback.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID confirms each deploy, cancel and rollback, and every command that changes something on your Mac.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The Mac screen is shown, and a sleeping Mac is woken, over your own network or Tailscale; nothing leaves it.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talk: what you say after pressing the button of your headphones goes to the chat on your Mac.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talk: turns what you say into text for the chat on your Mac.";

@@ -1,0 +1,1 @@
+- iPhone: the local network question now appears in German too, and the Face ID question also names the remote commands for your Mac.
