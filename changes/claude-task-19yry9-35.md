@@ -1,0 +1,1 @@
+- Mac app: the caches of a running app can no longer be moved to the Trash; quit it first.
