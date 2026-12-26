@@ -91,7 +91,7 @@ enum DiskLargeText {
     /// Whether an app at `path` is among the bundles that run now.
     static func isRunning(_ path: String, in running: Set<String>) -> Bool { running.contains(URL(fileURLWithPath: path).standardizedFileURL.path) }
     /// Why neither the app nor its caches may go to the Trash now: it is running and may be writing there.
-    @MainActor static func stillRunning(_ path: String, name: String, in running: Set<String>) -> String? {
+    static func stillRunning(_ path: String, name: String, in running: Set<String>) -> String? {
         isRunning(path, in: running) ? L("\(Demo.file(name)) is running. Quit it first.", "\(Demo.file(name)) läuft noch. Beende die App zuerst.") : nil
     }
     @MainActor static func runningBundles() -> Set<String> {
