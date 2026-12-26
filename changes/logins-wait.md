@@ -1,0 +1,1 @@
+- New: `deploys logins wait <id>` waits until a site is signed in (100 seconds unless `--timeout` says otherwise; where it cannot be told it says so instead of "signed in"). It only checks sites in the logins list or with a stored login. What a page really showed now counts more in Logins than the guess from cookies, and a sign-in page that wants a passkey says what to do.

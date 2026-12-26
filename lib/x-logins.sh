@@ -122,7 +122,9 @@ logins_access() {  # sets rows: + .access (yes|no|unknown: login stored in the k
     a="$(jq -c 'if .ok then . else {} end' <<<"$XCLAUDE_OUT" 2>/dev/null || echo '{}')"
   fi
   rows="$(jq -c --argjson a "$a" 'map(.id as $i | .access = (if .kind != "app" then null elif $a.stored[$i] == true then "yes" elif $a.stored[$i] == false then "no" else "unknown" end)
-    | .browser = ($a.browser[$i] // null))' <<<"$rows")"
+    | .browser = ($a.browser[$i] // null)
+    # What a page in the app really showed beats the guess from cookie names.
+    | if $a.checked[$i] then .checked = $a.checked[$i] | .state = (if $a.checked[$i] == "signed-in" then "signed-in" elif .state == "missing" and .browser != "expired" then "missing" else "expired" end) else . end)' <<<"$rows")"
 }
 
 logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a session asked for becomes an entry, never with a secret
@@ -133,16 +135,67 @@ logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a se
   chmod 600 "$f" 2>/dev/null || true
 }
 
+logins_wait() {  # <id> [--timeout SEC]: until the site is really signed in. One sign-in request at most; a waiting page is not reloaded.
+  local js="${json:-0}" who="" id="" max=100 url req r="" asked=false end left said=0 u="Usage: deploys logins wait <id> [--timeout SEC] [--session NAME] [--json]"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) js=1 ;;
+      --timeout) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; max="$2"; shift ;;
+      --session) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; who="$2"; shift ;;
+      -*) die_usage "Unknown option $1. $u" ;;
+      *) [ -z "$id" ] || die_usage "$u"; id="$1" ;;
+    esac
+    shift
+  done
+  case "$max" in ''|*[!0-9]*) die_usage "--timeout takes seconds. $u" ;; esac
+  [ -n "$id" ] || die_usage "$u"
+  url="$(logins_url "$id")"; [ -n "$url" ] || die "No login entry '$id'. See: deploys logins list"
+  [ -n "$who" ] || who="$(basename "$PWD")"
+  req="$(jq -nc --arg u "$url" --arg s "$who" --arg a "$(logins_entries | jq -r --arg i "$id" '[.[] | select(.id == $i) | .role // ""][0] // ""')" \
+    '{cmd: "login-check", url: $u, session: $s, account: $a, proposed: false, reload: false}')"
+  end=$(($(date +%s) + max))
+  while :; do
+    xclaude_ask 60 "$req" || return 1
+    r="$(jq -r '.result // "failed"' <<<"$XCLAUDE_OUT")"
+    case "$r" in
+      signed-in) if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; else echo "Signed in: $id"; fi; return 0 ;;
+      signed-out|needs-person|unknown) ;;
+      *) echo "logins wait: $(jq -r '.error // "failed"' <<<"$XCLAUDE_OUT")" >&2; return 1 ;;
+    esac
+    left=$((end - $(date +%s))); [ "$left" -gt 0 ] || break
+    # A line at once and every 30 s, so a waiting session sees what it waits for.
+    if [ "$(date +%s)" -ge "$said" ]; then
+      said=$(($(date +%s) + 30))
+      echo "logins wait: $id is $r$([ "$r" != needs-person ] || printf ' (%s)' "$(jq -r '.error // ""' <<<"$XCLAUDE_OUT")"), waiting up to $left s more" >&2
+    fi
+    # "needs-person": the page already waits for the person, asking again would load it anew.
+    if [ "$r" = signed-out ] && [ "$asked" = false ]; then
+      asked=true
+      require_write "logins wait"
+      [ "$left" -le 720 ] || left=720
+      if xclaude_ask "$left" "$(jq -c '.cmd = "login-request"' <<<"$req")"; then
+        r="$(jq -r '.result // "failed"' <<<"$XCLAUDE_OUT")"
+        case "$r" in denied|discarded|refused) echo "logins wait: $(jq -r '.error // "refused"' <<<"$XCLAUDE_OUT")" >&2; return 1 ;; esac
+      fi
+      continue
+    fi
+    sleep "${DEPLOYS_LOGIN_POLL:-5}"
+  done
+  if [ "$js" = 1 ]; then printf '%s\n' "$XCLAUDE_OUT"; else echo "logins wait: $id is not signed in after $max seconds ($r)." >&2; fi
+  return 3
+}
+
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
-  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> [<text in the same row>] | type <id> <field> <text>"
+  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> [<text in the same row>] | type <id> <field> <text> | show <id>"
   [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
   shift 4
   case "$sub" in
     request|page) [ "$#" -le 1 ] || die_usage "$u"; path="${1:-}"; case "$path" in ''|/*) ;; *) die_usage "The path starts with /. $u" ;; esac ;;
     click) [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -n "$1" ] || die_usage "$u"; text="$1"; field="${2:-}" ;;
     type) [ "$#" -eq 2 ] && [ -n "$1" ] || die_usage "$u"; field="$1"; text="$2" ;;
+    show) [ "$#" -eq 0 ] || die_usage "$u" ;;
   esac
-  [ "$sub" = page ] || require_write "logins $sub"
+  [ "$sub" = page ] || [ "$sub" = show ] || require_write "logins $sub"
   case "$sub:$id" in request:http://*|request:https://*)
     url="${id%%[?#]*}"; re='^https://([A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]+(/[^[:space:]]*)?$'
     [[ "$url" =~ $re ]] || die "Only a plain https address of a site can be asked for."
@@ -181,6 +234,7 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
     page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: only the person acts here)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)\(if (.buttons // [] | length) > 0 then "\n\nButtons without a text: " + (.buttons | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
     click) echo "Clicked. See the page: deploys logins page $id" ;;
     type) echo "Typed. Nothing was submitted." ;;
+    show) echo "Shown in Deploy Center: $id" ;;
   esac
 }
 
@@ -256,12 +310,13 @@ logins_account() {  # [<id> <account|-> [--url URL] [--note TEXT]]: which accoun
 }
 
 x_logins_main() {
-  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|page|click|type|handover [<id>] [--session NAME] [--json]" rows e url prof
+  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|wait|page|click|type|show|handover [<id>] [--session NAME] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
   if [ "$sub" = test ]; then declare -F logins_test_main >/dev/null || die "logins test needs lib/logintests.sh next to deploys."; logins_test_main "$@"; return $?; fi
   if [ "$sub" = account ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_account "$@"; return $?; fi
+  if [ "$sub" = wait ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_wait "$@"; return $?; fi
   if [ "$sub" = handover ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_handover "$@"; return $?; fi
-  case "$sub" in request|page|click|type)
+  case "$sub" in request|page|click|type|show)
     local args; args=()
     while [ "$#" -gt 0 ]; do
       case "$1" in
@@ -283,7 +338,7 @@ x_logins_main() {
   command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"
   rows="$(logins_rows)"
   case "$sub" in
-    -h|--help|help) echo "$usage"; return 0 ;;
+    -h|--help|help) echo "$usage"; echo "Sessions: check the sign-in yourself (logins page <id>, logins wait <id>); do not ask the person whether they are signed in."; return 0 ;;
     list) logins_access; logins_print "$js" <<<"$rows" ;;
     check)
       local ids; ids="$(jq -r '.[] | select(.kind == "platform") | .id' <<<"$rows")"

@@ -15,6 +15,7 @@ struct LoginEntry: Decodable, Equatable, Identifiable {
     let role: String?
     let state: String   // signed-in | expiring | expired | missing
     let url: String?
+    var proposed: Bool? = nil
 
     /// What `deploys logins list --json` prints; nil for anything else. Pure.
     static func parse(_ data: Data?) -> [LoginEntry]? {
@@ -205,9 +206,11 @@ struct StoreLoginButton: View {
     func update() async {
         let cookies = await SessionLogins.cookies(), stored = Self.storedHosts(), skip = unneeded
         var seen = Self.seen
+        let kept = SessionLogins.checkedKept
         let new = Row.merged(entries.compactMap { e -> Row? in
             guard !skip.contains(e.id), let (url, host) = SessionAccess.target(e.url) else { return nil }
-            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host), inStorage: SessionLogins.shared.inStorage(host))
+            let s = SessionAccess.state(host: host, cookies: cookies, seenBefore: seen.contains(host), inStorage: SessionLogins.shared.inStorage(host),
+                                        checked: SessionAccess.checked(kept, host, cookies))
             // "missing" only: a site that was signed in once has a sign-in, whatever its code looks like
             if s == "missing", noLogin.contains(e.id) { return nil }
             if s == "connected" || s == "expiring" { seen.insert(host) }
@@ -235,7 +238,7 @@ struct StoreLoginButton: View {
         guard !copying else { return }
         copying = true; defer { copying = false }
         note = L("Sign in to Proton in the browser.", "Melde dich im Browser bei Proton an.")
-        note = await ProtonPass.importLogins(hosts: ownHosts)
+        note = await ProtonPass.importLogins(hosts: ProtonPass.wanted(rows.map(\.host)))
         await update()
     }
 
@@ -368,14 +371,15 @@ struct LoginsOverviewView: View {
             }
             HStack {
                 Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
+                WaitingLogins()
                 Button(L("Sign in everywhere from Chrome", "Überall aus Chrome anmelden")) { Task { await overview.fromChrome() } }
                     .disabled(overview.copying || !overview.rows.contains(where: \.signedOut))
                     .help(L("Copies the sign-ins of these apps from all your Chrome profiles. The keychain asks first.",
                             "Übernimmt die Anmeldungen dieser Apps aus allen deinen Chrome-Profilen. Der Schlüsselbund fragt vorher."))
                 Button(L("From Proton Pass …", "Aus Proton Pass …")) { Task { await overview.fromProtonPass() } }
-                    .disabled(overview.copying || overview.ownHosts.isEmpty)
-                    .help(L("Takes the logins of your own apps from Proton Pass into the keychain. You sign in to Proton in the browser; Deploy Center signs out again afterwards.",
-                            "Übernimmt die Zugänge deiner eigenen Apps aus Proton Pass in den Schlüsselbund. Du meldest dich im Browser bei Proton an; Deploy Center meldet sich danach wieder ab."))
+                    .disabled(overview.copying || overview.rows.isEmpty)
+                    .help(L("Takes the logins of the sites listed here from Proton Pass into the keychain. You sign in to Proton in the browser; Deploy Center signs out again afterwards.",
+                            "Übernimmt die Zugänge der hier gelisteten Seiten aus Proton Pass in den Schlüsselbund. Du meldest dich im Browser bei Proton an; Deploy Center meldet sich danach wieder ab."))
                 Button(L("Automatic sign-in …", "Automatisch anmelden …")) { setup = true }
                 if FileManager.default.fileExists(atPath: AutoLogins.logFile.path) {
                     Button(L("Log", "Protokoll")) { NSWorkspace.shared.open(AutoLogins.logFile) }

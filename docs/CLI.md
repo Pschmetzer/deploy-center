@@ -866,6 +866,8 @@ deploys deploy --help                   # the help lines of one command
 deploys logins list [--json]             # every platform and app with its state: signed-in, expiring, expired or missing
 deploys logins check [<id>] [--json]     # asks GitHub, Vercel or Render whether the key is accepted (without <id>: every platform in the list)
 deploys logins open <id>                 # opens the sign-in page in Chrome (macOS); you sign in there yourself
+deploys logins show <id>                 # brings the tab that waits for you to the front in Deploy Center, without loading it again
+deploys logins wait <id> [--timeout SEC] # until the site in Deploy Center is signed in (exit 0; 3 when the time is up, default 100 s; call it again to go on waiting)
 deploys logins mark <id>                 # you say "I am signed in there", for apps that cannot be asked; starts the clock
 deploys logins watch                     # for a schedule: notification and exit 1 when a sign-in is about to run out or has run out
 deploys logins schedule on [hours]|off|status   # runs watch by itself (default every 4 hours)
@@ -880,6 +882,8 @@ deploys logins account shop-a -                                 # forget it
 ```
 
 `DEPLOYS_LOGIN_DAYS` (default 14): how many days a sign-in counts as current in `deploys logins`.
+
+A session checks the sign-in itself, with `deploys logins page <id>` or `deploys logins wait <id>`; it does not ask you whether you are signed in. `wait` only checks sites in the logins list or with a stored login; where the page shows neither a login nor a sign-in form, the state is "unknown", not "signed in". `wait` sends one sign-in request at most and never reloads a page that waits for you. What a page really showed (signed out, needs you, signed in) counts more in `logins list` and in the Logins overview than the guess from cookie names, until the login cookies change.
 
 `deploys logins request <id> [/path]` asks you, in Deploy Center, to let it fill in a sign-in; `page <id> [/path]` reads a page of that app in the built-in browser, `click <id> <text> [<row>]` (`<row>`: another text in the same row, when several buttons have the same name) and `type <id> <field> <text>` use it. The app has to run and asks you first ([SECURITY-MODEL.md](SECURITY-MODEL.md#what-it-will-not-do-on-its-own)). `--session NAME` is the name shown to you (default: the folder). `request` also takes an address (`https://shop.example.com`): a site not listed yet becomes an entry and the app asks you for its login once; what you discard is not proposed again. On sites chosen for the automatic sign-in nothing is asked. The column ACCESS in `deploys logins list` says whether a login is stored in the keychain: yes, no, or unknown while the app is closed. The addresses of your apps go into `~/.config/deploys/logins.json`.
 
