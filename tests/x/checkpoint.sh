@@ -34,5 +34,17 @@ cli checkpoint restore "$hid" --to "$r/inside" "$r" >/dev/null 2>&1; expect "a f
 for i in 1 2 3 4 5 6 7 8 9 10 11; do printf '%s\n' "$i" > "$r/n.txt"; cli checkpoint save "$r" >/dev/null; done
 expect "ids sort in order past 9 saves in one second" "$(cli checkpoint list "$r" --json | jq -c '[.[].id] == ([.[].id] | sort)')" "true"
 expect "no parent link: pruning can release old ones" "$(git -C "$r" rev-list --count "$(git -C "$r" for-each-ref --sort=-refname --count=1 --format='%(refname)' refs/deploys/checkpoints/)")" "1"
+# Secret files that .gitignore does not cover never reach the git objects, and are named.
+printf 'FAKE=1\n' > "$r/.env"; mkdir -p "$r/sub"; printf 'FAKE=2\n' > "$r/sub/.env.local"; printf 'k\n' > "$r/server.pem"; printf 'k\n' > "$r/a b.key"; printf 'FAKE=\n' > "$r/.env.example"
+blob="$(git hash-object "$r/.env")"
+out="$(cli checkpoint save "$r" 2>&1)"
+has "save names what it left out" "$out" "Left out of the checkpoint"
+for n in .env sub/.env.local server.pem "a b.key"; do has "names $n" "$out" "$n"; done
+last="$(git -C "$r" for-each-ref --sort=-refname --count=1 --format='%(refname)' refs/deploys/checkpoints/)"
+expect "only the template is saved" "$(git -C "$r" ls-tree -r --name-only "$last" | grep -E 'env|pem|key' | tr '\n' ' ')" ".env.example "
+cli checkpoint diff "${last##*/}" "$r" >/dev/null 2>&1
+git -C "$r" cat-file -e "$blob" 2>/dev/null; expect "save and diff write no object for it" "$?" "1"
+printf 'five\n' >> "$r/a.txt"
+has "the hook tells the person" "$(printf '{"cwd":"%s","prompt":"x"}' "$r" | cli checkpoint hook | jq -r .systemMessage)" "server.pem"
 has "off" "$(cli checkpoint off)" "off"
 echo "fails: $fails"; exit "$fails"

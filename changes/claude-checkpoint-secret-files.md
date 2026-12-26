@@ -1,0 +1,1 @@
+- `deploys checkpoint` no longer saves secret files that `.gitignore` does not cover (`.env*`, `*.pem`, `*.key`) into git; it names what it left out.
