@@ -1,0 +1,1 @@
+- `deploys dispatch`: standing rules. The text of `~/.config/deploys/dispatch-rules.md` is added to the brief of every session it starts, on every account; `deploys dispatch rules [show|edit]`. A text that looks like a secret is refused, and nothing starts until it is gone.
