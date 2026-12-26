@@ -251,12 +251,22 @@ prs_print() {  # stdin: the JSON of prs_report
     (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)\(if (.risk.level // "green") != "green" then "  [\(.risk.level): \(.risk.reasons[0])]" else "" end)")'
 }
 
-prs_set() {  # prs_set <key> <value>: under a lock, so the app switch and the terminal do not overwrite each other
+# prs_locked <command...>: every writer of prs.json reads and saves under this one lock, so the app switch and a command
+# in the terminal do not overwrite each other.
+prs_locked() {
   local pl="$CONFIG_DIR/locks/prs-settings" rc=0
   mkdir -p "$CONFIG_DIR/locks"
   job_lock_wait "$pl" 30 || die "prs.json is locked by a running process; nothing was changed."
-  prs_set_locked "$@" || rc=$?
+  "$@" || rc=$?
   job_unlock "$pl"; return $rc
+}
+prs_set() { prs_locked prs_set_locked "$@"; }  # prs_set <key> <value>
+prs_list_locked() {  # prs_list_locked <allow|deny|unlist> <owner/name>
+  case "$1" in
+    allow) prs_conf | jq --arg r "$2" '.allow = (.allow + [$r] | unique) | .deny -= [$r]' | prs_save ;;
+    deny) prs_conf | jq --arg r "$2" '.deny = (.deny + [$r] | unique) | .allow -= [$r]' | prs_save ;;
+    unlist) prs_conf | jq --arg r "$2" '.allow -= [$r] | .deny -= [$r]' | prs_save ;;
+  esac
 }
 prs_set_locked() {
   local v
@@ -299,11 +309,7 @@ prs_main() {
     check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"
-      case "$1" in
-        allow) prs_conf | jq --arg r "$2" '.allow = (.allow + [$r] | unique) | .deny -= [$r]' | prs_save ;;
-        deny) prs_conf | jq --arg r "$2" '.deny = (.deny + [$r] | unique) | .allow -= [$r]' | prs_save ;;
-        unlist) prs_conf | jq --arg r "$2" '.allow -= [$r] | .deny -= [$r]' | prs_save ;;
-      esac
+      prs_locked prs_list_locked "$1" "$2" || return 1
       prs_conf | jq -r '"Only: \(if (.allow | length) == 0 then "every repo" else (.allow | join(", ")) end); left out: \(if (.deny | length) == 0 then "none" else (.deny | join(", ")) end)"'
       return ;;
     schedule)

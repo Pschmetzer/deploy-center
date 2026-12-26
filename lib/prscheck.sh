@@ -22,6 +22,15 @@
 PRSCHECK_CONTEXT="deploy-center/verify"
 PRSCHECK_DIR="${CONFIG_DIR:-$HOME/.config/deploys}/prscheck"
 
+# The two writes of localCheck, run under prs_locked (lib/prs.sh).
+prscheck_forget() {  # prscheck_forget <owner/name>
+  { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$1" '.localCheck = ((.localCheck // {}) | with_entries(select(.key | ascii_downcase != ($r | ascii_downcase))))' | prs_save
+}
+prscheck_remember() {  # prscheck_remember <owner/name> <run> <install> <batch or "">
+  { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } \
+    | jq --arg r "$1" --arg run "$2" --arg i "$3" --arg b "$4" \
+      '.localCheck = ((.localCheck // {}) + {($r): ({run: $run, install: $i} + (if $b == "" then {} else {batch: ($b | tonumber), batchSet: true} end))})' | prs_save
+}
 prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [--batch <1-200>]
   local repo="${1:-}" run="${2:-}" install="" batch=""
   # auto changes many repos (a local check each, a ruleset on GitHub): only with --yes; without it, what it would do.
@@ -47,13 +56,11 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   done
   if [ "$run" = off ]; then
     require_write "prs check off"   # removes the rule on GitHub
-    { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" '.localCheck = ((.localCheck // {}) | with_entries(select(.key | ascii_downcase != ($r | ascii_downcase))))' | prs_save
+    prs_locked prscheck_forget "$repo" || return 1
     echo "$repo: no local check any more."
     prscheck_ruleset_off "$repo"; return
   fi
-  { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } \
-    | jq --arg r "$repo" --arg run "$run" --arg i "$install" --arg b "$batch" \
-      '.localCheck = ((.localCheck // {}) + {($r): ({run: $run, install: $i} + (if $b == "" then {} else {batch: ($b | tonumber), batchSet: true} end))})' | prs_save
+  prs_locked prscheck_remember "$repo" "$run" "$install" "$batch" || return 1
   echo "$repo: each pull request is checked on this Mac (\"$run\"), up to ${batch:-$PRSCHECK_BATCH} together, then merged."
   echo "  Needs: deploys prs set autoMerge on, deploys prs schedule on. To stop merges around the check, require the"
   echo "  status $PRSCHECK_CONTEXT on the base (GitHub > Settings > Rules)."

@@ -150,6 +150,19 @@ cli prs unlist acme/web >/dev/null
 cli prs allow acme/other >/dev/null
 expect "allow limits to the listed repos" "$(cli prs --json | jq '.summary.open')" 0
 cli prs unlist acme/other >/dev/null
+# Every writer of prs.json waits for the settings lock: another writer holds it, reads, and saves its change a second later.
+slow_writer() {
+  mkdir -p "$DEPLOYS_CONFIG/locks/prs-settings"; echo $$ > "$DEPLOYS_CONFIG/locks/prs-settings/pid"
+  ( old="$(cat "$DEPLOYS_CONFIG/prs.json")"; sleep 1.5; jq ".slowWriter = \"$1\"" <<<"$old" > "$DEPLOYS_CONFIG/prs.json"; rm -rf "$DEPLOYS_CONFIG/locks/prs-settings" ) &
+}
+slow_writer allow; cli prs allow acme/slow >/dev/null; wait
+expect "prs allow waits for the settings lock" "$(jq -c '[.slowWriter, .allow]' "$DEPLOYS_CONFIG/prs.json")" '["allow",["acme/slow"]]'
+cli prs unlist acme/slow >/dev/null
+slow_writer check; cli prs check acme/slow "true" >/dev/null 2>&1; wait
+expect "prs check waits for the settings lock" "$(jq -c '[.slowWriter, .localCheck["acme/slow"].run]' "$DEPLOYS_CONFIG/prs.json")" '["check","true"]'
+slow_writer off; cli prs check acme/slow off >/dev/null 2>&1; wait
+expect "prs check off waits for the settings lock" "$(jq -c '[.slowWriter, .localCheck["acme/slow"]]' "$DEPLOYS_CONFIG/prs.json")" '["off",null]'
+jq 'del(.slowWriter)' "$DEPLOYS_CONFIG/prs.json" > "$tmp/p.json" && cp "$tmp/p.json" "$DEPLOYS_CONFIG/prs.json"
 touch "$tmp/gh-heavy"; : > "$tmp/gh.log"
 expect "a page too heavy for GitHub is asked again with fewer pull requests" "$(cli prs --json | jq '[(.errors | length), (.prs | length > 0)] | join(" ")') $(grep -c 'first=25' "$tmp/gh.log")" '"0 true" 1'
 rm -f "$tmp/gh-heavy"
