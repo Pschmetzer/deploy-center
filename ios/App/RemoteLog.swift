@@ -149,6 +149,12 @@ extension Roles {
     }
 }
 
+/// A field is emptied when its text goes out. Not sent (Face ID canceled, refused, the keychain): the text comes
+/// back, unless something new has been typed meanwhile.
+enum TypedText {
+    static func restored(_ sent: String, now: String) -> String { now.isEmpty ? sent : now }
+}
+
 /// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
 enum RemoteRows {
     struct Row: Equatable, Identifiable { let id: String; let title: String; let detail: String }

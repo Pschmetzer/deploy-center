@@ -55,14 +55,19 @@ struct RemoteCommandsView: View {
     @State private var query = ""
     @State private var form: RemoteVerb?
     @State private var values: [String: String] = [:]
+    @State private var formProblem: String?
     @State private var confirmLive: (RemoteVerb, [String: String])?
     @State private var confirmPower: RemoteVerb?
     @State private var answer: String?
     private var favs: Set<String> { Set(favRaw.split(separator: ",").map(String.init)) }
     private var recent: [String] { var seen = Set<String>(); return box.log.entries.map(\.verb).filter { seen.insert($0).inserted }.prefix(5).map { $0 } }
 
-    private func send(_ verb: String, _ args: [String: String] = [:], pin: RemotePin? = nil, title: String) {
-        Task { answer = await box.send(verb, args, pin: pin, title: title) }
+    /// <retry>: the form the arguments were typed in. Not sent, it opens again with them and says why.
+    private func send(_ verb: String, _ args: [String: String] = [:], pin: RemotePin? = nil, title: String, retry: RemoteVerb? = nil) {
+        Task {
+            answer = await box.send(verb, args, pin: pin, title: title)
+            if answer == nil, let retry, form == nil { values = args; formProblem = box.problem; form = retry }
+        }
     }
 
     var body: some View {
@@ -100,7 +105,7 @@ struct RemoteCommandsView: View {
         .confirmationDialog(L("This changes a live site. Send it to the Mac?", "Das ändert eine Live-Seite. An den Mac senden?"),
                             isPresented: Binding(get: { confirmLive != nil }, set: { if !$0 { confirmLive = nil } }), titleVisibility: .visible) {
             Button(L("Send (Face ID)", "Senden (Face ID)"), role: .destructive) {
-                if let (v, a) = confirmLive { send(v.name, a, pin: RemotePin(project: a["project"] ?? "", sha: a["sha"] ?? a["id"] ?? ""), title: RemoteCatalog.title(v) + " " + (a["project"] ?? "")) }
+                if let (v, a) = confirmLive { send(v.name, a, pin: RemotePin(project: a["project"] ?? "", sha: a["sha"] ?? a["id"] ?? ""), title: RemoteCatalog.title(v) + " " + (a["project"] ?? ""), retry: v) }
                 confirmLive = nil
             }
         } message: { if let (v, a) = confirmLive { Text("\(v.name) \(a["project"] ?? "") \(a["sha"] ?? a["id"] ?? "")") } }
@@ -138,14 +143,15 @@ struct RemoteCommandsView: View {
                     TextField(a, text: Binding(get: { values[a] ?? "" }, set: { values[a] = $0 })).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
                 if v.cls == .live { Text(L("The Mac checks the pin, the deploy window and the waiting lines again.", "Der Mac prüft Pin, Deploy-Fenster und wartende Zeilen noch einmal.")).font(.caption) }
+                if let formProblem { Text(formProblem).foregroundStyle(Color.errorText) }
             }
             .navigationTitle(RemoteCatalog.title(v))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { form = nil } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { form = nil; formProblem = nil } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Send", "Senden")) {
-                        let a = values; form = nil
-                        if v.cls == .live { confirmLive = (v, a) } else { send(v.name, a, title: RemoteCatalog.title(v) + (a["project"].map { " " + $0 } ?? "")) }
+                        let a = values; form = nil; formProblem = nil
+                        if v.cls == .live { confirmLive = (v, a) } else { send(v.name, a, title: RemoteCatalog.title(v) + (a["project"].map { " " + $0 } ?? ""), retry: v) }
                     }.disabled(v.args.contains { !RemoteCommand.shapeOK($0, values[$0] ?? "") })
                 }
             }

@@ -1,0 +1,1 @@
+- iPhone: a terminal command or the arguments of a Mac remote command stay when Face ID is canceled or the command is refused.
