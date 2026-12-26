@@ -35,6 +35,7 @@ import {
   parseCaps,
   parseDeployPreview,
   parseRollbackDry,
+  rollbackArgs,
   DomainCert,
   parseDomains,
   LiveAnswer,
@@ -555,10 +556,10 @@ export async function projectStates(): Promise<Omit<StatusProject, "projectRef">
   return Array.isArray(data) ? data : [];
 }
 
-// Production back to the deploy before the live one: `deploys <platform> rollback <name>`. Only after the person
+// Production back to the deploy before the live one: `deploys <platform> rollback <name> [target]`. Only after the person
 // confirmed (ui.tsx asks); the CLI's window, observer mode and journal apply as in a terminal.
-export async function rollback(p: { name: string; platform: string }): Promise<ChangeResult> {
-  const { data } = await runJson<ChangeResult>([p.platform, "rollback", p.name, "--yes"], TIMEOUT.deploy);
+export async function rollback(p: { name: string; platform: string }, target?: string | null): Promise<ChangeResult> {
+  const { data } = await runJson<ChangeResult>(rollbackArgs(p, target), TIMEOUT.deploy);
   return data && typeof data === "object" && !Array.isArray(data) ? data : {};
 }
 

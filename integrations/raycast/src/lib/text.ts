@@ -343,6 +343,20 @@ export function parseRollbackDry(stdout: string): RollbackDry | null {
   };
 }
 
+/**
+ * What `rollback <p> <target>` takes for the deploy the dry run named, so what is confirmed is what runs, also when a
+ * deploy lands in between. Coolify rolls back to a commit; the others take the deploy's id. Null: not named.
+ */
+export function rollbackTargetArg(platform: string, d: RollbackDry): string | null {
+  const v = platform === "coolify" ? d.sha : d.id;
+  return d.known && v && !v.startsWith("-") ? v : null;
+}
+
+/** `deploys <platform> rollback <name> [target] --yes`. */
+export function rollbackArgs(p: { name: string; platform: string }, target?: string | null): string[] {
+  return [p.platform, "rollback", p.name, ...(target ? [target] : []), "--yes"];
+}
+
 /** "dpl_old · aaaa111 · 16.11.2025, 08:30" for the deploy the platform named. */
 export function rollbackDryLine(d: RollbackDry): string {
   const when = d.createdAt !== null ? new Date(d.createdAt * 1000).toLocaleString() : "";

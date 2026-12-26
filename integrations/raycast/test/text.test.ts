@@ -39,6 +39,8 @@ import {
   historyLine,
   parseCaps,
   parseRollbackDry,
+  rollbackArgs,
+  rollbackTargetArg,
   planRowText,
   rollbackDryLine,
   snoozeUntil,
@@ -290,6 +292,15 @@ test("rollback --dry-run is only for a CLI whose help names it", () => {
   assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>] [--dry-run]   production back"), true);
   assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>]   back\n  deploys deploy <p> [--dry-run]"), false);
   assert.equal(helpHasRollbackDry(""), false);
+});
+
+test("rollback takes the target the dry run named: the id, on Coolify the commit", () => {
+  const d = parseRollbackDry('{"known":true,"started":false,"target":{"id":"d1","sha":"abc1234"}}')!;
+  const p = { platform: "vercel", name: "web" };
+  assert.deepEqual(rollbackArgs(p, rollbackTargetArg("vercel", d)), ["vercel", "rollback", "web", "d1", "--yes"]);
+  assert.equal(rollbackTargetArg("coolify", d), "abc1234");
+  assert.equal(rollbackTargetArg("vercel", { ...d, id: "--dry-run" }), null);
+  assert.deepEqual(rollbackArgs(p, null), ["vercel", "rollback", "web", "--yes"]);
 });
 
 test("parseRollbackDry: only an answer that says nothing started", () => {

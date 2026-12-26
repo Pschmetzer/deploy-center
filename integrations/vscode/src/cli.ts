@@ -476,8 +476,17 @@ export function rollbackDryArgs(p: { ref: string }): string[] {
   return ["rollback", p.ref, "--dry-run", "--json"];
 }
 
-export function rollbackArgs(p: { platform: string; name: string }): string[] {
-  return [p.platform, "rollback", p.name, "--yes"];
+/**
+ * What `rollback <p> <target>` takes for the deploy the dry run named, so what is confirmed is what runs, also when a
+ * deploy lands in between. Coolify rolls back to a commit; the others take the deploy's id. Null: not named.
+ */
+export function rollbackTargetArg(platform: string, d: RollbackDry): string | null {
+  const v = platform === "coolify" ? d.sha : d.id;
+  return d.known && v && !v.startsWith("-") ? v : null;
+}
+
+export function rollbackArgs(p: { platform: string; name: string }, target?: string | null): string[] {
+  return [p.platform, "rollback", p.name, ...(target ? [target] : []), "--yes"];
 }
 
 export function cancelArgs(p: { platform: string; name: string }): string[] {
