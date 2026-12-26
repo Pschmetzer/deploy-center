@@ -21,7 +21,7 @@ enum SettingsSearch {
         Entry(en: "Updates", de: "Updates", tab: .general, anchor: "updates", words: "version"),
         Entry(en: "Platforms and keys", de: "Plattformen und Schlüssel", tab: .platforms, words: "vercel render netlify token api key account konto health gesundheit"),
         Entry(en: "Projects", de: "Projekte", tab: .projects, words: "pinned angeheftet hidden ausgeblendet notes notizen check path prüfpfad"),
-        Entry(en: "Deploy", de: "Deploy", tab: .deploy, anchor: "deploy", words: "parallel undo rückgängig confirm bestätigen"),
+        Entry(en: "Deploy", de: "Deploy", tab: .deploy, anchor: "deploy", words: "parallel undo rückgängig confirm bestätigen preflight precheck vorab prüfung health"),
         Entry(en: "Automatic deploy", de: "Automatischer Deploy", tab: .deploy, anchor: "autoDeploy", words: "schedule zeitplan daily täglich"),
         Entry(en: "Deploy window", de: "Deploy-Fenster", tab: .deploy, anchor: "window", words: "freeze holiday feiertag sperre"),
         Entry(en: "Deploy rules", de: "Deploy-Regeln", tab: .deploy, anchor: "rules", words: "hold anhalten regel"),

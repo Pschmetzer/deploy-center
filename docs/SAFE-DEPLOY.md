@@ -242,6 +242,9 @@ All opt-in, in **Settings → Deploy** unless the row menu is named:
   wait for it. With "… and before every single live deploy", every live deploy from the app asks,
   also from the menu bar, the palette, Shortcuts, a retry and a planned one. Links never deploy, and
   the MCP server asks you in the client before an agent's deploy.
+- **Check before a live deploy (address):** a staging `/health`, say. It must answer 200 (GET, 8 s),
+  else the app asks before it deploys. A project can have its own address (row menu → check after
+  deploy). Planned deploys and the CLI do not ask it.
 - **Critical projects** (row menu → **Critical: type the name to go live**): going live asks for the
   project's name.
 - **A budget per project** (row menu → **Monthly budget …**): USD a month for its builds; a warning

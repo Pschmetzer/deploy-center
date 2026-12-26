@@ -46,7 +46,7 @@ extension ContentView {
         case .detail: detailItem = item
         case .window: openWindow(id: "project", value: Store.key(item))
         case .note: noteText = store.note(item) ?? ""; noteItem = item
-        case .pages: pathText = store.healthPath(item); siteText = store.siteText(item); pathItem = item
+        case .pages: pathText = store.healthPath(item); siteText = store.siteText(item); preflightText = Preflight.saved().own[Store.key(item)] ?? ""; pathItem = item
         case .budget: budgetText = ListKeys.budgetDraft(store.projectBudget(item)); budgetItem = item
         }
     }
