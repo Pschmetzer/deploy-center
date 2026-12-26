@@ -1,0 +1,1 @@
+- Sessions can now click and type on a page that has a password or token field somewhere, but only in a real form without such a field: its fields, boxes and submit button. Sign-in, password, payment and one-time code pages stay closed. Buttons in web components are found, and a shop entry's paths stay in its shop.

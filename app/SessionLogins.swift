@@ -109,38 +109,80 @@ enum SessionAccess {
     const shown = e => vis(e) && e.getBoundingClientRect().width > 8 && !e.closest('[aria-hidden=true]') && (!e.checkVisibility || e.checkVisibility({opacityProperty: true}));
     const norm = s => String(s || '').replace(/\\s+/g, ' ').trim();
     const same = (a, b) => norm(a).toLowerCase() === norm(b).toLowerCase();
-    const inputs = [...document.querySelectorAll('input,textarea')].filter(e => !e.disabled && !e.readOnly && vis(e)
+    // Also inside open shadow roots (web components). `up` crosses their border and slots, so "inside" means what is drawn inside.
+    const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+    const every$ = deep(document);
+    const up = n => n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+    const holds = (a, b) => { for (let n = b; n; n = up(n)) if (n === a) return true; return false; };
+    const formOf = e => { if (e.form) return e.form; for (let n = e; n; n = up(n)) if (n.tagName === 'FORM') return n; return null; };
+    const inputs = every$.filter(e => e.matches('input,textarea') && !e.disabled && !e.readOnly && vis(e)
       && (e.tagName === 'TEXTAREA' || /^(text|email|tel|search|url|number|date|)$/.test(e.type)));
     const names = e => [e.getAttribute('aria-label'), ...[...(e.labels || [])].map(l => l.innerText), e.placeholder, e.name, e.id].map(norm).filter(Boolean);
     const closed = e => /one-time-code|^cc-|password/i.test(e.autocomplete || '')
       || names(e).some(n => /otp|one.?time|2fa|mfa|totp|passcode|passwor|kennwort|\\bpin\\b|\\bcode\\b|verif|cvc|cvv|iban|card.?number|kartennummer/i.test(n));
-    const secret = () => document.querySelector('input[type=password]') !== null;
+    // Fields that are never filled or named, seen or not: passwords, codes, cards, tokens, keys. Once secret, secret for as long
+    // as the page lives, also when "show password" makes it a text field: the list is in this world only. true = it was a password field.
+    const seen = globalThis.dcSecrets || (globalThis.dcSecrets = new WeakMap());
+    const token = n => /token|secret|api.?key|access.?key|private.?key|schlüssel|credential/i.test(n);
+    const isSecret = e => {
+      if ((e.tagName !== 'INPUT' && e.tagName !== 'TEXTAREA') || (!seen.has(e) && (e.type === 'hidden' || !(e.type === 'password' || closed(e) || names(e).some(token))))) return false;
+      seen.set(e, seen.get(e) || e.type === 'password');
+      return true;
+    };
+    const secrets = every$.filter(isSecret);
+
+    """
+
+    /// Where a session may act on a page that has such fields: only in a real form without one. Sign-in, password, payment and
+    /// one-time code pages stay closed as a whole. What is unclear is closed.
+    static let guardActs = """
+    const person = /\\b(log[-_ ]?in|sign[-_ ]?(in|up)|regist|oauth|auth\\b|sso\\b|passwor|kennwort|anmeld|checkout|payment|billing|zahlung|kasse\\b)/i;
+    // A field that asks for the person: a password, a one-time code or card data. Only a password field named as a token or key is not.
+    const theirs = s => closed(s) || seen.get(s) && !names(s).some(token);
+    const closedPage = () => secrets.length > 0 && (person.test(location.pathname + location.hash) || secrets.some(theirs)
+      || [document.title, ...every$.filter(e => e.matches('h1,h2,h3,legend') && vis(e)).map(h => h.innerText)].some(t => person.test(norm(t)))
+      || every$.some(e => e.matches('iframe[src*="stripe.com"],iframe[src*="paypal.com"],iframe[src*="adyen.com"],iframe[src*="braintree"]')));
+    if (closedPage()) return {result: 'password-page'};
+    // With such a field on the page: only in a real form that holds none, and only while every one of them is in a real form too.
+    const apart = e => { if (!secrets.length) return true; const form = formOf(e); return !!form && secrets.every(s => {
+      const other = formOf(s);
+      return s !== e && !!other && other !== form && !holds(form, s) && !holds(other, e); }); };
+    // And of the things to click only that form's own submit button and boxes: no link, no other button, nothing outside.
+    const own = e => !secrets.length || e.tagName === 'INPUT' && /^(checkbox|radio)$/.test(e.type)
+      || !!e.form && /^(BUTTON|INPUT)$/.test(e.tagName) && /^(submit|image)$/.test(e.type);
+    // Nothing found: say when parts of the page are out of reach (frames, components that keep their content closed).
+    const missing = () => ({result: every$.some(e => vis(e) && (e.tagName === 'IFRAME'
+      || e.tagName.includes('-') && !e.shadowRoot && !e.children.length && !norm(e.textContent))) ? 'out-of-reach' : 'not-found'});
 
     """
 
     /// The visible text of the page, the names of its fields (never their values) and of its buttons without a text (icons, switches),
     /// also those in web components: `innerText` has neither.
     static let read = common + """
-    const deep = root => [...root.querySelectorAll('*')].flatMap(e => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
-    const icons = deep(document).filter(e => e.matches('button,summary,[role=button],[role=switch]') && vis(e) && !norm(e.innerText))
+    const inside = every$.filter(e => e.matches('button,[role=button]') && vis(e) && e.getRootNode() !== document)
+      .map(e => norm(e.innerText || [...e.querySelectorAll('slot')].map(s => s.assignedNodes({flatten: true}).map(n => n.textContent).join(' ')).join(' ')))
+      .filter(n => n && n.length <= 80);
+    const icons = every$.filter(e => e.matches('button,summary,[role=button],[role=switch]') && vis(e) && !norm(e.innerText))
       .map(e => norm(e.getAttribute('aria-label') || e.title)).filter(n => n && n.length <= 80);
     return {result: 'ok', url: location.href, title: document.title, text: (document.body && document.body.innerText) || '',
-      fields: inputs.filter(e => !closed(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100),
-      buttons: [...new Set(icons)].slice(0, 100), signIn: secret()};
+      fields: inputs.filter(e => !isSecret(e)).map(e => names(e)[0] || '').filter(Boolean).slice(0, 100),
+      buttons: [...new Set(icons)].slice(0, 100), componentButtons: [...new Set(inside)].slice(0, 100), signIn: document.querySelector('input[type=password]') !== null};
     """
 
     /// Finds the one element with that text (with `row`: the one whose own row also has that text as a line); clicks it only when `expected` is what was found (and approved) before.
-    static let click = common + """
-    if (secret()) return {result: 'password-page'};
-    const words = e => [e.innerText, e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label'), e.title].map(norm).filter(Boolean);
-    const all = [...document.querySelectorAll('a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],'
-      + '[role=option],input[type=submit],input[type=button],input[type=checkbox],input[type=radio]')].filter(e => !e.disabled && vis(e))
+    static let click = common + guardActs + """
+    // A component's button shows the text its host was given (a slot), which `innerText` of the button does not have.
+    const slotted = e => [...e.querySelectorAll('slot')].map(s => s.assignedNodes({flatten: true}).map(n => n.textContent).join(' ')).join(' ');
+    const words = e => [e.innerText, slotted(e), e.tagName === 'INPUT' ? e.value : '', e.getAttribute('aria-label'), e.title].map(norm).filter(Boolean);
+    const all = every$.filter(e => e.matches('a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],'
+      + '[role=option],input[type=submit],input[type=button],input[type=checkbox],input[type=radio]') && !e.disabled && vis(e))
       .map(e => ({e, w: [...words(e), ...(e.tagName === 'INPUT' ? names(e) : [])]})).filter(x => x.w.some(w => same(w, wanted)));
-    const every = all.filter(x => !all.some(y => y !== x && x.e.contains(y.e)));
+    const every = all.filter(x => !all.some(y => y !== x && holds(x.e, y.e)));
     // A row is the largest part of the page around an element that holds no other element of that name.
-    const around = x => { let r = x.e; while (r.parentElement && !every.some(y => y !== x && r.parentElement.contains(y.e))) r = r.parentElement; return r; };
+    const around = x => { let r = x.e; while (up(r) && !every.some(y => y !== x && holds(up(r), y.e))) r = up(r); return r; };
     const hits = row === '' ? every : every.filter(x => (around(x).innerText || '').split('\\n').some(l => same(l, row)));
-    if (hits.length !== 1) return {result: hits.length ? 'several' : 'not-found'};
+    if (hits.length !== 1) return hits.length ? {result: 'several'} : missing();
+    if (!apart(hits[0].e) || !own(hits[0].e)) return {result: 'secret-form'};
     const e = hits[0].e, label = [...new Set(hits[0].w)].join(' · ') + (e.href ? ' → ' + e.href.split(/[?#]/)[0] : '') + (row === '' ? '' : ' (' + norm(row) + ')');
     if (expected === '') return {result: 'found', label};
     if (label !== expected) return {result: 'changed'};
@@ -149,12 +191,12 @@ enum SessionAccess {
     """
 
     /// Types into the one field with that name; password, code and card fields are refused. Never submits.
-    static let type = common + """
-    if (secret()) return {result: 'password-page'};
+    static let type = common + guardActs + """
     const hits = inputs.filter(e => names(e).some(n => same(n, wanted)));
-    if (hits.length !== 1) return {result: hits.length ? 'several' : 'not-found'};
+    if (hits.length !== 1) return hits.length ? {result: 'several'} : missing();
     const e = hits[0];
-    if (closed(e)) return {result: 'closed-field'};
+    if (isSecret(e)) return {result: 'closed-field'};
+    if (!apart(e)) return {result: 'secret-form'};
     const proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, text);
     e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true}));
@@ -175,8 +217,10 @@ enum SessionAccess {
         case "no-form": return "no login form on that page (already signed in, or the form is at another path)"
         case "host": return "the page is on another host now; nothing was read or done there"
         case "no-page": return "open the page first: deploys logins page <id>"
-        case "password-page": return "there is a password field on this page: only the person acts here"
-        case "closed-field": return "password, code and card fields stay with the person"
+        case "password-page": return "a sign-in, password or payment page: only the person acts here"
+        case "out-of-reach": return "not found; parts of this page are in frames or closed components a session cannot reach"
+        case "secret-form": return "this page has a password, code or token field: a session may only use the fields and the submit button of a form without one"
+        case "closed-field": return "password, code, card and token fields stay with the person"
         case "several": return "several elements have that text; nothing was done"
         case "not-found": return "no visible element has exactly that text"
         case "changed": return "the page changed in the meantime; nothing was clicked"
@@ -357,8 +401,8 @@ struct SessionAskForm: View {
                                "Deploy Center füllt die Zugangsdaten nach Touch ID aus. Den Anmelde-Knopf drückst du selbst. Die Session sieht das Passwort nie.")
         case .read: return L("For 8 hours or until Deploy Center quits, sessions on this Mac may open pages of this host with your sign-in and read their text.",
                              "8 Stunden lang oder bis Deploy Center beendet wird, dürfen Sessions auf diesem Mac Seiten dieses Hosts mit deiner Anmeldung öffnen und ihren Text lesen.")
-        case .act: return L("For 8 hours or until Deploy Center quits. Never in password or code fields. Delete, pay, send and publish are asked each time, recognised by the button's words.",
-                            "8 Stunden lang oder bis Deploy Center beendet wird. Nie in Passwort- oder Codefelder. Löschen, Bezahlen, Senden und Veröffentlichen wird jedes Mal gefragt, erkannt am Text des Knopfs.")
+        case .act: return L("For 8 hours or until Deploy Center quits. Never in password, code or token fields. Delete, pay, send and publish are asked each time, recognised by the button's words.",
+                            "8 Stunden lang oder bis Deploy Center beendet wird. Nie in Passwort-, Code- oder Tokenfelder. Löschen, Bezahlen, Senden und Veröffentlichen wird jedes Mal gefragt, erkannt am Text des Knopfs.")
         case .store(let proposed):
             return (proposed ? L("Proposed by a session: check the address. ", "Von einer Session vorgeschlagen: prüfe die Adresse. ") : "")
                 + L("The login goes into the keychain; the session never sees it.", "Der Zugang kommt in den Schlüsselbund; die Session sieht ihn nie.")
@@ -768,10 +812,12 @@ struct SessionAskForm: View {
         return ["ok": true, "result": "ok", "url": LogTools.maskSecrets(HostBrowser.plain(r["url"] as? String)), "title": LogTools.maskSecrets(r["title"] as? String ?? ""),
                 "text": String(LogTools.maskSecrets(text).prefix(SessionAccess.textLimit)), "truncated": text.count > SessionAccess.textLimit,
                 "fields": (r["fields"] as? [String] ?? []).map(LogTools.maskSecrets),
-                "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
+                "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets),
+                "componentButtons": (r["componentButtons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
     }
 
     private func click(_ text: String, row: String, _ host: String, _ session: String) async -> String {
+        if SessionAccess.isCentral(host) { return "password-page" }
         if let no = await granted(.act, host, session) { return no }
         guard let t = tab(host, load: nil) else { return "no-page" }
         let found = await run(SessionAccess.click, ["host": host, "wanted": text, "row": row, "expected": ""], in: t.web)
@@ -787,6 +833,7 @@ struct SessionAskForm: View {
     }
 
     private func type(_ text: String, into field: String, _ host: String, _ session: String) async -> String {
+        if SessionAccess.isCentral(host) { return "password-page" }
         if let no = await granted(.act, host, session) { return no }
         guard let t = tab(host, load: nil) else { return "no-page" }
         return await run(SessionAccess.type, ["host": host, "wanted": field, "text": text], in: t.web)["result"] as? String ?? "failed"
