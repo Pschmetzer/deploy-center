@@ -15,6 +15,7 @@ struct LoginEntry: Decodable, Equatable, Identifiable {
     let role: String?
     let state: String   // signed-in | expiring | expired | missing
     let url: String?
+    var proposed: Bool? = nil
 
     /// What `deploys logins list --json` prints; nil for anything else. Pure.
     static func parse(_ data: Data?) -> [LoginEntry]? {

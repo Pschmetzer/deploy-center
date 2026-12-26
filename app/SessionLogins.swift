@@ -724,7 +724,8 @@ struct SessionAskForm: View {
         let stored = Set(BrowserLogins.store.list().map(\.host))
         if SessionAccess.mayCheck(host, listed: listed, stored: stored) { return true }
         let entries = LoginEntry.parse(try? await Tool.run(["logins", "list", "--json"], timeout: 60)) ?? []
-        listed = Set(entries.compactMap { SessionAccess.target($0.url)?.host })
+        // A site a session proposed counts only once the person stored its login.
+        listed = Set(entries.filter { $0.proposed != true }.compactMap { SessionAccess.target($0.url)?.host })
         return SessionAccess.mayCheck(host, listed: listed, stored: stored)
     }
 
@@ -852,10 +853,10 @@ struct SessionAskForm: View {
                 guard await asks(on, t.web) == false else { continue }
                 unstick(host)
                 if let central = SessionAccess.central(for: host) { unstick(central) }
+                // Signed in by hand: often only storage or session cookies change, so the old verdict is dropped.
+                UserDefaults.standard.set(SessionAccess.forgetting(Self.checkedKept, host), forKey: "loginsChecked")
             }
             waiting[host] = nil
-            // Signed in by hand: often only storage or session cookies change, so the old verdict is dropped.
-            UserDefaults.standard.set(SessionAccess.forgetting(Self.checkedKept, host), forKey: "loginsChecked")
             stuck = SessionAccess.releasing(stuck) { shownTab($0) != nil }
             Notify.remove(Notify.loginId(host))
         }
