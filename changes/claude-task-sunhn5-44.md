@@ -1,0 +1,1 @@
+- The cards above the project list (since you left, done today, control room, savings) are now one "Overview" that folds away and stays folded, so a small window keeps its rows.

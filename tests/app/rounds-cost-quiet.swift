@@ -177,5 +177,8 @@ import AppKit
             expect("why waiting: other project, other platform", WaitReason.holdRule(project: "shop", platform: .render, in: rc) == nil, true)
         }
         expect("savings: fold key",SavingsEntry.collapsedKey, "savingsBannerCollapsed")
+        expect("overview: open, only its name", OverviewFold.title(open: true, needsLook: 3), L("Overview", "Überblick"))
+        expect("overview: folded, what needs a look stays in sight", OverviewFold.title(open: false, needsLook: 3), L("Overview", "Überblick") + " · " + ControlRoomText.needLook(3))
+        expect("overview: folded, nothing waits", OverviewFold.title(open: false, needsLook: 0), L("Overview", "Überblick"))
     }
 }

@@ -470,9 +470,7 @@ struct ContentView: View {
             header.toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
             operatorSuggestions
             Divider()
-            SinceCardView(waiting: store.waiting.projects, history: { journalKind = $0; showJournal = true }, showWaiting: { showAllNow = true; onlyChangedNow = true })
-            DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
+            overview
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -494,7 +492,6 @@ struct ContentView: View {
                                   platformChip: chipPlatforms.count > 1)
                 SavedSearchBar(search: $search)
             }
-            if !nothingConnected { SavingsEntry(store: store) }
             content
                 // Over the list, not above it: the list does not jump when the line comes and goes.
                 .overlay(alignment: .top) {
@@ -611,6 +608,18 @@ struct ContentView: View {
         d.set(true, forKey: "firstStartChecked")
         let used: Bool = Journal.hasEntries() || d.object(forKey: "lastPlatform") != nil
         if used { firstStartDone = true }
+    }
+
+    /// The cards about what happened and where things stand, foldable as one (Overview.swift).
+    private var overview: some View {
+        OverviewSection(needsLook: {
+            store.makeToday(failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).map(ControlRoomText.project)).attentionTotal
+        }) {
+            SinceCardView(waiting: store.waiting.projects, history: { journalKind = $0; showJournal = true }, showWaiting: { showAllNow = true; onlyChangedNow = true })
+            DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
+            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
+            if !nothingConnected { SavingsEntry(store: store) }
+        }
     }
 
     /// The sheets in two layers: one long chain was too much for the type checker on CI.
