@@ -559,9 +559,10 @@ extension SettingsView {
         let n = Key.allCases.filter { $0 != .vercelTeam && store.ownToken($0) != nil }.count
         let keys = plural(n, ("key", "Schlüssel"), ("keys", "Schlüssel"))
         let device = isPad ? "iPad" : "iPhone"
-        return store.linked != nil && !store.ignoreLink
+        let gone = store.linked != nil && !store.ignoreLink
             ? L("\(keys) on this \(device), the connection to the Mac paused. The Mac keeps its own.", "\(keys) auf diesem \(device), Verbindung zum Mac pausiert. Der Mac behält seine.")
             : L("\(keys) on this \(device). The Mac keeps its own.", "\(keys) auf diesem \(device). Der Mac behält seine.")
+        return gone + " " + L("Your notes, pins, client labels and incidents stay.", "Deine Notizen, angehefteten Projekte, Kunden-Etiketten und Vorfälle bleiben.")
     }
     func removeAll() {
         // With the lock or Face ID on, whoever holds an unlocked phone must not strip the protection or the keys (IDEEN-12 C38).
@@ -570,9 +571,7 @@ extension SettingsView {
             if !allowed { allowed = await store.authenticate(L("Remove all keys from this device", "Alle Schlüssel von diesem Gerät entfernen")) }
             if allowed {
                 // What went, said afterwards (Art. 17, IDEEN-74 J750).
-                let d = UserDefaults.standard
                 let counts = ["keys": PhoneStore.TokenKey.allCases.filter { store.ownToken($0) != nil }.count, "history": HistoryCache.count, "logs": LogCache.count,
-                              "notes": ((d.dictionary(forKey: ProjectNotes.defaultsKey) as? [String: String]) ?? [:]).filter { !$0.value.isEmpty }.count,
                               "inbox": NoteInbox.load().entries.count]
                 store.removeAllKeys(); loadFields(); testResults = []
                 store.say(DataInventory.deletedText(counts: counts, german: appLanguage == "de"))
@@ -592,8 +591,8 @@ extension SettingsView {
             .id(SettingsSection.remove)
             .disabled(!Key.allCases.contains { store.ownToken($0) != nil } && store.linked == nil)
         } footer: {
-            Text(L("Deletes the keys typed or scanned here and stops using the Mac's keys on this device. The saved list, widgets and delivered notifications are cleared too. The Mac keeps its keys.",
-                   "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem Gerät nicht mehr. Auch die gespeicherte Liste, Widgets und zugestellte Mitteilungen werden geleert. Der Mac behält seine."))
+            Text(L("Deletes the keys typed or scanned here and stops using the Mac's keys on this device. The saved list, widgets and delivered notifications are cleared too. Your notes, pins, client labels and incidents stay; to delete those as well, use \"Hand the device back\" under Data of this app. The Mac keeps its keys.",
+                   "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem Gerät nicht mehr. Auch die gespeicherte Liste, Widgets und zugestellte Mitteilungen werden geleert. Deine Notizen, angehefteten Projekte, Kunden-Etiketten und Vorfälle bleiben; um auch sie zu löschen, nutze „Gerät zurückgeben“ unter Daten dieser App. Der Mac behält seine."))
         }
     }
 

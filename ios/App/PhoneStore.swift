@@ -390,7 +390,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     // MARK: Removing everything from this phone
 
     /// Deletes the keys typed or scanned here, stops using the Mac link on this phone (the Mac and iCloud
-    /// keep theirs), and clears what the widget and the notes kept.
+    /// keep theirs), and clears what the widget and the delivered notifications kept.
     func removeAllKeys() {
         for k in TokenKey.allCases { setOwnToken(k, "") }
         wipeTraces()
@@ -399,7 +399,8 @@ final class PhoneStore: ObservableObject, DeployStage {
 
     /// Everything the phone kept from the accounts' data: the list, the widget picture, the names in
     /// quick actions and Spotlight, the badge, delivered notes (they name projects), Live Activities
-    /// on the lock screen and the little state that belongs to them.
+    /// on the lock screen and the little state that belongs to them. What the person typed or chose
+    /// (Wipe.ownData) stays: nothing can read it again. "Hand the device back" deletes that too.
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
@@ -409,8 +410,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, FocusNotes.pinnedKey, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey, IncidentStore.key, IncidentStore.remindedKey, IncidentStore.rollbacksKey, OnCallMode.untilKey, Tenants.labelsKey, Tenants.sensitiveKey,
-                  EnvNameCache.key, Self.approvalsOnlyMineKey, Self.approvalsMyClientsKey, WeeklyReport.profileHistoryKey, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, FocusNotes.pinnedKey, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey, IncidentStore.rollbacksKey, OnCallMode.untilKey, EnvNameCache.key, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()

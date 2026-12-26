@@ -134,21 +134,21 @@ How the app talks to them:
 | Crash and hang reports iOS hands the app (kind, versions, stack; no free text), at most 10 | `crash-reports.json` (Application Support) | until first unlock, left out of backups | after 30 days; "Remove all keys"; leave the phone only with "Share reports" |
 | Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |
 | Number of pull requests waiting for your approval, and when it was read (no names) | `approvals.json` (App Group) | until first unlock | replaced at the next read; without a GitHub token; "Remove all keys" |
-| Approvals list: the filter "only mine" and the clients you picked | `approvalsOnlyMine`, `approvalsMyClients` | app preferences | by you; "Remove all keys" |
+| Approvals list: the filter "only mine" and the clients you picked | `approvalsOnlyMine`, `approvalsMyClients` | app preferences | by you; "Hand the device back" |
 | The deploy report you share | `deploy-report.pdf` | temporary folder, not in backups | replaced by the next report; iOS clears the folder |
 | Deploy history (metadata such as who started each deploy, no log text), up to 300 projects | `history-cache.json` (before: `historyCache.v1`) | file in Application Support, out of backups | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
 | Names of environment variables per project (never a value), for offline | `envNameCache.v1` | app preferences | replaced at the next read; "Remove all keys" |
-| Profile points per project and month (numbers only), up to 24 months | `profileHistory` | app preferences | oldest months dropped; "Remove all keys" |
+| Profile points per project and month (numbers only), up to 24 months | `profileHistory` | app preferences | oldest months dropped; "Hand the device back" |
 | Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
-| Incidents (timeline, notes, impact, cause; masked), at most 50 | `incidents` | app preferences | the oldest ended first; "Remove all keys" |
+| Incidents (timeline, notes, impact, cause; masked), at most 50 | `incidents` | app preferences | the oldest ended first; "Hand the device back" |
 | Which incidents were reminded about today | `incidentsReminded` | app preferences | last 100 |
 | When a project was last rolled back from this iPhone, and to which commit (offers the postmortem template for a week) | `lastRollbacks` | app preferences | a week, at the next rollback |
 | "I am on call" until | `onCallUntil` | app preferences | ends by itself |
-| Client label per project (only on this iPhone) | `clientLabels` | app preferences | by you; "Remove all keys" |
-| Clients that ask for Face ID first | `clientsFaceID` | app preferences | by you; "Remove all keys" |
+| Client label per project (only on this iPhone) | `clientLabels` | app preferences | by you; "Hand the device back" |
+| Clients that ask for Face ID first | `clientsFaceID` | app preferences | by you; "Hand the device back" |
 | Wall display: screen stays on, and whether the offer was answered | `wallMode`, `wallModeOffered` | app preferences | until changed |
 | Audit log of this iPhone (what was done here, incidents), hash-chained, masked | `audit-YYYY-MM.jsonl` (older versions: `audit.jsonl`); `audit.probe` for a moment, blanks only, to see whether the log can be written | Application Support, not in backups | kept; with 90 or 365 days chosen (or set by MDM), older monthly files go |
-| Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Remove all keys" |
+| Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Hand the device back" |
 | Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | "Delete history", "Clear" in Data of this app, "Remove all keys" (favourites: deleting the app) |
 | Followed builds | `followedRuns` | app preferences | when the build ends |
 | Recent searches | `recentSearches` | app preferences | by you |
@@ -162,7 +162,8 @@ How the app talks to them:
 | Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings and the result of the security check) | app preferences, set by iOS | with the MDM profile |
 
 "Remove all keys" is Settings → "Remove all keys from this device": it also clears the list, the caches, the widget
-snapshot, notifications and the notes. Settings stay until the app is deleted. "App preferences" is the app's own
+snapshot and notifications. What you typed or chose (notes, pins, client labels, incidents) and the settings stay until
+"Hand the device back" or until the app is deleted. "App preferences" is the app's own
 UserDefaults file. iOS protects it with the app's default Data Protection class
 (readable after the first unlock since the phone started). `scripts/check-device-data.py` checks that every key and file
 the code uses is a row of this table.

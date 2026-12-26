@@ -82,12 +82,12 @@ The app sends data only to the hosts the person connected. In general (check the
 | Deploy history (metadata) | the last entries of up to 300 projects | oldest dropped; "Remove all keys" |
 | Last failed build logs (masked) | up to 8 projects | oldest dropped; "Remove all keys" |
 | Notification inbox | 30 days, at most 100 entries | automatically; "Remove all keys" |
-| Notes | until deleted | the person; "Remove all keys" |
+| Notes | until deleted | the person; "Hand the device back" |
 | Settings | until the app is deleted | deleting the app |
 | Mac side: journal, team journal, imported iPhone audit logs | as set on the Mac (`deploys journal`, `deploys audit`) | the Mac's owner |
 
 Data subjects' rights: everything is on the person's own device, so access (Art. 15), erasure (Art. 17) and portability
-(Art. 20) are in their hands: Settings shows the data and its size, "Remove all keys" erases it, and the settings export
+(Art. 20) are in their hands: Settings shows the data and its size, "Hand the device back" erases it, and the settings export
 writes a JSON file. Commit authors' data at the hosts is the company's to answer for there.
 
 ## Evaluations per person and the works council

@@ -3,7 +3,7 @@
 
 The standard settings go as one domain, so a new key needs nothing here. A UserDefaults suite does not go with it: every
 `UserDefaults(suiteName: "…")` in the app, its widgets and shared/ must be named in Wipe.suites, and a suite named by a
-variable instead of a text fails too, so it cannot slip past."""
+variable instead of a text fails too, so it cannot slip past. And "Remove all keys" must not delete Wipe.ownData."""
 import glob
 import os
 import re
@@ -30,6 +30,16 @@ for f in sorted(glob.glob(os.path.join(root, "ios/App/*.swift")) + glob.glob(os.
                 bad.append("%s:%d: a suite named by %s, not a text Wipe.suites can list" % (os.path.relpath(f, root), n, arg))
             elif lit.group(1) not in listed:
                 bad.append("%s:%d: the suite %s is not in Wipe.suites" % (os.path.relpath(f, root), n, lit.group(1)))
+# "Remove all keys" keeps what the person typed or chose (Wipe.ownData).
+own = re.search(r"static let ownData = \[(.*?)\]", wipe, re.S)
+store = open(os.path.join(root, "ios/App/PhoneStore.swift"), encoding="utf-8").read()
+traces = re.search(r"func wipeTraces\(\) \{(.*?)\n    \}", store, re.S)
+if not own or not traces:
+    bad.append("Wipe.ownData or PhoneStore.wipeTraces not found")
+else:
+    for name in re.findall(r'"([^"]+)"', own.group(1)):
+        if re.search(r"(?<![\w.])%s\b" % re.escape(name.removeprefix("Self.")), traces.group(1).replace("Self.", "")):
+            bad.append("wipeTraces deletes %s: the person's own data stays on \"Remove all keys\"" % name)
 for b in bad:
     print("FAIL check-wipe:", b)
 if bad:

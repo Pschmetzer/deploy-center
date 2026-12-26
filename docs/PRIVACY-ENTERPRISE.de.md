@@ -86,13 +86,13 @@ prüfen):
 | Deploy-Verlauf (Metadaten) | die letzten Einträge von bis zu 300 Projekten | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Letzte fehlgeschlagene Build-Logs (maskiert) | bis zu 8 Projekte | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf | 30 Tage, höchstens 100 Einträge | automatisch; „Alle Schlüssel entfernen“ |
-| Notizen | bis zum Löschen | die Person; „Alle Schlüssel entfernen“ |
+| Notizen | bis zum Löschen | die Person; „Gerät zurückgeben“ |
 | Einstellungen | bis die App gelöscht wird | App löschen |
 | Mac-Seite: Journal, Team-Journal, importierte Audit-Logs vom iPhone | wie am Mac eingestellt (`deploys journal`, `deploys audit`) | die Person, der der Mac gehört |
 
 Rechte der Betroffenen: alles liegt auf dem eigenen Gerät der Person, Auskunft (Art. 15), Löschung (Art. 17) und
-Übertragbarkeit (Art. 20) liegen also in ihrer Hand: die Einstellungen zeigen die Daten und ihre Größe, „Alle Schlüssel
-entfernen“ löscht sie, und der Einstellungs-Export schreibt eine JSON-Datei. Für Daten von Commit-Autoren bei den Hosts
+Übertragbarkeit (Art. 20) liegen also in ihrer Hand: die Einstellungen zeigen die Daten und ihre Größe, „Gerät
+zurückgeben“ löscht sie, und der Einstellungs-Export schreibt eine JSON-Datei. Für Daten von Commit-Autoren bei den Hosts
 steht die Firma dort ein.
 
 ## Auswertungen je Person und der Betriebsrat
