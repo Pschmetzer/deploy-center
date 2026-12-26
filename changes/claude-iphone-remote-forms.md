@@ -1,0 +1,1 @@
+- iPhone: the forms of the Mac remote have translated field names, pick projects and sessions from lists, fill in the commit or rollback target, and use a switch, a slider and a number keyboard.

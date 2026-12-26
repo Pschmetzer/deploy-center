@@ -51,6 +51,7 @@ enum RemoteCatalog {
 
 struct RemoteCommandsView: View {
     @ObservedObject private var box = RemoteOutbox.shared
+    @ObservedObject private var store = PhoneStore.shared
     @AppStorage("remoteFavs") private var favRaw = ""
     @State private var query = ""
     @State private var form: RemoteVerb?
@@ -124,7 +125,7 @@ struct RemoteCommandsView: View {
     }
 
     private func row(_ v: RemoteVerb) -> some View {
-        Button { if v.cls == .power || v.cls == .panic { confirmPower = v } else if v.args.isEmpty { send(v.name, title: RemoteCatalog.title(v)) } else { values = [:]; form = v } } label: {
+        Button { if v.cls == .power || v.cls == .panic { confirmPower = v } else if v.args.isEmpty { send(v.name, title: RemoteCatalog.title(v)) } else { values = RemoteForm.defaults(v.args); form = v } } label: {
             VStack(alignment: .leading) { Text(RemoteCatalog.title(v)); Text(v.name + (v.args.isEmpty ? "" : " " + v.args.map { "<\($0)>" }.joined(separator: " "))).font(.caption).foregroundStyle(.secondary) }
         }
         .swipeActions { Button(favs.contains(v.name) ? L("Unstar", "Entsternen") : L("Star", "Stern")) { toggle(v.name) }.tint(.yellow) }
@@ -134,9 +135,7 @@ struct RemoteCommandsView: View {
     private func argsForm(_ v: RemoteVerb) -> some View {
         NavigationStack {
             Form {
-                ForEach(v.args, id: \.self) { a in
-                    TextField(a, text: Binding(get: { values[a] ?? "" }, set: { values[a] = $0 })).textInputAutocapitalization(.never).autocorrectionDisabled()
-                }
+                ForEach(v.args, id: \.self) { a in field(a, v) }
                 if v.cls == .live { Text(L("The Mac checks the pin, the deploy window and the waiting lines again.", "Der Mac prüft Pin, Deploy-Fenster und wartende Zeilen noch einmal.")).font(.caption) }
             }
             .navigationTitle(RemoteCatalog.title(v))
@@ -149,6 +148,69 @@ struct RemoteCommandsView: View {
                     }.disabled(v.args.contains { !RemoteCommand.shapeOK($0, values[$0] ?? "") })
                 }
             }
+        }
+    }
+
+    private func value(_ a: String) -> Binding<String> { Binding(get: { values[a] ?? "" }, set: { values[a] = $0 }) }
+
+    /// The sessions of the last list the Mac sent.
+    private var sessions: [RemoteRows.Row] {
+        let list = box.log.entries.first { $0.verb == "session.list" && $0.stateName == "done" }
+        return RemoteRows.parse(list?.output).filter { RemoteCommand.shapeOK("session", $0.id) }
+    }
+
+    @ViewBuilder private func field(_ a: String, _ v: RemoteVerb) -> some View {
+        switch a {
+        case "project" where !store.projects.isEmpty:
+            Picker(RemoteForm.label(a), selection: Binding(get: { values[a] ?? "" }, set: { pick($0, v) })) {
+                Text(L("Choose …", "Wählen …")).tag("")
+                ForEach(store.projects, id: \.key) { p in Text(p.shownName).tag(RemoteForm.projectArg(p, in: store.projects)) }
+            }
+        case "platform":
+            Picker(RemoteForm.label(a), selection: value(a)) {
+                Text(L("Choose …", "Wählen …")).tag("")
+                ForEach(ProviderKind.allCases, id: \.self) { k in Text(k.rawValue).tag(k.rawValue.lowercased()) }
+            }
+        case "name", "lines":
+            Picker(RemoteForm.label(a), selection: value(a)) {
+                if a == "name" { Text(L("Choose …", "Wählen …")).tag("") }
+                ForEach(a == "name" ? RemoteVerb.jobs : ["50", "100", "200"], id: \.self) { Text($0).tag($0) }
+            }
+        case "state":
+            Toggle(RemoteForm.label(a), isOn: Binding(get: { values[a] == "on" }, set: { values[a] = $0 ? "on" : "off" }))
+        case "level":
+            VStack(alignment: .leading) {
+                LabeledContent(RemoteForm.label(a), value: values[a] ?? "")
+                Slider(value: Binding(get: { Double(values[a] ?? "") ?? 50 }, set: { values[a] = String(Int($0)) }), in: 0...100, step: 1) { Text(RemoteForm.label(a)) }
+            }
+        case "session":
+            if !sessions.isEmpty {
+                Picker(RemoteForm.label(a), selection: value(a)) {
+                    Text(L("Choose …", "Wählen …")).tag("")
+                    ForEach(sessions) { r in Text(r.title).tag(r.id) }
+                }
+            } else {
+                text(a)
+                Button(L("Load the list", "Liste laden")) { Task { _ = await box.send("session.list", title: L("Sessions", "Sessions")) } }
+            }
+        case "pid": text(a).keyboardType(.numberPad)
+        default: text(a)
+        }
+    }
+
+    private func text(_ a: String) -> some View {
+        LabeledContent(RemoteForm.label(a)) { TextField(RemoteForm.label(a), text: value(a)).textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing) }
+    }
+
+    /// Fills what follows from the project; a rollback's target is asked from the host, as for a rollback from here.
+    private func pick(_ arg: String, _ v: RemoteVerb) {
+        values["project"] = arg
+        let p = store.projects.first { RemoteForm.projectArg($0, in: store.projects) == arg }
+        values.merge(RemoteForm.filled(v.args, project: p)) { _, new in new }
+        guard v.args.contains("id"), let p else { return }
+        Task {
+            guard let t = await store.rollbackTarget(p), values["project"] == arg, (values["id"] ?? "").isEmpty else { return }
+            values["id"] = t.id
         }
     }
 }
