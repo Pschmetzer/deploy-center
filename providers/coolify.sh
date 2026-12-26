@@ -314,15 +314,16 @@ coolify_json() {
 coolify_off() {
   # --all (docs/PROVIDERS.md): every application, one by one. One that fails does not stop the rest;
   # they are counted and the exit code says so. The list first, on its own: a failed read stops here.
-  if [ "${1:-}" = --all ]; then
-    local _names _n _bad=0
+  if [ "${1:-}" = --all ] || [ "${2:-}" = --all ]; then
+    local _names _n _bad=0 _pre=""
+    [ "${1:-}" != --previews ] && [ "${2:-}" != --previews ] || _pre=--previews
     _names="$(coolify_apps | jq -r '.[] | .uuid // empty')" || die "Coolify: could not list the applications"
     while IFS= read -r _n; do
       [ -n "$_n" ] || continue
-      ( coolify_off_one "$_n" ) || _bad=$((_bad + 1))
+      ( coolify_off_one "$_n" "$_pre" ) || _bad=$((_bad + 1))
     done <<< "$_names"
     [ "$_bad" = 0 ] || die "$_bad Coolify application$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
-    echo "Done. No Coolify application deploys on push any more."
+    echo "Done. No Coolify application deploys on push any more${_pre:+, and none builds PR previews}."
     return 0
   fi
   coolify_off_one "$@"

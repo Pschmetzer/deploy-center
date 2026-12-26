@@ -150,6 +150,14 @@ out="$(coolify_off shop --previews 2>&1)"; rc=$?
 expect "off --previews: exit 0" "$rc" 0
 expect "off --previews: both in the PATCH" "$(grep -c 'DATA\[{"is_auto_deploy_enabled":false,"is_preview_deployments_enabled":false}\]' "$CALLS")" 1
 hasnt "off --previews: no note" "$out" "PR preview deployments are on"
+# --all --previews (either order) passes --previews on to every application.
+for order in "--all --previews" "--previews --all"; do
+  reset
+  read -ra args <<< "$order"
+  out="$(coolify_off "${args[@]}" 2>&1)"
+  expect "off $order: shop's previews are switched off too" "$(grep -c 'curl PATCH .*/applications/app-shop .*DATA\[{"is_auto_deploy_enabled":false,"is_preview_deployments_enabled":false}\]' "$CALLS")" 1
+  hasnt "off $order: no note that previews still build" "$out" "PR preview deployments are on"
+done
 # blog was off already: no PATCH.
 reset
 out="$(coolify_off blog 2>&1)"

@@ -1,0 +1,1 @@
+- `deploys coolify autodeploy-off --all --previews` now switches off the PR previews of every application too; `--previews` was ignored with `--all`.

@@ -90,7 +90,7 @@ In the provider file they are `coolify_off`, `coolify_deploy_json` and so on.
 | Command | What it does |
 |---|---|
 | `deploys coolify list` | Every application with repo, branch, domain, last deployment and its phase |
-| `deploys coolify autodeploy-off <app> [--previews]` | Auto Deploy off (and PR previews) |
+| `deploys coolify autodeploy-off <app>\|--all [--previews]` | Auto Deploy off (and PR previews), for one application or every one |
 | `deploys coolify autodeploy-on <app>` | Puts back what `autodeploy-off` found |
 | `deploys coolify deploy <app> [--sha <commit>]` | Queue a deploy, optionally of one commit |
 | `deploys coolify unpin [<app>]` | Put back the commit of an app a killed `--sha` deploy left pinned |
