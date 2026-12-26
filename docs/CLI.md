@@ -1118,6 +1118,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_MCP_SERVER` | The `server.mjs` that `deploys mcp` runs, instead of the one of the app or the checkout |
 | `DEPLOYS_DISK_FIND_SECS` | seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | seconds the disk commands give one size (60) and the list of open files (30): a size not measured in time is shown as unknown (`?`; in JSON `"kb": 0` with `"sizeUnknown": true`), and without the list of open files nothing is deleted that needs it |
+| `DEPLOYS_DOCKER_PRUNE_SECS` | seconds one Docker prune of `clean`, `disk free` and `perf maint` may take (default 600); a hung engine is left after that |
 | `DEPLOYS_BG_MAX_SECS` | seconds a run in the background may take (default 21600, 6 hours; scheduled jobs and `codex fix-all` 43200): then it and everything it started is ended |
 | `DEPLOYS_GIT_NET_SECS` | seconds one `git fetch`, `push` or `ls-remote` may take in `prs`, `repos`, `scan`, `autofix` and the like (default 900; `0` no limit) |
 | `DEPLOYS_GIT_CLONE_SECS` | the same for a clone (default 14400, 4 hours) |
