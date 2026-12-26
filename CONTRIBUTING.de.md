@@ -52,7 +52,7 @@ bash tests/all.sh --only team   # nur die Suiten, deren Pfad „team“ enthält
 bash tests/all.sh --changed  # nur die Suiten, deren Quellen sich gegen origin/main geändert haben (tests/suites-map.txt)
 ```
 
-Die Integrationstests brauchen zuerst `npm ci` in `integrations/mcp` und `integrations/vscode`.
+Die Integrationstests brauchen zuerst `npm ci` in `integrations/mcp`, `integrations/vscode` und `integrations/raycast` (was fehlt, erscheint als `skip`).
 
 **Nur deine Änderung:** `scripts/precheck.sh`, dann `bash tests/all.sh --changed` (oder `--only <name>`). Pull Requests werden hier oft gemergt, bevor CI gelaufen ist, also führe das selbst aus. Auf einem ausgelasteten Mac eine Prüfung nach der anderen laufen lassen, nicht parallel ([docs/PERF.de.md](docs/PERF.de.md) hält schwere Befehle zurück). Ein Test, der nur manchmal besteht: `scripts/flaky-check.sh --runs 3 --only <name>` führt ihn mehrmals aus und listet die Zeilen, die abweichen. `scripts/coverage.sh` braucht bash 4.1 oder neuer: auf dem Mac `brew install bash`, dann `bash scripts/coverage.sh` mit der Homebrew-bash vor `/bin` im `PATH`.
 
@@ -74,7 +74,7 @@ bash tests/install-tests.sh         # install.sh, das Release-Tarball, die Homeb
 bash tests/release-tests.sh         # Release-Gate, bump.sh, Seitenprüfungen, check-public, Homebrew-Cask
 bash tests/app-tests.sh             # die Regeln in der App, auf Englisch und Deutsch
 bash tests/ios-rule-tests.sh        # die „wartet“-Regel in deploys und in der iPhone-App stimmen überein
-REQUIRE_ALL=1 bash integrations/tests/run.sh   # braucht npm ci in integrations/mcp und integrations/vscode; --only mcp,action führt einzelne Teile aus
+REQUIRE_ALL=1 bash integrations/tests/run.sh   # braucht npm ci in integrations/mcp, vscode und raycast; --only mcp,action führt einzelne Teile aus
 ./build.sh --widgets                # ad hoc signiert, universell, mit den Widgets
 ```
 

@@ -64,7 +64,7 @@ bash tests/all.sh --only team   # only the suites whose path contains "team"
 bash tests/all.sh --changed  # only the suites whose sources changed against origin/main (tests/suites-map.txt)
 ```
 
-The integration tests need `npm ci` in `integrations/mcp` and `integrations/vscode` first.
+The integration tests need `npm ci` in `integrations/mcp`, `integrations/vscode` and `integrations/raycast` first (what is missing is shown as `skip`).
 
 **Only your change:** `scripts/precheck.sh`, then `bash tests/all.sh --changed` (or `--only <name>`). Pull requests
 here are often merged before CI has run, so run these yourself. On a busy Mac run one check after the other, not in
@@ -91,7 +91,7 @@ bash tests/install-tests.sh         # install.sh, the release tarball, the Homeb
 bash tests/release-tests.sh         # release gate, bump.sh, site checks, check-public, Homebrew cask
 bash tests/app-tests.sh             # the rules in the app, in English and German
 bash tests/ios-rule-tests.sh        # the "waiting" rule in deploys and in the iPhone app agree
-REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mcp and integrations/vscode; --only mcp,action runs single parts
+REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mcp, vscode and raycast; --only mcp,action runs single parts
 ./build.sh --widgets                # ad hoc signed, universal, with the widgets
 ```
 

@@ -1821,6 +1821,13 @@ else
   skip "vscode: run npm ci in integrations/vscode first"
 fi
 
+# --- Raycast extension: its own unit tests (tsc and node), when its dependencies are installed ---
+if command -v npm >/dev/null && [ -d raycast/node_modules ]; then
+  (cd raycast && npm test --silent >"$tmp/raycast.log" 2>&1) && ok "raycast: unit tests" || { fail "raycast: unit tests" "see below"; cat "$tmp/raycast.log"; }
+else
+  skip "raycast: run npm ci in integrations/raycast first"
+fi
+
 
 # --- Claude Code plugin: manifest checks, shellcheck, and the after-push hook ---
 if integrations_cc="$(tests/claude-code.sh --quiet 2>&1)"; then ok "claude-code: plugin and marketplace files are valid"
