@@ -1,0 +1,1 @@
+- `deploys more <word>` searches the extra commands by name, summary and usage instead of failing with "No extra command".
