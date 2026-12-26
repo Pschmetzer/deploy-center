@@ -1,6 +1,6 @@
 # Settings, with an example each
 
-The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Claude, iPhone, Team and Help. This page lists the options you will most likely change, with a made-up example for each. Examples use made-up names.
+The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Claude, Tasks, iPhone, Team and Help. This page lists the options you will most likely change, with a made-up example for each. Examples use made-up names.
 
 ## General
 
@@ -53,6 +53,10 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 `deploys budget set 50` (or the Budget section) caps Vercel build spend at $50 a month: `deploy-changed --yes` stops before going over. Add `--strict` to stop when spending is unknown. See [CLI.md](CLI.md).
 
 If your plan includes usage credit (Vercel Pro: $20 a month), enter it under Settings → Costs. The costs sheet then says how much of this month's usage is over it. It is an estimate at the pace of the last 7 days; the invoice counts.
+
+## Tasks
+
+Set up your Claude Code routine here, once per Claude account, so scheduled prompts can open pull requests. For example, "Fix bugs" every Monday for `my-shop`. [TASKS.md](TASKS.md) has the steps.
 
 ## Files behind the settings
 

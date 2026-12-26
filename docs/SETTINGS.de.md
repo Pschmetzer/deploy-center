@@ -2,7 +2,7 @@
 
 Die deutsche Fassung von [SETTINGS.md](SETTINGS.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
-Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deploy, Kosten, Claude, iPhone, Team und Hilfe. Hier stehen die Optionen, die du am ehesten änderst, mit je einem ausgedachten Beispiel.
+Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deploy, Kosten, Claude, Aufgaben, iPhone, Team und Hilfe. Hier stehen die Optionen, die du am ehesten änderst, mit je einem ausgedachten Beispiel.
 
 ## Allgemein
 
@@ -55,6 +55,10 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 `deploys budget set 50` (oder der Abschnitt Budget) begrenzt die Vercel-Build-Ausgaben auf 50 $ im Monat: `deploy-changed --yes` hält an, bevor es darüber geht. Mit `--strict` auch, wenn die Ausgaben unbekannt sind. Siehe [CLI.de.md](CLI.de.md).
 
 Enthält dein Tarif ein Nutzungsguthaben (Vercel Pro: 20 $ im Monat), trag es unter Einstellungen → Kosten ein. Die Kosten-Ansicht sagt dann, wie viel der Nutzung dieses Monats darüber liegt. Eine Schätzung im Tempo der letzten 7 Tage; es zählt die Rechnung.
+
+## Aufgaben
+
+Hier richtest du deine Claude-Code-Routine ein, einmal pro Claude-Konto, damit geplante Prompts Pull Requests öffnen können. Zum Beispiel „Fix bugs“ jeden Montag für `my-shop`. Die Schritte stehen in [TASKS.de.md](TASKS.de.md).
 
 ## Dateien hinter den Einstellungen
 

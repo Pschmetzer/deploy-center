@@ -94,7 +94,7 @@ selbst setzt, unangetastet.
 
 Manche Konflikte scheitern hier: git hält ohne Konflikte an („git merge failed without conflicts“), Claude lässt
 Konfliktmarker stehen, antwortet nicht, ist an seiner Grenze, oder die Checks scheitern. `deploys prs set cloudResolve
-on` (Standard: aus; in der App: Einstellungen > Pull Requests, „Konflikte, die dieser Mac nicht löst, an eine
+on` (Standard: aus; in der App: Einstellungen → Deploy → Pull Requests, „Konflikte, die dieser Mac nicht löst, an eine
 Claude-Routine geben“) gibt so einen Pull Request an eine Claude-Code-Routine in der Cloud, dieselbe Art, die Autofix
 nutzt, aber mit eigenem Prompt:
 
