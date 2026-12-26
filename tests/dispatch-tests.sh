@@ -584,4 +584,26 @@ VISUAL="$tmp/bin/ed" "$D" dispatch rules edit; expect "rules edit opens the edit
 rm -f "$rules"; case "$("$D" dispatch rules)" in "No standing rules."*) ok "rules: none without the file" ;; *) fail "rules: none without the file" "$("$D" dispatch rules)" ;; esac
 unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
+# --- chains: "nach: <id>" holds an item until the other one is on main ---
+mk chain IDEEN.md "# Ideen
+- Build the export interface for the orders first"
+printf '{"repos":["%s"]}' "$tmp/code/chain" > "$DEPLOYS_CONFIG/dispatch.json"
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+push() { git -C "$tmp/seed-chain" commit -q --allow-empty -am "$1"; git -C "$tmp/seed-chain" push -q "$tmp/remotes/acme/chain.git" main; }
+add() { printf '%s\n' "$1" >> "$tmp/seed-chain/IDEEN.md"; push list; }
+chain() { "$D" dispatch list --json; }
+a="$(chain | jq -r '.[0].id')"
+add "- Add the export screen on top of the interface, nach: $a"
+b="$(chain | jq -r '.[1].id')"
+add "- Translate the export screen into German (after: [dc-task:$b])"
+q="$(chain)"
+expect "chain: the first goes out, the others wait" "$(jq -r '[.[].status] | join(",")' <<<"$q")" "queued,waits,waits"
+expect "chain: the reference is not part of the item" "$(jq -r '.[2].text' <<<"$q")" "Translate the export screen into German"
+expect "chain: the reason names what is missing" "$(jq -r '.[1].why' <<<"$q")" "after: dc-task:$a is not on the default branch yet"
+push "interface [dc-task:$a]"
+expect "chain: a commit on main releases the next one only" "$(chain | jq -r '[.[].status] | join(",")')" "main,queued,waits"
+# built by hand: ticked in the list, no marker in any commit
+sed 's/^- Add the export screen/- [x] Add the export screen/' "$tmp/seed-chain/IDEEN.md" > "$tmp/list"; cp "$tmp/list" "$tmp/seed-chain/IDEEN.md"; push ticked
+expect "chain: a ticked entry releases it too" "$(chain | jq -r '[.[].status] | join(",")')" "main,queued"
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }
