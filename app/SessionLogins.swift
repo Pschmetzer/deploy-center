@@ -224,8 +224,12 @@ struct SessionAsk: Identifiable {
     var isStore: Bool { if case .store = kind { return true } else { return false } }
     /// Never for a bank or a mailbox, and never for a single click or a key.
     var canBeAlways: Bool { (kind == .read || kind == .act) && !AutoLogins.isDelicate(host) }
-    /// The answer without a window under "Always allow everything"; nil: only the person can (type in a password).
-    var answerForAll: Answer? { isStore ? nil : .yes(logins.first { $0.user == account } ?? logins.first) }
+    /// The answer without a window under "Always allow everything"; nil: only the person can (type in a password, or say which of several logins is meant).
+    var answerForAll: Answer? {
+        if isStore { return nil }
+        if let match = logins.first(where: { $0.user.lowercased() == account.lowercased() }) { return .yes(match) }
+        return logins.count > 1 && !account.isEmpty ? nil : .yes(logins.first)
+    }
     /// Typing or looking up a password takes longer than a yes; `deploys` waits 12 minutes.
     var seconds: TimeInterval {
         switch kind {
@@ -386,7 +390,7 @@ struct SessionAskForm: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Two lines at most: the window does not grow (setFixedHosting), the buttons must stay in it.
-            if let error { Text(error).font(.callout).foregroundStyle(Color.warningText).lineLimit(2).help(error) }
+            if let error, isStore { Text(error).font(.callout).foregroundStyle(Color.warningText).lineLimit(2).help(error) }
             HStack {
                 Spacer()
                 if let saved = storedWithoutAutomatic {
@@ -405,6 +409,16 @@ struct SessionAskForm: View {
                     }
                     Button(ask.kind == .signIn ? L("Fill in", "Ausfüllen") : L("Allow", "Erlauben")) { SessionAsks.shared.answer(ask.id, .yes(login)) }
                 }
+            }
+            if !isStore {
+                Button { Task { error = await SessionLogins.shared.allowEverything(ask, login) } } label: {
+                    Text(L("Always allow everything", "Immer alles erlauben")).frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                // An error takes the place of the note, so the window need not grow.
+                Text(error ?? L("After Touch ID this window does not come again: on any site, banks included, also for delete, pay, send and publish. Switch it off in Logins.",
+                                "Nach Touch ID kommt dieses Fenster nicht mehr: auf keiner Seite, auch nicht bei Banken, Löschen, Bezahlen, Senden und Veröffentlichen. Ausschalten unter Anmeldungen."))
+                    .font(.caption).foregroundStyle(error == nil ? Color.secondary : Color.warningText).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16).frame(width: 440)
@@ -467,11 +481,13 @@ struct SessionAskForm: View {
     var allowsAll: Bool { always.contains(SessionAlways.everything) }
 
     /// Switches "Always allow everything" on after Touch ID. Off is `revoke`. Returns an error text, or nil.
-    func allowEverything() async -> String? {
+    /// `shown`: the question it was switched on in, answered with the login picked there.
+    func allowEverything(_ shown: SessionAsk? = nil, _ login: SavedLogin? = nil) async -> String? {
         guard (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("always allow sessions everything, on every site", "Sessions auf jeder Seite immer alles erlauben"))) == true
         else { return L("Cancelled.", "Abgebrochen.") }
         guard SessionAlways.add(SessionAlways.everything) else { return L("This could not be kept in the keychain.", "Das ließ sich nicht im Schlüsselbund merken.") }
         always = SessionAlways.all()
+        if let shown { SessionAsks.shared.answer(shown.id, .yes(login)) }
         SessionAsks.shared.answerAll()
         return nil
     }
