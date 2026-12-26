@@ -30,4 +30,12 @@ import WebKit
     for nav: NSObject in [BrowserNav(AppBrowser.shared), ClaudeBrowserNav()] {
         expect("browser: WebKit finds every method of \(type(of: nav))", wanted.filter { !nav.responds(to: NSSelectorFromString($0)) }, [])
     }
+
+    let load = { (shown: String?, now: String?) in ClaudeBrowser.mustLoad("session_a", shown: shown, now: now.flatMap { URL(string: $0) }) }
+    expect("session page: a new choice loads", [load(nil, nil), load("session_b", "https://claude.ai/code/session_a")], [true, true])
+    expect("session page: another session in the shared view loads again", load("session_a", "https://claude.ai/code/session_b"), true)
+    expect("session page: the right one, a sign-in and other pages stay",
+           [load("session_a", "https://claude.ai/code/session_a?x=1"), load("session_a", "https://claude.ai/login?returnTo=%2Fcode%2Fsession_b"),
+            load("session_a", "https://accounts.google.com/o/session_b"), load("session_a", "https://claude.ai/code"), load("session_a", nil)],
+           [false, false, false, false, false])
 }

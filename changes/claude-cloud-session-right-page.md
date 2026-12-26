@@ -1,0 +1,1 @@
+- Mac app: "Write to this session" loads the chosen cloud session again when the shared page is on another one, so a message does not go to the wrong session.
