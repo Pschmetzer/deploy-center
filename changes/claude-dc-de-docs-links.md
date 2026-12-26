@@ -1,0 +1,1 @@
+- Website: the German guides now link to the German docs (command reference, getting started, hosts), not the English ones.

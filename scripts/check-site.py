@@ -367,6 +367,15 @@ for p, pg in pages.items():
     for text in english_paragraphs(pg)[:2]:
         warnings.append(f"{rel(p)}: reads as English, not translated? {text[:80]!r}")
 
+# A German page links to the German docs page wherever one is built, not to the English one.
+for p, pg in pages.items():
+    if not rel(p).startswith("de" + os.sep) or rel(p).startswith(os.path.join("de", "docs") + os.sep):
+        continue
+    for url in sorted(set(pg.links)):
+        m = re.match(r"(?:https://[^/]+)?/docs/([a-z0-9-]+)/(?:#.*)?$", url)
+        if m and (not url.startswith("http") or url.startswith(SITE)) and os.path.isfile(os.path.join(ROOT, "de", "docs", m.group(1), "index.html")):
+            problems.append(f"{rel(p)}: links {url}, link /de/docs/{m.group(1)}/")
+
 # One id once per page, and a page weight budget: the HTML with its own stylesheets and scripts, before gzip. The
 # changelog grows with every release and only warns.
 PAGE_BUDGET, PAGE_WARN = 512 * 1024, 200 * 1024
