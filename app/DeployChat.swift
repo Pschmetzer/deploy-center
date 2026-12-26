@@ -16,6 +16,23 @@ struct DeployChatThread: Codable, Identifiable, Hashable {
     var account: String?
 }
 
+/// Deleted chats, kept until the app quits so that a wrong click can be undone.
+struct ChatTrash {
+    struct Item { let thread: DeployChatThread; let index: Int; let mark: HubShelf.Mark? }
+    private(set) var items: [Item] = []
+
+    mutating func take(_ id: UUID, from threads: inout [DeployChatThread], mark: HubShelf.Mark?) {
+        guard let i = threads.firstIndex(where: { $0.id == id }) else { return }
+        items.append(Item(thread: threads.remove(at: i), index: i, mark: mark))
+    }
+    /// The chat deleted last goes back to where it was.
+    mutating func putBack(into threads: inout [DeployChatThread]) -> Item? {
+        guard let item = items.popLast() else { return nil }
+        threads.insert(item.thread, at: min(item.index, threads.count))
+        return item
+    }
+}
+
 enum DeployChat {
     /// The names the CLI knows; it takes the newest model of each.
     static let models = [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus")]
@@ -96,6 +113,7 @@ final class DeployChatStore: ObservableObject {
     /// What it is doing when it is not writing.
     @Published private(set) var step: [UUID: String] = [:]
     private var runs: [UUID: Tool.Running] = [:]
+    @Published private(set) var trash = ChatTrash()
     private var file: URL { QuitApps.configDir.appendingPathComponent("deploy-chats.json") }
 
     init() {
@@ -113,10 +131,19 @@ final class DeployChatStore: ObservableObject {
         if live[id] ?? [] != rows { live[id] = rows }
         if step[id] != now.step { step[id] = now.step }
     }
-    func delete(_ id: UUID) {
+    /// The chat leaves the file at once; it stays in memory (with `mark`, its place in the sidebar) for Undo.
+    func delete(_ id: UUID, mark: HubShelf.Mark? = nil) {
         stop(id)
-        for m in threads.first(where: { $0.id == id })?.messages ?? [] where m.role == "user" { ChatImages.split(m.text).paths.forEach(ChatImages.drop) }
-        threads.removeAll { $0.id == id }; save()
+        trash.take(id, from: &threads, mark: mark); save()
+    }
+    func undoDelete() -> ChatTrash.Item? {
+        let item = trash.putBack(into: &threads)
+        if item != nil { save() }
+        return item
+    }
+    /// At quit: now the pasted pictures of the deleted chats go too.
+    func dropDeleted() {
+        for m in trash.items.flatMap(\.thread.messages) where m.role == "user" { ChatImages.split(m.text).paths.forEach(ChatImages.drop) }
     }
     func stop(_ id: UUID) { runs[id]?.cancel() }
 

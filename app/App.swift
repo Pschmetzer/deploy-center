@@ -785,7 +785,10 @@ struct SettingsView: View {
     }
 
     /// Nothing the person paused in "Relieve the Mac" stays frozen after Deploy Center (ReliefView.swift).
-    func applicationWillTerminate(_ notification: Notification) { ReliefCenter.shared.resumeAll() }
+    func applicationWillTerminate(_ notification: Notification) {
+        ReliefCenter.shared.resumeAll()
+        DeployChatStore.shared.dropDeleted()
+    }
 
     // Before the launch ends, so the click on a notification that started the app is not lost.
     func applicationWillFinishLaunching(_ notification: Notification) {

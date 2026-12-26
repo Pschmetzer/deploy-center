@@ -88,4 +88,16 @@ func suite_deploy_chat() {
     expect("folders: removing one keeps its content", shelf.place("s1") == .list && shelf.folders.isEmpty, true)
     shelf.rename("s1", "")
     expect("folders: nothing left to remember", shelf.marks.isEmpty, true)
+
+    // Delete can be undone until the app quits: the chat comes back where it was, with its place in the sidebar.
+    let three = ["one", "two", "three"].map { DeployChatThread(title: $0) }
+    var left = three, bin = ChatTrash()
+    bin.take(three[1].id, from: &left, mark: HubShelf.Mark(pinned: true))
+    bin.take(three[2].id, from: &left, mark: nil)
+    expect("chat delete: gone from the list", left.map(\.title), ["one"])
+    expect("chat delete: the last one comes back first", bin.putBack(into: &left)?.thread.title ?? "nil", "three")
+    let second = bin.putBack(into: &left)
+    expect("chat delete: back where it was", left.map(\.title), ["one", "two", "three"])
+    expect("chat delete: with its pin", second?.mark?.pinned == true, true)
+    expect("chat delete: nothing left to undo", bin.putBack(into: &left) == nil, true)
 }
