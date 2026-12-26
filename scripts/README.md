@@ -24,7 +24,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-bash32.py` | Bash 3.2 compatibility: the CLI runs on the bash macOS ships (3.2), so deploys, lib/, providers/ and the integration scripts must not use bash 4+ features. |
 | `check-bash32.sh` | The CLI must run on the bash that macOS ships (3.2). |
 | `check-build.py` | Package.swift (the editor's view) and build.sh / scripts/sparkle.sh (the release build) must agree: the same minimum macOS and the same pinned Sparkle. |
-| `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
+| `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands, and that docs/CLI.de.md has them too. |
 | `check-defaults.py` | The table "iPhone defaults" in docs/SECURITY-MODEL.md (and its German twin) against the app's code. |
 | `check-device-data.py` | Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German twin), so a data protection impact assessment built on that table misses nothing |
 | `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |

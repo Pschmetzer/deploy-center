@@ -1,0 +1,1 @@
+- The German command reference now lists the commands it was missing (rate-check, undo-window, the `perf` reports and more), and a check keeps it complete.

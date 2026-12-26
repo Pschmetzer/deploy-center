@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Checks that docs/CLI.md and `deploys help` name the same commands. No network.
+"""Checks that docs/CLI.md and `deploys help` name the same commands, and that docs/CLI.de.md has them too. No network.
 
     python3 -I scripts/check-cli-docs.py [repo-dir]    exits 1 and lists the problems
 
 - every command word in the "Commands:" block of `deploys help` appears as `deploys <word>` in docs/CLI.md
 - every `deploys <word>` in a code span of docs/CLI.md is a command of the help, a provider, or a known alias
+- every command line `deploys <word> [<subword>]` of docs/CLI.md has a line with the same words in docs/CLI.de.md
 - every DEPLOYS_* variable the scripts read is named in some docs page
 - the table of docs/providers/README.md has one row per provider with the caps `deploys providers --json` reports
 Provider verbs (`deploys vercel list`) are not checked here; tests/contract-json.sh covers them.
@@ -44,6 +45,18 @@ for rel in ("docs/CLI.md",):
     if rel == "docs/CLI.md":
         for c in sorted(coded - help_cmds - extra_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
             problems.append(f"{rel}: names `deploys {c}`, which is not a command in `deploys help`")
+
+# The German reference has a line for every command line of the English one (also the lib/x-*.sh commands and
+# subcommands such as `perf history`, which the help's command block does not list).
+def _lines(rel):
+    with open(os.path.join(root, rel), encoding="utf-8") as fh:
+        return set(re.findall(r"^deploys ([a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*(?![^ \n|]))?)", fh.read(), flags=re.M))
+
+de_lines = _lines("docs/CLI.de.md")
+de_words = {c.split()[0] for c in de_lines}
+for c in sorted(_lines("docs/CLI.md")):
+    if c not in de_lines and not (" " not in c and c in de_words):
+        problems.append(f"docs/CLI.de.md: no line for `deploys {c}`, which docs/CLI.md has")
 
 # docs/providers/README.md lists the caps each provider reports (`deploys providers --json`)
 try:
