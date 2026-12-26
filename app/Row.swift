@@ -155,7 +155,7 @@ struct Row: View {
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
                         // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
-                        Label(Self.riskWord(r), systemImage: "exclamationmark.triangle.fill")
+                        Label(Self.riskWord(r), systemImage: Self.riskSymbol(r))
                             .font(.caption2).foregroundStyle(Color.dangerText)
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
@@ -521,11 +521,26 @@ struct Row: View {
     }
 
     /// Whole days the oldest waiting commit has waited, from a week on; else nil.
+    /// The kind of the strongest red reason: what the chip names.
+    private static func topRisk(_ r: Risk) -> String? {
+        let order = ["destructive", "migrations", "env", "runtime", "size", "lockfile", "config"]
+        return r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }?.kind
+    }
+
+    /// The chip's symbol: its own one for a change that deletes data.
+    static func riskSymbol(_ r: Risk) -> String {
+        topRisk(r) == "destructive" ? "trash.fill" : "exclamationmark.triangle.fill"
+    }
+
+    /// What VoiceOver says for a red risk; a change that deletes data is named.
+    static func riskSpoken(_ r: Risk) -> String {
+        L("risky to ship", "riskant zum Ausliefern") + (topRisk(r) == "destructive" ? ": " + riskWord(r) : "")
+    }
+
     /// The strongest red reason as the chip's word.
     static func riskWord(_ r: Risk) -> String {
-        let order = ["migrations", "env", "runtime", "size", "lockfile", "config"]
-        let top = r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }
-        switch top?.kind {
+        switch topRisk(r) {
+        case "destructive": return L("Deletes data", "Löscht Daten")
         case "migrations": return L("migration", "Migration")
         case "env": return L("env files", "Env-Dateien")
         case "runtime": return L("runtime", "Laufzeit")
@@ -603,7 +618,7 @@ struct Row: View {
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.hasNewCommits, let by = AuthorAvatars.spoken(item.pendingAuthors ?? []) { parts.append(by) }
         if item.headUnknown { parts.append(item.unknownText) }
-        if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
+        if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(Self.riskSpoken(r)) }
         if item.hasNewCommits, item.risk?.docsOnly == true { parts.append(L("docs only", "nur Doku")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
         if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(contentsOf: r.reasons.prefix(3).map { r.text($0) }) }
