@@ -1,0 +1,1 @@
+- `deploys site-check` says what is new and what is fixed since the last run (`--json`: `since`, `new`, `fixed`).

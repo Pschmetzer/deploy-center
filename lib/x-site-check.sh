@@ -7,8 +7,10 @@
 # `cache-check`, `compress-check`, `meta-check`, `tls-check`, `notfound-check`, `security-txt`, `image-check`,
 # `sitemap-check` and `access-check` side by side (the named projects for the fourteen that take them) and prints one line per check with what needs a look. --json: {dns,
 # seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, images, sitemap, a11y, problems}, each the check's own JSON (null when it could not run). Exit 1 when one of them found a problem
-# (--exit-zero: 0 all the same). The Mac app's "Site checks" card in Settings → Platforms runs the same. Reads only.
-# Sourced by deploys; uses SELF, die_usage, json.
+# (--exit-zero: 0 all the same). The Mac app's "Site checks" card in Settings → Platforms runs the same. The sites are
+# only read. What each check found is kept in site-check-last.json, so the next run can say what is new and what is
+# fixed (--json: since, new, fixed: [{check, site}]); a site a check could not read keeps what was known of it.
+# Sourced by deploys; uses SELF, CONFIG_DIR, atomic_write, die_usage, json.
 # x-command: site-check | the DNS, search-engine, security-header, redirect, mixed-content, cookie, cache, compression, head-tag, TLS, missing-page, security.txt, image, sitemap and accessibility checks of the production sites in one run | deploys site-check [<project>...] [--exit-zero] [--json]
 
 # site_check_from <dns> <seo> <headers> <redirects> [<mixed>] [<cookies>] [<cache>] [<compression>] [<meta>] [<tls>] [<notfound>] [<securitytxt>] [<images>] [<sitemap>] [<a11y>]: the combined JSON (each may be "null"). Pure.
@@ -74,6 +76,57 @@ site_check_print() {
     | if $n == 0 then $line elif $found then "\($line); \($n) not checked" else "\($prefix)\($n) not checked" end' <<<"$1"
 }
 
+# site_check_diff <state of the last runs> <combined JSON> <now>: {state, since, new, fixed}. Pure. A finding is one site
+# in one check. New: found now, looked at before without it. Fixed: found before, read now without it.
+site_check_diff() {
+  jq -nc --argjson old "$1" --argjson r "$2" --arg now "$3" '
+    def count: if type == "array" then length elif type == "number" then . else 0 end;
+    def site: .project // .host // (if .platform then "\(.platform):\(.name)" else .name end);
+    def of($check; $rows; bad; unread):
+      [$rows[]? | {s: site, bad: bad, unread: unread}] as $x
+      | ([$x[] | select(.bad) | .s] | unique) as $bad
+      | {check: $check, bad: $bad, looked: ((([$x[].s] | unique) - [$x[] | select(.unread) | .s]) + $bad | unique)};
+    [ of("dns-check"; $r.dns.domains; .state == "elsewhere" or .state == "none"; .state == "unknown"),
+      of("seo-check"; $r.seo.sites; .state == "hidden"; .state == "down"),
+      of("headers-check"; $r.headers.sites; .state == "weak"; .state == "down"),
+      of("redirect-check"; $r.redirects.domains; .state == "problem"; .state == "down"),
+      of("mixed-content"; $r.mixed.sites; ((.blocked | count) + (.warned | count)) > 0; .reached == false),
+      of("cookie-check"; $r.cookies.sites; (.weak | count) > 0; .reached == false),
+      of("cache-check"; $r.cache.sites; (.problems | count) > 0; .reached == false),
+      of("compress-check"; $r.compression.sites; (.problems | count) > 0; .reached == false),
+      of("meta-check"; $r.meta.sites; (.problems | count) > 0; .reached == false),
+      of("tls-check"; $r.tls.sites; (.problems | count) > 0; .reached == false and (.problems | count) == 0),
+      of("notfound-check"; $r.notfound.sites; (.problems | count) > 0; .state == "unreached" or .state == "other"),
+      of("security-txt"; $r.securitytxt.sites; (.problems | count) > 0; .status == 0),
+      of("image-check"; $r.images.sites; (.problems | count) > 0; .reached == false),
+      of("sitemap-check"; $r.sitemap.sites; (.problems | count) > 0; .state == "unreached"),
+      of("access-check"; $r.a11y.sites; (.problems | count) > 0; .reached == false) ] as $checks
+    | {since: ($old.at // null),
+       new: [$checks[] | .check as $c | (.bad - ($old.bad[$c] // []))[] | select(. as $s | ($old.seen[$c] // []) | index($s)) | {check: $c, site: .}],
+       fixed: [$checks[] | .check as $c | .looked as $l | .bad as $b | (($old.bad[$c] // []) - $b)[] | select(. as $s | $l | index($s)) | {check: $c, site: .}],
+       state: (reduce $checks[] as $k ({at: $now, seen: ($old.seen // {}), bad: ($old.bad // {})};
+         .seen[$k.check] = ((.seen[$k.check] // []) + $k.looked | unique)
+         | .bad[$k.check] = (((.bad[$k.check] // []) - $k.looked) + $k.bad | unique)))}'
+}
+
+# site_check_since <combined JSON>: the same with since, new and fixed, and the state for the next run saved. A damaged
+# state file is left as it is (said once): the checks themselves still report.
+site_check_since() {
+  local f="$CONFIG_DIR/site-check-last.json" old='{}' d
+  if [ -s "$f" ]; then
+    old="$(jq -c 'select(type == "object")' "$f" 2>/dev/null)" || old=""
+    [ -n "$old" ] || { echo "Note: $f could not be read (damaged JSON): move it away to see what is new again." >&2; printf '%s\n' "$1"; return 0; }
+  fi
+  d="$(site_check_diff "$old" "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" || { printf '%s\n' "$1"; return 0; }
+  { mkdir -p "$CONFIG_DIR" && jq -c .state <<<"$d" | atomic_write "$f"; } || echo "Note: $f could not be saved." >&2
+  jq -c --argjson d "$d" '. + ($d | {since, new, fixed})' <<<"$1"
+}
+
+site_check_print_since() {
+  jq -r 'def list: if . == [] then "nothing" else [.[] | "\(.check) \(.site)"] | join(", ") end;
+    select(.since != null) | "Since the last run (\(.since | fromdateiso8601 | strflocaltime("%Y-%m-%d %H:%M"))):", "  New:   \(.new | list)", "  Fixed: \(.fixed | list)"' <<<"$1"
+}
+
 # What the exit trap does: the checks still running end, then the folder goes.
 site_check_cleanup() { local j; for j in $(jobs -p 2>/dev/null); do kill "$j" 2>/dev/null || true; done; rm -rf "$1"; }
 x_site_check_main() {
@@ -133,7 +186,8 @@ x_site_check_main() {
   a="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/a" 2>/dev/null)"; [ -n "$a" ] || a=null
   rm -rf "$t"; trap_pop
   out="$(site_check_from "$d" "$s" "$h" "$r" "$m" "$c" "$k" "$z" "$g" "$v" "$n" "$x" "$i" "$p" "$a")"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; fi
+  out="$(site_check_since "$out")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; site_check_print_since "$out"; fi
   [ "$zero" = 1 ] && return 0
   [ "$(jq .problems <<<"$out")" = 0 ] || return 1
   [ "$(jq '.failed | length' <<<"$out")" = 0 ] || return 3
