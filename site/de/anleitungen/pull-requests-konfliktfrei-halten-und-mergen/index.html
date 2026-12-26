@@ -215,12 +215,14 @@ deploys prs run --dry-run            # was ein Durchlauf täte; fasst nichts an<
 deploys prs set autoMerge on         # grüne Pull Requests mergen (standardmäßig aus)
 deploys prs allow example-org/shop-web   # nur diese Repos (leer: alle)
 deploys prs schedule on              # ein Durchlauf alle 5 Minuten; der erste meldet nur</code></pre>
-<p>In der Mac-App: Einstellungen → Deploy → Pull Requests. Du kannst Grenzen je Durchlauf und je Tag setzen; standardmäßig gibt es keine.</p>
+<p>In der Mac-App: Einstellungen → Deploy → Pull Requests. Ein Durchlauf hat Grenzen: 2 Konfliktlösungen und Branch-Aktualisierungen je Durchlauf (<code>perRun</code>), 8 je Tag (<code>perDay</code>) und 10 Merges je Durchlauf (<code>mergesPerRun</code>). <code>deploys prs set perRun 4</code> ändert eine; 0 heißt ohne Grenze.</p>
+<p><b>autoMerge merged auch die Pull Requests von Autofix.</b> Ein <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fix für einen fehlgeschlagenen Build</a>, der bereit ist, wird wie jeder andere gemergt, und ist der Build dann noch rot, deployt Deploy Center ihn: live ohne Review.</p>
 <h2 id="rules">3. Die Regeln eines Durchlaufs</h2>
 <ul>
   <li>Nie ein Rebase, ein Force-Push, ein Admin-Merge oder ein Merge mit roten oder fehlenden Checks.</li>
   <li>Ein Konflikt wird in einem temporären Worktree gelöst; ein Merge-Commit wird nur gepusht, wenn kein Konfliktmarker übrig ist und Claude meldet, dass die Checks des Repos durchliefen.</li>
-  <li>Ein Branch, auf den es gerade gepusht hat, wird nicht im selben Durchlauf gemergt, und höchstens ein Merge je Repo und Basis pro Durchlauf.</li>
+  <li>Der Merge-Zug ist standardmäßig an: Mehrere Pull Requests je Basis können in einem Durchlauf gemergt werden, und direkt vor dem Merge kommt main in jeden Branch. In einem Repo mit Checks wartet ein gepushter Branch auf sie. <code>deploys prs set train off</code> geht zurück zu höchstens einem Merge je Repo und Basis pro Durchlauf.</li>
+  <li>Nach einem gelösten Konflikt läuft vor dem Merge ein Vercel-Preview-Build des Branches, für jedes Vercel-Projekt des Repos. Er kostet Build-Minuten; <code>deploys prs set cloudTypecheck off</code> schaltet ihn ab.</li>
   <li>Ein Branch, den eine beschäftigte Claude-Code-Session auf diesem Mac ausgecheckt hat, wird übersprungen, Forks auch.</li>
   <li>Mergen ist alles, was es tut: Ob ein Merge auf main deployt, bleibt bei deinen Hosts.</li>
 </ul>
@@ -228,9 +230,9 @@ deploys prs schedule on              # ein Durchlauf alle 5 Minuten; der erste m
 <p><code>deploys prs set cloudResolve on</code> gibt einen Konflikt, der hier scheiterte, an eine Claude-Code-Routine in der Cloud. Die Routine merged die Basis in den Branch und pusht; sie öffnet, schließt oder merged nie einen Pull Request, also merged ihn der nächste Durchlauf wie sonst.</p>
 <h2 id="speed">5. Ein Rückstau von Hunderten</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Rückstau von Hunderten"><code class="language-bash">deploys speed on                     # Runden ohne Pause, ein Worker je Repo
-deploys speed set deploy off         # die Deploys nach einer Runde dir überlassen
+deploys speed set deploy off         # der Standard: die Deploys bleiben bei dir
 deploys speed status                 # Merges pro Minute, Deploys, Last</code></pre>
-<p>Der Speed-Modus fährt Runden ohne Pause, mit einem Worker je Repo, so viele, wie der Mac Kerne hat, und wartet, solange Speicher oder Last hoch sind. Nach einer Runde, die etwas gemergt hat, deployt er, was sich geändert hat, außer du schaltest das ab. Er ist standardmäßig aus; <code>deploys speed off</code> beendet ihn.</p>
+<p>Der Speed-Modus fährt Runden ohne Pause, mit einem Worker je Repo, so viele, wie der Mac Kerne hat, ohne die Grenzen oben. Eine Runde wartet nur, solange Speicher oder Swap knapp sind; eine hohe CPU-Last hält sie nie an. Er deployt nur nach <code>deploys speed set deploy on</code> (standardmäßig aus): Dann geht nach einer Runde, die etwas gemergt hat, live, was sich geändert hat. Der Speed-Modus selbst ist standardmäßig aus; <code>deploys speed off</code> beendet ihn.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Braucht es eine Einrichtung je Repo?</summary><p>Nein. Eine Suche, <code>is:pr is:open author:@me</code>, deckt jedes Repo ab. <code>allow</code> und <code>deny</code> grenzen sie ein.</p></details>

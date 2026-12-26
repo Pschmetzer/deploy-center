@@ -106,7 +106,7 @@
     "name": "Does Autofix merge or deploy by itself?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "It never merges. If its fix PR is merged and the build is still red, Deploy Center deploys exactly that commit itself."
+     "text": "Autofix itself never merges, but with pull request auto-merge switched on, Deploy Center merges the fix PR without a review. If its fix PR is merged and the build is still red, Deploy Center deploys exactly that commit itself."
     }
    },
    {
@@ -164,7 +164,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to auto-fix failed Vercel builds with Claude</h1>
-<p class="answer">Deploy Center's Autofix checks for failed Vercel and Render builds every 10 minutes and hands each one, with the build log and secrets masked, to a Claude Code routine that fixes the error and opens a pull request. You review and merge the PR. If the build is still red then, Deploy Center deploys exactly that commit itself.</p>
+<p class="answer">Deploy Center's Autofix checks for failed Vercel and Render builds every 10 minutes and hands each one, with the build log and secrets masked, to a Claude Code routine that fixes the error and opens a pull request. By default you review and merge the PR. If the build is still red then, Deploy Center deploys exactly that commit itself.</p>
 <p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
@@ -203,7 +203,8 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
 <h2>What it does and does not do</h2>
 <ul>
   <li><b>Fires for</b> Vercel production deploys in <code>ERROR</code> and Render deploys in <code>build_failed</code>. Render runtime and health-check failures are only reported, because the build log does not show their cause.</li>
-  <li><b>Never merges.</b> A person merges (or the repo's GitHub auto-merge). If the build is still red then, Deploy Center deploys exactly that commit itself.</li>
+  <li><b>Autofix itself never merges.</b> A person merges, or the repo's GitHub auto-merge. If the build is still red then, Deploy Center deploys exactly that commit itself.</li>
+  <li><b>With auto-merge on, nobody reviews.</b> After <code>deploys prs set autoMerge on</code>, <a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">pull request upkeep</a> merges Autofix's pull requests too once they are ready (green checks, not a draft). If the build is still red, that commit then goes live without a review. To keep the review, leave autoMerge off, or take the repo out of the upkeep with <code>deploys prs deny owner/name</code>.</li>
   <li><b>Rate limits:</b> 2 hand-overs per project and 6 per account in 24 hours. No duplicates, and no new hand-over while a fix PR for that project is open.</li>
   <li><b>One attempt per fix.</b> If the fix fails too, you get a notification instead of another round.</li>
   <li><b>Secrets are masked</b> in the log when recognized. Masking is a help, not a guarantee: if your build logs may print secrets, do not use Autofix.</li>
@@ -222,7 +223,7 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
 
 <h2 id="faq">Questions</h2>
   <details><summary>How do I fix a failed Vercel build with AI?</summary><p>Give the agent the error lines from the build log and the commit. Deploy Center does this for you: Copy for Claude for one failure, or Autofix, which hands every failed build to a Claude Code routine that opens a fix PR.</p></details>
-  <details><summary>Does Autofix merge or deploy by itself?</summary><p>It never merges. If its fix PR is merged and the build is still red, Deploy Center deploys exactly that commit itself.</p></details>
+  <details><summary>Does Autofix merge or deploy by itself?</summary><p>Autofix itself never merges, but with pull request auto-merge switched on, Deploy Center merges the fix PR without a review. If its fix PR is merged and the build is still red, Deploy Center deploys exactly that commit itself.</p></details>
   <details><summary>Is my build log sent anywhere?</summary><p>Only to your own Claude Code routine, with recognized secrets masked. Deploy Center has no server of its own.</p></details>
   <details><summary>Does it work for Render?</summary><p>Yes, for Render deploys that fail in the build. Runtime and health-check failures are reported but not handed over.</p></details>
 
