@@ -19,15 +19,15 @@ public struct RemoteVerb: Equatable, Sendable {
     public let args: [String]
     public static let all: [RemoteVerb] = ([
         ("status", .read, []), ("list", .read, []), ("changed", .read, []), ("prs", .read, []), ("speed.status", .read, []),
-        ("freeze.status", .read, []), ("phone-feed", .read, []), ("jobs", .read, []),
+        ("freeze.status", .read, []), ("phone-feed", .read, []), ("jobs", .read, []), ("deploy-at.list", .read, []),
         ("doctor", .read, []), ("perf.status", .read, []), ("failing", .read, []), ("sim.status", .read, []), ("local-sessions", .read, []),
         ("remote.journal", .read, []), ("diagnose", .read, []),
         ("why", .read, ["project"]), ("explain", .read, ["project"]), ("error-kind", .read, ["project"]), ("logs", .read, ["project", "lines"]),
         ("session.list", .session, []), ("session.show", .session, ["session"]), ("session.send", .session, ["session", "text"]),
-        ("session.stop", .session, ["session"]), ("session.stopall", .session, []),
+        ("session.stop", .session, ["session"]), ("session.stopall", .session, []), ("talk.open", .session, ["key"]), ("talk.close", .session, []),
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),
-        ("autofix.dismiss", .ops, ["platform", "project"]), ("jobs.set", .ops, ["name", "state"]),
+        ("autofix.dismiss", .ops, ["platform", "project"]), ("deploy-at.cancel", .ops, ["project"]), ("jobs.set", .ops, ["name", "state"]),
         ("shell.run", .shell, ["command"]),
         ("screen.open", .screen, []), ("screen.close", .screen, []),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),
@@ -104,6 +104,7 @@ public struct RemoteCommand: Equatable, Sendable {
         case "query", "shortcut": return matches(value, "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}$")
         case "path": return matches(value, "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}){0,8}$")
         case "data": return matches(value, "^[A-Za-z0-9+/=]{1,8000}$")
+        case "key": return matches(value, "^[A-Za-z0-9+/]{87}=$")
         case "cut": return matches(value, "^[0-9a-f]{16}$")
         case "pid": return matches(value, "^[1-9][0-9]{2,6}$")
         case "level": return matches(value, "^(100|[1-9]?[0-9])$")

@@ -77,6 +77,9 @@ struct CheckRun: Decodable, Equatable, Identifiable {
     enum CodingKeys: String, CodingKey { case pid, kind = "class", verdict, reason, key, ageS, mb, folder }
     var id: Int { pid }
     var flagged: Bool { verdict != "ok" }
+    /// Verdict ok: a check or dev server somebody is working with. Its button says "anyway", in orange.
+    var inUse: Bool { !flagged }
+    var stopTitle: String { inUse ? L("Stop anyway", "Trotzdem beenden") : L("Stop", "Beenden") }
     var verdictText: String {
         switch verdict {
         case "hang": return L("hangs", "hängt")
@@ -569,12 +572,15 @@ struct PerfPanel: View {
             ForEach(flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 8 - flagged.count))) { r in
                 HStack {
                     Text((r.flagged ? "⚠︎ " : "") + r.line).font(.callout).lineLimit(1).truncationMode(.middle)
-                        .accessibilityLabel((r.flagged ? L("Warning: ", "Warnung: ") : "") + r.line)
+                        .accessibilityLabel((r.flagged ? L("Warning: ", "Warnung: ") : L("In use: ", "In Benutzung: ")) + r.line)
                     Spacer()
                     if perf.busy.contains("run:\(r.pid)") { ProgressView().controlSize(.small) }
-                    Button(L("Stop", "Beenden")) { Task { await perf.stopRun(r) } }.controlSize(.small)
-                        .disabled(perf.busy.contains("run:\(r.pid)"))
+                    // One in use says so on the button, and its row stands apart: a click ends it at once.
+                    Button(r.stopTitle) { Task { await perf.stopRun(r) } }.controlSize(.small)
+                        .disabled(perf.busy.contains("run:\(r.pid)")).tint(r.inUse ? .orange : nil)
                 }
+                .padding(.horizontal, 4).padding(.vertical, 2)
+                .background(r.inUse ? Color.orange.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
             }
         }
         let running = perf.docker.filter { $0.running > 0 }

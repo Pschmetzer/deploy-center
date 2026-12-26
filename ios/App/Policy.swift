@@ -346,6 +346,8 @@ enum Policy {
         var lastLive: Date?
         /// The login's teams as "@org/slug"; nil: not readable.
         var teams: Set<String>?
+        /// The members of the teams in "observers" and "approverGroups"; a missing team was not readable.
+        var teamMembers: TeamRules.Members = [:]
         /// GitHub's word on the commit's signature (requireSignedCommits); nil: not readable.
         var verified: Bool?
     }
@@ -366,7 +368,7 @@ enum Policy {
         let frozen = Freeze.timeline(mdm: m.freezeCalendar ?? [], team: [], macUntil: c.macFreezeUntil, now: c.now)
         if Freeze.active(frozen.spans, now: c.now) != nil { f.freeze = true }
         if let r = c.rules {
-            if let login = c.login { f.observer = TeamRules.isObserver(login, r.observers, now: c.now) }
+            if let login = c.login { f.observer = TeamRules.isObserver(login, r.observers, now: c.now, members: c.teamMembers) }
             else { f.loginUnknown = !r.observers.isEmpty }
             f.fileProblems = !r.problems.isEmpty || !c.extras.problems.isEmpty
             f.phoneOff = !r.phoneDeploy || !c.macOnly.isEmpty
@@ -383,7 +385,7 @@ enum Policy {
             case .found(let all)?:
                 let have = TeamRules.expire(all, validHours: r.approvalsValidHours, now: c.now).have
                 f.have = have.count
-                if r.approvalsFromGroups > 0 { f.groupsHave = TeamRules.groupsCovered(have, groups: r.approverGroups).count }
+                if r.approvalsFromGroups > 0 { f.groupsHave = TeamRules.groupsCovered(have, groups: r.approverGroups, members: c.teamMembers).count }
                 f.approvalsBlocked = r.blockOnChangesRequested && !c.changesRequested.isEmpty
             }
         }

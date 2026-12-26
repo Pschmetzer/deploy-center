@@ -702,7 +702,7 @@ require_write() {
   if [ -z "$why" ] && team_on; then why="$(team_observer_from)"; fi
   # The refusal is written to the journal (as "skipped"), so a team can see who tried what in observer mode.
   [ -z "$why" ] || journal_add cli "${1%% *}" skipped "Refused in observer mode ($why): deploys $1" 2>/dev/null || true
-  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; elif [[ "$why" == viewer* ]]; then echo "ask a team admin for a role"; else echo "ask to be taken off the observers list"; fi)."
+  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; elif [[ "$why" == *"cannot be read (gh auth refresh"* ]]; then echo "gh auth refresh -s read:org";elif [[ "$why" == viewer* ]]; then echo "ask a team admin for a role"; else echo "ask to be taken off the observers list"; fi)."
   # Without lib/team.sh the two-person rule and the observers list are not read at all. When this
   # Mac has seen a team file (repos added with `deploys team add`, overrides.json, a cached shared
   # file), going on would skip them without a word: refused instead (an install without lib/).
@@ -1660,6 +1660,7 @@ site_url_of() {  # site_url_of <project> <platform>
 deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out sha="${3:-}"; [ "$id" != "-" ] || id="$2"
+  ! declare -F migrate_hint >/dev/null || migrate_hint "$1" "$2" "$id" "$sha" || true
   park_note "$1" "$2" "${3:-}" "" >&2; hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
   { ! team_on || sha="$(team_gate_start "$1" "$2" "$id" "$sha")"; } && out="$( "${1}_deploy_json" "$id" ${sha:+--sha "$sha"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; ! team_refused_take 2>/dev/null || return 76; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
@@ -2488,6 +2489,8 @@ case "${1:-} ${2:-}" in
         config_lock "$TEAM_REPOS"; tl=1
         { cat "$TEAM_REPOS" 2>/dev/null || true; echo "$r"; } | sort -u | atomic_write "$TEAM_REPOS" || die "Could not write $TEAM_REPOS."
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
+        central="$(team_central)"
+        [ -z "$central" ] || { echo "$r: added. The central repo $central is set, so only its deploy-center.json counts."; exit 0; }
         # No row (no gh, offline or DEPLOYS_NO_GITHUB, and nothing cached): the repo is saved all the same.
         DEPLOYS_TEAM_REFRESH=1 team_sources "$r" | jq -r --arg r "$r" '[.[] | select(.repo == $r)
           | if .found // .config then "\($r): \(.path) found" elif .error then "\($r): \(.error)" else "\($r): added; no deploy-center.json there (yet)" end][0]
@@ -2706,8 +2709,8 @@ case "${1:-} ${2:-}" in
     # What is building right now, on every platform, and what the newest attempt said.
     rc=0; all="$(DEPLOYS_NO_GITHUB="$nogh" all_json)" || rc=$?
     ignl="$(DEPLOYS_NO_GITHUB="$nogh" left_out_names)" || { rc=1; ignl='[]'; }; all="$(echo "$all" | mark_left_out "$ignl")"   # ignored and snoozed are not "with changes"
-    if [ "$json" = 1 ]; then echo "$all" | jq 'map({platform, name, repo:(.repo // null), building, phase:(.phase // null), state:(.latestState // .lastState), failed:((.phase // "") == "failed"), changed})'; exit "$rc"; fi
-    echo "$all" | jq -r '.[] | select(.building or .phase == "failed") | [.platform, .name, (.latestState // .lastState)] | @tsv' \
+    if [ "$json" = 1 ]; then echo "$all" | jq 'map({platform, name, repo:(.repo // null), building, phase:(.phase // null), state:(.latestState // .lastState), failed:((.phase // "") == "failed"), changed} + (if .rollout then {rollout} else {} end))'; exit "$rc"; fi
+    echo "$all" | jq -r '.[] | select(.building or .phase == "failed" or .rollout) | [.platform, .name, (.latestState // .lastState) + (.rollout | if . then ", Rollout \(.percent) %\(if .stage then ", stage \(.stage)/\(.stages)" else "" end)\(if .paused then ", paused" else "" end)" else "" end)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tSTATE\n'; cat) | table
     if [ -n "$nogh" ]; then [ -n "$PLAIN_OUT" ] || echo "$all" | jq -r '"\(map(select(.building)) | length) building."'
     elif [ -z "$PLAIN_OUT" ]; then status_counts "$all"; fi
@@ -3348,7 +3351,7 @@ case "${1:-} ${2:-}" in
     [ -z "$greenrisk" ] || only_green; [ "$maxn" = 0 ] || list="$(narrow_list "$list")"   # --max last, as in plan: it picks among what can start
     n="$(echo "$list" | jq length)"
     if [ "$held" != "[]" ] && [ "$json" != 1 ]; then
-      echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\""'
+      echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\"\(if .rule.reason then ": \(.rule.reason)" else "" end)"'
     fi
     if [ "$failskip" != "[]" ] && [ "$json" != 1 ]; then
       echo "$failskip" | jq -r '.[] | "  \(.platform)  \(.name)  skipped: \(.reason)"'
@@ -3420,8 +3423,8 @@ case "${1:-} ${2:-}" in
     }
     # Held by a rule: named and counted as skipped, never started.
     while IFS=$'\t' read -r plat name why; do
-      [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "held by the rule \"$why\""
-    done <<< "$(echo "$held" | jq -r '.[] | "\(.platform)\t\(.name)\t\(.rule.name)"')"
+      [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "held by the rule $why"
+    done <<< "$(echo "$held" | jq -r '.[] | "\(.platform)\t\(.name)\t\"\(.rule.name)\"\(if .rule.reason then ": \(.rule.reason)" else "" end)"')"
     # --skip-failed: failed at this commit, nothing new since. Named and counted as skipped.
     while IFS=$'\t' read -r plat name why; do
       [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "$why"

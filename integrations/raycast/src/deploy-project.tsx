@@ -1,7 +1,6 @@
 import { LaunchProps, Toast, showToast } from "@raycast/api";
 import { changed, platformLabel, status } from "./lib/deploys";
-import { waitingSentence } from "./lib/changed";
-import { confirmAndDeploy, confirmAndDeployUnlisted, errorMessage } from "./lib/ui";
+import { confirmAndDeploy, errorMessage } from "./lib/ui";
 
 // "Deploy <project>": one project by name, from the root search. A name on two platforms is
 // written platform:name. Always asks first, like every deploy in this extension.
@@ -17,7 +16,7 @@ export default async function DeployProject(props: LaunchProps<{ arguments: { pr
     const hits = (waiting ?? []).filter((p) => p.name === name && (!plat || p.platform === plat));
     if (hits.length === 1) {
       await reading.hide();
-      return confirmAndDeploy(hits[0], waitingSentence(hits[0]));
+      return confirmAndDeploy(hits[0]);
     }
     if (hits.length > 1)
       return ambiguous(
@@ -41,10 +40,10 @@ export default async function DeployProject(props: LaunchProps<{ arguments: { pr
       return;
     }
     await reading.hide();
-    return confirmAndDeployUnlisted(
-      known[0],
-      `Nothing is known to be waiting on ${platformLabel(known[0].platform)}; this deploys the newest commit again.`,
-    );
+    return confirmAndDeploy(known[0], undefined, {
+      note: "Not in Waiting Deploys (ignored, snoozed or new since it was read). ",
+      otherwise: `Nothing is known to be waiting on ${platformLabel(known[0].platform)}; this deploys the newest commit again.`,
+    });
   } catch (e) {
     await showToast({ style: Toast.Style.Failure, title: "Could not read the projects", message: errorMessage(e) });
   }

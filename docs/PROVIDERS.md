@@ -57,7 +57,7 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 | `<p>_status <id> <deployId>` | **One TSV line**, `deployId<TAB>phase<TAB>rawState`, of one deploy (for example `d-shop-3<TAB>ready<TAB>ready`), never JSON: `watch` reads the first line only, and a `{` there used to loop for ever. A JSON variant for people is `<p>_cli_status`. |
 | `<p>_latest <id> [--preview]` | The same line for the newest deploy (production, or any target with `--preview`); `none<TAB><TAB>none` when there is none (not an error: `watch` says "no deploy"). |
 | `<p>_cancel <id> <deployId>` | Cancel; print `{id, state, phase}` (a `message` for people may come along). A `deployId` that goes into an API path is checked first (letters, digits, `-`, `_`): `deploys cancel <name> <id>` checks only the name, and `../x` must never reach a POST. `contract.sh` tries `../x` and `a/b?c` on `_cancel`, `_status` and `_cli_status`. |
-| `<p>_rollback <id>` | Production back to the deploy that was live before; print `{id, state}` (and `phase`, `message`). The app reads it from `deploys <p> rollback <id> --yes`, so no `_cli_rollback` with prose. |
+| `<p>_rollback <id> [deploy]` | Production back to the deploy that was live before, or to the one named: use exactly that one or refuse, never another. Print `{id, state}` (and `phase`, `message`). The app reads it from `deploys <p> rollback <id> --yes`, so no `_cli_rollback` with prose. |
 | `<p>_rollback_target <id>` | Optional, reads only: the deploy `_rollback` would go back to, `{id, sha, createdAt (epoch seconds), wasLive, liveId}`; `deploys rollback <p> --dry-run` shows it. Let `_rollback` call it, so the two never pick different deploys. Without it the dry run shows the last deploys instead. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway and Firebase Hosting have it (Amplify and Coolify rebuild or redeploy that deploy's commit). |
 | `<p>_logs <id> <lines> [deployId]` | The end of a build log, plain text. All three positional: `deploys logs` passes an empty `deployId` for the newest. A provider whose `_meta` says `"runtimeLogs":true` (Vercel, Render, Coolify) takes `--runtime` in the third place for the running app's own log instead. |
 | `<p>_env_names <id>` | Optional, reads only: `[{key, targets}]` of the project's environment variable names, never a value (take only the key inside the same jq pipe as the request). `env-check` uses it (Vercel, Render). A host with one environment and no preview also defines `<p>_env_single`, so `env-diff` does not compare it with a preview that does not exist. |
@@ -205,6 +205,8 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   says. A row with a `phase` has a `latestId` (`contract.sh` checks it; the hook has no ids): the app and autofix
   read them.
 - `lastBy`, `lastSource` (optional; Vercel): who started the live deploy (the Vercel user, else the commit author) and how (`git`, `cli`, hook). The app shows them as "Last deployed by".
+- `nothingNewer` (optional; Firebase): `true` when a deploy would find nothing to release. The app then hides its
+  deploy actions. `deployable` stays `true`, so rollback is still offered.
 - `fetchWarn` (optional): something that could not be read but does not make the row wrong
   enough for `fetchError`, for example Amplify's custom domains (the address shown may be the
   default one). The app shows it quietly at the row.

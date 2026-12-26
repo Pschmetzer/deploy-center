@@ -31,6 +31,8 @@ The chat itself is not tied to one account: when its account is full or signed o
 
 A task that finds no room waits. **Hand out tasks** lists it, and you can take it back there. It goes out the next time the dispatcher runs: when you hand out more tasks, with `deploys dispatch tick --yes`, or every 10 minutes after `deploys dispatch schedule on`. Both commands also start sessions for the open items of your backlog files.
 
+Rules that hold for every task go into `~/.config/deploys/dispatch-rules.md` (`deploys dispatch rules edit`), for example "- Keep pull requests small.". Their text is added to the brief of every session, on every account. Never put secrets there: such a text is refused, and nothing starts until it is gone.
+
 ## Cloud sessions without a sign-in
 
 For a session that Deploy Center handed out, the window shows its tasks and the pull requests it opened, with what Claude wrote into them. This is read from GitHub with `gh`, so no sign-in at claude.ai is needed. It is not the session's conversation.

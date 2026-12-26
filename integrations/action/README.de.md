@@ -29,8 +29,8 @@ Zeit mit 401 oder 403 fehl, das Zeitlimit fängt einen Host ab, der nicht antwor
 | Input | Standard | |
 |---|---|---|
 | `deploy` | `false` | `true` startet die Deploys. `dry-run` schreibt in die Job-Zusammenfassung, was deployt würde, und startet nichts. `setup` richtet nur `$DEPLOYS` (und die Vercel-CLI) für spätere Schritte ein und fragt nichts. Jeder andere Wert berichtet nur. |
-| `only` | keiner | Namen, durch Kommas getrennt: Nur diese Projekte zählen und werden deployt. |
-| `exclude` | keiner | Namen, durch Kommas getrennt, die ausgelassen werden, auch beim Deploy. |
+| `only` | keiner | Namen oder `plattform:name` (`vercel:web`), durch Kommas getrennt: Nur diese Projekte zählen und werden deployt. Ein Eintrag, der auf kein Projekt passt, lässt den Schritt scheitern, bevor etwas deployt wird. |
+| `exclude` | keiner | Namen oder `plattform:name`, durch Kommas getrennt, die ausgelassen werden, auch beim Deploy. Ein Name ohne Plattform lässt ihn auf jedem Host aus. Ein Eintrag, der auf kein Projekt passt, lässt den Schritt scheitern. |
 | `repo` | `github.repository` | Mit `deploy: true` werden nur Projekte gestartet, deren Repo dieses ist (`owner/name`, oder `host/group/name` bei GitLab; Groß- und Kleinschreibung zählt nicht). Aus einem „Ops“-Repo nennst du hier das App-Repo. `*` startet jedes geänderte Projekt in jedem Repo (was `deploy: true` in 0.9.1 und früher tat). |
 | `vercel-token` | keiner | Liest die Vercel-CLI (`VERCEL_TOKEN`). Leer lassen, wenn du keine Vercel-Projekte hast. |
 | `vercel-team` | keiner | Die Team-ID, wenn das Token mehrere Teams sieht. |

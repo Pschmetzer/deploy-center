@@ -168,6 +168,13 @@ has "mac restart needs --yes" "$(DEPLOYS_MAC_DRY=1 cli mac restart 2>&1)" "needs
 mkdir -p "$tmp/awake/bin"; ln -sf "$(command -v sleep)" "$tmp/awake/bin/caffeinate"
 printf '#!/bin/bash\nexec "%s" 30\n' "$tmp/awake/bin/caffeinate" > "$tmp/awake/caffeinate"; chmod +x "$tmp/awake/caffeinate"
 awake() { PATH="$tmp/awake:$PATH" cli mac awake "$@"; }
+# pmset is a stand-in too: this Mac's own app may be keeping it awake while the tests run.
+printf '#!/bin/bash\ncat "%s" 2>/dev/null\n' "$tmp/assertions" > "$tmp/awake/pmset"; chmod +x "$tmp/awake/pmset"
+echo '   pid 1(Deploy Center): PreventUserIdleSystemSleep named: "Deploy Center keeps this Mac awake"' > "$tmp/assertions"
+expect "awake status: the app's own session counts" "$(awake status)" "on (Deploy Center app)"
+has "awake off says the app follows" "$(awake off)" "within 30 seconds"
+expect "awake off leaves the note the app reads" "$([ -f "$DEPLOYS_CONFIG/mac-awake-off" ] && echo yes)" "yes"
+: > "$tmp/assertions"
 sleep 30 & other=$!; mkdir -p "$DEPLOYS_CONFIG"; echo "$other" > "$DEPLOYS_CONFIG/mac-awake.pid"
 expect "awake status: another program with that number is not us" "$(awake status)" "off"
 awake off >/dev/null; expect "awake off leaves it running" "$(kill -0 "$other" 2>/dev/null && echo runs)" "runs"
@@ -194,6 +201,8 @@ expect "and writes nothing outside the folder" "$([ -e "$tmp/outside.txt" ] && e
 expect "file.get through the channel" "$(mk id-000921 $((now+40)) file.get '{"path":"docs/a.txt"}' | run --dry-run | jq -c .argv)" '["mac","fileget","docs/a.txt"]'
 expect "file.put refuses a path with .." "$(mk id-000922 $((now+41)) file.put '{"path":"docs/../x","data":"aGk="}' | run | st)" "rejected:argument path has no valid value"
 expect "video.export through the channel" "$(mk id-000931 $((now+42)) video.export '{"cut":"0123456789abcdef"}' | run --dry-run | jq -c .argv)" '["remote","video","0123456789abcdef"]'
+expect "talk.open through the channel" "$(mk id-000933 $((now+42)) talk.open '{"key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}' | run --dry-run | jq -c .argv)" '["remote","talk","open"]'
+expect "talk.open takes a public key only" "$(mk id-000934 $((now+42)) talk.open '{"key":"$(id)"}' | run --dry-run | st)" "rejected:argument key has no valid value"
 expect "video.export takes an id, never a path" "$(mk id-000932 $((now+42)) video.export '{"cut":"/tmp/a.json"}' | run | st)" "rejected:argument cut has no valid value"
 has "a video export outside a command is refused" "$(cli remote video 0123456789abcdef 2>&1)" "from the iPhone"
 expect "files is off again" "$(cli remote classes set files off --json | jq -r .files)" "false"
@@ -220,6 +229,14 @@ expect "session.stopall is one fixed command" "$(mk id-000926 $((now+46)) sessio
 expect "wolinfo is JSON" "$(DEPLOYS_MAC_DRY=1 cli mac wolinfo | jq -r .mac)" "aa:bb:cc:dd:ee:ff"
 cli remote classes set screen off >/dev/null
 cli remote classes set mac off >/dev/null; cli remote classes set power off >/dev/null
+# a planned deploy is listed and taken back from the phone: fixed commands, the real deploy-at, nothing starts
+printf '[{"at":4000000000,"platform":"vercel","name":"shop","sha":null,"grace":1800}]' > "$DEPLOYS_CONFIG/deploy-at.json"
+keep_self="${DEPLOYS_REMOTE_SELF:-}"; export DEPLOYS_REMOTE_SELF="$PWD/deploys"
+has "deploy-at.list shows the plan" "$(mk id-000941 $((now+47)) deploy-at.list '{}' | run | jq -r .output)" "vercel:shop"
+o="$(mk id-000942 $((now+48)) deploy-at.cancel '{"project":"vercel:shop"}' | run)"
+expect "deploy-at.cancel takes it back" "$(st <<<"$o")$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "done:0"
+expect "deploy-at.cancel of nothing planned fails" "$(mk id-000943 $((now+49)) deploy-at.cancel '{"project":"shop"}' | run | jq -r .state)" "failed"
+export DEPLOYS_REMOTE_SELF="$keep_self"
 # --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
 expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"
 jq -r .publicKeyPEM ios/Tests/fixtures/remote-v1.json > "$k/fx.pem"

@@ -1,0 +1,1 @@
+- A `hold` rule now holds when the changed files or labels cannot be read (300 files or more, a failed query, Bitbucket labels) and says why, instead of letting the deploy start. Changed files are also read from Bitbucket, labels from GitLab.

@@ -14,7 +14,6 @@ import {
   WarningItem,
   confirmAndCancel,
   confirmAndDeploy,
-  confirmAndDeployUnlisted,
   copyBuildError,
   platformIcon,
   platformTag,
@@ -45,8 +44,11 @@ function deployAction(r: Row, w: ChangedProject | null, onDone: () => void) {
       shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
       onAction={() =>
         w
-          ? confirmAndDeploy(w, waitingSentence(w), onDone)
-          : confirmAndDeployUnlisted(r, "Nothing is known to be waiting; this deploys the newest commit again.", onDone)
+          ? confirmAndDeploy(w, onDone)
+          : confirmAndDeploy(r, onDone, {
+              note: "Not in Waiting Deploys (ignored, snoozed or new since it was read). ",
+              otherwise: "Nothing is known to be waiting; this deploys the newest commit again.",
+            })
       }
     />
   );

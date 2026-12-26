@@ -54,6 +54,7 @@ dispatch|app.deploycenter.dispatch||dispatch schedule on|dispatch schedule off|h
 night-queue|app.deploycenter.nightqueue||night-queue schedule on|night-queue schedule off|runs the queued tasks in the night window, at full load
 logins-watch|app.deploycenter.logins||logins schedule on|logins schedule off|checks every 4 hours that your sign-ins still work and warns before one runs out
 balances-watch|app.deploycenter.balances||balances schedule on|balances schedule off|reads the credit of your accounts every hour and warns when one runs low
+local-apps|app.deploycenter.local-apps||local-apps schedule on|local-apps schedule off|builds, installs and restarts your own Mac apps after a merge (local-apps.json)
 ROWS
   # The named daily deploys (schedule daily --name): one launchd job each, listed while they exist.
   jq -r '(.named // {}) | to_entries[] | (if .value.weekdays then " --weekdays" else "" end) as $w

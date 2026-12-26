@@ -19,7 +19,9 @@ case "$*" in
            {"platform":"netlify","name":"site","building":false,"state":"ready"}]' ;;
   "changed --json")
     [ -n "${FAKE_NO_CHANGED:-}" ] && exit 1
-    echo '[{"platform":"vercel","name":"app-web","pendingCommits":4},{"platform":"render","name":"api","pendingCommits":1}]' ;;
+    printf '[{"platform":"vercel","name":"app-web","pendingCommits":4,"headSha":"%s"},{"platform":"render","name":"api","pendingCommits":1}]\n' "${FAKE_SHA:-}" ;;
+  "providers --json") echo '[{"id":"vercel","caps":{"sha":true}}]' ;;
+  "vercel deploy app-web --yes --sha "*) echo "Started app-web" ;;
   "why app-web") echo "app-web: 4 commits wait. Nothing holds it back: deploys deploy app-web" ;;
   "logs api") echo "Build failed: missing module" ;;
   "is-live abc1234") echo "abc1234: live on app-web since 10:02" ;;
@@ -75,17 +77,49 @@ cat > "$tmp/test.el" <<'EL'
   (deploy-center-is-live "nothex!")
   (should (equal (dc-log) "")))
 
+(defun dc-ask (answer)
+  "Deploy app-web, answering ANSWER; the question asked, once the read before it is done."
+  (let (asked)
+    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (q) (setq asked q) answer))
+              ((symbol-function 'message) #'ignore))
+      (deploy-center-deploy "app-web")
+      (dc-wait (lambda () asked)))
+    asked))
+
 (ert-deftest dc-deploy-asks-first ()
   (dc-read) (dc-clear)
-  (let (asked)
-    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (q) (setq asked q) nil)))
-      (deploy-center-deploy "app-web"))
-    (should (string-match-p "app-web (vercel)" asked))
-    (should (equal (dc-log) ""))
-    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
-      (deploy-center-deploy "app-web"))
-    (should (dc-wait (lambda () (string-match-p "changed --json" (dc-log)))))
-    (should (equal (dc-log) "vercel deploy app-web --yes\nstatus --json --no-github\nchanged --json\n"))))
+  (should (string-match-p "app-web (vercel)" (dc-ask nil)))
+  (should (equal (dc-log) "status --json --no-github\nchanged --json\n"))
+  (dc-clear)
+  (dc-ask t)
+  (should (dc-wait (lambda () (string-match-p "deploy app-web --yes\nstatus" (dc-log)))))
+  (dc-wait (lambda () (not deploy-center--loading))))
+
+(ert-deftest dc-deploy-reads-fresh ()
+  (setenv "FAKE_SHA" (make-string 40 ?a))
+  (dc-read)
+  (setenv "FAKE_SHA" (make-string 40 ?b))
+  (dc-clear)
+  (should (string-match-p "commit bbbbbbb" (dc-ask t)))
+  (should (dc-wait (lambda () (string-match-p (concat "--sha " (make-string 40 ?b)) (dc-log)))))
+  (should-not (string-match-p "aaaaaaa" (dc-log)))
+  (dc-wait (lambda () (not deploy-center--loading)))
+  (setenv "FAKE_SHA" nil))
+
+(ert-deftest dc-deploy-failed-read-starts-nothing ()
+  (dc-read)
+  (dolist (broken '("FAKE_NO_CHANGED" "FAKE_BROKEN"))
+    (dc-clear)
+    (setenv broken "1")
+    (let (msg asked)
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) (setq asked t)))
+                ((symbol-function 'message) (lambda (f &rest a) (setq msg (apply #'format f a)))))
+        (deploy-center-deploy "app-web")
+        (should (dc-wait (lambda () msg))))
+      (setenv broken nil)
+      (should-not asked)
+      (should (string-match-p "Nothing was started" msg))
+      (should-not (string-match-p "deploy app-web" (dc-log))))))
 
 (ert-deftest dc-unknown-project ()
   (dc-read) (dc-clear)
@@ -99,8 +133,7 @@ cat > "$tmp/test.el" <<'EL'
 (ert-deftest dc-german ()
   (dc-read) (dc-clear)
   (let ((deploy-center-lang "de") asked)
-    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (q) (setq asked q) nil)))
-      (deploy-center-deploy "app-web"))
+    (setq asked (dc-ask nil))
     (should (string-match-p "jetzt in Produktion deployen" asked))))
 
 (ert-deftest dc-failures ()

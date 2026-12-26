@@ -37,6 +37,7 @@ struct RemoteView: View {
                 }
                 Button(L("Test the connection", "Verbindung testen")) { Task { answer = await box.send("status", title: L("Test", "Test")) } }
             } header: { Text(L("Pairing", "Kopplung")) }
+            Section { NavigationLink { TalkView() } label: { Label(L("Talk", "Sprechen"), systemImage: "headphones") } }
             Section(L("Look", "Ansehen")) {
                 ForEach(reads, id: \.0) { r in Button(L(r.1, r.2)) { Task { answer = await box.send(r.0, title: L(r.1, r.2)) } } }
             }
