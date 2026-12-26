@@ -1492,6 +1492,15 @@ expect "ai notes: German, bot commits counted not listed, no emails" \
 expect "ai notes: --lang fr writes in French" "$(jq -r .system "$AIBODY" | grep -c 'Write in French')" "1"
 : > "$CALLS"; airun ai_run notes web --lang xx >/dev/null
 expect "ai notes: an unknown two-letter code names its ISO code" "$(jq -r .system "$AIBODY" | grep -c 'Write in the language with the ISO 639-1 code xx')" "1"
+# The app sends its language with every question, not only with release notes; the terminal without --lang names none.
+airun ai_run explain web --lang de >/dev/null
+expect "ai explain: --lang de, with German labels" "$(jq -r .system "$AIBODY" | grep -c '^Write in German\|^Ursache:\|^Wahrscheinliche Lösung:')" "3"
+airun ai_run ship web --lang de >/dev/null
+expect "ai ship: --lang de, with the words the traffic light reads" "$(jq -r .system "$AIBODY" | grep -c '^Write in German\|^Risiko: niedrig, mittel or hoch')" "2"
+airun ai_run ask web --lang de --question "why?" >/dev/null
+expect "ai ask: --lang de" "$(jq -r .system "$AIBODY" | grep -c '^Write in German')" "1"
+airun ai_run explain web >/dev/null
+expect "ai explain: no --lang, no language named" "$(jq -r .system "$AIBODY" | grep -c 'Write in\|^Cause:')" "1"
 cp "$tmp/ai-usage.lang" "$DEPLOYS_CONFIG/ai-usage.json"
 # A comparison that failed is not "nothing waiting": said, and notes and ship ask nobody.
 for w in notes ship; do

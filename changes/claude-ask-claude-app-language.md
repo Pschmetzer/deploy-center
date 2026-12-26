@@ -1,0 +1,1 @@
+- Mac app: "Explain this failure", "Is this safe to ship?" and your own question are answered in the app's language; `deploys ai explain|ship|ask` take `--lang`.

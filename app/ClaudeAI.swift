@@ -88,13 +88,14 @@ enum ClaudeAI {
             case .question: return L("Ask your own question", "Eigene Frage stellen")
             }
         }
-        /// The script call, without the project: `deploys ai <what> <project> --json …`.
-        func args(project: String) -> [String] {
+        /// The script call, without the project: `deploys ai <what> <project> --json …`. Every question carries the language
+        /// of the answer: the app's, except release notes, where the sheet has a picker.
+        func args(project: String, lang: String = isGerman ? "de" : "en") -> [String] {
             switch self {
-            case .explain: return ["ai", "explain", project, "--json"]
-            case .notes(let lang): return ["ai", "notes", project, "--json", "--lang", lang]
-            case .ship: return ["ai", "ship", project, "--json"]
-            case .question(let q): return ["ai", "ask", project, "--json", "--question", q]
+            case .explain: return ["ai", "explain", project, "--json", "--lang", lang]
+            case .notes(let chosen): return ["ai", "notes", project, "--json", "--lang", chosen]
+            case .ship: return ["ai", "ship", project, "--json", "--lang", lang]
+            case .question(let q): return ["ai", "ask", project, "--json", "--lang", lang, "--question", q]
             }
         }
     }

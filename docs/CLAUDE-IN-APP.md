@@ -57,6 +57,7 @@ deploys ai verify                     # the key works and the model is available
 deploys ai explain my-project         # why the newest build failed, and the likely fix
 deploys ai notes my-project --lang de # plain release notes, English (default) or German
 deploys ai ship my-project            # Risk: low, medium or high, and what to check
+# --lang de (or fr, es, ...) sets the language of the answer for explain, ship and ask too; the app sends its own
 deploys ai model claude-sonnet-5-5    # one model for every question: claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5, or a newer claude-… id
 deploys ai model ship claude-opus-5-5 # one question's own model (explain, notes, ship, ask, slow); `auto` clears it
 deploys ai ask my-project --question "why was the build slower yesterday?"
