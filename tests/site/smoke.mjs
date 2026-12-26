@@ -221,6 +221,12 @@ expect('calculator: switching back to the dollar sign', await page.textContent('
 await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
 expect('Rechner: Eurozeichen', (await page.textContent('#save')).replace(/\u00a0/g, ' '), '80 \u20ac');
 
+// The teams page does not offer the iPhone app as if it were in the App Store already.
+for (const [path, note] of [['/teams/', 'today you build it yourself'], ['/de/teams/', 'heute baust du sie selbst']]) {
+  await page.goto(base + path);
+  has(`teams: the iPhone app is named as not in the store yet (${path})`, await page.textContent('.answer'), note);
+}
+
 // The language hint: a German browser on an English page gets a quiet link to the German page; no redirect.
 for (const [locale, path, want] of [['de-DE', '/guides/', 1], ['en-US', '/guides/', 0], ['de-DE', '/de/anleitungen/', 0]]) {
   const hctx = await browser.newContext({ locale });
