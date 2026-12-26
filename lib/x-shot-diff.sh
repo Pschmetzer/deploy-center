@@ -1,17 +1,21 @@
 # shellcheck shell=bash
 # lib/x-shot-diff.sh — `deploys shot-diff`: a picture of the live page next to a preview or an earlier one, and how much differs.
 #
-#   deploys shot-diff <project|url> [<other url> | --preview] [--no-save] [--json]
+#   deploys shot-diff <project|url> [<other url> | --preview] [--mobile] [--no-save] [--json]
 #
 # The picture is what a browser already on this Mac (Chrome, Chromium, Edge or Brave; CHROME_PATH names another) draws
 # headless in a 1280x1600 window, with a throwaway profile: never yours, so nothing is signed in. It is the top of the
-# page, not the whole of it. With a second address (or --preview: the newest ready preview) that one is compared with
+# page, not the whole of it. --mobile draws it 390 pixels wide as a phone (its user agent): Chrome makes no window
+# narrower than 500, so a 500 wide window is zoomed to 390 points; these pictures are kept apart from the desktop ones.
+# With a second address (or --preview: the newest ready preview) that one is compared with
 # live. Without one, live is compared with the picture saved by the last such run, which this run then replaces
 # (--no-save keeps it). The comparison counts differing pixels with sips and perl, both part of macOS. A page that did
 # not load, asks for a sign-in, is blank or has another picture size is said to be so, never "no difference". The
 # pictures stay on this Mac in shots/ of the config folder. It only informs.
 # Sourced by deploys; uses probe_sites, x_all_json, with_timeout, trap_fn, CONFIG_DIR, SELF, die, die_usage, json.
-# x-command: shot-diff | pictures of the live page and a preview (or the last picture), and how much differs | deploys shot-diff <project|url> [<other url>|--preview] [--no-save] [--json]
+# x-command: shot-diff | pictures of the live page and a preview (or the last picture), and how much differs | deploys shot-diff <project|url> [<other url>|--preview] [--mobile] [--no-save] [--json]
+
+SHOT_PHONE_AGENT='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
 shot_browser() {
   local b
@@ -29,11 +33,17 @@ shot_host() { printf '%s' "$1" | sed -E 's#^[A-Za-z]+://([^/?\#]*@)?([^/?\#]*).*
 # shot_public <url>: the address without its query, which can hold a bypass or share token.
 shot_public() { printf '%s' "${1%%\?*}"; }
 
-# shot_take <browser> <url> <png> <work dir>: the picture. 1 and the reason on stdout when the page is not there.
+# shot_take <browser> <url> <png> <work dir> [<mobile 0|1>]: the picture. 1 and the reason on stdout when the page is not there.
 shot_take() {
   local b="$1" url="$2" png="$3" w="$4" meta code final type login='/(log-?in|sign-?in|sso|sso-api)([/?]|$)'
+  local size=1280,1600 agent=()
   rm -rf "$w"; mkdir -p "$w/profile"
-  meta="$(curl -sS -L --max-time 30 -o "$w/body" -w '%{http_code}\n%{url_effective}\n%{content_type}' "$url" 2>/dev/null)" ||
+  if [ "${5:-0}" = 1 ]; then
+    size=500,1082; agent=(-A "$SHOT_PHONE_AGENT")
+    # 500 / 390 as Chrome's zoom level (1.2 to the power of it)
+    mkdir -p "$w/profile/Default"; echo '{"partition":{"default_zoom_level":{"x":1.3626}}}' > "$w/profile/Default/Preferences"
+  fi
+  meta="$(curl -sS -L ${agent[@]+"${agent[@]}"} --max-time 30 -o "$w/body" -w '%{http_code}\n%{url_effective}\n%{content_type}' "$url" 2>/dev/null)" ||
     { echo "did not load (no answer, refused or timed out)"; return 1; }
   { IFS= read -r code; IFS= read -r final; IFS= read -r type || true; } <<<"$meta"
   case "$code" in 401|403) echo "asks for a sign-in (HTTP $code)"; return 1 ;; 2??) ;; *) echo "answered HTTP $code"; return 1 ;; esac
@@ -43,7 +53,7 @@ shot_take() {
   [ -s "$w/body" ] || { echo "sent an empty answer"; return 1; }
   with_timeout 60 "$b" --headless=new --user-data-dir="$w/profile" --no-first-run \
     --no-default-browser-check --use-mock-keychain --disable-extensions --disable-sync --disable-background-networking \
-    --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,1600 --virtual-time-budget=8000 \
+    --hide-scrollbars --force-device-scale-factor=1 --window-size="$size" --virtual-time-budget=8000 ${agent[@]+"--user-agent=$SHOT_PHONE_AGENT"} \
     --screenshot="$w/shot.png" --dump-dom "$url" >"$w/dom" 2>/dev/null </dev/null || { echo "could not be drawn (the browser failed or took too long)"; return 1; }
   [ -s "$w/shot.png" ] && [ -s "$w/dom" ] && ! grep -q 'class="neterror"\|chrome-error://' "$w/dom" || { echo "did not load in the browser"; return 1; }
   # Without the scripts: their text may name a password field that the page does not show.
@@ -72,11 +82,12 @@ shot_compare() {
 }
 
 x_shot_diff_main() {
-  local usage="Usage: deploys shot-diff <project|url> [<other url>|--preview] [--no-save] [--json]"
-  local what="" other="" preview=0 save=1
+  local usage="Usage: deploys shot-diff <project|url> [<other url>|--preview] [--mobile] [--no-save] [--json]"
+  local what="" other="" preview=0 save=1 mobile=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --preview) preview=1 ;;
+      --mobile) mobile=1 ;;
       --no-save) save=0 ;;
       -h|--help) echo "$usage"; return 0 ;;
       -*) die_usage "Unknown option $1. $usage" ;;
@@ -106,16 +117,17 @@ x_shot_diff_main() {
   fi
   b="$(shot_browser)" || { shot_fail "$label" "${json:-0}" "no browser found (Chrome, Chromium, Edge or Brave; or set CHROME_PATH)"; return 1; }
   dir="$CONFIG_DIR/shots/$(printf '%s' "$key" | tr -c 'A-Za-z0-9._-' '-')"
+  [ "$mobile" = 0 ] || { dir="$dir/mobile"; label="$label (phone)"; }
   (umask 077; mkdir -p "$dir") || die "Could not make $dir"
   t="$(mktemp -d)" || die "Could not make a temporary folder"
   trap_fn exit_rmrf "$t"
 
   local why state="" px=null total=null size=null a_png="$dir/live.png" b_png="" b_url="" against="" when=""
   rm -f "$dir/live.png" "$dir/preview.png"
-  why="$(umask 077; shot_take "$b" "$url" "$a_png" "$t/w")" || { shot_fail "$label" "${json:-0}" "live $why"; return 1; }
+  why="$(umask 077; shot_take "$b" "$url" "$a_png" "$t/w" "$mobile")" || { shot_fail "$label" "${json:-0}" "live $why"; return 1; }
   if [ -n "$other" ]; then
     against=preview; b_url="$other"; b_png="$dir/preview.png"
-    why="$(umask 077; shot_take "$b" "$other" "$b_png" "$t/w")" || { shot_fail "$label" "${json:-0}" "the other page $why"; return 1; }
+    why="$(umask 077; shot_take "$b" "$other" "$b_png" "$t/w" "$mobile")" || { shot_fail "$label" "${json:-0}" "the other page $why"; return 1; }
   elif [ -f "$dir/saved.png" ]; then
     against=saved; b_png="$dir/saved.png"; when="$(date -r "$b_png" '+%Y-%m-%d %H:%M' 2>/dev/null)" || when=""
   fi
@@ -155,7 +167,7 @@ x_shot_diff_main() {
   case "$state" in
     first) if [ "$save" = 1 ]; then echo "$label: first picture saved, nothing to compare with yet. Run it again after the next deploy."
            else echo "$label: no saved picture to compare with."; fi ;;
-    same) echo "$label: no difference in the top 1280x1600 pixels ($(if [ "$against" = preview ]; then echo "live and preview"; else echo "against the picture of $when"; fi))." ;;
+    same) echo "$label: no difference in the top $(if [ "$mobile" = 1 ]; then echo "390 pixel wide part"; else echo "1280x1600 pixels"; fi) ($(if [ "$against" = preview ]; then echo "live and preview"; else echo "against the picture of $when"; fi))." ;;
     different) echo "$label: $(awk -v d="$px" -v n="$total" 'BEGIN { p = d * 100 / n; if (p < 0.01) print "less than 0.01"; else printf "%.2f", p }')% of the pixels differ ($px of $total, $(if [ "$against" = preview ]; then echo "live and preview"; else echo "against the picture of $when"; fi))." ;;
   esac
   echo "  live:  $a_png"

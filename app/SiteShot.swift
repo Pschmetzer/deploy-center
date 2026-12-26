@@ -168,23 +168,25 @@ struct SiteShotSheet: View {
     @Binding var open: Bool
     @State private var mode = 0 // 0 side by side, 1 overlay, 2 changes marked
     @State private var mix = 0.5
-    @State private var enlarged: Bool?
-    @State private var phone = false
+    @State private var enlarged: Big?
+    /// 0 desktop, 1 phone width, 2 both next to each other.
+    @State private var width = 0
+    private var phone: Bool { width == 1 }
     /// The pictures shown: the desktop ones, or those in phone width.
     private var name: String { phone ? SiteShot.phone(project) : project }
 
-    private func image(_ before: Bool) -> NSImage? { NSImage(contentsOf: SiteShot.file(name, before: before)) }
-    private func stamp(_ before: Bool) -> String {
+    private func image(_ before: Bool, of key: String? = nil) -> NSImage? { NSImage(contentsOf: SiteShot.file(key ?? name, before: before)) }
+    private func stamp(_ before: Bool, of key: String? = nil) -> String {
         let side = before ? L("Before", "Vorher") : L("After", "Nachher")
-        guard let d = SiteShot.date(name, before: before) else { return side }
+        guard let d = SiteShot.date(key ?? name, before: before) else { return side }
         return side + " · " + uiDate(d, time: .shortened)
     }
-    private func picture(_ before: Bool) -> some View {
+    private func picture(_ before: Bool, of key: String? = nil) -> some View {
         VStack {
-            Text(stamp(before)).font(.headline)
-            if let i = image(before) {
+            Text(stamp(before, of: key)).font(.headline)
+            if let i = image(before, of: key) {
                 Image(nsImage: i).resizable().scaledToFit()
-                    .onTapGesture { enlarged = before }
+                    .onTapGesture { enlarged = Big(before: before, key: key ?? name) }
                     .accessibilityLabel(before ? L("The site before", "Die Seite vorher") : L("The site after", "Die Seite nachher"))
                     .accessibilityAddTraits(.isButton)
             } else {
@@ -196,13 +198,14 @@ struct SiteShotSheet: View {
     var body: some View {
         let both = image(true) != nil && image(false) != nil
         VStack(spacing: 12) {
-            if phone || SiteShot.exists(SiteShot.phone(project), before: false) {
-                Picker(L("Width", "Breite"), selection: $phone) {
-                    Text(L("Desktop", "Desktop")).tag(false)
-                    Text(L("Phone", "Handy")).tag(true)
+            if width != 0 || SiteShot.exists(SiteShot.phone(project), before: false) {
+                Picker(L("Width", "Breite"), selection: $width) {
+                    Text(L("Desktop", "Desktop")).tag(0)
+                    Text(L("Phone", "Handy")).tag(1)
+                    Text(L("Both", "Beide")).tag(2)
                 }.pickerStyle(.segmented).fixedSize()
             }
-            if both {
+            if both, width != 2 {
                 Picker("", selection: $mode) {
                     Text(L("Side by side", "Nebeneinander")).tag(0)
                     Text(L("Overlay", "Überlagert")).tag(1)
@@ -210,7 +213,17 @@ struct SiteShotSheet: View {
                 }.pickerStyle(.segmented).labelsHidden()
             }
             Group {
-                if mode == 1, let b = image(true), let a = image(false) {
+                if width == 2 {
+                    // Desktop and phone next to each other, before above after.
+                    VStack(spacing: 8) {
+                        ForEach([true, false], id: \.self) { before in
+                            HStack(alignment: .top, spacing: 12) {
+                                picture(before, of: project)
+                                picture(before, of: SiteShot.phone(project)).frame(maxWidth: 240)
+                            }
+                        }
+                    }
+                } else if mode == 1, let b = image(true), let a = image(false) {
                     VStack {
                         Text(stamp(true) + "  →  " + stamp(false)).font(.headline)
                         ZStack {
@@ -252,10 +265,10 @@ struct SiteShotSheet: View {
             }
         }
         .padding(16).frame(minWidth: 700, idealWidth: 1200, maxWidth: .infinity, minHeight: 420, idealHeight: 760, maxHeight: .infinity)
-        .sheet(item: Binding(get: { enlarged.map { Big(before: $0) } }, set: { enlarged = $0?.before })) { big in
+        .sheet(item: $enlarged) { big in
             VStack {
-                Text(stamp(big.before)).font(.headline)
-                if let i = image(big.before) {
+                Text(stamp(big.before, of: big.key)).font(.headline)
+                if let i = image(big.before, of: big.key) {
                     ScrollView([.horizontal, .vertical]) { Image(nsImage: i) }
                 }
                 Button(L("Close", "Schließen")) { enlarged = nil }.keyboardShortcut(.cancelAction)
@@ -263,5 +276,5 @@ struct SiteShotSheet: View {
         }
     }
 
-    private struct Big: Identifiable { let before: Bool; var id: Bool { before } }
+    private struct Big: Identifiable { let before: Bool; let key: String; var id: String { "\(before) \(key)" } }
 }
