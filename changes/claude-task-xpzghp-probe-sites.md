@@ -1,0 +1,1 @@
+- The production checks (compress, cookie, image, legal, link, notfound, page-weight, security-txt, seo, sitemap, tls) pick their addresses in one place, `probe_sites`.
