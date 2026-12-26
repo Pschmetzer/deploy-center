@@ -1,0 +1,1 @@
+- Mac app: a waiting change that drops or empties database data is named "Deletes data" in the project row, with its own symbol and in VoiceOver.

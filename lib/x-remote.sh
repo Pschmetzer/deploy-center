@@ -38,7 +38,7 @@ rm_self() { if rm_testing && [ -n "${DEPLOYS_REMOTE_SELF:-}" ]; then echo "$DEPL
 # rm_verb_info <verb>: "<class> <argument names, comma separated or ->" or nothing for an unknown verb.
 rm_verb_info() {
   case "$1" in
-    status|list|changed|prs|speed.status|freeze.status|phone-feed|jobs) echo "read -" ;;
+    status|list|changed|prs|speed.status|freeze.status|phone-feed|jobs|deploy-at.list) echo "read -" ;;
     doctor|perf.status|failing|sim.status|local-sessions|remote.journal|diagnose) echo "read -" ;;
     why|explain|error-kind) echo "read project" ;;
     logs) echo "read project,lines" ;;
@@ -48,6 +48,7 @@ rm_verb_info() {
     prs.run|speed.on|speed.off|sim.test|feed.refresh) echo "ops -" ;;
     control.abort) echo "ops session" ;;
     autofix.dismiss) echo "ops platform,project" ;;
+    deploy-at.cancel) echo "ops project" ;;
     jobs.set) echo "ops name,state" ;;
     shell.run) echo "shell command" ;;
     screen.open|screen.close) echo "screen -" ;;
@@ -66,13 +67,14 @@ rm_verb_info() {
     video.export) echo "files cut" ;;
     screenshot) echo "screen -" ;;
     panic) echo "panic -" ;;
-    session.stopall) echo "session -" ;;
+    session.stopall|talk.close) echo "session -" ;;
+    talk.open) echo "session key" ;;
     deploy) echo "live project,sha" ;;
     rollback) echo "live project,id" ;;
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs deploy-at.list doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall talk.open talk.close prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss deploy-at.cancel jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -85,6 +87,8 @@ rm_argv() {
     prs) printf '%s\n' prs --json ;;
     speed.status) printf '%s\n' speed status --json ;;
     freeze.status) printf '%s\n' freeze status --json ;;
+    deploy-at.list) printf '%s\n' deploy-at list ;;
+    deploy-at.cancel) printf '%s\n' deploy-at cancel "$p" ;;
     phone-feed) printf '%s\n' phone-feed --json ;;
     jobs) printf '%s\n' jobs --json ;;
     doctor) printf '%s\n' doctor ;;
@@ -129,6 +133,7 @@ rm_argv() {
     screenshot) printf '%s\n' mac screenshot ;;
     panic) printf '%s\n' mac panic --yes ;;
     session.stopall) printf '%s\n' mac stopall ;;
+    talk.open|talk.close) printf '%s\n' remote talk "${1#talk.}" ;;
     screen.open) printf '%s\n' remote screen grant ;;
     screen.close) printf '%s\n' remote screen revoke ;;
     shell.run) printf '%s\n' /bin/bash -c "$(jq -r '.command' <<<"$a")" ;;
@@ -148,6 +153,7 @@ rm_arg_ok() {
     query) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}$ ]] ;;
     path) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}){0,8}$ ]] ;;
     data) [[ "$2" =~ ^[A-Za-z0-9+/=]+$ ]] && [ "${#2}" -le 8000 ] ;;
+    key) [[ "$2" =~ ^[A-Za-z0-9+/]{87}=$ ]] ;;
     cut) [[ "$2" =~ ^[0-9a-f]{16}$ ]] ;;
     pid) [[ "$2" =~ ^[1-9][0-9]{2,6}$ ]] ;;
     shortcut) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}$ ]] ;;
@@ -454,6 +460,16 @@ x_remote_video() {
   echo "Export requested; the video goes to iCloud Drive, folder Deploy Center."
 }
 
+# `talk.open` (class session): the talking itself is the Mac app's, which reads the phone's key from the command it just had checked.
+x_remote_talk() {
+  [ -n "${DEPLOYS_REMOTE_DEV:-}" ] || die "Talking is started from the iPhone (deploys remote exec)."
+  case "$1" in
+    open) echo "The Mac app listens to this phone for up to 6 hours." ;;
+    close) echo "The Mac app no longer listens." ;;
+    *) die_usage "Usage: deploys remote talk open|close" ;;
+  esac
+}
+
 x_remote_main() {
   local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|screen grant|revoke|status|journal [--last N] [--json]"
   [ "$#" = 0 ] || shift
@@ -490,6 +506,7 @@ x_remote_main() {
     devices) x_remote_devices ;;
     screen) x_remote_screen "$a" ;;
     video) x_remote_video "$a" ;;
+    talk) x_remote_talk "$a" ;;
     unpair)
       rm_dev_ok "$a" && [ -f "$(rm_dev_file "$a")" ] || die "No such device: $a"
       rm -f "$(rm_dev_file "$a")" "$(rm_dir)/devices/$a.pem"; echo "Removed $a." ;;

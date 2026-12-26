@@ -3,7 +3,7 @@
 
 import Foundation
 
-enum DeployStage {
+enum DeployStep {
     static let count = 3
 
     /// 1 queued, 2 building, 3 going live (only hosts that say so, such as Render); nil for every other state, so the ring

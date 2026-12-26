@@ -65,6 +65,16 @@ mkdir -p "$tmp/fx/argocd"; cp tests/fixtures/argocd/* "$tmp/fx/argocd/" 2>/dev/n
 sed -i.bak 's/"automated":{"prune":true},//' "$tmp/fx/argocd/GET_api_v1_applications_web.json"
 out="$(FIXTURES="$tmp/fx" run 'argocd_rollback web')"
 expect "rollback: goes back one deployment" "$(jq -r .message <<<"$out"):$(grep -c '^curl POST .*/applications/web/rollback$' "$CALLS")" "Argo CD is going back to aaaaaaa:1"
+# A named history entry is used when the application has it, else nothing changes.
+first="$(jq -rn '[inputs] | .[0].status.history | sort_by(.id) | .[-1].id' < <(sed '$d' "$tmp/fx/argocd/GET_api_v1_applications_web.json"))"
+rm -rf "$tmp/config/locks"
+out="$(FIXTURES="$tmp/fx" run "argocd_rollback web $first")"; rc=$?
+expect "rollback to a given entry: that one, not the one before" "$rc:$(jq -r .message <<<"$out"):$(writes)" "0:Argo CD is going back to bbbbbbb:1"
+rm -rf "$tmp/config/locks"
+for bad in 987654321 abc; do
+  FIXTURES="$tmp/fx" run "argocd_rollback web $bad" >/dev/null; rc=$?
+  expect "rollback to \"$bad\": refused, nothing sent" "$rc:$(writes):$(grep -c 'has no entry' "$tmp/err")" "1:0:1"
+done
 expect "history: a table, newest first" "$(run 'argocd_history web 5' | sed -n 2p | grep -c 'bbbbbbb.*manual.*30s')" "1"
 
 echo

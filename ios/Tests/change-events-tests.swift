@@ -23,8 +23,9 @@ func runChangeEventsChecks() {
     check(recovered.events.map(\.id) == ["recovered:" + key] && recovered.recovered == [key], "change events: live again")
 
     let waits = DemoData.projects().first { $0.group == .waiting }!
-    var was = project(waits.id, "ready", waits.provider)
-    was.name = waits.name
+    var was = PhoneProject(provider: waits.provider, id: waits.id, name: waits.name)
+    was.latestState = "ready"
+    was.latestAt = now
     check(ids([was], [waits]).contains("waiting:" + waits.key), "change events: newly waiting")
     check(!ids([waits], [waits]).contains("waiting:" + waits.key), "change events: already waiting is not new")
 

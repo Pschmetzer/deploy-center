@@ -477,7 +477,9 @@ struct Item: Identifiable {
     var triggered = false
     /// Set when the git host did not say where the branch stands: see `headUnknown`.
     var unknownWhy: String? = nil
-    var selected = false
+    var selected = false { didSet { if !selected { tickedByFix = false } } }
+    /// The tick is a merged fix's, not the person's (`Store.preselectMergedFixes`): row and footer say so.
+    var tickedByFix = false
     var state: RunState = .idle
     var startedAt: Date? = nil
     var deployId: String? = nil      // the deploy being followed, for cancelling
