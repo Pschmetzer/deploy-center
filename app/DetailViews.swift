@@ -528,6 +528,7 @@ struct ProjectDetail: View {
     /// Long lists show this many; the rest is on GitHub.
     private let listLimit = 50
     @State private var commitToDeploy: Details.Commit?
+    @State private var rollingBack = false
     @State private var askedAt = Date()
     @State private var confirmedCommit: String?
     @State private var details: Details?
@@ -623,6 +624,7 @@ struct ProjectDetail: View {
             DeployHistorySection(item: item)   // the last ten deploys from the journal
             ShippedSection(item: item, observer: store.observer)   // which PRs the next deploy takes live, and which the last ones did
             WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
+            SinceBrokenSection(item: live, rollBack: store.observer || store.provider(item.platform)?.caps.rollback == false ? nil : { rollingBack = true })
             EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
             ProjectCuts(project: item.platform.rawValue + "/" + item.id)   // videos cut for this project
             if let error {
@@ -678,6 +680,14 @@ struct ProjectDetail: View {
             }
         }
         .frame(minWidth: 620, maxWidth: .infinity, minHeight: 420, idealHeight: 560, maxHeight: .infinity)
+        // From "Something is broken since …": the same question as in the list, with the pin's note.
+        .alert(L("Roll back production?", "Live zurückrollen?"), isPresented: $rollingBack) {
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            Button(L("Roll back", "Zurückrollen"), role: .destructive) { store.rollback(live) }
+        } message: {
+            Text(Pins.rollbackMessage(L("\(Demo.mask(item.name)) goes back to the deploy that was live before this one.",
+                                        "\(Demo.mask(item.name)) geht zurück auf den Stand, der davor live war."), item: live))
+        }
         // The same question as everywhere else (names the commit); the older alert had its own wording.
         .sheet(isPresented: Binding(get: { commitToDeploy != nil }, set: { if !$0 { commitToDeploy = nil } }), onDismiss: {
             // After the sheet is gone (as DeployConfirmSheet asks): a question that follows is not lost.

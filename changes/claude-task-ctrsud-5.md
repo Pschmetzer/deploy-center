@@ -1,0 +1,1 @@
+- Project details (Mac and iPhone): "Something is broken since …" lists what went live in the 48 hours before that time, with the usual rollback question.
