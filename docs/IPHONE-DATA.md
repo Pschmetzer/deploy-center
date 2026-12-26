@@ -93,6 +93,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/orgs/{}/members/{}` | whether a label's approver is a member (only with membersOnly) | - |
 | `GET` | api.github.com | `/orgs/{}` | two-factor requirement and base permission, on "Organisation hygiene" | - |
 | `GET` | api.github.com | `/orgs/{}/members` | how many members, owners and members without two factors (counted); who of the waiting authors is a member | - |
+| `GET` | api.github.com | `/orgs/{}/teams/{}/members` | who is in a GitHub team, for the approvals list | - |
 | `GET` | api.github.com | `/orgs/{}/outside_collaborators` | how many outside collaborators | - |
 | `GET` | api.github.com | `/orgs/{}/installations` | how many GitHub Apps are installed, and how many see every repository | - |
 | `GET` | api.github.com | `/repos/{}/branches/{}` | whether the production branch is protected, on "Repository protection" | - |
