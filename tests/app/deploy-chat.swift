@@ -11,6 +11,7 @@ func suite_deploy_chat() {
     expect("chat: it stays on its account while there is room", C.order(all, current: "a"), ["a", "b"])
     expect("chat: a full account is left", C.order(all, current: "full"), ["b", "a"])
     expect("quota: all accounts together, one without a number left out", HubQuota.free([acc("a", 0.4), acc("b", 1.2), acc("c", nil)]).map { Int(($0 * 100).rounded()) }, 30)
+    expect("chat: nothing is answering, quitting asks nothing", MainActor.assumeIsolated { DeployChatStore().confirmQuit() }, true)
     let args = C.arguments(text: "--help", session: "s1", rules: "r")
     expect("chat: a message that starts with a dash is no option", Array(args.suffix(2)), ["--", "--help"])
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), pic = dir.appendingPathComponent("a b.png").path

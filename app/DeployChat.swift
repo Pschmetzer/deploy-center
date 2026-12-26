@@ -119,6 +119,20 @@ final class DeployChatStore: ObservableObject {
         threads.removeAll { $0.id == id }; save()
     }
     func stop(_ id: UUID) { runs[id]?.cancel() }
+    /// At quit: ends every running `claude` process of the chat.
+    func stopAll() { runs.values.forEach { $0.cancel() } }
+
+    /// Asks before quitting (or restarting) cuts off an answer of the chat; true when the app may go.
+    func confirmQuit(restart: Bool = false) -> Bool {
+        guard !busy.isEmpty else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = busy.count == 1 ? L("The chat is still answering", "Der Chat antwortet noch") : L("\(busy.count) chats are still answering", "\(busy.count) Chats antworten noch")
+        a.informativeText = L("If Deploy Center closes now, the answer is stopped and lost.", "Wird Deploy Center jetzt beendet, wird die Antwort gestoppt und geht verloren.")
+        a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
+        a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
 
     /// Sends into a chat; nil starts a new one. The id of the chat, or nil when it still answers.
     @discardableResult func send(_ text: String, to id: UUID?, spoken: Bool = false) -> UUID? {

@@ -832,6 +832,7 @@ struct SettingsView: View {
         flushAll()
         // A team agent would go on changing files with nobody reading its answer.
         AgentsStore.shared.stopAll()
+        DeployChatStore.shared.stopAll()
         // Sleep with the lid closed that the app turned off goes back on first (asks for the password); quits either way.
         if KeepAwake.shared.lidNeedsRestore {
             KeepAwake.shared.restoreLidBeforeQuit { NSApp.reply(toApplicationShouldTerminate: true) }
