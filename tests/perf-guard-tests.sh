@@ -77,6 +77,14 @@ ROWS
 jb="$(DEPLOYS_PERF_NORECORD=1 perf status --json)"
 expect "builds: cargo, go, swift, pytest and docker build count, one per tree" "$(jq -c '[.checks.runs[].pid] | sort' <<<"$jb")" '[601,610,620,630,640]'
 expect "builds: five of them fill the cap" "$(jq -c '[.checks.weight, .admit]' <<<"$jb")" '[5,false]'
+cat > "$fx/ps" <<'ROWS'
+  660     1  90000 /w/.venv/bin/python3 /w/.venv/bin/mypy src
+  661     1  90000 python3 -m mypy app
+  662     1  90000 node /w/node_modules/.bin/pyright
+  663     1  90000 node /w/node_modules/pyright/langserver.index.js --stdio
+  664     1  90000 /usr/bin/python3 /usr/bin/dmypy daemon
+ROWS
+expect "builds: mypy and pyright count, a language server does not" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.checks.runs[].pid] | sort')" '[660,661,662]'
 eval "$(sed -n "/^PERF_AWK_FN='/,/^'/p" lib/perf.sh)"
 expect "builds: not what reap stops" "$(awk "$PERF_AWK_FN"'BEGIN { print ischeck("cargo build"), ischeck("go test ./..."), ischeck("python3 -m pytest") }')" "0 0 0"
 mv "$fx/ps.keep" "$fx/ps"
@@ -432,11 +440,11 @@ expect "hook: npx tsc is heavy" "$(hk 'npx tsc --noEmit')" "2"
 expect "hook: a shell suite is heavy" "$(hk 'cd /w && bash tests/all.sh --changed')" "2"
 expect "hook: the precheck is heavy" "$(hk 'scripts/precheck.sh')" "2"
 for c in 'pnpm -r test' 'pnpm --filter web build' 'npm --prefix web -w api run build' 'yarn workspace web build' 'uv run pytest' \
-         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test'; do
+         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test' 'docker buildx build .' 'docker buildx bake' 'docker build -t shop .' 'docker buildx --builder big build .' 'mypy src' 'uv run mypy .' 'npx pyright' 'python3 -m mypy app'; do
   expect "hook: $c is heavy" "$(hk "$c")" "2"
 done
 for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"' \
-         'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev'; do
+         'pip install mypy' 'pyright-langserver --stdio' 'docker buildx ls' 'docker buildx inspect' 'docker builder prune -f' 'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev'; do
   expect "hook: $c is not heavy" "$(hk "$c")" "0"
 done
 expect "hook: reading a suite is not" "$(hk 'cat tests/all.sh; grep -n x scripts/precheck.sh')" "0"
