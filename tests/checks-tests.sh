@@ -302,6 +302,7 @@ bad_mail="someone@mail-provider.$(printf 'net')"
 pub="$tmp/pub"; mkdir -p "$pub/scripts" "$pub/.githooks"
 cp scripts/check-public.sh scripts/image-meta.py scripts/install-hooks.sh "$pub/scripts/"; cp .githooks/pre-push "$pub/.githooks/"
 printf 'zebraword\n' > "$tmp/words"
+unset MAIL   # a login shell sets it to the mailbox path; here it names a made-up commit address
 pg() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$pub" -c user.name=t -c commit.gpgsign=false -c tag.gpgsign=false \
   -c user.email="${MAIL:-1+t@users.noreply.github.com}" "$@"; }
 cp_run() { (cd "$pub" && DEPLOYS_PRIVATE_WORDS="$tmp/words" scripts/check-public.sh "$@" 2>&1); }
