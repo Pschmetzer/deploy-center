@@ -18,7 +18,7 @@ The checks always run in this order, and all of them run: a refusal lists every 
 | device | a passcode on the iPhone | the device |
 | mdm | deploys or rollbacks switched off, blocked projects, at most N projects at once | the company's device management ([MDM](IPHONE.md)) |
 | role | the viewer role, observers, a GitHub login, observer mode on the Mac | MDM, `deploy-center.json` and the Mac link |
-| projects | errors in the team file, team rules older than an hour, `iphone.allowDeploy`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
+| projects | errors in the team file, team rules older than an hour, `iphone.allowDeploy`, `iphone.allowRollback`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
 | freeze | a shared freeze | `deploy-center.json` |
 | window | the shared window, the iPhone hours | `deploy-center.json` |
 | approval | the two-person rule ([TEAM.md](TEAM.md)) | GitHub reviews and labels |
@@ -83,7 +83,7 @@ The codes are stable: the audit log, support and scripts use them. `deploys poli
 | `phone.off` | projects | team | deploy-center.json does not allow production deploys from the iPhone. | Deploy from a Mac. |
 | `commit.unsigned` | projects | team | GitHub does not show this commit as verified (requireSignedCommits). | Sign the commit and push it again. |
 | `rollback.plan` | projects | team | No successful production deploy in the history to roll back to (requireRollbackPlan). | Deploy from a Mac with --force and a reason. |
-| `rollback.off` | projects | team | deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy). | Roll back from a Mac. |
+| `rollback.off` | projects | team | deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy, iphone.allowRollback). | Roll back from a Mac. |
 | `bulk.max` | projects | team | More projects at once than the team allows (bulkPolicy). | Pick fewer projects. |
 | `freeze.active` | freeze | team | Deploys are frozen. | Wait until the freeze ends, or ask a team admin. |
 | `window.closed` | window | team | Outside the shared deploy window. | Wait for the window, or ask for an exception. |

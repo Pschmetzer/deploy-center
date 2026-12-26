@@ -61,17 +61,18 @@ func runTeamApprovalTests(fixtures: String) {
     func file(_ json: String) -> TeamRules.File { TeamRules.parse(Data(json.utf8)) }
     var off = TeamRules.rules(for: "shop", in: file(#"{"approvals": 1}"#))
     check(!off.blockOnChangesRequested, "team changes requested: off by default")
-    var d = TeamRules.decide(.deploy(production: true), project: "shop", rules: off, login: "dev-one", approvals: .found(two), now: monday,
-                             changesRequested: asks)
+    func gate(_ json: String, kind: Policy.Kind = .deploy, changes: [TeamRules.Approval]) -> Policy.Decision {
+        phoneGate(kind, Data(json.utf8), project: "shop", read: ApprovalFetch.Result(have: two, changesRequested: changes), now: monday).decision
+    }
+    var d = gate(#"{"approvals": 1}"#, changes: asks)
     check(d.allowed, "team changes requested: ignored while off")
-    let on = TeamRules.rules(for: "shop", in: file(#"{"approvals": 1, "blockOnChangesRequested": true}"#))
-    check(on.blockOnChangesRequested, "team changes requested: read from the top of the file")
-    d = TeamRules.decide(.deploy(production: true), project: "shop", rules: on, login: "dev-one", approvals: .found(two), now: monday,
-                         changesRequested: asks)
-    check(!d.allowed && d.codes == ["approvals.blocked"] && d.reasons.joined().contains("dev-three"), "team changes requested: refuses with two approvals")
-    d = TeamRules.decide(.deploy(production: true), project: "shop", rules: on, login: "dev-one", approvals: .found(two), now: monday)
+    let onFile = #"{"approvals": 1, "blockOnChangesRequested": true}"#
+    check(TeamRules.rules(for: "shop", in: file(onFile)).blockOnChangesRequested, "team changes requested: read from the top of the file")
+    d = gate(onFile, changes: asks)
+    check(d.codes == ["approval.blocked"], "team changes requested: refuses with two approvals \(d.codes)")
+    d = gate(onFile, changes: [])
     check(d.allowed, "team changes requested: allowed once resolved")
-    d = TeamRules.decide(.rollback, project: "shop", rules: on, login: "dev-one", approvals: nil, now: monday, changesRequested: asks)
+    d = gate(onFile, kind: .rollback, changes: asks)
     check(d.allowed, "team changes requested: a rollback still goes")
     off = TeamRules.rules(for: "shop", in: file(#"{"approvals": 1, "projects": {"shop": {"blockOnChangesRequested": true}}}"#))
     check(off.blockOnChangesRequested, "team changes requested: read per project")

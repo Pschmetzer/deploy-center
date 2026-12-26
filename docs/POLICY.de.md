@@ -18,7 +18,7 @@ Die Prüfungen laufen immer in dieser Reihenfolge, und alle laufen: Eine Ablehnu
 | device | ein Code auf dem iPhone | das Gerät |
 | mdm | Deploys oder Rollbacks aus, gesperrte Projekte, höchstens N Projekte auf einmal | die Geräteverwaltung der Firma ([MDM](IPHONE.de.md)) |
 | role | die Rolle „nur ansehen“, Beobachter, ein GitHub-Login, Beobachter-Modus am Mac | MDM, `deploy-center.json` und die Mac-Kopplung |
-| projects | Fehler in der Teamdatei, Teamregeln älter als eine Stunde, `iphone.allowDeploy`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
+| projects | Fehler in der Teamdatei, Teamregeln älter als eine Stunde, `iphone.allowDeploy`, `iphone.allowRollback`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
 | freeze | ein gemeinsamer Freeze | `deploy-center.json` |
 | window | das gemeinsame Fenster, die iPhone-Zeiten | `deploy-center.json` |
 | approval | die Zwei-Personen-Regel ([TEAM.de.md](TEAM.de.md)) | GitHub-Reviews und -Labels |
@@ -83,7 +83,7 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | `phone.off` | projects | team | deploy-center.json erlaubt keine Produktions-Deploys vom iPhone. | Vom Mac deployen. |
 | `commit.unsigned` | projects | team | GitHub zeigt diesen Commit nicht als verifiziert (requireSignedCommits). | Den Commit signieren und neu pushen. |
 | `rollback.plan` | projects | team | Kein erfolgreicher Produktions-Deploy im Verlauf, auf den man zurückrollen kann (requireRollbackPlan). | Vom Mac mit --force und Begründung deployen. |
-| `rollback.off` | projects | team | deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy). | Vom Mac zurückrollen. |
+| `rollback.off` | projects | team | deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy, iphone.allowRollback). | Vom Mac zurückrollen. |
 | `bulk.max` | projects | team | Mehr Projekte auf einmal, als das Team erlaubt (bulkPolicy). | Weniger Projekte wählen. |
 | `freeze.active` | freeze | team | Deploys sind eingefroren. | Bis zum Ende des Freeze warten oder einen Team-Admin fragen. |
 | `window.closed` | window | team | Außerhalb des gemeinsamen Deploy-Fensters. | Auf das Fenster warten oder um eine Ausnahme bitten. |

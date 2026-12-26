@@ -35,7 +35,7 @@ team.stale|projects|team|The team rules from the Mac are older than an hour.|Pul
 phone.off|projects|team|deploy-center.json does not allow production deploys from the iPhone.|Deploy from a Mac.
 commit.unsigned|projects|team|GitHub does not show this commit as verified (requireSignedCommits).|Sign the commit and push it again.
 rollback.plan|projects|team|No successful production deploy in the history to roll back to (requireRollbackPlan).|Deploy from a Mac with --force and a reason.
-rollback.off|projects|team|deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy).|Roll back from a Mac.
+rollback.off|projects|team|deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy, iphone.allowRollback).|Roll back from a Mac.
 bulk.max|projects|team|More projects at once than the team allows (bulkPolicy).|Pick fewer projects.
 freeze.active|freeze|team|Deploys are frozen.|Wait until the freeze ends, or ask a team admin.
 window.closed|window|team|Outside the shared deploy window.|Wait for the window, or ask for an exception.

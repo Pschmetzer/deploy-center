@@ -1,0 +1,1 @@
+- iPhone: "iphone": {"allowRollback": false} in deploy-center.json now stops a rollback from the app; before, only the tests' own check applied it.

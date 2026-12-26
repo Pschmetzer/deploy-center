@@ -4,6 +4,15 @@
 
 import Foundation
 
+/// What the app decides for a team file: DeployGate.decide, as PhoneStoreGate asks it before Face ID, with what GitHub
+/// said about the approvals already read (`read`; nil: not asked). The tests of the team rules go through here.
+func phoneGate(_ kind: Policy.Kind, _ file: Data, project: String, login: String? = "dev-one",
+               read: ApprovalFetch.Result? = ApprovalFetch.Result(), now: Date) -> DeployGate.Outcome {
+    var i = DeployGate.Input(kind: kind, project: project, sha: "3f2a9c1d4e5f60718293a4b5c6d7e8f901234567")
+    i.team = .found(file); i.login = login; i.approvals = read; i.now = now; i.local = TimeZone(identifier: "UTC")!
+    return DeployGate.decide(i)
+}
+
 func runTeamIphoneTests(fixtures: String) {
     let url = URL(fileURLWithPath: fixtures).appendingPathComponent("team/iphone-cases.json")
     guard let data = try? Data(contentsOf: url),
@@ -19,16 +28,10 @@ func runTeamIphoneTests(fixtures: String) {
         check(f.problems.isEmpty == valid, "team iphone: \(name) is \(valid ? "valid" : "refused")\(f.problems.isEmpty == valid ? "" : " (\(f.problems))")")
         for (i, q) in (c["decide"] as? [[String: Any]] ?? []).enumerated() {
             let project = q["project"] as? String ?? "", want = q["want"] as? String ?? ""
-            let action: TeamRules.Action
-            switch q["action"] as? String {
-            case "rollback": action = .rollback
-            case "preview": action = .deploy(production: false)
-            default: action = .deploy(production: true)
-            }
-            let d = TeamRules.decide(action, project: project, rules: TeamRules.rules(for: project, in: f), login: "dev-one",
-                                     approvals: .found([]), now: iso.date(from: q["now"] as? String ?? "") ?? Date(),
-                                     local: TimeZone(identifier: "UTC")!)
-            let have = d.allowed ? "allowed" : (d.codes.first ?? "?")
+            let kind = Policy.Kind(rawValue: q["action"] as? String ?? "") ?? .deploy
+            let d = phoneGate(kind, body, project: project, now: iso.date(from: q["now"] as? String ?? "") ?? Date()).decision
+            // Every reason the app gives, in its order.
+            let have = d.allowed ? "allowed" : d.codes.joined(separator: ",")
             check(have == want, "team iphone: \(name) #\(i + 1) \(project) \(q["action"] as? String ?? "")\(have == want ? "" : " (want \(want), have \(have))")")
         }
     }
