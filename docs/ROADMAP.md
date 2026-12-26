@@ -2766,8 +2766,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
 - [rejected: kein Widget und keine Ansicht liest team.owners aus dem Mac-Snapshot (er bleibt in der App Group des Macs); den Besitzer tragen die roten Zeilen schon (row.owner), die Kostenstelle geht über deploys phone-feed ans iPhone] Mac schreibt Besitzer und Kostenstelle je Projekt. [dc-task:0474628506]
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
-- Mac schreibt Hygiene-Punktzahl (1036).
-- Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
+- [rejected: nichts auf dem iPhone liest sie: die Kachel dafür gehört zum Admin-Tab, den es noch nicht gibt. Die Zahl gibt es schon (`deploys project-hygiene --json`); ins Feed kommt sie zusammen mit der Ansicht, sonst ist es ein totes Feld] Mac schreibt Hygiene-Punktzahl (1036). [dc-task:4116178444]
+- [rejected: nicht nötig: das iPhone liest deploy-center.json selbst von GitHub, der Team-Block im Snapshot des Macs ist nur die Reserve (`TeamSync.swift`). Eine Datei in iCloud bräuchte einen iCloud-Container und wäre eine zweite, ältere Kopie] Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal … [dc-task:0790490810]
 - [x] (im Deploy-Verlauf, Knopf „Mit iPhone-Protokollen“) Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
 - [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]
 - [x] (schon da: gemeinsame Fixture vulns/cases.json) (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
@@ -2778,7 +2778,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Feed war da, Anzeige jetzt in der App) (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:4054768864]
 - [x] (Feed war da, Warnung jetzt in der App) (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:2362049232]
 - [x] (schon da: SupplySection) (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`) Status: PR (Release-Dateien des Live-Commits, Anzeige im Projekt-Detail: `SupplySection.swift`) [dc-task:3465859735]
-- (`deploys` ist an der Größengrenze, und `status` bräuchte einen GitHub-Abruf je Projekt) CLI gleicher Hinweis in `deploys status`.
+- [rejected: `deploys status` liest nur den Anbieter. Ein GitHub-Abruf je Projekt bei jedem Status ist für einen Hinweis zu teuer, und `deploys` ist an der Größengrenze] CLI gleicher Hinweis in `deploys status`. [dc-task:2000430774]
 - [x] (schon da: TagSection) (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`) Status: PR (Detailseite: Tags am neuesten Commit) [dc-task:3112163937]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Kacheln `AdminSummary.tiles`) Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. (`AdminView`)
 - (den Admin-Tab gibt es noch nicht (1311); der MDM-Schlüssel kommt mit ihm) Admin-Tab per MDM ausblendbar. (`ManagedConfig.swift`)
@@ -2798,8 +2798,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (nichts zu bauen: die Teamdatei ist reines JSON, die Doku erklärt Felder im Text) Policy-Dateien (MDM, Teamdatei) mit Kommentaren?
 - [x] (schon da: `teamFile(rootDirectory:)`) (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDirectory`) Vercel `rootDirectory` als Projektordner nutzen. (`ClientVercel.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:1311160287]
 - [x] (schon da: ClientRender liest `rootDir`) (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. (`ClientRender.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:2155517831]
-- (die CLI liest die Teamdatei aus der Repo-Wurzel; Unterordner wären ein eigenes Paket in lib/team.sh) CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen).
-- (eigene Schema-Erweiterung; `requireStaging`/`lockWhileBuilding` nennen schon die Umgebung) Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod.
+- [rejected: eine Datei im Projektordner ersetzt die der Wurzel und kann sie lockern. Die CLI kennt den Ordner nur aus der gemerkten Anbieter-Liste (fehlt oder ist alt), dann gälten mal die einen, mal die anderen Regeln. docs/TEAM.md sagt: CLI und Mac lesen nur die Wurzel] CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen). [dc-task:1144090552]
+- [rejected: Preview hat schon `previewPolicy`, die oberen Regeln gelten für Production. Staging ist die Stufe vor dem Tor (`requireStaging`); eigene Regeln dafür wären eine Schema-Erweiterung in zwei Regelwerken (Swift und CLI) ohne gefragten Fall] Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod. [dc-task:0000465557]
 - [x] (schon da: Umgebung in der Vorschauliste) (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`) Status: PR (Vorschauliste nennt die Umgebung und ob sie als Staging zählt, `TeamDaily.env`) [dc-task:3592603942]
 - (Freigaben hängen am Commit, nicht an der Umgebung; Trennung bräuchte ein neues Freigabe-Format) Freigaben gelten je Umgebung getrennt. (`Approvals.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. (`ProjectDetail.swift`)
@@ -2807,9 +2807,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `rollingRelease`) (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`) Status: PR (Zeile im Status des Projektdetails) [dc-task:0929113794]
 - [x] (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`) Status: PR (Knöpfe in den Projektdetails) [dc-task:1131190802]
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
-- (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt).
-- (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
-- (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
+- [x] (gebaut: `deploys team explain [<Schlüssel>]`, englisch) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). [dc-task:2930712833]
+- [x] (gebaut: `check-team-schema.py` verlangt je Schlüssel eine englische Beschreibung; die deutsche Seite ist docs/TEAM.de.md, das jeden Schlüssel nennen muss) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`) [dc-task:2182797471]
+- [x] (gebaut: Hinweise von `deploys team doctor`: Projekt ohne Freigabe, während andere eine brauchen; Freezes, von denen keiner das kommende Jahresende abdeckt) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende). [dc-task:0906843640]
 - [x] (gebaut als `deploys compliance check --profile`) (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
 - [x] (schon da) (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
 - [x] (schon da: PolicyViews) (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`) Status: PR [dc-task:3249999825]
@@ -2846,7 +2846,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Rollback anderer Personen-Deploys: gleicher Hinweis. (`Asks.swift`)
-- Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen.
+- [rejected: wie beim gleichen Punkt weiter unten: jeder Deploy braucht ohnehin Tipp, Frage und Face ID, ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann handeln können] Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen. [dc-task:2100950059]
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand
 - [x] (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden … (`KeepAlive.swift`) Status: PR [dc-task:0862883404]
 - [x] (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. Status: PR (`check-security.py`, Regel `strict`) [dc-task:3218871692]
@@ -2860,7 +2860,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
 - [x] (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
 - [x] „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
-- (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
+- [rejected: auf dem iPhone gibt es keine solche Regel, mit der die CLI eine Fixture teilen könnte; `deploys new-projects` vergleicht mit seiner eigenen Liste und hat eigene Tests] CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen. [dc-task:0049743229]
 - [x] (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`) (Status: PR, in `deploys team validate`) [dc-task:1168749925]
 - [x] (schon gelöst: `startIncident` liest die Kette aus der Teamdatei) Vorfall-Vorlage füllt Eskalationskette ein. Status: PR (`escalation` der Teamdatei in Eskalations-Text und Postmortem-Vorlage) [dc-task:1793475181]
 - [x] (schon gelöst) `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]

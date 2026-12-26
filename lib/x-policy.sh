@@ -349,12 +349,24 @@ policy_doctor_repo() {
     code="$(gh api "repos/$repo/contents/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
     [ -z "$code" ] || { owners="$(policy_codeowners "$code" "$path")"; break; }
   done
-  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --argjson unk "$unknown" --arg o "$owners" --argjson c "$cfg" '
+  local year; year="$(date +%Y)"; [ "$(date +%m%d)" -gt 0101 ] || year=$((year - 1))   # the year end running or coming next
+  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --argjson unk "$unknown" --arg o "$owners" --argjson c "$cfg" --argjson y "$year" '
     {repo:$r, path:$p, defaultBranch:$b, readFrom:$b, protected:$prot, codeowners:(if $o == "" then null else ($o | split(" ")) end),
      approvals:([$c.approvals // 0] + [($c.projects // {})[] | .approvals // 0] | max), observers:(($c.observers // []) | length)}
     | .problems = [(if .protected then empty elif $unk then "the protection of \($b) could not be read (that needs admin rights on the repo)" else "the default branch \($b) is not protected: anyone who can push can change the rules" end),
                    (if .codeowners == null then "no CODEOWNERS entry covers \($p): add one for the team admins (docs/TEAM.md)" else empty end),
-                   (if .approvals == 0 then "no project needs an approval (approvals: 0)" else empty end)]'
+                   (if .approvals == 0 then "no project needs an approval (approvals: 0)"
+                    # Some need one: name those that go to production without (a day with more approvals counts as one).
+                    else (($c.projects // {}) | to_entries[] | .key as $k | .value
+                          | select((.approvals // $c.approvals // 0) == 0 and (.approvalsByDay // $c.approvalsByDay) == null
+                                   and .ignored != true and (($c.ignored // []) | index($k)) == null)
+                          | "projects.\($k): a production deploy needs no approval (approvals: 0)") end),
+                   # Only for a team that freezes at all: last year'\''s dates do not cover this year end.
+                   ([$c, ($c.projects // {})[]]
+                    | [.[] | (.freeze // empty | if type == "array" then .[] else . end), (.quietDays // [] | .[] | {from:., to:.})
+                       | select(type == "object" and (.from | type) == "string" and (.to | type) == "string")]
+                    | if length > 0 and all(.[]; .to[0:10] < "\($y)-12-24" or .from[0:10] > "\($y + 1)-01-01")
+                      then "no freeze over the coming year end (\($y)-12-24 to \($y + 1)-01-01)" else empty end)]'
 }
 
 # The owners CODEOWNERS gives <path> (the last matching line wins), or nothing. Patterns: a leading / anchors at the root,

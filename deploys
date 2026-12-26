@@ -196,7 +196,7 @@
 #
 #   deploys config [--json] [--refresh | --diff]   the effective config and where each value came from; --diff: only what this Mac changes
 #   deploys config --report [--json]          which shared files were read and when, and where this Mac differs from the team
-#   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+#   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | explain [<key>] | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>|--global]  the pre-push check (integrations/hooks) in a repo, or new ones,
@@ -2519,7 +2519,7 @@ case "${1:-} ${2:-}" in
         team_init_json "$r" ;;
       propose) [ -n "${3:-}" ] || die "Usage: deploys team propose <owner/repo> [--yes]  (checks the file "team init" prints; --yes opens a draft pull request that adds it)"
                case "${4:-}" in ""|--yes) team_propose "$3" "$([ "${4:-}" = --yes ] && echo 1)" ;; *) die_usage "Unknown option $4. Usage: deploys team propose <owner/repo> [--yes]" ;; esac ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file|owner/repo>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file|owner/repo> | doctor | whoami | ack <at|last> \"note\"" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file|owner/repo>"; team_validate "$3" ;; explain) . "$DEPLOYS_DIR/lib/teamexplain.sh"; team_explain "${3:-}" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file|owner/repo> | explain [<key>] | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)

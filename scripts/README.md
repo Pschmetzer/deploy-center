@@ -47,7 +47,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-site.py` | Checks the static website in site/ without a network: - every internal link (href/src) resolves to a file, and #anchors exist on the target page - every JSON-LD block is valid JSON with @context and @type - every indexable... |
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
-| `check-team-schema.py` | docs/TEAM.md and its German twin keep up with docs/deploy-center.schema.json: every key of the file (top level and a project's entry) is named there in backticks, and every JSON block that is a whole file (it has "$schema",... |
+| `check-team-schema.py` | Every key of docs/deploy-center.schema.json has a description (English; the German text is in docs/TEAM.de.md), and docs/TEAM.md and its German twin keep up with it: every key of the file (top level and a project's entry) is... |
 | `check-tests.py` | The tests of the enterprise logic stay honest: |
 | `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same. |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
