@@ -230,7 +230,7 @@ struct DiskCleanView: View {
                 return
             }
             step = L("Deleting …", "Lösche …")
-            let r = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args(["--yes"]), timeout: 3600))
+            let r = try await PartialReport.run(CleanReport.self, args(["--yes"]), timeout: 3600)
             // Counts in "freed this month" and marks the history chart, like the cleanups of the disk panel.
             if let freed = r.freedKB, freed > 0 {
                 CleanupLog.record(id: "worktrees", kb: freed)
