@@ -141,7 +141,7 @@ clients_mail() {
     | if $l == "de" then {subject: "Neu auf Ihrer Website im \(.month[5:7])/\(.month[0:4])",
         body: (["Guten Tag,", "", (if $ch == [] then "in diesem Monat gab es keine sichtbaren Änderungen." else "das ist in diesem Monat neu:" end)]
           + [ $ch[] | "", "\(.project):", (.titles[] | "- " + .) ]
-          + (if $n > 0 then ["", "Dazu kommen \($n) technische Verbesserungen im Hintergrund."] else [] end) + ["", "Viele Grüße"] | join("\n"))}
+          + (if $n > 0 then ["", (if $n == 1 then "Dazu kommt eine technische Verbesserung im Hintergrund." else "Dazu kommen \($n) technische Verbesserungen im Hintergrund." end)] else [] end) + ["", "Viele Grüße"] | join("\n"))}
       else {subject: "New on your website in \(.month)",
         body: (["Hello,", "", (if $ch == [] then "there were no visible changes this month." else "this is new this month:" end)]
           + [ $ch[] | "", "\(.project):", (.titles[] | "- " + .) ]
