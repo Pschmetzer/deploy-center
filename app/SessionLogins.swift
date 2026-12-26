@@ -69,11 +69,11 @@ enum SessionAccess {
         !reload && !automatic && !finished && current != nil && current == central(for: host)
     }
 
-    /// The host's login cookies by name, domain and expiry date (no values): a new one since the person was asked means the
+    /// The host's login cookies by name, domain and day of expiry (no values): a new one since the person was asked means the
     /// sign-in is through, also when the tab still shows the sign-in page.
     static func loginKeys(_ cookies: [(name: String, domain: String, expires: Date?)], host: String) -> Set<String> {
         Set(cookies.filter { covers($0.domain, host) && looksLikeLogin($0.name) }
-            .map { "\($0.name) \($0.domain) \(Int($0.expires?.timeIntervalSince1970 ?? 0))" })
+            .map { "\($0.name) \($0.domain) \(Int(($0.expires?.timeIntervalSince1970 ?? 0) / 86_400))" })
     }
 
     /// How long an open sign-in holds off a restart: long enough to confirm on the phone, short enough for a forgotten tab.
@@ -563,10 +563,10 @@ struct SessionAskForm: View {
         // Discarded or timed out meanwhile: nothing is stored.
         guard SessionAsks.shared.queue.contains(where: { $0.id == ask.id }) else { return }
         guard let rows else { error = note; return }
-        let (row, why) = ProtonPass.pick(rows, host: ask.host, account: want)
-        guard let row else { error = why + (note.isEmpty ? "" : " " + note); return }
         // At once: a failed sign-out must not vanish with the window or with a later error.
         if !note.isEmpty { Notify.post("Proton Pass", note) }
+        let (row, why) = ProtonPass.pick(rows, host: ask.host, account: want)
+        guard let row else { error = why + (note.isEmpty ? "" : " " + note); return }
         // A stored login is replaced only when the person says so: the fields are filled, "Store login" replaces.
         if BrowserLogins.store.list().contains(where: { $0.host == ask.host && $0.user.lowercased() == row.user.lowercased() }) {
             user = row.user; password = row.password
