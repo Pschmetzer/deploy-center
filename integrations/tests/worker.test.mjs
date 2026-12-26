@@ -11,7 +11,7 @@ let fails = 0;
 const expect = (name, got, want) => { const [g, w] = [JSON.stringify(got), JSON.stringify(want)]; if (g !== w) fails++; console.log(g === w ? `ok   worker: ${name}` : `FAIL worker: ${name}: expected ${w}, got ${g}`); };
 const store = new Map();
 const WAITING = {
-  get: async (k) => (store.has(k) ? JSON.parse(store.get(k)) : null), put: async (k, v) => void store.set(k, v),
+  get: async (k) => (store.has(k) ? JSON.parse(store.get(k)) : null), put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k),
   // One key a page, as KV does with many: the cursor has to be followed.
   list: async ({ cursor } = {}) => { const all = [...store.keys()], i = Number(cursor ?? 0); return { keys: all.slice(i, i + 1).map((name) => ({ name })), list_complete: i + 1 >= all.length, cursor: String(i + 1) }; },
 };
@@ -43,6 +43,19 @@ await hook(push({ forced: true, after: sha("d"), commits: [{ id: sha("d"), messa
 expect("a forced push replaces the list", (await names()).find((r) => r[0] === "acme/web"), ["acme/web", 1]);
 await live({ repo: "acme/web", sha: sha("d") }); await live({ repo: "acme/api", sha: sha("b") });
 expect("the head is live: nothing waits", await (await list("?format=text")).text(), "Nothing is waiting.\n");
+// The case of a repo's name does not matter; the list shows it as GitHub writes it.
+store.clear();
+await hook(push({ repository: { full_name: "Acme/Web", default_branch: "main" } }));
+expect("live finds the repo in another case", await (await live({ repo: "acme/web", sha: sha("a") })).json(), { repo: "acme/web", waiting: 1, known: true });
+expect("one key in lower case, the written name shown", [[...store.keys()], await names()], [["acme/web"], [["Acme/Web", 1]]]);
+// A list noted under the written name, by the version before.
+store.clear(); store.set("Acme/Web", JSON.stringify({ head: sha("b"), commits: [{ sha: sha("a"), title: "first", author: "Kim", at: "2027-01-01T00:00:00Z" }], dropped: 0 }));
+await hook(push({ repository: { full_name: "acme/web", default_branch: "main" } }));
+expect("an older list is carried on under the new key", [[...store.keys()], await names()], [["acme/web"], [["acme/web", 2]]]);
+store.clear(); store.set("Acme/Web", JSON.stringify({ head: sha("b"), commits: [{ sha: sha("b"), title: "second", author: "Sam", at: "2027-01-01T00:00:00Z" }], dropped: 0 }));
+expect("and /live clears an older list too", [(await (await live({ repo: "acme/web", sha: sha("b") })).json()).waiting, [...store.keys()], await names()], [0, ["acme/web"], []]);
+store.clear();
+
 expect("odd names are refused", [(await live({ repo: "../x", sha: sha("a") })).status, (await hook(push({ repository: { full_name: "a", default_branch: "main" } }))).status], [400, 400]);
 expect("other addresses", [(await worker.fetch(new Request("https://w.example/"), env)).status, (await worker.fetch(new Request("https://w.example/live"), env)).status], [404, 404]);
 

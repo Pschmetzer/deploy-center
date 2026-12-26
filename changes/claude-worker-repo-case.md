@@ -1,0 +1,1 @@
+- Waiting worker: the case of a repo's name no longer matters, so `/live` with `Acme/Web` or `acme/web` takes the same list.

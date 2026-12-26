@@ -40,6 +40,7 @@ Er lauscht nur auf `127.0.0.1`. GitHub braucht eine HTTPS-Adresse: Stell deinen 
 - Ein Deploy, der ohne `deploys` gestartet wurde (im Dashboard des Hosts, durch einen Push), bleibt auf der Liste, bis ihn jemand an `/live` meldet.
 - Der Hook läuft beim Start eines Deploys. Scheitert der Build, sind die Commits trotzdem von der Liste; `deploys changed` weiß es besser.
 - Er speichert den Namen des Repos und je Commit die ID, die erste Zeile, den Namen des Autors und die Zeit, höchstens 200 Commits je Repo.
+- Groß- und Kleinschreibung im Namen eines Repos ist egal (`Acme/Web` ist `acme/web`).
 - Als Worker können sich zwei Pushes in dasselbe Repo in derselben Sekunde überschreiben: Cloudflare KV kennt keine Sperren. `local.mjs` nimmt einen nach dem anderen.
 
 Die Tests (`integrations/tests/worker.test.mjs`) führen den Code in Node mit einem Ersatz für KV aus. Auf einem Cloudflare-Konto wurde er noch nicht ausprobiert.

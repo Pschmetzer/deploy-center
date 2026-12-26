@@ -33,6 +33,25 @@ async function read(request) {
 }
 const parse = (bytes) => { try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; } };
 
+// GitHub takes a repo's name in any case, so the key is lower case; the name as GitHub writes it is kept in the value. A list
+// noted under its written name (before this) is found too and moves to the lower-case key with the next write.
+async function load(env, repo) {
+  const key = repo.toLowerCase(), v = await env.WAITING.get(key, "json");
+  if (v) return { key, v };
+  let cursor;
+  do {
+    const page = await env.WAITING.list({ cursor });
+    const was = page.keys.find((k) => k.name.toLowerCase() === key)?.name;
+    if (was) return { key, was, v: await env.WAITING.get(was, "json") };
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return { key, v: null };
+}
+async function save(env, { key, was }, value) {
+  await env.WAITING.put(key, JSON.stringify(value));
+  if (was && was !== key) await env.WAITING.delete(was);
+}
+
 async function onPush(request, env) {
   if (!env.GITHUB_WEBHOOK_SECRET) return answer(503, "GITHUB_WEBHOOK_SECRET is not set");
   const body = await read(request);
@@ -44,14 +63,14 @@ async function onPush(request, env) {
   const p = parse(body), repo = p?.repository?.full_name;
   if (!REPO.test(repo ?? "") || !SHA.test(p.after ?? "") || !Array.isArray(p.commits)) return answer(400, "not a push event");
   if (p.deleted || p.ref !== `refs/heads/${p.repository.default_branch}`) return answer(202, "not the default branch");
-  const old = (await env.WAITING.get(repo, "json")) ?? { commits: [], dropped: 0 };
+  const found = await load(env, repo), old = found.v ?? { commits: [], dropped: 0 };
   const now = new Date().toISOString();
   const fresh = p.commits.filter((c) => SHA.test(c?.id ?? "")).map((c) => ({ sha: c.id, title: line(c.message, 100), author: line(c.author?.name, 60), at: now }));
   // A forced push replaces the branch: what waited before may be gone, so only what came with it counts.
   const kept = p.forced ? [] : old.commits.filter((c) => !fresh.some((f) => f.sha === c.sha));
   const all = [...kept, ...fresh], cut = Math.max(0, all.length - MAX_COMMITS);
   const commits = all.slice(cut);
-  await env.WAITING.put(repo, JSON.stringify({ head: p.after, commits, dropped: (p.forced ? 0 : old.dropped) + cut }));
+  await save(env, found, { repo, head: p.after, commits, dropped: (p.forced ? 0 : old.dropped) + cut });
   return answer(200, { repo, waiting: commits.length });
 }
 
@@ -59,13 +78,13 @@ async function onLive(request, env) {
   if (!(await allowed(request, env.LIVE_TOKEN))) return answer(401, "wrong or missing token");
   const body = await read(request), p = body && parse(body);
   if (!REPO.test(p?.repo ?? "") || !SHA.test(p?.sha ?? "")) return answer(400, 'needs {"repo":"owner/name","sha":"<40 characters>"}');
-  const old = await env.WAITING.get(p.repo, "json");
+  const found = await load(env, p.repo), old = found.v;
   if (!old) return answer(200, { repo: p.repo, waiting: 0, known: false });
   const at = old.commits.findIndex((c) => c.sha === p.sha);
   // A commit that was never seen (an older one, a rollback) takes nothing off the list: better one too many than one hidden.
   if (at < 0 && p.sha !== old.head) return answer(200, { repo: p.repo, waiting: old.commits.length, known: false });
   const commits = p.sha === old.head ? [] : old.commits.slice(at + 1);
-  await env.WAITING.put(p.repo, JSON.stringify({ ...old, commits, dropped: 0 }));
+  await save(env, found, { repo: found.was ?? p.repo, ...old, commits, dropped: 0 });
   return answer(200, { repo: p.repo, waiting: commits.length, known: true });
 }
 
@@ -76,7 +95,7 @@ async function onWaiting(request, env, format) {
     const page = await env.WAITING.list({ cursor });
     for (const { name } of page.keys) {
       const v = await env.WAITING.get(name, "json");
-      if (v?.commits?.length) repos.push({ repo: name, waiting: v.commits.length + (v.dropped ?? 0), since: v.commits[0].at, commits: v.commits });
+      if (v?.commits?.length) repos.push({ repo: v.repo ?? name, waiting: v.commits.length + (v.dropped ?? 0), since: v.commits[0].at, commits: v.commits });
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
