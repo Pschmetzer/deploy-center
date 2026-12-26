@@ -46,6 +46,8 @@
 # next; one at its limit waits an hour. Your own tasks (`dispatch start`) go out first.
 # Local sessions start headless (`claude -p`) in a new worktree on a branch dc/<bundle>, only while the load guard says
 # green and fewer than localMax of them run. Nothing is merged or deployed here; the sessions open pull requests.
+# "needs: <site>" at the end of a line of an item: it goes out only while `deploys logins` shows you signed in there, runs on
+# this Mac (the sign-in is here), and else puts a point on your list (`deploys todo`).
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
@@ -144,6 +146,31 @@ dispatch_join() {
     END { out() }'
 }
 
+# "needs: stripe" (or "needs: stripe, github") at the end of a line of an item: the sign-ins of `deploys logins` it takes.
+DISPATCH_NEEDS_RE='[\\[(]?\\bneeds:\\s*[a-z0-9]+([_.:-][a-z0-9]+)*(\\s*,\\s*[a-z0-9]+([_.:-][a-z0-9]+)*)*[\\])]?(?=\\s*($|[.;,]|status:))'
+DISPATCH_NEEDS_RE="${DISPATCH_NEEDS_RE//\\\\/\\}"
+
+# dispatch_logins: the sites you are signed in to, lower case, one a line (id and label of `deploys logins list`).
+dispatch_logins() {
+  declare -F logins_rows >/dev/null || return 0
+  logins_rows 2>/dev/null | jq -r '.[] | select(.state == "signed-in" or .state == "expiring") | .id, .label | ascii_downcase' 2>/dev/null || true
+}
+
+# dispatch_todo_logins <queue>: a point on your list (`deploys todo`) for each sign-in an item waits for, and ticked off once
+# no item waits for it any more.
+dispatch_todo_logins() {
+  declare -F todo_edit >/dev/null || return 0
+  local want
+  want="$(jq -c '[.[] | select(.status == "login") | .missing[]] | unique' <<<"$1")" || return 0
+  [ "$want" != '[]' ] || [ -s "$TODO_FILE" ] || return 0
+  todo_edit --argjson w "$want" --argjson now "$(dispatch_now)" '
+    def text: "Sign in to \(.): a backlog item waits for it (deploys logins open \(.), then deploys logins mark \(.))";
+    ($w | map(text)) as $texts
+    | .items |= map(if .done == null and (.text | startswith("Sign in to ")) and (.text | contains("a backlog item waits for it")) and (.text as $t | $texts | index($t) | not) then .done = $now else . end)
+    | reduce $texts[] as $t (.; if any(.items[]; .done == null and .text == $t) then . else (.next // 1) as $n | .items += [{id: $n, text: $t, at: $now, done: null}] | .next = $n + 1 end)' \
+    >/dev/null || echo "dispatch: the point for a missing sign-in could not be written." >&2
+}
+
 # dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, title, text}] of the open items of the repo's backlogs at <ref>, in the
 # order of the lists.
 dispatch_items() {
@@ -151,7 +178,7 @@ dispatch_items() {
   key="${slug:-$d}"
   files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo|roadmap)[^/]*\.md$' | grep -viE '(archiv|erledigt|done)[^/]*\.md$')" || true
   for f in $files; do
-    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" '
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | dispatch_open_sections | dispatch_join | jq -Rc --arg f "$f" --arg w "$DISPATCH_DONE_RE" --arg need "$DISPATCH_NEEDS_RE" '
       # A box, a tick or a strike says it on the first line only: a wrapped line may just mention one.
       def marked: test("^([-*]|[0-9]+[.)])\\s+(\\*\\*)?\\[[xX-]\\]|~~|✅|✔");
       def done($some): test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")
@@ -159,7 +186,9 @@ dispatch_items() {
           or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
           or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i")));
       def tidy: gsub("\\s*[Ss]tatus:\\s*\\**\\s*(offen|open|todo|new|neu)\\b\\**\\.?"; "") | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ");
-      split("\t") as [$first, $more, $subs]
+      split("\t") as $parts
+      | ([$parts[] | match($need; "gi") | .string | sub("^[\\[(]?needs:\\s*"; ""; "i") | sub("[\\])]$"; "") | splits("\\s*,\\s*") | ascii_downcase] | unique) as $needs
+      | ($parts | map(if test($need; "i") then gsub($need; ""; "i") | sub("\\s+$"; "") else . end)) as [$first, $more, $subs]
       | ($first | sub("^\\s+"; "")) as $l | ($l + $more) as $all
       | ($all | test("rest offen|teilweise|teils"; "i")) as $some
       | select((($l | marked) or ($l | done($some)) or ($all | done($some))) | not)
@@ -169,7 +198,8 @@ dispatch_items() {
       | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
       # title: the first line alone, which names the item (its id stays when the lines under it change). A line that only
       # heads a group ("Settings:") names nothing: two of them would be one item, so the whole of it is the name.
-      | {file: $f, title: (if $key | endswith(":") then $t else $key end)[0:400], text: $t[0:1500]}')"$'\n'
+      | {file: $f, title: (if $key | endswith(":") then $t else $key end)[0:400], text: $t[0:1500]}
+        + (if ($needs | length) > 0 then {needs: $needs} else {} end)')"$'\n'
   done
   printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
     map(select(type == "object")) | to_entries | unique_by(.value.title) | sort_by(.key) | map(.value)
@@ -181,7 +211,8 @@ dispatch_items() {
 # placeWhy. One jq for all of them: a few programs per item took more than the 15 minutes of a run with thousands of items.
 dispatch_places() {
   jq -c --arg s "$1" --arg m "${2%%$'\n'*}" --arg mac "$DISPATCH_MAC_RE" --arg app "$DISPATCH_APP_RE" 'map((.text | ascii_downcase) as $t
-    | . + (if $s == "" then {place: "local", placeWhy: "the repo has no GitHub remote"}
+    | . + (if (.needs // []) | length > 0 then {place: "local", placeWhy: "it needs a sign-in, which is on this Mac"}
+      elif $s == "" then {place: "local", placeWhy: "the repo has no GitHub remote"}
       elif $t | test($mac) then {place: "local", placeWhy: "it names something only this Mac has"}
       elif $m != "" and ($t | test($app)) then {place: "local", placeWhy: "it is in the app part of a repo that needs the Mac (\($m))"}
       else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
@@ -199,9 +230,9 @@ dispatch_prs() {
 }
 
 # dispatch_queue [<repos, one a line: folder, name or owner/name>]: JSON {items: [...], repos: n}. Each item: id, repo,
-# dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held) and why.
+# dir, file, text, place, placeWhy, status (queued, main, pr, running, failed, held, login: a sign-in is missing) and why.
 dispatch_queue() {
-  local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
+  local signed st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   # The items of a local session whose process still lives stay "running", also past ttlHours: else they went out a second time.
   local live="" lp lat lids
@@ -220,11 +251,13 @@ dispatch_queue() {
     [ "$(jq length <<<"$items")" -gt 0 ] || continue
     ghok=true; prs="$(dispatch_prs "$slug")" || { ghok=false; echo "dispatch: the open pull requests of $slug could not be read (gh api: offline, rate limit or signed out); nothing of it goes out now." >&2; }
     log="$(git -C "$d" log "$ref" --grep='dc-task:' --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
+    signed=""; ! jq -e 'any(.[]; .needs)' >/dev/null <<<"$items" || signed="$(dispatch_logins)"
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
     items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
-    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --argjson live "$live" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
-      (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --argjson live "$live" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") --rawfile signed <(printf '%s' "$signed") '
+      ($signed | split("\n")) as $in
+      | (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
         | ($i.title | ascii_downcase | .[0:40]) as $head
         | ($st[0].tasks[$i.id] // null) as $t
@@ -234,6 +267,7 @@ dispatch_queue() {
           elif $t.failed != null and ($now - $t.failed) < 3600 then {status: "failed", why: "its session ended without a result; it goes out again an hour later (deploys dispatch status)"}
           elif $t != null and $t.failed == null and (($live | index($i.id | tostring)) != null or ($now - ($t.at // 0)) < $ttl * 3600) then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
           elif $ghok | not then {status: "held", why: "GitHub did not answer, so an open pull request for it would not be seen"}
+          elif (($i.needs // []) - $in | length) > 0 then (($i.needs - $in) as $m | {status: "login", missing: $m, why: "not signed in to \($m | join(", ")) (deploys logins open \($m[0]), then deploys logins mark \($m[0]))"})
           else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
     out="$next"
   done < <(dispatch_repos)
@@ -564,6 +598,7 @@ dispatch_tick() {
     fi
   fi
   dispatch_look ""
+  [ -n "$dry" ] || dispatch_todo_logins "$q"
   [ -n "$dry" ] || [ "$cfree" = 0 ] || dispatch_accounts_load "$st"
   # Bundles: per repo and place, up to perSession items, in the order of the files (never handed out before goes first); repos
   # take turns, the one served longest ago first. Every other bundle first: neighbours in a list edit neighbouring lines of

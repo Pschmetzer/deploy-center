@@ -584,4 +584,22 @@ VISUAL="$tmp/bin/ed" "$D" dispatch rules edit; expect "rules edit opens the edit
 rm -f "$rules"; case "$("$D" dispatch rules)" in "No standing rules."*) ok "rules: none without the file" ;; *) fail "rules: none without the file" "$("$D" dispatch rules)" ;; esac
 unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
+# --- needs: <site> waits for the sign-in ---
+mk need IDEEN.md "# Ideen
+- Check that the refund button works in the dashboard, needs: stripe"
+printf '{"repos":["%s"]}' "$tmp/code/need" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$DEPLOYS_CONFIG/dispatch-own.json" "$DEPLOYS_CONFIG/todo.json"
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/gh"
+printf '[{"id":"stripe","url":"https://dashboard.example/login"}]' > "$DEPLOYS_CONFIG/logins.json"
+export DEPLOYS_LOADGUARD_SNAPSHOT="$red"
+q="$("$D" dispatch list --json)"
+expect "needs: waits without the sign-in, on this Mac" "$(jq -r '.[0] | "\(.status) \(.place)"' <<<"$q")" "login local"
+expect "needs: the words are not part of the item" "$(jq -r '.[0].text' <<<"$q")" "Check that the refund button works in the dashboard,"
+"$D" dispatch list >/dev/null; expect "needs: list writes nothing" "$([ -e "$DEPLOYS_CONFIG/todo.json" ] && echo yes || echo no)" no
+"$D" dispatch tick --yes >/dev/null; "$D" dispatch tick --yes >/dev/null
+expect "needs: one point on your list" "$(jq -r '[.items[] | select(.done == null) | .text] | "\(length) \(.[0][0:17])"' "$DEPLOYS_CONFIG/todo.json")" "1 Sign in to stripe"
+"$D" logins mark stripe >/dev/null
+expect "needs: signed in, queued" "$("$D" dispatch list --json | jq -r '.[0].status')" queued
+"$D" dispatch tick --yes >/dev/null
+expect "needs: the point is ticked off" "$(jq -r '[.items[] | select(.done == null)] | length' "$DEPLOYS_CONFIG/todo.json")" 0
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }
