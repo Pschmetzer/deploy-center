@@ -54,6 +54,15 @@ expect "fix: the pull request is noted" "$(q '.issues[0] | [.tries, .fixStatus, 
 rm -f "$PROMPT"; le_fix_run >/dev/null
 expect "fix: not again before the fix is live" "$([ -e "$PROMPT" ] && echo again || echo no)" "no"
 
+# A project list that cannot be read: no scan (it would get no branch), and it is said.
+cp "$LE_FILE" "$tmp/keep-fix"; le_edit '.issues |= map(del(.tries, .fixStatus, .fixAt))'
+for out in 'return 1' 'echo "[]"; echo "[]"; return 1'; do
+  rm -f "$PROMPT"; msg="$( (eval "le_projects() { $out; }"; ng_scan() { echo "branch=[$2]" > "$PROMPT"; echo s1; }; le_fix_run) 2>&1)"; rc=$?
+  expect "fix: no project list ($out): no scan, exit 1" "$(cat "$PROMPT" 2>/dev/null || echo none):$rc" "none:1"
+  has "fix: no project list ($out): said" "$msg" "could not read the project list"
+done
+cp "$tmp/keep-fix" "$LE_FILE"
+
 # --- the walk's findings ---
 walk() { jq -nc --argjson i "$1" '{url:"u", pages:["/","/a"], clicks:3, known:9, note:null, issues:$i}' | sw_groups vercel:shop "${now2%Z}" > "$tmp/walk"; le_merge "$tmp/walk" "$(le_projects)" "$(date +%s)"; }
 walk '[{"kind":"image","title":"the picture /x.png does not load","where":["/a"],"views":["phone"],"sure":true,"n":1},{"kind":"crash","title":"Error: any text after a click on \"Menu\"","where":["/"],"views":["phone","desktop"],"sure":false,"n":2}]'

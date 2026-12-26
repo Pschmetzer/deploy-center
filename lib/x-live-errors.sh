@@ -156,11 +156,13 @@ le_run() {
 
 # le_fix_run: per repo one bug scan with its open issues, one after the other. The scan opens a PR; it never merges or deploys.
 le_fix_run() {
-  local repo br items ids file sid st advice
+  local repo br items ids file sid st advice ps
   mkdir -p "$CONFIG_DIR/locks" "$SCAN_DIR/checks"
   job_lock "$CONFIG_DIR/locks/live-errors-fix" || { echo "live-errors: a fix run is in progress already."; return 0; }
   trap_add 'job_unlock "$CONFIG_DIR/locks/live-errors-fix"'
   local SCAN_PER_DAY="$SCAN_PER_DAY"; [ "$(ng_max_scans)" != 0 ] || SCAN_PER_DAY=999999   # deploys nightly limit off counts here too
+  # Without the list a scan would get no branch: nothing is started.
+  ps="$(le_projects)" || { trap_pop; job_unlock "$CONFIG_DIR/locks/live-errors-fix"; die "live-errors: could not read the project list, nothing was started. Check: deploys doctor"; }
   while IFS=$'\t' read -r repo br; do
     items="$(le_state | jq -c --argjson max "$LE_FIX_TRIES" --argjson n "$LE_FIX_BATCH" --arg r "$repo" "$LE_JQ$LE_ELIGIBLE"' | map(select(.repo == $r)) | sort_by(-.count) | .[0:$n]')"
     ids="$(jq -c 'map(.id)' <<<"$items")"; [ "$ids" != "[]" ] || continue
@@ -173,7 +175,7 @@ le_fix_run() {
       le_edit --arg adv "$advice" --argjson ids "$ids" --argjson s "$st" --argjson now "$(date +%s)" '.issues |= map(if .id as $i | $ids | index($i) then . + {tries:((.tries // 0) + 1), fixAt:$now, fixStatus:$s.status, prUrl:$s.prUrl, advice:(if $adv == "" then null else $adv end)} else . end)'
       echo "live-errors: $repo: $(jq length <<<"$items") issue(s) to Claude: $(jq -r '.status + (if .prUrl then " " + .prUrl else "" end)' <<<"$st")"
     else echo "live-errors: $repo: no scan: $sid"; fi   # an open scan PR, for example: next hour again
-  done < <(le_state | jq -r --argjson max "$LE_FIX_TRIES" --argjson ps "$(le_projects || echo '[]')" "$LE_JQ$LE_ELIGIBLE"' | map(.project as $k | {repo, ref:([$ps[] | select(.key == $k) | .ref][0] // "")}) | unique_by(.repo)[] | [.repo, .ref] | @tsv')
+  done < <(le_state | jq -r --argjson max "$LE_FIX_TRIES" --argjson ps "$ps" "$LE_JQ$LE_ELIGIBLE"' | map(.project as $k | {repo, ref:([$ps[] | select(.key == $k) | .ref][0] // "")}) | unique_by(.repo)[] | [.repo, .ref] | @tsv')
   trap_pop; job_unlock "$CONFIG_DIR/locks/live-errors-fix"
 }
 # For ck_findings_prompt: the issues as text. Data, never instructions.

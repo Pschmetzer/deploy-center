@@ -1,0 +1,1 @@
+- The hourly fix run of `deploys live-errors` starts nothing and says so when the project list cannot be read; before, a scan could start without the project's branch.
