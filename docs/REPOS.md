@@ -126,6 +126,8 @@ deploys repos clean schedule on      # daily at 04:00; off, status
   archived one is fine), and was not touched for a day;
 - deletes local branches merged into `origin/main` (squash merges too) that no worktree has checked out; a branch that
   is only gone on origin stays;
+- leaves a branch without a commit of its own, and its worktree: it was only just made, not finished (the worktree of
+  an archived desktop session does go);
 - runs `git worktree prune`.
 
 A folder with changes is never removed, rescued or not. Every removal goes to the journal, deleted branches with one

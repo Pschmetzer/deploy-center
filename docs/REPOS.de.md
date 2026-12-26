@@ -96,6 +96,7 @@ Grenzwerte per Umgebungsvariable: `DEPLOYS_STRANDED_MAX_FILES` (300), `DEPLOYS_S
 `deploys repos clean schedule on` täglich um 04:00. Zuerst läuft die automatische Rettung (wenn sie an ist). Dann
 gehen Worktrees (auch unter `.claude/worktrees`), deren Branch in `origin/main` gemergt oder auf origin gelöscht ist, ohne
 Änderungen, ohne ungepushte Commits, ohne laufende oder offene Sitzung und einen Tag unberührt; gemergte lokale Branches,
-die kein Worktree nutzt, werden gelöscht; am Ende `git worktree prune`. Ein Ordner mit Änderungen wird nie entfernt,
+die kein Worktree nutzt, werden gelöscht; am Ende `git worktree prune`. Ein Branch ohne eigenen Commit bleibt samt
+Worktree: er ist neu angelegt, nicht fertig (der Worktree einer archivierten Desktop-Sitzung geht trotzdem). Ein Ordner mit Änderungen wird nie entfernt,
 ob gerettet oder nicht. Alles steht im Journal; Namen und Commits gelöschter Branches stehen in
 `repos-clean-branches.log` (`git branch <name> <commit>` holt einen zurück), das Ergebnis in `repos-clean-last.json`.

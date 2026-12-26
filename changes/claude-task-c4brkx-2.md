@@ -1,0 +1,1 @@
+- `deploys repos clean` no longer removes a branch (or its worktree) that was only just made and has no commit of its own yet.
