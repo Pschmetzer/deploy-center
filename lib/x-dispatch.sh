@@ -38,8 +38,8 @@
 # pull request, so before anything goes out Deploy Center checks origin's default branch (git log --grep) and the open
 # pull requests (the marker, or the start of the item in a title or body) and leaves those items out.
 #
-# Where it runs: on this Mac only what needs it — the item names Xcode, a simulator, Swift/SwiftUI, iOS or a Mac app, a
-# local database or service; or the repo has no GitHub remote (a cloud session clones from GitHub); or the repo needs
+# Where it runs: on this Mac only what needs it — the item names Xcode, a simulator, Swift/SwiftUI or a Mac app, a
+# local database or service (in a repo with an Apple app also iOS, a widget or the keychain); or the repo has no GitHub remote (a cloud session clones from GitHub); or the repo needs
 # the Mac (lib/x-cloud-fit.sh: Xcode project, Swift package, local database) and the item points into its app part
 # (app/, ios/, *.swift). Everything else goes to the cloud: with the sign-in of a saved account (lib/dispatchaccounts.sh),
 # else through a Claude routine of `deploys tasks`. The accounts share the work: fewest sessions out for the quota left is
@@ -63,7 +63,10 @@ DISPATCH_FILE="$CONFIG_DIR/dispatch.json"
 DISPATCH_STATE="$CONFIG_DIR/dispatch-state.json"
 DISPATCH_LABEL="app.deploycenter.dispatch"
 DISPATCH_RULES="$CONFIG_DIR/dispatch-rules.md"   # your standing rules, added to every session brief
-DISPATCH_MAC_RE='xcode|xcodebuild|simulator|simctl|swiftui|swift package|\.swift\b|\bios\b|iphone|ipad|macos|mac[- ]app|menu ?bar|widget|testflight|app store|keychain|launchd|local (db|database)|lokale[nr]? (db|datenbank)|localhost|docker|postgres|mysql|sqlite|redis'
+DISPATCH_MAC_RE='xcode|xcodebuild|simulator|simctl|swiftui|swift package|\.swift\b|macos|mac[- ]app|menu ?bar|testflight|app store|launchd|local (db|database|postgres|mysql|sqlite|redis)|lokale[nr]? (db|datenbank|postgres|mysql|sqlite|redis)|localhost|docker'
+# Words a web project uses as well (an iOS Safari bug, a dashboard widget, a browser keychain): they mean the Mac only in a
+# repo with an Apple app. A bare database name never does: a cloud session starts a throwaway server itself.
+DISPATCH_APPLE_RE='\bios\b|iphone|ipad|widget|keychain'
 # What a headless session on this Mac may run without asking (dispatch.json "localTools" replaces the list): git, opening
 # its pull request, the build and test tools of Mac, iPhone and web projects. Edits are accepted; nothing else runs.
 DISPATCH_TOOLS='["Read","Grep","Glob","Edit","Write","MultiEdit","TodoWrite","Bash(git:*)","Bash(gh pr create:*)","Bash(gh pr view:*)","Bash(gh pr list:*)","Bash(xcodebuild:*)","Bash(xcrun:*)","Bash(swift:*)","Bash(npm:*)","Bash(npx:*)","Bash(pnpm:*)","Bash(yarn:*)","Bash(bun:*)","Bash(node:*)","Bash(python3:*)","Bash(make:*)","Bash(bash tests/*)","Bash(ls:*)","Bash(cat:*)"]'
@@ -180,9 +183,9 @@ dispatch_items() {
 # dispatch_places <slug> <repo needs the Mac: reasons, one a line>: stdin the items of a repo: each with place ("local" or "cloud") and
 # placeWhy. One jq for all of them: a few programs per item took more than the 15 minutes of a run with thousands of items.
 dispatch_places() {
-  jq -c --arg s "$1" --arg m "${2%%$'\n'*}" --arg mac "$DISPATCH_MAC_RE" --arg app "$DISPATCH_APP_RE" 'map((.text | ascii_downcase) as $t
+  jq -c --arg s "$1" --arg m "${2%%$'\n'*}" --arg mac "$DISPATCH_MAC_RE" --arg app "$DISPATCH_APP_RE" --arg apple "$DISPATCH_APPLE_RE" 'map((.text | ascii_downcase) as $t
     | . + (if $s == "" then {place: "local", placeWhy: "the repo has no GitHub remote"}
-      elif $t | test($mac) then {place: "local", placeWhy: "it names something only this Mac has"}
+      elif ($t | test($mac)) or (($m | test("Xcode project|Swift package")) and ($t | test($apple))) then {place: "local", placeWhy: "it names something only this Mac has"}
       elif $m != "" and ($t | test($app)) then {place: "local", placeWhy: "it is in the app part of a repo that needs the Mac (\($m))"}
       else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
 }

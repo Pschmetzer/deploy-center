@@ -1,0 +1,1 @@
+- Hand out tasks: a backlog item that only mentions Postgres, Redis, MySQL or SQLite now goes to the cloud; "iOS", "widget" and "keychain" keep it on the Mac only in a repo with an Apple app.
