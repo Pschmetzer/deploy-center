@@ -255,9 +255,11 @@ x_balances_main() {
       require_write "balances key"
       balances_key "$id" "$1" || return 1; rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
     remove)
-      rows="$(balances_read)" || return 1
-      jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$rows" >/dev/null || die "No account '$id'. See: deploys balances"
+      balances_lock   # read and written under the lock of the other writers, so scan cannot undo it or lose its own
+      rows="$(balances_read)" || { balances_unlock; return 1; }
+      jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$rows" >/dev/null || { balances_unlock; die "No account '$id'. See: deploys balances"; }
       jq -c --arg i "$id" 'map(select(.id != $i))' <<<"$rows" | atomic_write "$(balances_file)"
+      balances_unlock
       rows="$(balances_rows)" || return 1; balances_print "$js" <<<"$rows" ;;
     open)
       e="$(balances_read | jq -c --arg i "$id" '.[] | select(.id == $i)')"; [ -n "$e" ] || die "No account '$id'. See: deploys balances"
