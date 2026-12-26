@@ -1,0 +1,1 @@
+- Example "approve a deploy by issue": the job may run 35 minutes (it waits up to 20 for the builds), so the report on the issue is not cut off. Copied workflows: raise `timeout-minutes` yourself.

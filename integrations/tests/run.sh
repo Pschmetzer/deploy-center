@@ -2211,6 +2211,7 @@ if command -v ruby >/dev/null; then
   : > "$tmp/rsum"; out="$(EVENT=workflow_dispatch NAMES=api STARTED=1 FAILED=0 DEPLOYED=true report)"
   expect "report: by hand, nothing goes to an issue" "$out" ""
   contains "report: by hand, the result is on the run's page" "$(cat "$tmp/rsum")" "Started 1 deploy(s) (api), 0 failed to start."
+  expect "approve-deploy: the job outlives the wait, so the report is written" "$(ruby -ryaml -e 'j = YAML.load_file(ARGV[0])["jobs"]["deploy"]; puts j["timeout-minutes"]' digest/examples/approve-deploy.yml):$(grep -c "&& '20m' ||" digest/examples/approve-deploy.yml)" "35:1"
   expect "approve-deploy: the first action run only sets up" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["jobs"]["deploy"]["steps"].find { |s| s["id"] == "list" }["with"]["deploy"]' digest/examples/approve-deploy.yml)" "setup"
   if command -v ruby >/dev/null; then
     expect "action: deploy: setup asks nothing" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["runs"]["steps"].find { |s| s["id"] == "changed" }["if"]' action/action.yml)" "inputs.deploy != 'setup'"
