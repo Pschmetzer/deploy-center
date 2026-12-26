@@ -60,7 +60,7 @@ reset() { : > "$CALLS"; : > "$DEPLOYS_JOURNAL"; rm -f "$DEPLOYS_JOURNAL".* 2>/de
 rule() { echo '{"deny":[{"days":["fri"],"projects":["shop"],"reason":"payday"}]}' > "$DEPLOYS_CONFIG/window.json"; }
 
 # --- --max: what cannot start is left out first, as in plan ---
-sed -i '' 's/"name":"shop",/"name":"shop","phase":"failed","latestSha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",/' "$app/providers/zfake.sh"
+sed -i.bak 's/"name":"shop",/"name":"shop","phase":"failed","latestSha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",/' "$app/providers/zfake.sh"
 : > "$CALLS"
 expect "plan --max 1 takes the project that can start" "$(fake plan --max 1 --json 2>/dev/null | jq -r '[.projects[] | select(.action != "would-skip") | .name] | join(" ")')" "blog"
 fake deploy-changed --yes --max 1 >/dev/null 2>&1
@@ -72,8 +72,9 @@ fake ignore shop >/dev/null 2>&1
 expect "status: an ignored project is not with changes" "$(fake status 2>/dev/null | tail -n 1)" "0 building, 1 with changes."
 expect "status --json: an ignored project is unchanged" "$(fake status --json 2>/dev/null | jq -r '[.[] | select(.changed) | .name] | join(" ")')" "blog"
 fake ignore --undo shop >/dev/null 2>&1; rm -f "$DEPLOYS_CONFIG/ignored.json"
-sed -i '' 's|"repo":"acme/blog"|"repo":"acme/gone"|' "$app/providers/zfake.sh"
-sed -i '' 's|\*/commits/main\*)|*/acme/gone/*) exit 1 ;;\n  */commits/main*)|' "$tmp/bin/gh"
+sed -i.bak 's|"repo":"acme/blog"|"repo":"acme/gone"|' "$app/providers/zfake.sh"
+sed -i.bak 's|\*/commits/main\*)|*/acme/gone/*) exit 1 ;;\
+  */commits/main*)|' "$tmp/bin/gh"
 expect "status: a project of unknown state is said" "$(fake status 2>/dev/null | tail -n 1)" "0 building, 1 with changes, 1 unknown."
 
 # --- forecasts: the spend covers complete days up to yesterday ---
