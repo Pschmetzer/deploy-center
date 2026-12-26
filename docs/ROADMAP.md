@@ -2597,7 +2597,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
 - [x] Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
 - [rejected: derselbe Punkt wie oben, siehe 3839332612] Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
-- Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
+- [x] [rejected: Anbieter wechseln Zertifikate ohne Ankündigung; begründet in `docs/SECURITY-MODEL.md`] Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet. [dc-task:1048954927]
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
 - [rejected: App Attest braucht einen eigenen Server, der die Bestätigung prüft; Deploy Center hat keinen, das iPhone spricht direkt mit den Hosts] App-Integrität: App Attest? ⏭ braucht Server. [dc-task:2000677942]
