@@ -87,6 +87,8 @@ expect "access: yes from the app" "$(cli logins list --json | jq -r '.[]|select(
 out="$(cli logins request crm 2>&1)"; expect "request: a no fails" "$?" "1"; has "request: says why" "$out" "the person said no"
 out="$(cli logins page crm /x --session "My task" 2>&1)"; has "page: text" "$out" "Hello"; has "page: fields" "$out" "Fields: Search"; has "page: icon buttons" "$out" "Buttons without a text: Show key"
 expect "page: address and name sent" "$(jq -r '.url+" "+.session' "$tmp/asked-login-page.json")" "https://crm.example.test/x My task"
+expect "show: says it" "$(cli logins show crm)" "Shown in Deploy Center: crm"
+expect "show: only the entry's address" "$(jq -r .url "$tmp/asked-login-show.json")" "https://crm.example.test/start"
 cli logins type crm Search -- "-a b" >/dev/null 2>&1
 expect "type: field and text sent" "$(jq -r '.field+"|"+.text' "$tmp/asked-login-type.json")" "Search|-a b"
 cli logins click crm More "Order paid" >/dev/null 2>&1

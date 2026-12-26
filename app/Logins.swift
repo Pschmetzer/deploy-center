@@ -368,6 +368,7 @@ struct LoginsOverviewView: View {
             }
             HStack {
                 Toggle(L("Show at start", "Beim Start zeigen"), isOn: $atStart)
+                WaitingLogins()
                 Button(L("Sign in everywhere from Chrome", "Überall aus Chrome anmelden")) { Task { await overview.fromChrome() } }
                     .disabled(overview.copying || !overview.rows.contains(where: \.signedOut))
                     .help(L("Copies the sign-ins of these apps from all your Chrome profiles. The keychain asks first.",

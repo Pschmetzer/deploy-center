@@ -1117,6 +1117,7 @@ struct MenuBarContent: View {
         let failed = connected.filter { store.lastLoadError[$0] != nil }
         let unread = connected.filter { store.listState($0) == .notLoaded }
         MenuStateLine(store: store, failedRows: failedRows, openMain: openMain)
+            WaitingLogins()
         Divider()
         ChromeSignInTools()
         if store.doctor == nil, store.doctorError != nil {

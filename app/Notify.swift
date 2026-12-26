@@ -297,6 +297,13 @@ enum Notify {
         let n = neutralText(title, body, failed: false, neutral: UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
     }
+    static func loginId(_ host: String) -> String { "login-needs-" + host }
+    /// A sign-in waits in a tab (SessionLogins.needsPerson): shown even with the app in front; a click opens that tab.
+    static func loginNeeds(_ title: String, _ body: String, host: String) {
+        keep(title, body, ok: true)
+        let n = neutralText(title, body, failed: false, neutral: UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications))
+        add(n.title, n.body, id: loginId(host), category: NotifyRouter.loginCategory, extra: ["loginHost": host])
+    }
     /// A team agent answered (or failed): a click opens its thread in the Agents window. The link only shows, it sends nothing.
     static func agentReply(_ title: String, _ body: String, thread: UUID, failed: Bool) {
         keep(title, String(body.prefix(200)), ok: !failed, link: URL(string: "deploycenter://agents?thread=\(thread.uuidString)"))
@@ -329,7 +336,7 @@ enum Notify {
             c.sound = silent || !NotifySound.on(category: category, id: id) ? nil : .default
             if let category { c.categoryIdentifier = category }
             // A broken production and the rollback countdown must get through a Focus mode.
-            if category == NotifyRouter.brokenCategory || category == NotifyRouter.rollbackCategory || category == NotifyRouter.askCategory { c.interruptionLevel = .timeSensitive }
+            if category == NotifyRouter.brokenCategory || category == NotifyRouter.rollbackCategory || category == NotifyRouter.askCategory || category == NotifyRouter.loginCategory { c.interruptionLevel = .timeSensitive }
             var info = extra
             if let project { info["project"] = project }
             if let key { info["key"] = key }
@@ -367,10 +374,13 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     /// A session's question, also the id of its one notification.
     static let askCategory = "session-ask"
     @MainActor var onAsk: (() -> Void)?
+    static let loginCategory = "login-needs"
+    @MainActor var onLogin: ((String) -> Void)?
     /// The daily reminder: the person asked for it, so it shows with the app in front too.
     static let reminderId = "daily-reminder"
     static func showsInFront(_ n: UNNotificationRequest) -> Bool {
-        n.content.categoryIdentifier == rollbackCategory || n.content.categoryIdentifier == askCategory || n.identifier == reminderId
+        n.content.categoryIdentifier == rollbackCategory || n.content.categoryIdentifier == askCategory
+            || n.content.categoryIdentifier == loginCategory || n.identifier == reminderId
     }
     static let cancelAction = "cancel-rollback"
     static let failedCategory = "deploy-failed"
@@ -471,6 +481,7 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let info = response.notification.request.content.userInfo
         if response.actionIdentifier == Self.cancelAction { Task { @MainActor in self.route(.cancel(id)) } }
         else if id == Self.askCategory { Task { @MainActor in self.onAsk?() } }
+        else if let host = info["loginHost"] as? String { Task { @MainActor in self.onLogin?(host) } }
         else if Self.snoozeActions.contains(response.actionIdentifier), let key = info["key"] as? String {
             // The same note again under the reminder's id, so opening the app or a new run of the project drops it.
             let d = UserDefaults.standard

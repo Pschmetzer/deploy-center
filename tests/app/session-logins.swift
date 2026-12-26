@@ -41,6 +41,20 @@ func suite_session_logins() {
     expectSame("no account asked, or a page of its own: as before", usable("accounts.google.com", "") + usable("shop.example.com", "two@example.com"),
                ["one@example.com", "u"])
 
+    let app = UUID(), google = UUID(), other = UUID()
+    let pages: [(id: UUID, host: String?)] = [(app, "accounts.google.com"), (google, "accounts.google.com"), (other, "shop.example.com")]
+    func shown(_ host: String, _ own: [String: UUID]) -> UUID? { SessionAccess.shownTab(host, own: own, pages: pages) }
+    expect("shown tab: the app's own, though it stands on Google now", shown("app.example.com", ["app.example.com": app]) == app, true)
+    expect("shown tab: else the central page's, else any on the site",
+           shown("ads.google.com", ["accounts.google.com": google]) == google && shown("ads.google.com", [:]) == app && shown("shop.example.com", ["shop.example.com": UUID()]) == other, true)
+    expect("shown tab: none", shown("nothing.example.com", [:]) == nil, true)
+    func underWay(_ current: String?, reload: Bool = false, automatic: Bool = false) -> Bool {
+        SessionAccess.signInUnderWay(reload: reload, current: current, host: "ads.google.com", automatic: automatic)
+    }
+    expect("sign-in under way: a tab on the central page is not loaded over", underWay("accounts.google.com"), true)
+    expect("sign-in under way: not with a path, the automatic sign-in, another page or no tab",
+           underWay("accounts.google.com", reload: true) || underWay("accounts.google.com", automatic: true) || underWay("ads.google.com") || underWay(nil), false)
+
     func always(_ kind: SessionAsk.Kind, _ host: String) -> Bool { SessionAsk(kind: kind, host: host, session: "s").canBeAlways }
     expect("always: reading and clicking", always(.read, "admin.shopify.com") && always(.act, "ads.example.com"), true)
     expect("always: not for one click, a sign-in, a bank or a mailbox", always(.click("Send"), "a.example.com") || always(.signIn, "a.example.com")

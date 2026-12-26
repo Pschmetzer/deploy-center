@@ -134,15 +134,16 @@ logins_propose() {  # <host> <url> <session> <discarded true|false>: a site a se
 }
 
 logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [args…]: one request to the app
-  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> [<text in the same row>] | type <id> <field> <text>"
+  local sub="$1" js="$2" who="$3" id="${4:-}" acc="" path="" field="" text="" url="" host="" new=false re req u="Usage: deploys logins request <id>|https://… [/path] | page <id> [/path] | click <id> <text> [<text in the same row>] | type <id> <field> <text> | show <id>"
   [ "$#" -ge 4 ] && [ -n "$id" ] || die_usage "$u"
   shift 4
   case "$sub" in
     request|page) [ "$#" -le 1 ] || die_usage "$u"; path="${1:-}"; case "$path" in ''|/*) ;; *) die_usage "The path starts with /. $u" ;; esac ;;
     click) [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [ -n "$1" ] || die_usage "$u"; text="$1"; field="${2:-}" ;;
     type) [ "$#" -eq 2 ] && [ -n "$1" ] || die_usage "$u"; field="$1"; text="$2" ;;
+    show) [ "$#" -eq 0 ] || die_usage "$u" ;;
   esac
-  [ "$sub" = page ] || require_write "logins $sub"
+  [ "$sub" = page ] || [ "$sub" = show ] || require_write "logins $sub"
   case "$sub:$id" in request:http://*|request:https://*)
     url="${id%%[?#]*}"; re='^https://([A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]+(/[^[:space:]]*)?$'
     [[ "$url" =~ $re ]] || die "Only a plain https address of a site can be asked for."
@@ -181,6 +182,7 @@ logins_session() {  # <request|page|click|type> <json 0|1> <session name> <id> [
     page) jq -r '"\(.title)\n\(.url)\n\(if .signInForm then "(a password field is on this page: only the person acts here)\n" else "" end)\n\(.text)\(if .truncated then "\n(cut)" else "" end)\(if (.fields | length) > 0 then "\n\nFields: " + (.fields | join(" | ")) else "" end)\(if (.buttons // [] | length) > 0 then "\n\nButtons without a text: " + (.buttons | join(" | ")) else "" end)"' <<<"$XCLAUDE_OUT" ;;
     click) echo "Clicked. See the page: deploys logins page $id" ;;
     type) echo "Typed. Nothing was submitted." ;;
+    show) echo "Shown in Deploy Center: $id" ;;
   esac
 }
 
@@ -256,12 +258,12 @@ logins_account() {  # [<id> <account|-> [--url URL] [--note TEXT]]: which accoun
 }
 
 x_logins_main() {
-  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|page|click|type|handover [<id>] [--session NAME] [--json]" rows e url prof
+  local sub="${1:-list}" js=0 id="" a who="" usage="Usage: deploys logins list|check|account|open|mark|watch|request|page|click|type|show|handover [<id>] [--session NAME] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
   if [ "$sub" = test ]; then declare -F logins_test_main >/dev/null || die "logins test needs lib/logintests.sh next to deploys."; logins_test_main "$@"; return $?; fi
   if [ "$sub" = account ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_account "$@"; return $?; fi
   if [ "$sub" = handover ]; then command -v jq >/dev/null 2>&1 || die "deploys logins needs jq"; logins_handover "$@"; return $?; fi
-  case "$sub" in request|page|click|type)
+  case "$sub" in request|page|click|type|show)
     local args; args=()
     while [ "$#" -gt 0 ]; do
       case "$1" in

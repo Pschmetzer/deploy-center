@@ -55,6 +55,30 @@ enum SessionAccess {
         logins.filter { $0.host == host && (!isCentral(host) || fits($0, account: account)) }
     }
 
+    /// The tab that shows what waits for the person: the session's own tab of this site (also when it stands on a central sign-in
+    /// page now, or on another one it was sent to), else its tab for the central page, else any tab on one of the two.
+    static func shownTab(_ host: String, own: [String: UUID], pages: [(id: UUID, host: String?)]) -> UUID? {
+        let hosts = [host, central(for: host)].compactMap { $0 }
+        return hosts.compactMap { own[$0] }.first { id in pages.contains { $0.id == id } }
+            ?? hosts.compactMap { h in pages.first { $0.host == h }?.id }.first
+    }
+
+    /// Reading a page without a path must not load over a sign-in that is under way on the central page: unless the automatic
+    /// sign-in does that one.
+    static func signInUnderWay(reload: Bool, current: String?, host: String, automatic: Bool) -> Bool {
+        !reload && !automatic && current != nil && current == central(for: host)
+    }
+
+    /// The name a notification gives a site.
+    static func siteName(_ host: String) -> String {
+        WebPolicy.under(host, "google.com") ? "Google" : WebPolicy.under(host, "shopify.com") ? "Shopify" : host
+    }
+
+    /// Where the tab is and whether it still asks for something.
+    static let asking = common + """
+    return {result: 'ok', asks: [...document.querySelectorAll('input[type=password],input[autocomplete=one-time-code]')].some(shown)};
+    """
+
     /// What a session calls itself, safe to show: one short line without control or direction characters.
     static func name(_ text: String?, empty: String? = nil) -> String {
         let bad = CharacterSet.controlCharacters.union(.illegalCharacters).union(.newlines)
@@ -264,7 +288,7 @@ extension NSWindow {
             queue.append(a)
             if queue.count == 1 { startClock(a) }
             if window == nil {
-                NotifyRouter.shared.onAsk = { [weak self] in self?.front() }
+                NotifyRouter.shared.onAsk = { [weak self] in self?.bringUp() }
                 let w = NSWindow()
                 w.setFixedHosting(NSHostingView(rootView: SessionAskView()), min: .zero)
                 w.styleMask = [.titled]; w.title = "Deploy Center"; w.level = .statusBar; w.isReleasedWhenClosed = false
@@ -290,6 +314,9 @@ extension NSWindow {
         w.orderFrontRegardless()
     }
 
+    /// The person clicked the notification: the window, with the app.
+    func bringUp() { front(); NSApp.activate(ignoringOtherApps: true) }
+
     /// The time to answer runs from the moment a question is in front, never past the 12 minutes `deploys` waits.
     private var clocked: Set<UUID> = []
     private func startClock(_ a: SessionAsk) {
@@ -302,7 +329,9 @@ extension NSWindow {
     private func remind(_ a: SessionAsk) {
         Task {
             while waiting[a.id] != nil {
-                Notify.sessionAsk(L("A Claude session waits for you", "Eine Claude-Session wartet auf dich"), a.host + (a.account.isEmpty ? "" : " · " + Demo.mask(a.account)))
+                let what = a.isStore ? L("add the login", "Zugang hinterlegen") : a.kind == .signIn ? L("confirm the sign-in", "Anmeldung bestätigen") : L("answer a session", "einer Session antworten")
+                let site = Demo.mask(SessionAccess.siteName(a.host))
+                Notify.sessionAsk(L("\(site) needs you for a moment", "\(site) braucht dich kurz"), what)
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
         }
@@ -318,6 +347,16 @@ extension NSWindow {
         if let next = queue.first { startClock(next) }
         if queue.isEmpty { window?.close(); window = nil; Notify.remove(NotifyRouter.askCategory) } else { front() }
         c.resume(returning: a)
+    }
+}
+
+/// The sign-ins that wait for the person, each a button to its tab (menu bar and Logins overview).
+struct WaitingLogins: View {
+    @ObservedObject var logins = SessionLogins.shared
+    var body: some View {
+        ForEach(logins.waiting.keys.sorted(), id: \.self) { host in
+            Button(L("\(Demo.mask(SessionAccess.siteName(host))) needs you: show", "\(Demo.mask(SessionAccess.siteName(host))) braucht dich: zeigen")) { logins.show(host) }
+        }
     }
 }
 
@@ -480,6 +519,9 @@ struct SessionAskForm: View {
     /// Automatic hosts where only the person gets further (AutoLogins.todo): not tried again by itself.
     @Published private(set) var stuck: [String: String] = [:]
     private var signingIn: [String: Task<String, Never>] = [:]
+    /// Sites whose tab waits for the person (second factor, a confirmation, a button to press), and the address it waited at.
+    @Published private(set) var waiting: [String: String] = [:]
+    private var watcher: Task<Void, Never>?
     /// Hosts found signed in without a cookie, and when. Counts for a day, then the page is looked at again.
     private var storageSeen: [String: Date] = [:]
 
@@ -532,6 +574,14 @@ struct SessionAskForm: View {
         case "login-request": answer = Self.result(await request(url, SessionAccess.central(for: host) ?? host, session, proposed: req["proposed"] as? Bool ?? false,
                                                                   account: account))
         case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false, account: account)
+        case "login-show":
+            guard show(host) else { return Self.result("no-page") }
+            // A notification only while the tab really asks for something.
+            if let t = shownTab(host), let on = BrowserCredentials.host(t.web.url?.absoluteString ?? "") {
+                let asks = await run(SessionAccess.asking, ["host": on], in: t.web)["asks"] as? Bool == true
+                if SessionAccess.isCentral(on) || asks { needsPerson(host) }
+            }
+            return Self.result("ok")
         case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", row: req["field"] as? String ?? "", host, session))
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
@@ -575,6 +625,69 @@ struct SessionAskForm: View {
         }
     }
 
+    // MARK: waiting for the person
+
+    private var pages: [(id: UUID, host: String?)] {
+        AppBrowser.shared.tabs.map { ($0.id, BrowserCredentials.host($0.web.url?.absoluteString ?? "")) }
+    }
+
+    private func shownTab(_ host: String) -> BrowserTab? {
+        let id = SessionAccess.shownTab(host, own: tabs, pages: pages)
+        return AppBrowser.shared.tabs.first { $0.id == id }
+    }
+
+    /// One notification per site until it is done; a click on it, and the menu bar, open the tab.
+    private func needsPerson(_ host: String) {
+        guard let t = shownTab(host) else { return }
+        let new = waiting[host] == nil
+        waiting[host] = t.web.url?.absoluteString ?? ""
+        if new {
+            NotifyRouter.shared.onLogin = { [weak self] h in _ = self?.show(h) }
+            let site = Demo.mask(SessionAccess.siteName(host))
+            Notify.loginNeeds(L("\(site) needs you for a moment", "\(site) braucht dich kurz"), L("Confirm the account", "Konto bestätigen"), host: host)
+        }
+        guard watcher == nil else { return }
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard let self else { return }
+                await self.lookAtWaiting()
+                if self.waiting.isEmpty { self.watcher = nil; return }
+            }
+        }
+    }
+
+    /// Done once the tab is gone, or has moved on to a page that is no sign-in page and asks for nothing. Never loads anything.
+    private func lookAtWaiting() async {
+        for (host, was) in waiting {
+            if let t = shownTab(host) {
+                lastUse[host] = Date()
+                guard !t.web.isLoading, t.web.url?.absoluteString != was,
+                      let on = BrowserCredentials.host(t.web.url?.absoluteString ?? ""), !SessionAccess.isCentral(on) else { continue }
+                let r = await run(SessionAccess.asking, ["host": on], in: t.web)
+                guard r["asks"] as? Bool == false else { continue }
+                unstick(host)
+                if let central = SessionAccess.central(for: host) { unstick(central) }
+            }
+            waiting[host] = nil
+            Notify.remove(Notify.loginId(host))
+        }
+    }
+
+    /// Brings the window or tab that waits for the person to the front. Loads nothing; false when there is none.
+    @discardableResult func show(_ host: String) -> Bool {
+        if SessionAsks.shared.queue.contains(where: { $0.host == host || $0.host == SessionAccess.central(for: host) }) {
+            SessionAsks.shared.bringUp()
+            return true
+        }
+        // The tab that waits: the app's own, else the one of its central sign-in page.
+        let key = waiting[host] == nil ? SessionAccess.central(for: host).flatMap { waiting[$0] == nil ? nil : $0 } ?? host : host
+        guard let t = shownTab(key) else { return false }
+        AppBrowser.shared.open(); AppBrowser.shared.current = t.id
+        NSApp.activate(ignoringOtherApps: true)
+        return true
+    }
+
     // MARK: the tab
 
     /// The tab sessions use for a host; `load`: go to this address. The tab the person looks at stays in front.
@@ -616,7 +729,7 @@ struct SessionAskForm: View {
         for (host, id) in tabs {
             guard browser.tabs.contains(where: { $0.id == id }) else { tabs[host] = nil; lastUse[host] = nil; continue }
             let idle = now.timeIntervalSince(lastUse[host] ?? .distantPast) > Self.tabIdle
-            guard idle, stuck[host] == nil, signingIn[host] == nil, browser.current != id else { continue }
+            guard idle, stuck[host] == nil, waiting[host] == nil, signingIn[host] == nil, browser.current != id else { continue }
             browser.close(id)
             tabs[host] = nil
             lastUse[host] = nil
@@ -692,6 +805,7 @@ struct SessionAskForm: View {
                 return r == "none" ? "no-form" : r
             }
             stuck[host] = r
+            needsPerson(host)
             if !background { AppBrowser.shared.open(); AppBrowser.shared.current = t.id }
             return "needs-person"
         }
@@ -747,7 +861,9 @@ struct SessionAskForm: View {
         guard BrowserCredentials.matches(page: t.web.url, entry: host) else { return Self.left(host, t.web) ? "signed-in" : "host" }
         let form = (try? await t.web.callAsyncJavaScript(SessionAccess.hasForm, arguments: [:], in: nil, contentWorld: .defaultClient)) as? Bool
         guard form == true else { _ = await lookInStorage(host, t.web); return "none" }
-        return await BrowserLogins.fillAnswer(login, in: t.web)
+        let filled = await BrowserLogins.fillAnswer(login, in: t.web)
+        if ["both", "password", "user"].contains(filled) { needsPerson(host) }
+        return filled
     }
 
     private func page(_ url: URL, _ host: String, _ session: String, reload: Bool, account: String) async -> [String: Any] {
@@ -755,6 +871,12 @@ struct SessionAskForm: View {
         // Without a path the page is read as it is now (after a click), when the tab is still on this host.
         let open = tab(host, load: nil)
         let stay = !reload && BrowserCredentials.matches(page: open?.web.url, entry: host)
+        if let central = SessionAccess.central(for: host),
+           SessionAccess.signInUnderWay(reload: reload, current: BrowserCredentials.host(open?.web.url?.absoluteString ?? ""), host: host,
+                                        automatic: canSignIn(central, account: account)) {
+            needsPerson(host)
+            return Self.result("needs-person")
+        }
         guard let t = tab(host, load: stay ? nil : url) else { return Self.result("failed") }
         await settle(t.web)
         // Signed out, and the site signs in on a central page: once by itself there, then the page that was asked for.
@@ -786,6 +908,15 @@ struct SessionAskForm: View {
                 "buttons": (r["buttons"] as? [String] ?? []).map(LogTools.maskSecrets), "signInForm": r["signIn"] as? Bool ?? false]
     }
 
+    /// A click can send the app's tab to Google or Shopify: the person has to go on there, in a tab they do not see.
+    private func watchForSignIn(_ host: String, _ web: WKWebView) {
+        guard !SessionAccess.isCentral(host) else { return }
+        Task {
+            await settle(web)
+            if SessionAccess.isCentral(BrowserCredentials.host(web.url?.absoluteString ?? "") ?? "") { needsPerson(host) }
+        }
+    }
+
     private func click(_ text: String, row: String, _ host: String, _ session: String) async -> String {
         if let no = await granted(.act, host, session) { return no }
         guard let t = tab(host, load: nil) else { return "no-page" }
@@ -798,7 +929,9 @@ struct SessionAskForm: View {
             case .timeout: return "timed-out"
             }
         }
-        return await run(SessionAccess.click, ["host": host, "wanted": text, "row": row, "expected": label], in: t.web)["result"] as? String ?? "failed"
+        let said = await run(SessionAccess.click, ["host": host, "wanted": text, "row": row, "expected": label], in: t.web)["result"] as? String ?? "failed"
+        if said == "ok" { watchForSignIn(host, t.web) }
+        return said
     }
 
     private func type(_ text: String, into field: String, _ host: String, _ session: String) async -> String {
