@@ -58,6 +58,8 @@ expect "history: rows, newest first" "$(echo "$h" | sed 1d | tr '\t\n' ' |')" "2
 
 : > "$CALLS"; ( deno_cancel alpha rev-alpha-3 ) >/dev/null 2>&1
 expect "cancel: one POST for the app's revision" "$(grep -c '^curl POST .*/revisions/rev-alpha-3/cancel' "$CALLS")" "1"
+c="$(deno_cancel alpha rev-alpha-3 2>/dev/null)"
+expect "cancel: answers with JSON like the other hosts" "$(printf '%s' "$c" | jq -c '[.id, .phase, (.state | type), (.message | type)]' 2>/dev/null)" '["rev-alpha-3","canceled","string","string"]'
 : > "$CALLS"; msg="$( (deno_cancel alpha rev-beta-1) 2>&1 )"; rc=$?
 expect "cancel: a revision of another app is refused, no POST" "$rc:$(grep -c '^curl POST' "$CALLS"):$(grep -c 'not one of alpha' <<< "$msg")" "1:0:1"
 for f in "deno_off alpha" "deno_rollback alpha" "deno_deploy_json alpha"; do
