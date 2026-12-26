@@ -2,7 +2,7 @@
 # lib/x-comment-next.sh — `deploys comment-next <project> [--yes]`: before a deploy, "goes live with the next deploy" as a
 # comment on each pull request that waits (docs/IDEEN-34-markt.md #10). The counterpart of `deploys comment-live`.
 # Never by itself: no deploy calls it. Nothing is written without --yes; observer mode refuses it. One comment per pull
-# request and project (comment-next.json remembers them), so a second run adds none. The list is `changed`'s pendingList
+# request and project (comment-next.json remembers them), so a second run adds none. Exit 1 when a comment failed. The list is `changed`'s pendingList
 # (GitHub only, at most the 100 newest). Sourced by deploys; uses SELF, CONFIG_DIR, require_write, atomic_write, die,
 # die_usage.
 # x-command: comment-next | before a deploy: "goes live with the next deploy" on each waiting pull request (only with --yes, once each) | deploys comment-next <project> [--yes]
@@ -17,7 +17,7 @@ comment_next_todo() {
 }
 
 x_comment_next_main() {
-  local p="" yes=0 rows row count seen todo repo body n k f usage="Usage: deploys comment-next <project> [--yes]"
+  local p="" yes=0 rows row count seen todo repo body n k f failed="" nfail=0 usage="Usage: deploys comment-next <project> [--yes]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;;
@@ -67,6 +67,8 @@ x_comment_next_main() {
       echo "Commented on #$n."
     else
       echo "Could not comment on #$n (may this login write to $repo?)." >&2
+      nfail=$((nfail + 1)); failed="$failed${failed:+, }#$n"
     fi
   done < <(jq -r '.[] | "\(.n)\t\(.key)"' <<<"$todo")
+  [ "$nfail" = 0 ] || { echo "$nfail of $(jq length <<<"$todo") comment(s) failed: $failed. Run it again to retry them." >&2; return 1; }
 }
