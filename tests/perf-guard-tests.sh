@@ -275,7 +275,7 @@ kill "$dummy" 2>/dev/null; rm -f "$fx/psr"
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 
 # --- Docker (a fake docker that only records its calls) ---
-mkdir -p "$tmp/bin"; printf '#!/bin/bash\n[ "$1" = inspect ] && exit 0\necho "$*" >> "%s"\n' "$tmp/docker.calls" > "$tmp/bin/docker"; chmod +x "$tmp/bin/docker"
+mkdir -p "$tmp/bin"; printf '#!/bin/bash\n[ "$1" = inspect ] && { [ ! -f "%s" ]; exit; }\necho "$*" >> "%s"\n' "$tmp/docker.gone" "$tmp/docker.calls" > "$tmp/bin/docker"; chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH" DEPLOYS_PERF_DB_WAIT=0
 j="$(perf docker --json)"
 expect "stacks: the compose project groups its two containers" "$(jq -c '[.[] | [.stack, .running, .total]]' <<<"$j")" '[["shop",2,2],["notes-pg",1,1],["cache-redis",1,1],["old-pg",0,1]]'
@@ -292,6 +292,15 @@ expect "the stopped stack is remembered" "$(jq -r 'keys[0]' "$DEPLOYS_CONFIG/per
 expect "wake: the db first" "$(cat "$tmp/docker.calls")" "start aaaaaaaaaaaa
 start bbbbbbbbbbbb"
 expect "woken stacks are forgotten" "$(jq -r 'length' "$DEPLOYS_CONFIG/perf/docker-stopped.json")" "0"
+# compose down and up again: the remembered ids are gone, the containers there now are started
+echo '{"shop":{"stack":"shop","ids":"cccccccccccc","dbIds":""}}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"; cp "$tmp/docker.calls" "$tmp/docker.kept"; : > "$tmp/docker.calls"
+perf wake shop >/dev/null
+expect "wake: the containers there now, not the remembered ids" "$(tr '\n' ' ' < "$tmp/docker.calls")" "start aaaaaaaaaaaa start bbbbbbbbbbbb "
+# every container removed: no "Started", the record stays
+echo '{"gone":{"stack":"gone","ids":"cccccccccccc","dbIds":""}}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"; touch "$tmp/docker.gone"; : > "$tmp/docker.calls"
+r="$(perf wake gone 2>/dev/null)"; rc=$?
+expect "wake: nothing left is an error, nothing is started" "$rc [$r] $(wc -c < "$tmp/docker.calls" | tr -d ' ') $(jq -r 'keys[0]' "$DEPLOYS_CONFIG/perf/docker-stopped.json")" "1 [] 0 gone"
+rm -f "$tmp/docker.gone"; echo '{}' > "$DEPLOYS_CONFIG/perf/docker-stopped.json"; cp "$tmp/docker.kept" "$tmp/docker.calls"
 expect "no rm, no volume command ever" "$(grep -cE '(^| )(rm|volume|down|prune)( |$)' "$tmp/docker.calls")" "0"
 : > "$tmp/docker.calls"
 echo '{"docker":{"autoStop":true,"always":["notes-pg"]}}' > "$DEPLOYS_CONFIG/perf.json"
