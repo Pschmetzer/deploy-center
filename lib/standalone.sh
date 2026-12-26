@@ -39,21 +39,23 @@ start_note() {
   case "$1" in *"HTTP 000"*|*"HTTP 5"[0-9][0-9]*|*"timed out"*|*"no answer"*)
     echo "It may have started anyway: look at the list before starting another" ;; esac
 }
+# The note "it may have started" is a file next to the caller's lock ($lock, from start_lock): in the config folder, not
+# in a /tmp others may share, and one per project. Each request drops an old one first.
 start_post() {
-  local e rc=0; e="$(mktemp)"
+  local e rc=0 mark="${lock:+$lock.unclear}"; e="$(mktemp)"
+  [ -z "$mark" ] || rm -f "$mark"
   ( "$@" ) 2>"$e" || rc=$?
   cat "$e" >&2
   if [ "$rc" != 0 ]; then
     start_note "$(cat "$e")" >&2
     # Unclear: the lock stays (start_unlock) until it ages out, so a second click cannot start it twice.
-    [ -z "$(start_note "$(cat "$e")")" ] || : > "${TMPDIR:-/tmp}/deploys-unclear.$$"
+    [ -z "$(start_note "$(cat "$e")")" ] || [ -z "$mark" ] || : > "$mark"
   fi
   rm -f "$e"; return "$rc"
 }
 # start_unlock <lock>: drop the lock of a failed start, unless start_post could not tell whether it started.
 start_unlock() {
-  local f="${TMPDIR:-/tmp}/deploys-unclear.$$"
-  if [ -e "$f" ]; then rm -f "$f"; return 0; fi
+  if [ -n "${1:-}" ] && [ -e "$1.unclear" ]; then rm -f "$1.unclear"; return 0; fi
   rm -f "${1:-}"
 }
 

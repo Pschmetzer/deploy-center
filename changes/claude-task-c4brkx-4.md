@@ -1,0 +1,1 @@
+- Security: after a start with no clear answer, the note that keeps the lock now sits next to the lock in the settings folder, not in a shared `/tmp`, and no longer holds another project's lock.
