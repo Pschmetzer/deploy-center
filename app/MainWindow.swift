@@ -112,6 +112,8 @@ struct ContentView: View {
     @AppStorage(FirstStart.key) private var firstStartDone = false
     @State var pathText = ""
     @State var siteText = ""
+    /// The address asked before this project goes live (`Preflight`), in the same question.
+    @State var preflightText = ""
     @State var noteItem: Item?
     @State private var noteUntil: Date?
     @State var noteText = ""
@@ -752,9 +754,10 @@ struct ContentView: View {
         .alert(L("Check after deploy", "Prüfung nach dem Deploy"), isPresented: Binding(get: { pathItem != nil }, set: { if !$0 { pathItem = nil } })) {
             TextField("/health, /api/ping", text: $pathText)
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
+            TextField(L("Before deploying: address that must answer 200 (optional)", "Vor dem Deploy: Adresse, die 200 liefern muss (optional)"), text: $preflightText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
-            Button(L("Save", "Speichern")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
-            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
+            Button(L("Save", "Speichern")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText); Preflight.save(preflightText, for: Store.key(i)) }; pathItem = nil }
+            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText); Preflight.save(preflightText, for: Store.key(i)); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))
@@ -904,8 +907,6 @@ struct ContentView: View {
             }
 
             MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
-            ChatBadge()    // the chat that hands out work (DeployChat.swift)
-            SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             CheckMenu { store.openSettings(.claude, anchor: $0) }   // Codex bug scan and nightly check (CodexScan.swift)
             // The built-in browser with Claude and ChatGPT (AppBrowser), one click from the home screen.
             // Can be switched off under the footer's More menu (it stays while the browser is docked).
@@ -923,9 +924,9 @@ struct ContentView: View {
             .help(L("Shows or hides the browser with Claude and ChatGPT as the right half. Hand a chat to Claude from there.", "Zeigt oder versteckt den Browser mit Claude und ChatGPT als rechte Hälfte. Von dort übergibst du einen Chat an Claude."))
             .accessibilityLabel(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT"))
             }
-            TodoButton(); LoginsButton(); VideoEditorButton()   // Todo.swift, the sign-in state of all apps (Logins.swift), VideoEditor.swift
-            TextField(L("Search", "Suchen"), text: $search,
-                      prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
+            HeaderWindows()   // chat, your list, sign-ins, video and speed mode in one menu (MainWindowParts.swift)
+            // A short prompt that fits a narrow field; the examples are in the help button beside it.
+            TextField(L("Search", "Suchen"), text: $search, prompt: Text(L("Search", "Suchen")))
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 110)
                 .layoutPriority(1)
@@ -1270,6 +1271,7 @@ struct ContentView: View {
         Task {
             defer { startingDeploy = false }
             guard await OwnerCheck.confirmLive(count, critical: critical) else { return }
+            guard await store.preflightOK(allItems.filter { frozen.contains(Store.key($0)) }) else { return }
             if let w = await store.deployWindow(), w.denied {
                 frozenRun = { why in restore(); store.deploySelected(chosen, force: why) }
                 freezeReason = w.reason ?? ""; return
@@ -1932,7 +1934,7 @@ struct ContentView: View {
     }
     private func keyPages() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
-        pathText = store.healthPath(i); siteText = store.siteText(i); pathItem = i
+        pathText = store.healthPath(i); siteText = store.siteText(i); preflightText = Preflight.saved().own[Store.key(i)] ?? ""; pathItem = i
     }
     private func keyBudget() {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canEditBudget(i) else { keyHint(); return }
@@ -2239,6 +2241,7 @@ struct ContentView: View {
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
             onAutofix: store.canFixWithClaude(item) ? { Task { await store.fixWithClaude(item) } } : nil,
+            // Asks about this project only, as "Deploy …" in its menu: the other ticked rows stay ticked and out of it.
             onDeployMerged: item.releasable && !store.observer && !item.state.isActive ? { act(.deployMerged, item) } : nil,
             onPromote: item.staged != nil && !store.observer && !item.state.isActive ? { store.promote(item) } : nil,
             onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil, onRedeploy: ListKeys.canDeploy(item, observer: store.observer) ? { store.pendingAskDeploy = item } : nil,

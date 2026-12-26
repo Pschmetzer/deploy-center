@@ -44,4 +44,15 @@ import CryptoKit
     expect("voice of a German title", TalkVoice.language(of: "Die Anmeldung im Laden reparieren", otherwise: "en-US"), "de-DE")
     expect("voice of an English title", TalkVoice.language(of: "A session waits for your answer", otherwise: "de-DE"), "en-US")
     expect("voice of one word", TalkVoice.language(of: "Shop", otherwise: "de-DE"), "de-DE")
+
+    var w = ButtonWatch()
+    let t0 = Date(timeIntervalSince1970: 0)
+    func watch(_ s: Double, _ on: Bool, _ busy: Bool) -> String { w.take(headphones: on, busy: busy, now: t0.addingTimeInterval(s)) ? "take" : "-" }
+    expect("button: none without headphones", watch(0, false, false), "-")
+    expect("button: taken when headphones come", watch(10, true, false), "take")
+    expect("button: once is enough", watch(20, true, false) + watch(200, true, false), "--")
+    expect("button: left to the music", watch(210, true, true), "-")
+    expect("button: a short pause is the music's", watch(220, true, false) + watch(270, true, false), "--")
+    expect("button: back after a quiet minute", watch(280, true, false), "take")
+    expect("button: music while they connect", watch(290, false, false) + watch(300, true, true) + watch(310, true, false) + watch(370, true, false), "---take")
 }

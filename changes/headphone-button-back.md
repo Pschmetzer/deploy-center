@@ -1,0 +1,1 @@
+- Mac app: the play button of the headphones comes back to the chat by itself when headphones connect and a minute after music ended.

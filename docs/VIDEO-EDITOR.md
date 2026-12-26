@@ -8,7 +8,7 @@ same file.
 
 ## Open it
 
-- **Video Editor …** in the menu bar menu or the app's menus (⌃⌘V), or the “Video” button.
+- **Video Editor …** in the menu bar menu or the app's menus (⌃⌘V), or **Windows → Video editor** in the main window.
 - The start page: **New cut from videos …**, **From a template** (Reel 9:16, product video 16:9, explainer 16:9),
   **Open …**, the recent cuts, and folders to look in for cuts.
 - A link: `deploycenter://video?path=/Users/me/film/edit_decisions.json` (URL-encode the path).

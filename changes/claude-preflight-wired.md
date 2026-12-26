@@ -1,0 +1,1 @@
+- A pre-check before a live deploy: set an address for all projects (Settings › Deploy) or one project ("Check after deploy"). If it does not answer 200, the app asks before it deploys.
