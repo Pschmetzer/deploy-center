@@ -858,9 +858,11 @@ struct Row: View {
                 // A preview is not live: it says so, in blue.
                 if item.previewId != nil {
                     Label(L("Preview ready", "Vorschau fertig"), systemImage: "eye.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
+                    TermHelp(terms: RowHints.terms(state: item.state, preview: true, rolledBack: false))
                 } else if item.rolledBack {
                     Label(L("Rolled back", "Zurückgerollt") + (item.rolledBackNote.map { " " + $0 } ?? ""), systemImage: "arrow.uturn.backward.circle.fill")
                         .foregroundStyle(Color.infoText).font(.caption.weight(.semibold)).lineLimit(1).help(Demo.scrub(item.rolledBackNote ?? "", items: [item]))
+                    TermHelp(terms: RowHints.terms(state: item.state, preview: false, rolledBack: true))
                 } else {
                     Label(RowHints.liveText(since: item.lastAt), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText).font(.caption.weight(.semibold))
                 }
@@ -874,9 +876,13 @@ struct Row: View {
                 }
             }
         case .skipped(let msg):
-            Label(L("Skipped", "Übersprungen"), systemImage: "forward.circle.fill")
-                .foregroundStyle(.secondary).font(.caption.weight(.semibold))
-                .help(Demo.scrub(msg, items: [item]))
+            HStack(spacing: 4) {
+                Label(L("Skipped", "Übersprungen"), systemImage: "forward.circle.fill")
+                    .foregroundStyle(.secondary).font(.caption.weight(.semibold))
+                    .help(Demo.scrub(msg, items: [item]))
+                let words = RowHints.terms(state: item.state, preview: false, rolledBack: false)
+                if !words.isEmpty { TermHelp(terms: words) }
+            }
         case .failed(let msg):
             HStack(spacing: 4) {
                 Label(Store.isUnknownEnd(msg) ? L("Status unknown", "Status unbekannt") : L("Failed", "Fehlgeschlagen"),

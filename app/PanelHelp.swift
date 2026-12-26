@@ -69,6 +69,28 @@ enum HelpTopic: String, CaseIterable, Identifiable {
     }
 }
 
+/// A small "?" beside a word of the trade: one sentence about it (shared/Glossary.swift).
+struct TermHelp: View {
+    let terms: [GlossaryTerm]
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown.toggle() } label: { Image(systemName: "questionmark.circle") }
+            .buttonStyle(.borderless)
+            .help(L("What does this word mean?", "Was bedeutet dieses Wort?"))
+            .accessibilityLabel(L("Explain: ", "Erklären: ") + terms.map { $0.title(german: isGerman) }.joined(separator: ", "))
+            .popover(isPresented: $shown, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(terms) { t in
+                        Text(t.title(german: isGerman)).font(.headline)
+                        Text(t.text(german: isGerman)).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(14).frame(width: 300)
+            }
+    }
+}
+
 /// The "?" button and its popover.
 struct HelpButton: View {
     let topic: HelpTopic

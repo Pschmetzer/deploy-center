@@ -1,0 +1,1 @@
+- A "?" beside Rollback, Preview and Ignore command explains the word in one sentence (Mac: rows and the deploy question; iPhone: project page).

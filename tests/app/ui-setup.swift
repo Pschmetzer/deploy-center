@@ -57,6 +57,17 @@ func suite_ui_setup() {
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
+    // The glossary's "?": every term has an entry in both glossaries, and the row knows which word it shows.
+    for (lang, file) in [("en", "docs/GLOSSARY.md"), ("de", "docs/GLOSSARY.de.md")] {
+        let doc = (try? String(contentsOfFile: file, encoding: .utf8)) ?? ""
+        expect("glossary: every term is in \(file)", GlossaryTerm.allCases.filter { !doc.contains("\n## " + (lang == "en" ? $0.heading.en : $0.heading.de) + "\n") }.map(\.rawValue), [String]())
+    }
+    expect("glossary: one sentence each", GlossaryTerm.allCases.allSatisfy { t in [true, false].allSatisfy { t.text(german: $0).hasSuffix(".") && !t.text(german: $0).dropLast().contains(". ") } }, true)
+    expect("row words: preview, rollback, ignore command, none", [
+        RowHints.terms(state: .done(nil), preview: true, rolledBack: false), RowHints.terms(state: .done(nil), preview: false, rolledBack: true),
+        RowHints.terms(state: .skipped("Skipped or canceled by Vercel (Ignored Build Step?)"), preview: false, rolledBack: false),
+        RowHints.terms(state: .done(nil), preview: false, rolledBack: false)].map { $0.map(\.rawValue) },
+        [["preview"], ["rollback"], ["ignoreCommand"], [String]()])
     // The first start's two questions: prefilled from what was found, and three steps from the answers.
     expect("first start: found hosts and the extra ones are ticked", FirstStartPlan.prefill(found: ["vercel"], enabled: ["vercel", "render", "netlify"]).sorted(), ["netlify", "vercel"])
     expect("first start: nothing found keeps what is on", FirstStartPlan.prefill(found: [], enabled: ["vercel", "render"]).sorted(), ["render", "vercel"])

@@ -100,6 +100,7 @@ struct DetailActionSection: View {
                 if !store.offline && !asks.busy, !asks.canRollBack(p, store), let why = asks.rollbackBlocked(p, store) {
                     ReasonText(text: L("Roll back is off: ", "Zurückrollen ist aus: ") + why)
                 }
+                TermHelp(term: .rollback)
                 Button { showHow = true } label: { Label(L("How it is confirmed", "So wird bestätigt"), systemImage: "info.circle") }
                     .buttonStyle(.borderless)
                     .popover(isPresented: $showHow) {

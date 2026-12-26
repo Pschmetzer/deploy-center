@@ -33,7 +33,7 @@ A Vercel deployment with its own URL that does not replace production. `deploys 
 Production goes back to the deploy that was live before the current one. Deploy Center skips an older deploy of the same commit, so a rollback really changes what is live.
 
 ## Ignored Build Step
-A Vercel project setting (Settings → Build and Deployment → Ignored Build Step) with a command that decides whether a build runs. If the command exits with 0, Vercel skips the build. In a monorepo, `git diff --quiet HEAD^ HEAD -- .` skips a build when nothing in the project's folder changed. The app then says "Skipped or canceled by Vercel (Ignored Build Step?)".
+A Vercel project setting (Settings → Build and Deployment → Ignored Build Step), also called an ignore command, with a command that decides whether a build runs. If the command exits with 0, Vercel skips the build. In a monorepo, `git diff --quiet HEAD^ HEAD -- .` skips a build when nothing in the project's folder changed. The app then says "Skipped or canceled by Vercel (Ignored Build Step?)".
 
 ## Blueprint
 Render's infrastructure as code: services described in a `render.yaml` in the repo. With **auto-sync** on, Render applies the file again on a push, which can turn auto-deploy back on. Add `autoDeployTrigger: off` to each service in the file.
