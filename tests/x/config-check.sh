@@ -29,6 +29,8 @@ has "render: autoDeploy on line 4" "$o" "render.yaml:4  autoDeploy: true"
 has "render: instances" "$o" "render.yaml:5  more than one instance"
 has "render: --no-cache" "$o" "render.yaml:6  the build command throws the cache away"
 has "netlify: no ignore" "$o" 'netlify.toml  no "ignore"'
+expect "--exit-zero with findings" "$(cli config-check "$p" --exit-zero >/dev/null; echo $?)" "0"
+has "--exit-zero still lists the findings" "$(cli config-check "$p" --exit-zero)" "render.yaml:4  autoDeploy: true"
 expect "json" "$(cli config-check "$p" --json | jq -c '[(.findings | length), .files]')" "[8,3]"
 q="$tmp/clean"; mkdir -p "$q"; printf '{"ignoreCommand":"git diff --quiet HEAD^ HEAD -- ."}\n' > "$q/vercel.json"
 has "a clean file" "$(cli config-check "$q")" "No cost trap found"; expect "exit 0 when clean" "$(cli config-check "$q" >/dev/null; echo $?)" "0"
