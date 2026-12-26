@@ -180,7 +180,7 @@ extension ContentView {
                 noteText = store.note(item) ?? ""; noteItem = item
             }
             Button(L("Pages to check after deploy …", "Seiten für die Prüfung nach dem Deploy …")) {
-                pathText = store.healthPath(item); siteText = store.siteText(item); pathItem = item
+                pathText = store.healthPath(item); siteText = store.siteText(item); preflightText = Preflight.saved().own[Store.key(item)] ?? ""; pathItem = item
             }
             if item.platform == .vercel {
                 Button(L("Monthly budget …", "Monatsbudget …")) {

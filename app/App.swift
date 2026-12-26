@@ -43,6 +43,7 @@ struct SettingsView: View {
     @AppStorage("refreshMinutes") private var refreshMinutes = 15
     @State private var language = AppLanguage.chosen
     @AppStorage("maxParallel") private var maxParallel = 3
+    @AppStorage(Preflight.globalKey) private var preflightURL = ""
     @AppStorage("reminderHour") private var reminderHour = 0
     @AppStorage("reminderWeekdays") private var reminderWeekdays = false
     @AppStorage("summaryHour") private var summaryHour = 0
@@ -601,6 +602,9 @@ struct SettingsView: View {
                 ForEach(SettingsChoice.maxParallel, id: \.self) { Text("\($0)").tag($0) }
             }
             PlatformLimitPickers()
+            TextField(L("Check before a live deploy (address)", "Vorab-Prüfung vor dem Live-Deploy (Adresse)"), text: $preflightURL, prompt: Text(verbatim: "https://staging.example.com/health"))
+                .help(L("Must answer 200, else the app asks before it deploys. Empty: no check. A project can have its own address (row menu, check after deploy).",
+                        "Muss 200 liefern, sonst fragt die App vor dem Deploy. Leer: keine Prüfung. Ein Projekt kann eine eigene Adresse haben (Zeilenmenü, Prüfung nach dem Deploy)."))
             Picker(L("Wait before a deploy starts", "Warten, bevor ein Deploy startet"), selection: $undoSeconds) {
                 Text(L("No wait", "Nicht warten")).tag(0)
                 ForEach(SettingsChoice.undoSeconds.filter { $0 > 0 }, id: \.self) { Text(L("\($0) seconds (cancel possible)", "\($0) Sekunden (Abbrechen möglich)")).tag($0) }
