@@ -160,6 +160,7 @@ How the app talks to them:
 | Key and limit health | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (host and fingerprint of keys you reported as known, never a key), `providerLoadedAt`, `keyHealth.reminderAt`, `keyHealth.expiry.` + host (when a token ends), `keyExpiryNoted.` + host (which reminder was given), `keyStrict.` + key (whether a key was saved under strict protection) | app preferences | with the key; "Remove all keys" |
 | Setup and tour state | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `adminCardClosed`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
 | Background and widget timing | `backgroundLastRun`, `widgetReloadAt` | app preferences | overwritten |
+| Headphone talk settings | `talkLanguage`, `talkMusic`, `talkHeadsetMic` (language, music and microphone choice; no audio, no text) | app preferences | delete the app |
 | Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings and the result of the security check) | app preferences, set by iOS | with the MDM profile |
 
 "Remove all keys" is Settings → "Remove all keys from this device": it also clears the list, the caches, the widget

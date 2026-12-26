@@ -1,5 +1,5 @@
-// Deploy Center — "Your list": everything that waits for a person, to tick off (deploys todo, lib/x-todo.sh). A chip in the
-// main window says how many are open.
+// Deploy Center — "Your list": everything that waits for a person, to tick off (deploys todo, lib/x-todo.sh). The "Windows"
+// menu of the main window says how many are open.
 
 import SwiftUI
 
@@ -51,26 +51,6 @@ struct TodoList: Decodable {
             if !Demo.on, Date().timeIntervalSince1970 - (list?.refreshed ?? 0) > 900 { await run(["refresh"], timeout: 300) }
             try? await Task.sleep(nanoseconds: 120_000_000_000)
         }
-    }
-}
-
-struct TodoButton: View {
-    @ObservedObject private var todo = TodoStore.shared
-    @Environment(\.openWindow) private var openWindow
-    var body: some View {
-        let n = todo.list?.open ?? 0
-        Button { openWindow(id: "todo") } label: {
-            HStack(spacing: 5) {
-                Image(systemName: todo.list?.auto?.on == true ? "sparkles" : "checklist")
-                Text(n == 0 ? L("Your list", "Deine Liste") : L("Your list: \(n)", "Deine Liste: \(n)")).lineLimit(1)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Capsule().fill((n == 0 ? Color.accentColor : .orange).opacity(0.18)))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain).fixedSize()
-        .help(L("What waits for you, to tick off.", "Was auf dich wartet, zum Abhaken."))
-        .task { await todo.watch() }
     }
 }
 
