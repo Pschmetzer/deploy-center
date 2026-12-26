@@ -171,6 +171,8 @@ clean_main() {
         for d in $CLEAN_DIRS; do
           [ -d "$wt/$d" ] && [ ! -L "$wt/$d" ] || continue
           [ "$d" != .output ] || [ -f "$wt/package.json" ] || continue   # a general name: only next to what builds it
+          # A checkout inside one of the framework folders (a publish repo in .output) is someone's work: it stays.
+          case "$d" in .nuxt|.output|.svelte-kit|.angular|.parcel-cache) ! disk_found "$wt/$d" -name .git || continue ;; esac
           git -C "$wt" check-ignore -q "$d" 2>/dev/null || continue
           [ -z "$(git -C "$wt" ls-files -- "$d" 2>/dev/null | head -n 1)" ] || continue
           kb="$(disk_kb "$wt/$d")"

@@ -64,6 +64,8 @@ lists_output() { cli clean --root "$tmp/root" --json | jq '[.items[]|select(.wha
 expect ".output without a package.json stays" "$(lists_output)" 0
 echo '{}' > "$tmp/root/shop-open/package.json"; old "$tmp/root/shop-open"
 expect ".output next to a package.json goes" "$(lists_output)" 1
+git init -q "$tmp/root/shop-open/.output/public"; old "$tmp/root/shop-open"
+expect ".output with a checkout inside stays" "$(lists_output)" 0
 rm -rf "$tmp/root/shop-open/.nuxt" "$tmp/root/shop-open/.angular" "$tmp/root/shop-open/.output" "$tmp/root/shop-open/package.json"; old "$tmp/root/shop-open"
 expect "tracked build/ is not listed" "$(echo "$out" | jq '[.items[]|select(.what=="build")]|length')" 0
 expect "fresh worktree left alone" "$(echo "$out" | jq '[.items[]|select(.path|test("fresh"))]|length')" 0

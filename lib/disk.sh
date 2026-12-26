@@ -329,6 +329,8 @@ disk_deps_old() {
       { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name .nuxt -o -name .output -exec sh -c '[ -f "${1%/*}/package.json" ]' _ {} \; -o -name .svelte-kit -o -name .angular -o -name .parcel-cache -o -name __pycache__ -o -name target -exec sh -c '[ -f "${1%/*}/Cargo.toml" ]' _ {} \; -o -name .build -exec sh -c '[ -f "${1%/*}/Package.swift" ]' _ {} \; \) -prune ! -path $'*\n*' -print || true; } |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
+          # A checkout inside one of the framework folders (a publish repo in .output) is someone's work: it stays.
+          case "${d##*/}" in .nuxt|.output|.svelte-kit|.angular|.parcel-cache) ! disk_found "$d" -name .git || continue ;; esac
           # A repo nested in this one is judged on its own (clean_recent above): its folders are not this repo's.
           [ "$(git -C "${d%/*}" rev-parse --show-toplevel 2>/dev/null)" = "$rp" ] || continue
           git -C "$repo" check-ignore -q "${d#"$repo"/}" 2>/dev/null || continue
