@@ -90,6 +90,11 @@ done
 { grep -rlE --null 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(DEPLOYS_VERSION: \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$new\"#" "$ex" && rm -f "$ex.bak"
 done
+# A Jenkinsfile writes it DEPLOYS_VERSION = 'x.y.z', the Ansible role deploys_version: "x.y.z"; scripts/check-release.py
+# checks every one of these.
+{ grep -rlE --null "DEPLOYS_VERSION = '[0-9]+\.[0-9]+\.[0-9]+'|^deploys_version: \"[0-9]+\.[0-9]+\.[0-9]+\"" examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
+  sed -i.bak -E -e "s#(DEPLOYS_VERSION = ')[0-9]+\.[0-9]+\.[0-9]+'#\1$new'#" -e "s#^(deploys_version: \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$new\"#" "$ex" && rm -f "$ex.bak"
+done
 # The MCP server and the Claude Code plugin ship inside the app, so they carry its version.
 # (The VS Code and Raycast extensions are published on their own, with their own changelogs.)
 set_json_version() {

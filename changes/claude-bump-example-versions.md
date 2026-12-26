@@ -1,0 +1,1 @@
+- The Jenkins and Ansible examples pin the current release again; a release now moves every pin in the examples and checks them.
