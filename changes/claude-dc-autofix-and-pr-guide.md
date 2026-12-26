@@ -1,0 +1,1 @@
+- Docs: the Autofix and pull request guides now say that auto-merge also merges Autofix fixes without a review, name the default caps, the preview build and when speed mode deploys.
