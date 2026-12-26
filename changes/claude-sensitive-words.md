@@ -1,0 +1,1 @@
+- Sessions that may click in the built-in browser now ask before buttons such as Unpublish, Unsubscribe, Uninstall, Approve, Accept, Merge, Block, Freigeben, Genehmigen or Zustimmen.
