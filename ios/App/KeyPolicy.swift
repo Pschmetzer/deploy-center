@@ -7,6 +7,14 @@
 import Foundation
 
 enum KeyPolicy {
+    // MARK: Writing the keys again (the switch "Strict protection")
+
+    /// Writes every key that is there once more: its protection is set at writing. Every one is tried, also after one
+    /// that was refused; false when any was not written. A key that <read> does not give is left as it is.
+    static func rewrite<K>(_ keys: [K], read: (K) -> String?, write: (K, String) -> Bool) -> Bool {
+        keys.compactMap { k in read(k).map { write(k, $0) } }.allSatisfy { $0 }
+    }
+
     // MARK: The kind of a token (501, 502, 525)
 
     /// What a token is, read from its prefix alone. Only the kind is kept, never the rest of the value.

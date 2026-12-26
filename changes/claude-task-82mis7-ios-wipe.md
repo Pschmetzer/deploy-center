@@ -1,0 +1,1 @@
+- iPhone: new tests for what "Hand the device back" deletes, the strict key protection rewrite and the role change note.

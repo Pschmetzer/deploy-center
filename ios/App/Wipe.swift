@@ -31,6 +31,10 @@ enum Wipe {
              suites: suites, files: files)
     }
 
+    /// Empties every keychain entry of the plan with <delete> (false: it failed). Every one is tried, also after one
+    /// that failed; answers with how many stayed, which the report says.
+    static func deleteKeys(_ p: Plan, delete: (String) -> Bool) -> Int { p.keychain.filter { !delete($0) }.count }
+
     /// Said afterwards (Art. 17): what went, and what did not.
     static func report(_ p: Plan, auditKept: Bool, keysFailed: Int) -> String {
         var out = L("Deleted from this iPhone: \(p.keychain.count - keysFailed) keychain entries, \(p.defaults.count) settings, the saved list, histories, logs and notes.",

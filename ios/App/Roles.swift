@@ -65,6 +65,13 @@ enum Roles {
         }
     }
 
+    /// What RoleWatch does with the role last seen (as stored) and the role now. save: note the new one. from: the
+    /// old role, when the person is to be told; nil on the first start and when nothing changed.
+    static func change(seen: String?, now: Role) -> (save: Bool, from: Role?) {
+        let old = seen.flatMap(Role.init(rawValue:))
+        return old == now ? (false, nil) : (true, old)
+    }
+
     /// Every action that changes something on a host or takes data off the phone (idea B83).
     enum Action: String, CaseIterable {
         case deploy, preview, rollback, cancel, promote, redeploy, bulkDeploy, exportData, changePolicy

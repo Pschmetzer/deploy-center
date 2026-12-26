@@ -269,7 +269,7 @@ struct SettingsView: View {
     /// The protection of a key is set when it is written: write each one again.
     func rewriteKeys() {
         Keychain.lastFailure = nil
-        let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
+        let ok = KeyPolicy.rewrite(Key.allCases, read: { store.ownToken($0) }, write: { store.setOwnToken($0, $1) })
         if !ok { saveFailed = true; return }
         AuditTrail.record(.init(at: Date(), event: .keysRewritten, platform: "iPhone", name: "", detail: "strict key protection switched"))
     }

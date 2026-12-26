@@ -8,6 +8,14 @@ func runKeyPolicyTests() {
     let now = Date(timeIntervalSince1970: 1_798_000_000)   // 2026-12-23 04:26 UTC
     let day: TimeInterval = 86_400
 
+    // The switch "Strict protection": every key that is there is written again, also after one was refused.
+    var written: [String] = []
+    let kept = ["a": "1", "c": "3", "d": "4"]
+    let all = KeyPolicy.rewrite(["a", "b", "c", "d"], read: { kept[$0] }, write: { k, v in written.append(k + v); return k != "c" })
+    check(written == ["a1", "c3", "d4"] && !all, "keys: rewrite tries every key there is and says when one was refused")
+    check(KeyPolicy.rewrite(["a", "b"], read: { kept[$0] }, write: { _, _ in true }) && KeyPolicy.rewrite(["b"], read: { kept[$0] }, write: { _, _ in false }),
+          "keys: nothing to write is no failure")
+
     // Kind from the prefix (501, 502, 525)
     check(KeyPolicy.kind(of: "ghp_" + String(repeating: "a", count: 36)) == .githubClassic, "keys: ghp_ is a classic GitHub token")
     check(KeyPolicy.kind(of: " github_pat_11AAAA_bbbb ") == .githubFineGrained, "keys: github_pat_ is fine-grained (spaces around ignored)")
