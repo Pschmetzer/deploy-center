@@ -17,7 +17,7 @@ file "{\"freeze\":[{\"holidays\":\"de\"}],$web}"
 expect "DE: a regional day is open" "$(denied)" ""
 file "{\"projects\":{\"web\":{\"freeze\":{\"holidays\":\"DE-BY\",\"reason\":\"office closed\",\"tz\":\"Europe/Berlin\"}}}}"
 has "a project's entry, with its reason and zone" "$(denied)" 'freeze "office closed" (until 2027-05-27 Europe/Berlin'
-for bad in '{"holidays":"DE-XX"}' '{"holidays":"DE-BY","from":"2030-01-01","to":"2030-01-02"}' '{"holidays":true}' '{"holidays":"DE\\n"}' '{"holidays":"DE","reason":123}'; do
+for bad in '{"holidays":"DE-XX"}' '{"holidays":"DE-BY","from":"2030-01-01","to":"2030-01-02"}' '{"holidays":true}' '{"holidays":"DE\n"}' '{"holidays":"DE","reason":123}'; do
   file "{\"freeze\":$bad,$web}"
   has "cannot be read: closed, not open ($bad)" "$(DEPLOYS_NOW='fri 10:00 2027-05-28' denied)" "cannot be read"
 done
