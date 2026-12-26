@@ -1,13 +1,14 @@
 # shellcheck shell=bash
 # lib/x-failing.sh — `deploys failing [--json]`: only the projects that fail right now, from the journal (only pull requests
-# in it are checked on GitHub): a project fails when its newest start or failure is a failure. With the time since and the reason.
+# in it are checked on GitHub, and the answer is kept a few minutes): a project fails when its newest start or failure is a failure. With the time since and the reason.
 #
-# Exit 1 when one fails, so a cron job, a shell prompt or a CI step can ask in a few milliseconds. `deploys status` asks the
+# Exit 1 when one fails, so a cron job, a shell prompt or a CI step can ask it
+# (milliseconds, unless GitHub has to be asked about a failing pull request). `deploys status` asks the
 # platforms (slow, needs keys); `deploys handover` is a report. A failure acknowledged with `deploys ack` is marked;
 # --unacked leaves it out (and out of the exit code). Each project names its owner (`deploys owners`) and the answer who
 # is on call today (`deploys oncall`), where those are set (IDEEN-21-cli-b #2). Read-only. Sourced by deploys; uses journal_file,
 # INSIGHTS_JQ (lib/insights.sh), die and die_usage.
-# x-command: failing | the projects that fail right now (newest start or failure is a failure), offline; exit 1 when one does | deploys failing [--unacked] [--all] [--json]
+# x-command: failing | the projects that fail right now (newest start or failure is a failure), from the journal; exit 1 when one does | deploys failing [--unacked] [--all] [--json]
 
 # failing_from <now> [unacked]: stdin is the journal.
 # {failing, acknowledged, projects:[{project, platform, name, failedAt, sinceHours, detail, ack:{at, text}|null}]}
@@ -78,15 +79,32 @@ failing_human() {
 
 # A pull request merged or closed elsewhere leaves nothing in the journal: GitHub is asked, only for the pull requests
 # listed (at most 20); no answer keeps the row. Everything else stays offline.
+# The answers are kept in failing-prs.json, so a shell prompt or cron job does not wait for gh every time: "merged" for
+# good, everything else (no answer too) for DEPLOYS_FAILING_PR_TTL seconds (300).
 failing_open_prs() {  # failing_open_prs <failing JSON>
-  local out="$1" n st
+  local out="$1" n st f="$CONFIG_DIR/failing-prs.json" c='{}' new="" now ttl="${DEPLOYS_FAILING_PR_TTL:-300}"
   command -v gh >/dev/null 2>&1 || { printf '%s\n' "$out"; return 0; }
+  case "$ttl" in ''|*[!0-9]*) ttl=300 ;; esac
+  now="$(date +%s)"
+  [ ! -s "$f" ] || c="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || c='{}'
+  [ -n "$c" ] || c='{}'
   while IFS= read -r n; do
     [[ "$n" =~ ^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#([0-9]+)$ ]] || continue
-    st="$(perl -e 'alarm 10; exec @ARGV' gh pr view "${BASH_REMATCH[2]}" --repo "${BASH_REMATCH[1]}" --json state -q .state </dev/null 2>/dev/null)" || continue
+    st="$(jq -r --arg n "$n" --argjson now "$now" --argjson ttl "$ttl" '.[$n] | objects | select(.state == "MERGED" or ((.at // 0) > $now - $ttl and (.at // 0) <= $now)) | .state // empty' <<<"$c" 2>/dev/null)" || st=""
+    if [ -z "$st" ]; then
+      st="$(perl -e 'alarm 10; exec @ARGV' gh pr view "${BASH_REMATCH[2]}" --repo "${BASH_REMATCH[1]}" --json state -q .state </dev/null 2>/dev/null)" || st=""
+      case "$st" in MERGED|CLOSED|OPEN) ;; *) st="UNKNOWN" ;; esac
+      new="$new$n $st"$'\n'
+    fi
     case "$st" in MERGED|CLOSED) out="$(jq -c --arg n "$n" '.projects |= map(select(.name != $n or .platform != "github"))
       | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$out")" ;; esac
   done < <(jq -r '[.projects[] | select(.platform == "github") | .name][0:20][]' <<<"$out")
+  if [ -n "$new" ]; then
+    mkdir -p "$CONFIG_DIR" 2>/dev/null
+    # Entries older than a month go: their pull requests left the list long ago.
+    c="$(printf '%s' "$new" | jq -cRs --argjson c "$c" --argjson now "$now" 'reduce (split("\n")[] | select(length > 0) | split(" ")) as $l
+      ($c | with_entries(select((.value.at? // 0) > $now - 2592000)); .[$l[0]] = {state: $l[1], at: $now})' 2>/dev/null)" && printf '%s\n' "$c" | atomic_write "$f" 2>/dev/null
+  fi
   printf '%s\n' "$out"
 }
 

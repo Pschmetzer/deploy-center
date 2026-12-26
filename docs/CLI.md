@@ -226,7 +226,7 @@ deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [-
 deploys by-platform [--days 30] [--json]   # per platform: projects, deploys, failures, failure rate and the median build time (from the journal; reads only)
 deploys bursts [--days 90] [--factor 3] [--min 5] [--json]   # days (UTC) with 3x the usual number of deploys or more, with their failures and projects (from the journal; reads only)
 deploys pairs [--days 90] [--within 10m] [--min 3] [--json]   # projects that are often deployed within minutes of each other, as candidates for deploys group (from the journal; reads only)
-deploys failing [--unacked] [--all] [--json]    # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt); projects you ignore or their host no longer has are left out (`--all` shows them)
+deploys failing [--unacked] [--all] [--json]    # the projects whose newest start or failure is a failure, with the time since and the reason; from the journal, only failing pull requests are checked on GitHub (answer kept 5 minutes), exit 1 when one fails (for cron and the shell prompt); projects you ignore or their host no longer has are left out (`--all` shows them)
 deploys ack my-project "looking at the lockfile"   # acknowledge a failure (one journal line); failing and handover show it, failing --unacked leaves it out; a new failure needs a new ack
 deploys journal-check [--limit 50] [--json]   # the journal checked line by line: no JSON, empty, missing fields, no ISO time, in the future, unknown result, out of order, written twice; exit 1 on a problem (changes nothing)
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
@@ -1155,6 +1155,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |
 | `DEPLOYS_NO_SHIP` | `1`: a start writes no pull request list into the journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two calls (2), `1` to leave the local checkouts out of the owners |
+| `DEPLOYS_FAILING_PR_TTL` | `deploys failing`: seconds before GitHub is asked again about a failing pull request that is not merged (300) |
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | The MCP server (`integrations/mcp`), not the CLI: what an agent may deploy (see its README). `deploys mcp-policy` narrows it for every client |
 | `DEPLOYS_MCP_SERVER` | The `server.mjs` that `deploys mcp` runs, instead of the one of the app or the checkout |
 | `DEPLOYS_DISK_FIND_SECS` | seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted |

@@ -320,7 +320,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_flaky(days?)` | `deploys flaky --json` | Projects where a retry helped. Read-only. |
 | `deploys_window()` | `deploys window next --json` | Open or closed now, and the next change. Read-only. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Outages with start, end and length; `open` for those still going. Read-only. |
-| `deploys_failing(unacked?)` | `deploys failing --json` | What fails right now, from the journal, offline. Read-only. |
+| `deploys_failing(unacked?)` | `deploys failing --json` | What fails right now, from the journal (failing pull requests are checked on GitHub). Read-only. |
 | `deploys_sentry_list()` | `deploys sentry list --json` | Which projects report their deploys to Sentry. Read-only. |
 | `deploys_vitals(project, runs?)` | `deploys vitals <project> --json` | Lighthouse now against the kept measurement: what got worse. Saves nothing. |
 | `deploys_provider_status(all?)` | `deploys provider-status --json` | Trouble at a host or GitHub right now, from their status pages. Read-only, framed as untrusted data. |

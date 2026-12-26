@@ -69,7 +69,7 @@ claims.json claude-account.json claude-auth-kept.json claude-prices.json claude-
 claude-usage.json claude.json clean.json cloud-move.json cloudflare.json codex-fixall.json codex-fixes.json
 codex-settings.json codex-state.json comment-live.json comment-next.json compact.json companion-sync.json
 deploy-at.json deps-cache.json dispatch-state.json dispatch.json dns-watch.json dora-cache.json
-failed-shas.json focus.json hook-state.json hooks.json latest.json leaks-state.json loadguard-state.json
+failed-shas.json failing-prs.json focus.json hook-state.json hooks.json latest.json leaks-state.json loadguard-state.json
 login-items.json logins-state.json logins.json main-check-config.json main-check.json mcp-shared-prev.json
 merges-cache.json models.json muted-errors.json night-queue.json nightly-tests.json notify-state.json
 opus-saver.json overlap-state.json page-weight.json pr-size-cache.json prepared.json prisma-heal.json

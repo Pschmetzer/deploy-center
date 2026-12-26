@@ -322,7 +322,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_flaky(days?)` | `deploys flaky --json` | Projekte, bei denen ein erneuter Versuch half. Nur lesend. |
 | `deploys_window()` | `deploys window next --json` | Jetzt offen oder zu, und die nächste Änderung. Nur lesend. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Ausfälle mit Beginn, Ende und Dauer; `open` für die, die noch andauern. Nur lesend. |
-| `deploys_failing(unacked?)` | `deploys failing --json` | Was gerade fehlschlägt, aus dem Journal, offline. Nur lesend. |
+| `deploys_failing(unacked?)` | `deploys failing --json` | Was gerade fehlschlägt, aus dem Journal (gescheiterte Pull Requests werden bei GitHub geprüft). Nur lesend. |
 | `deploys_sentry_list()` | `deploys sentry list --json` | Welche Projekte ihre Deploys an Sentry melden. Nur lesend. |
 | `deploys_vitals(project, runs?)` | `deploys vitals <Projekt> --json` | Lighthouse jetzt gegen die gespeicherte Messung: was schlechter wurde. Speichert nichts. |
 | `deploys_provider_status(all?)` | `deploys provider-status --json` | Störungen bei einem Hoster oder GitHub jetzt, von deren Statusseiten. Nur lesend, als nicht vertrauenswürdige Daten gerahmt. |
