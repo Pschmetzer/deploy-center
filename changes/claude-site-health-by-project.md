@@ -1,0 +1,1 @@
+- Site checks also show each project with a red or yellow light, and hand its red points (or all of them) to Claude as one task that you send there yourself.
