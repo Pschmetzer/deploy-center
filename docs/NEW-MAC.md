@@ -18,7 +18,7 @@ The file holds rules, window, budget, groups, prices, the remembered Vercel repo
 brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
-Open the app once; the [first-start tour](FIRST-START.md) can be skipped.
+Open the app once; the [first-start tour](FIRST-START.md) can be skipped. For the `deploys` commands below, click **Settings → Help → Install the deploys command**.
 
 ## 3. Bring the settings back
 

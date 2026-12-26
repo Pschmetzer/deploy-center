@@ -18,7 +18,7 @@ Die Datei enthält Regeln, Fenster, Budget, Gruppen, Preise, die gemerkten Verce
 brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
-Öffne die App einmal; die [Tour beim ersten Start](FIRST-START.de.md) kannst du überspringen.
+Öffne die App einmal; die [Tour beim ersten Start](FIRST-START.de.md) kannst du überspringen. Für die `deploys`-Befehle unten klicke **Einstellungen → Hilfe → Befehl deploys installieren**.
 
 ## 3. Die Einstellungen zurückholen
 

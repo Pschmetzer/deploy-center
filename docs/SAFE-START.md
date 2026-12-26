@@ -6,7 +6,7 @@ Three steps: look first, then change one project, then all of them. Each step ca
 
 Opening the app changes nothing on Vercel, Render or GitHub. It reads your projects and shows which ones still deploy on every push. Nothing changes until you press **Turn off auto-deploy** or **Deploy** and confirm.
 
-The same in Terminal. Every command here only reads:
+The same in Terminal. Every command here only reads. The app alone does not add the `deploys` command there: click **Settings → Help → Install the deploys command** first.
 
 ```bash
 deploys doctor            # what is connected

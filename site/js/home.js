@@ -24,6 +24,17 @@ const DE=document.documentElement.lang==='de';
     t.addEventListener('click',()=>select(t));
     t.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;const n=d?tabs[(i+d+tabs.length)%tabs.length]:e.key==='Home'?tabs[0]:e.key==='End'?tabs[tabs.length-1]:null;if(n){select(n);n.focus();e.preventDefault()}});
   });
+  // Linux, Windows and the like: the Mac app does not run there, so the CLI tab comes first and a link next to the
+  // download button says so. An unknown platform changes nothing.
+  const plat=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
+  const cli=document.getElementById('t-cli'), dl=document.getElementById('dl');
+  if(!cli||!dl||!plat||/mac|iphone|ipad|ipod|unknown/i.test(plat)) return;
+  select(cli);
+  const a=document.createElement('a');
+  a.className='notmac'; a.href='#t-cli';
+  a.textContent=DE?'Kein Mac? CLI installieren':'Not on a Mac? Install the CLI';
+  a.addEventListener('click',()=>select(cli));
+  dl.after(a);
 })();
 // mobile menu: close after a link is chosen
 document.querySelectorAll('.menu .panel a').forEach(a=>a.addEventListener('click',()=>a.closest('details').removeAttribute('open')));

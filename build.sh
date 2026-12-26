@@ -3,11 +3,14 @@
 #   ./build.sh            build into build/ (universal: Apple silicon and Intel)
 #   ./build.sh --fast     only for this Mac's architecture (quicker; not for a release)
 #   ./build.sh --install  also copy the app to ~/Applications (quits a running copy first); with a
-#                         signing identity it always builds the widgets too
-#   ./build.sh --widgets  also build the widget extension (widgets/) into the app, see docs/WIDGETS-IOS.md
+#                         signing identity it always builds the widgets too. Builds only for this Mac's
+#                         architecture (optimized) and packs no zip
+#   ./build.sh --universal  with --install: Apple silicon and Intel, and the zip, as without --install
+#   ./build.sh --widgets also build the widget extension (widgets/) into the app, see docs/WIDGETS-IOS.md
 #   ./build.sh --strict   Swift warnings are errors (to see new warnings before they pile up; not on in a release)
-#   ./build.sh --typecheck  only swiftc -typecheck over app/ and shared/ for this Mac's architecture: seconds, no link, no
-#                         intents, no signature, nothing written to build/ (the first run fetches Sparkle into vendor/)
+#   ./build.sh --typecheck  only swiftc -typecheck over app/ and shared/, then widgets/ and shared/, for this Mac's
+#                         architecture: seconds, no link, no intents, no signature, nothing written to build/
+#                         (the first run fetches Sparkle into vendor/)
 #   ./build.sh --prune    after the build, keep only the two newest zips in build/ (older DeployCenter-*-universal.zip go)
 # Only the app and its zip in build/ are replaced; other files there stay (--prune thins out the old zips).
 #
@@ -26,11 +29,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
-fast=0 install=0 widgets=0 strict=0 typecheck=0 prune=0
+fast=0 install=0 universal=0 widgets=0 strict=0 typecheck=0 prune=0
 for arg in "$@"; do
   case "$arg" in
     --fast) fast=1 ;;
     --install) install=1 ;;
+    --universal) universal=1 ;;
     --widgets) widgets=1 ;;
     --strict) strict=1 ;;
     --typecheck) typecheck=1 ;;
@@ -138,16 +142,24 @@ if [ "$typecheck" = 1 ]; then
   swiftc -typecheck -wmo -parse-as-library -swift-version 5 -module-name DeployCenter -F "$SPARKLE" \
     -target "$(uname -m)-apple-macosx$MIN_OS" -module-cache-path "$tc_modules/ModuleCache-$(uname -m)" \
     ${STRICT_FLAGS_TC[@]+"${STRICT_FLAGS_TC[@]}"} app/*.swift shared/*.swift || die "the type check failed (see above)"
-  echo "build.sh: type check passed (app/ and shared/, $(uname -m))"
+  # The widgets are a module of their own: shared/ is checked again with them (an app extension may use less).
+  swiftc -typecheck -wmo -parse-as-library -application-extension -swift-version 5 -module-name DeployCenterWidgets \
+    -target "$(uname -m)-apple-macosx$MIN_OS" -module-cache-path "$tc_modules/ModuleCache-$(uname -m)" \
+    ${STRICT_FLAGS_TC[@]+"${STRICT_FLAGS_TC[@]}"} widgets/*.swift shared/*.swift || die "the type check of the widgets failed (see above)"
+  echo "build.sh: type check passed (app/, widgets/ and shared/, $(uname -m))"
   exit 0
 fi
 
 mkdir -p build
-rm -rf "$BUILD" "$ZIP" build/notarize.zip build/DeployCenter-arm64 build/DeployCenter-x86_64 build/dSYM
+pack=1; [ "$install" = 0 ] || [ "$universal" = 1 ] || pack=0
+[ "$pack" = 0 ] || rm -f "$ZIP"   # a zip of an earlier full build stays when this run packs none
+rm -rf "$BUILD" build/notarize.zip build/DeployCenter-arm64 build/DeployCenter-x86_64 build/dSYM
 mkdir -p "$BUILD/Contents/MacOS" "$BUILD/Contents/Resources"
 
 # Universal binary: Apple silicon and Intel. macOS 15 is the floor; the app checks for jq itself.
-if [ "$fast" = 1 ]; then archs="$(uname -m)"; else archs="arm64 x86_64"; fi
+# --install runs only on this Mac: one architecture, and no "universal" zip. --universal keeps both.
+native="$fast"; [ "$install" = 0 ] || [ "$universal" = 1 ] || native=1
+if [ "$native" = 1 ]; then archs="$(uname -m)"; else archs="arm64 x86_64"; fi
 # A development build (--fast) is not optimized: much quicker to compile.
 if [ "$fast" = 1 ]; then OPT=-Onone; else OPT=-O; fi
 # A full build keeps debug symbols (build/dSYM, see scripts/dsym.sh); the binary itself is stripped of them again.
@@ -520,9 +532,13 @@ if command -v otool >/dev/null; then
   # A release (release.sh sets DEPLOYS_REQUIRE_MCP=1) stops here: such a link breaks the start on every Mac without that path.
   [ "$foreign" = 0 ] || [ "${DEPLOYS_REQUIRE_MCP:-}" != 1 ] || die "a file of the app links a library that is not on every Mac (above); not packing a release"
 fi
-(cd build && ditto -c -k --keepParent "Deploy Center.app" "$(basename "$ZIP")")
-echo "Built: $BUILD and $ZIP"
-[ "$fast" = 0 ] || echo "Note: --fast built only $archs; the zip is not universal."
+if [ "$pack" = 1 ]; then
+  (cd build && ditto -c -k --keepParent "Deploy Center.app" "$(basename "$ZIP")")
+  echo "Built: $BUILD and $ZIP"
+  [ "$fast" = 0 ] || echo "Note: --fast built only $archs; the zip is not universal."
+else
+  echo "Built: $BUILD ($archs only, no zip; --universal builds both and packs it)"
+fi
 # --prune: build/ keeps every zip of every version otherwise (hundreds of MB after a few releases). The two newest stay.
 if [ "$prune" = 1 ]; then
   keep=0

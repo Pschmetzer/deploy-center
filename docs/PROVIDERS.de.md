@@ -6,10 +6,10 @@ Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.
 `vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, mit dem Token von Cloudflare), `argocd.sh`, `amplify.sh`,
 `digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy: Apps, Revisionen, Logs und Abbrechen; startet nichts), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes), `scalingo.sh` (Scalingo, ein Deployment des verknüpften Branches), `azureswa.sh` (Azure Static Web Apps, nur lesend), `cloudrun.sh` (Cloud Run, eine neue Revision), `clevercloud.sh` (Clever Cloud, ein Deployment der Anwendung), `platformsh.sh` (Platform.sh / Upsun, ein Redeploy der Produktionsumgebung) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
-Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
-Die gemeinsamen Befehle (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
-`doctor`, `where`, `list`) rufen nur die Funktionen unten auf. Ein neuer Provider ändert nichts außerhalb
-seiner eigenen Datei, seiner Fixtures und seiner Tests.
+Liste zu bearbeiten, um ihn zu laden: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der
+Dateiname ohne `.sh`. Die gemeinsamen Befehle (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`,
+`explain`, `doctor`, `where`, `list`) rufen nur die Funktionen unten auf. Andere Teile des Repositorys führen
+trotzdem eigene Listen der Hosts: siehe die [Checkliste](#checkliste-für-einen-neuen-provider).
 
 Das Skript findet den Ordner neben sich und folgt dabei Symlinks (ein Link `~/bin/deploys` funktioniert
 weiter). `DEPLOYS_DIR` überschreibt das; das Docker-Image setzt es auf `/usr/local/lib/deploys`.
@@ -346,5 +346,60 @@ eine echte Team-ID, Domain oder ein echter Schlüssel.
 
 - `providers/<p>.sh` mit jeder Funktion, `"defaultOn":false` in `_meta`.
 - `tests/fixtures/<p>/`, und `bash tests/script-tests.sh` läuft durch.
-- Eine Zeile in `CHANGELOG.md` unter Unreleased.
-- Die App (A2) liest `deploys providers --json` und braucht für einen neuen Provider keine Änderung.
+- Eine `- `-Zeile in `changes/<branch>.md` (nicht in `CHANGELOG.md`).
+
+Die App liest `deploys providers --json`, der neue Host bekommt also ohne Änderung seinen Reiter und
+seinen Schalter in den Einstellungen. Die Stellen unten nennen Hosts von Hand. Geh sie durch und trage
+deinen ein, wo es passt. Fehlende Einträge findest du mit der Suche nach einem vorhandenen Host:
+`git grep -niE "koyeb|amplify"`.
+
+**CLI (`deploys`, `lib/`)**
+
+| Wo | Was dort steht |
+| --- | --- |
+| `deploys`, `provider_doc_url` | die Doku-Seite, wenn ihre Adresse nicht `/docs/<p>/` ist |
+| `deploys`, `safe_arg` | Hosts, deren Namen ein `/` enthalten |
+| `deploys`, `af_mask` | Token-Präfixe, die aus Logs geschnitten werden |
+| `lib/names.sh`, `resolve_service` | Hosts, die IDs erwarten: die Form einer ID, damit ein Name nachgeschlagen wird |
+| `lib/words.sh` | zusätzliche Flags von `off`, `on`, `add`, `remove` |
+| `lib/x-pin.sh` | worauf `pin restore` zurückgehen kann |
+| `lib/x-dns-check.sh` | die DNS-Ziele des Hosts |
+| `lib/x-probe.sh`, `lib/x-redirect-check.sh`, `lib/domains.sh` | die eigenen Domains des Hosts (`*.example.app`) |
+| `lib/x-provider-status.sh` | die Statusseite |
+| `lib/risk.sh` | die Token-Variable, die ein Hook nicht bekommen darf, Deploy-Befehle in Workflows, Konfigurationsdateien des Hosts |
+| `lib/x-env-reach.sh` | Token-Variablen, die als Hosting-Token zählen |
+
+**Mac-App und iPhone-App**
+
+| Wo | Was dort steht |
+| --- | --- |
+| `app/Tool.swift`, `envPrefixes` | das Präfix der Variablen des Hosts. Ohne es erreicht ein Schlüssel aus der Umgebung das Skript aus der App nicht |
+| `app/Providers.swift` | Statusseite, Name, „coming soon“ |
+| `app/SessionLogins.swift`, `SessionAccess.closed` | die Domain der Konsole, an die eine Sitzung nie kommt |
+| `ios/App/ApprovalInbox.swift` | das Muster der Konfigurationsdateien, dasselbe wie in `lib/risk.sh` |
+
+**Integrationen**
+
+| Wo | Was dort steht |
+| --- | --- |
+| `integrations/mcp/server.mjs`, `integrations/raycast/src/lib/text.ts`, `integrations/vscode/src/cli.ts` | Umgebungsvariablen, die an `deploys` weitergegeben werden |
+| `integrations/vscode/src/cli.ts`, `model.ts` | Fähigkeiten und Namen |
+| `integrations/raycast/src/lib/text.ts`, `ui.tsx` | Namen und Farben |
+| `integrations/vscode/package.json`, `integrations/raycast/package.json`, `integrations/claude-code/.claude-plugin/plugin.json` | Stichwörter |
+| `integrations/alfred/deploys-error.sh` | Namen |
+| `integrations/hooks/pre-push` | Hosts, die jeden gepushten Branch bauen |
+
+**Doku, Website und Prüfungen**
+
+| Wo | Was dort steht |
+| --- | --- |
+| `docs/providers/<p>.md` und `<p>.de.md`, `docs/providers/README.md` und `.de.md` | die Seite des Hosts und die Übersicht |
+| `docs/PROVIDERS.md` und `PROVIDERS.de.md` | die Liste oben, die Tabellen darüber |
+| `docs/UNINSTALL.md` und `.de.md` | der Schlüsselbund-Eintrag `deploy-center-<p>` |
+| `scripts/build-docs.py` | `PAGES`, die deutsche Beschreibung, die Markenzeile |
+| `scripts/check-docs.py` | `PROVIDER_NAMES`. Die Prüfung schlägt fehl, bis der Name in den Dateien von `HOST_LISTS` steht |
+| `scripts/check-site.py` | `KNOWN_HOSTS`, wenn eine Seite die Domain des Hosts nennt |
+| `.github/ISSUE_TEMPLATE/platform-request.yml` | die Hosts, die es schon gibt |
+
+Führe danach `python3 scripts/build-man.py` und `python3 scripts/build-facts.py` aus, die `providers/`
+lesen, und `python3 scripts/check-docs.py`.

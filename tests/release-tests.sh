@@ -708,6 +708,58 @@ contains "build.sh: an older local build is said" "$(second_copy 1.2.0 1.3.0)" "
 contains "build.sh: the same version: the other copy lacks this build" "$(second_copy 1.2.0 1.2.0)" "both say 1.2.0"
 contains "build.sh: --install looks in /Applications" "$(cat build.sh)" 'second_copy_note "$dest" "/Applications/Deploy Center.app"'
 
+# build.sh --typecheck and --install, run for real on a small copy with stand-ins for every tool: which modules are
+# checked, which architectures are built, whether a zip is packed. --install writes only below the stand-in HOME.
+bs="$tmp/buildsh"; mkdir -p "$bs/bin" "$bs/repo/scripts" "$bs/repo/app/Localizable/de.lproj" "$bs/repo/widgets" "$bs/repo/shared" "$bs/home" "$bs/sparkle/Sparkle.framework"
+cp "$repo/build.sh" "$bs/repo/"; echo 1.2.3 > "$bs/repo/VERSION"
+touch "$bs/repo/app/A.swift" "$bs/repo/app/ShortcutSheet.swift" "$bs/repo/widgets/W.swift" "$bs/repo/shared/S.swift" "$bs/repo/deploys" \
+  "$bs/repo/CHANGELOG.md" "$bs/repo/LICENSE" "$bs/repo/app/Localizable/de.lproj/"{Localizable,AppShortcuts,InfoPlist}.strings "$bs/sparkle/LICENSE"
+mkdir -p "$bs/repo/providers" "$bs/repo/lib" "$bs/repo/docs" "$bs/repo/integrations/hooks" "$bs/repo/integrations/lib"
+touch "$bs/repo/docs/roles.json" "$bs/repo/docs/deploy-center.schema.json" "$bs/repo/integrations/hooks/pre-push" "$bs/repo/integrations/lib/post.sh"
+printf '#!/bin/bash\necho "%s"\n' "$bs/sparkle" > "$bs/repo/scripts/sparkle.sh"
+printf '#!/bin/bash\nexit 0\n' > "$bs/repo/scripts/intents-metadata.sh"
+cp "$bs/repo/scripts/intents-metadata.sh" "$bs/repo/scripts/dsym.sh"
+echo 'print("")' > "$bs/repo/scripts/third-party-notices.py"
+for t in codesign plutil strip otool xattr xcrun osascript; do printf '#!/bin/bash\nexit 0\n' > "$bs/bin/$t"; done
+printf '#!/bin/bash\nexit 1\n' > "$bs/bin/pgrep"
+cat > "$bs/bin/swiftc" <<'SH'
+#!/bin/bash
+[ "$1" = -version ] && { echo "stand-in swiftc"; exit 0; }
+echo "$*" >> "$SWIFTC_LOG"
+o=""; t=""; while [ $# -gt 0 ]; do case "$1" in -o) o="$2" ;; -target) t="${2%%-*}" ;; esac; shift; done
+[ -z "$o" ] || echo "$t" > "$o"
+SH
+cat > "$bs/bin/lipo" <<'SH'
+#!/bin/bash
+if [ "$1" = -create ]; then shift; in=(); while [ "$1" != -output ]; do in+=("$1"); shift; done; cat "${in[@]}" > "$2"
+else tr '\n' ' ' < "$2"; fi
+SH
+cat > "$bs/bin/ditto" <<'SH'
+#!/bin/bash
+if [ "$1" = -c ]; then touch "${@: -1}"; else mkdir -p "$2"; cp -R "$1/." "$2/"; fi
+SH
+chmod +x "$bs/bin"/* "$bs/repo/scripts/"*.sh
+bsh() {  # bsh <build.sh arguments...>: the swiftc calls end up in $bs/swiftc.log
+  : > "$bs/swiftc.log"
+  env HOME="$bs/home" PATH="$bs/bin:$PATH" SWIFTC_LOG="$bs/swiftc.log" DC_MODULE_CACHE="$bs/modules" DEVELOPER_ID=- bash "$bs/repo/build.sh" "$@" 2>&1
+}
+targets() { sed -n 's/.*-target \([a-z0-9_]*\)-apple.*/\1/p' "$bs/swiftc.log" | sort -u | tr '\n' ' '; }
+zip="$bs/repo/build/DeployCenter-1.2.3-universal.zip"
+contains "build.sh: --typecheck passes" "$(bsh --typecheck)" "type check passed"
+expect "build.sh: --typecheck checks the app and the widgets" "$(sed -n 's/.*-module-name \([A-Za-z]*\).*/\1/p' "$bs/swiftc.log" | tr '\n' ' ')" "DeployCenter DeployCenterWidgets "
+contains "build.sh: --typecheck reads the widgets as an extension" "$(grep DeployCenterWidgets "$bs/swiftc.log")" "-application-extension"
+contains "build.sh: --typecheck reads widgets/ and shared/" "$(grep DeployCenterWidgets "$bs/swiftc.log")" "widgets/W.swift shared/S.swift"
+out="$(bsh --install)"
+expect "build.sh: --install builds only this Mac's architecture" "$(targets)" "$(uname -m) "
+contains "build.sh: --install is optimized" "$(cat "$bs/swiftc.log")" "-O -g"
+expect "build.sh: --install packs no zip" "$([ -e "$zip" ] && echo zip || echo none)" none
+contains "build.sh: --install says there is no zip" "$out" "no zip"
+bsh --install --universal >/dev/null
+expect "build.sh: --install --universal builds both" "$(targets)" "arm64 x86_64 "
+expect "build.sh: --install --universal packs the zip" "$([ -e "$zip" ] && echo zip || echo none)" zip
+bsh >/dev/null
+expect "build.sh: without --install both are built, as for a release" "$(targets)" "arm64 x86_64 "
+
 # build.sh: one notarize function for both signing branches, a clean-up trap, the new options.
 expect "build.sh: notarize is defined once" "$(grep -c '^notarize() {' build.sh)" 1
 expect "build.sh: both branches call it" "$(grep -c '^    notarize$' build.sh)" 2
@@ -719,6 +771,22 @@ contains "build.sh: --typecheck is an option" "$(bash build.sh --help 2>&1)" "--
 contains "build.sh: --prune is an option" "$(bash build.sh --help 2>&1)" "--prune"
 contains "build.sh: the Sparkle check interval is written down" "$(cat build.sh)" "<key>SUScheduledCheckInterval</key><integer>86400</integer>"
 contains "build.sh: a release stops on a foreign library" "$(cat build.sh)" "not packing a release"
+
+# build-docs.py security.xml: "tokens" as cost or usage is no security line, a token as a key is.
+out="$(python3 -I - "$repo/scripts/build-docs.py" <<'PY'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+ns = {"re": re}
+exec(src[src.index("SECURITY_RE = re.compile"):src.index("def sync_changelog_feed")], ns)
+for line in ("claude-usage: tokens (input, output, cache) and an estimated cost",
+             "long sessions: context, tokens, answers",
+             "autofix gets a shorter build log: fewer tokens per run",
+             "Pushover: the app token no longer appears among the process arguments",
+             "the Claude token bar turns orange; a hook token is masked in the log"):
+    print(int(ns["security_line"](line)), end="")
+PY
+)"
+expect "build-docs: the security feed leaves token costs out and keeps keys" "$out" "00011"
 
 # verify-feed.py: the newest item of the live feed, its size and its version (IDEEN-72 #543). The download is faked.
 mkdir -p "$tmp/vf"; printf 'zipdata' > "$tmp/vf/r.zip"

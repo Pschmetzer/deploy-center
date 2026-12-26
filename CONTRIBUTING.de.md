@@ -33,7 +33,7 @@ Nötig sind macOS 15 und `swiftc` (Xcode oder die Command Line Tools) plus `jq`.
 ./build.sh --install
 ```
 
-Der erste Befehl baut `build/Deploy Center.app`; `--install` kopiert sie zusätzlich nach `~/Applications`. `./build.sh --typecheck` prüft nur die Typen in `app/` und `shared/` für die Architektur dieses Macs (Sekunden: kein Linken, keine Signatur, nichts in `build/`); `./build.sh --prune` behält nur die zwei neuesten Zips in `build/`. Ohne Developer-ID-Zertifikat wird die App ad hoc signiert: Sie läuft, aber macOS lehnt sie als Anmeldeobjekt ab.
+Der erste Befehl baut `build/Deploy Center.app`; `--install` kopiert sie zusätzlich nach `~/Applications`, baut dabei nur für die Architektur dieses Macs und packt kein Zip (`--universal` baut beide und packt es). `./build.sh --typecheck` prüft nur die Typen in `app/`, `widgets/` und `shared/` für die Architektur dieses Macs (Sekunden: kein Linken, keine Signatur, nichts in `build/`); `./build.sh --prune` behält nur die zwei neuesten Zips in `build/`. Ohne Developer-ID-Zertifikat wird die App ad hoc signiert: Sie läuft, aber macOS lehnt sie als Anmeldeobjekt ab.
 
 In `deploys` temporäre Dateien und Sperren mit `trap_fn` aufräumen (führt Funktionen beim Beenden aus), nicht mit Text an `trap` oder `eval`. Zustandsdateien über `atomic_write` schreiben.
 

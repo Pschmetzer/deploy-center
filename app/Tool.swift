@@ -181,6 +181,13 @@ enum Tool {
     /// nvm and fnm are usually set up in ~/.zshrc, which a login shell alone does not read.
     private static func computeSearchPath() -> (String, complete: Bool) {
         let fixed = "/opt/homebrew/bin:/usr/local/bin:" + NSHomeDirectory() + "/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        let (shell, complete) = loginShellPath()
+        return (shell.map { fixed + ":" + $0 } ?? fixed, complete)
+    }
+
+    /// The login shell's own PATH, nil when it gave none. "Install the deploys command" needs to know what Terminal
+    /// searches, which `searchPath` (with the usual places added) cannot say.
+    static func loginShellPath() -> (path: String?, complete: Bool) {
         let shellPath = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let p = Process()
         p.executableURL = URL(fileURLWithPath: shellPath)
@@ -188,7 +195,7 @@ enum Tool {
         p.arguments = [shellPath.hasSuffix("zsh") ? "-ilc" : "-lc", "printf '__DC_PATH__%s__DC_END__' \"$PATH\""]
         let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return (fixed, false) }
+        guard (try? p.run()) != nil else { return (nil, false) }
         let lock = NSLock(); var late = false
         let killer = DispatchWorkItem {
             guard p.isRunning else { return }
@@ -212,10 +219,10 @@ enum Tool {
         guard let open = text.range(of: "__DC_PATH__", options: .backwards),
               let close = text.range(of: "__DC_END__", range: open.upperBound..<text.endIndex) else {
             if timedOut { Log.write("login shell gave no PATH within 3 s; using the usual places") }
-            return (fixed, false)
+            return (nil, false)
         }
         let shell = String(text[open.upperBound..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-        return (shell.isEmpty ? fixed : fixed + ":" + shell, !timedOut)
+        return (shell.isEmpty ? nil : shell, !timedOut)
     }
 
     /// Tests only: answers every script call instead of the script, so the queue, following and

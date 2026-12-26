@@ -1,0 +1,5 @@
+- Website: the home page title now says what it is in search results and tabs: Vercel and Render deploys, free Mac app.
+- Website: on Linux and Windows the home page now opens the CLI install tab and shows "Not on a Mac? Install the CLI" next to the download button.
+- Building from source: `./build.sh --install` now builds only for this Mac's processor and packs no zip (`--universal` for the old way); `--typecheck` checks the widgets too.
+- Mac app: Settings → Help has **Install the deploys command**, so `deploys` works in Terminal after installing the app. A `deploys` that is already there is not replaced.
+- Security feed (`security.xml`): release notes about Claude token costs and usage no longer count as security fixes.

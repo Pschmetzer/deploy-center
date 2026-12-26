@@ -715,6 +715,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var helpSection: some View {
         Section(L("Help", "Hilfe")) {
+            CommandInstallRow()
             Button(L("Open the error log", "Fehlerprotokoll öffnen")) {
                 Log.reveal()
             }

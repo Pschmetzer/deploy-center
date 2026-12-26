@@ -1989,6 +1989,17 @@ def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
 
 
 SECURITY_RE = re.compile(r"\b(security|secur\w*|keychain|secret\w*|token\w*|vulnerab\w*|CVE-\d+|leak\w*|mask\w*|passcode|Face ID|jailbr\w*|signature|signed)\b", re.I)
+# "Tokens" as what Claude costs or counts (or the colors of the website), not as a key. Only these words are taken out
+# before SECURITY_RE looks: a line that also speaks of a key still counts.
+TOKEN_USE_RE = re.compile(
+    r"\b(?:costs|fewer) tokens\b|\btokens?(?= (?:counts?|cap|bar|limits|usage|per (?:run|model|project|day|session))\b)"
+    r"|\btokens(?=,? (?:and )?(?:an )?estimate| \(input)|\bruns and tokens\b|(?<=context, )tokens\b|\bcolor tokens\b|\btokens\.css\b"
+    r"|\bToken-(?:Kosten|Verbrauch)\b", re.I)
+
+
+def security_line(text):
+    """Whether a changelog line belongs into security.xml."""
+    return bool(SECURITY_RE.search(TOKEN_USE_RE.sub("", text)))
 
 
 def sync_changelog_feed(limit=20, security=False):
@@ -2011,7 +2022,7 @@ def sync_changelog_feed(limit=20, security=False):
         elif cur is not None and line.startswith("- "):
             # Markdown to plain text: links keep their words, code keeps its text.
             t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line[2:].strip()).replace("`", "").replace("**", "")
-            if not security or SECURITY_RE.search(t):
+            if not security or security_line(t):
                 cur["items"].append(t)
     if security:
         releases = [r for r in releases if r["items"]]

@@ -94,6 +94,8 @@ brew uninstall --cask deploy-center
 
 Installed by hand: move **Deploy Center** from Applications (or `~/Applications`) to the Trash.
 
+If you used **Install the deploys command**, also delete that link. Settings → Help names its path, for example `/usr/local/bin/deploys` or `~/.local/bin/deploys`.
+
 Only the CLI, installed with the script (use the same `--prefix` as for the install):
 
 ```bash
