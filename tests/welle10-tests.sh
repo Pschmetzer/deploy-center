@@ -304,5 +304,8 @@ PY
 )"
 expect "views: no load on a Group that can be empty" "$bare" ""
 
+# The key question of the balances comes by itself, so Return must not save (SafeAlert: Cancel is the default).
+expect "balances: Return does not save a new key" "$(grep -c 'SafeAlert.confirm(L("Save the new key' app/BalanceConnect.swift)" "1"
+
 echo
 [ "$fails" -eq 0 ] && echo "All round-10 tests passed." || { echo "$fails failed."; exit 1; }

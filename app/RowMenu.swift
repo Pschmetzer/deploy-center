@@ -39,16 +39,14 @@ extension ContentView {
         case .askClearCache: retryJob = Store.Job(item: item, clearCache: true); askDeployItem = item
         case .deployClearCache: deployOne(item, clearCache: true)
         case .preview: deployOne(item, preview: true)
-        case .deployMerged:
-            if !item.selected { store.toggle(item.platform, item.id) }
-            confirming = true
+        case .deployMerged: askDeployItem = item
         case .rollback: rollbackItem = item
         case .linkRepo(let text): linkRepoText = text; linkRepoError = nil; linkRepoItem = item
         case .log: logItem = item
         case .detail: detailItem = item
         case .window: openWindow(id: "project", value: Store.key(item))
         case .note: noteText = store.note(item) ?? ""; noteItem = item
-        case .pages: pathText = store.healthPath(item); siteText = store.siteText(item); pathItem = item
+        case .pages: pathText = store.healthPath(item); siteText = store.siteText(item); preflightText = Preflight.saved().own[Store.key(item)] ?? ""; pathItem = item
         case .budget: budgetText = ListKeys.budgetDraft(store.projectBudget(item)); budgetItem = item
         }
     }
