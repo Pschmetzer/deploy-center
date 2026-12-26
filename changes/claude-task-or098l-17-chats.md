@@ -1,0 +1,1 @@
+- Mac app: an agent or deploy chat file that cannot be read is kept aside instead of being overwritten by the next save, and both are written readable by you only from the first byte.

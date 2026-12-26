@@ -91,6 +91,16 @@ private func unwrapped(_ x: Any) -> Any {
     expect("sweep: an old temp file goes", PrivateFile.sweepTemp(in: [dir], now: Date().addingTimeInterval(7200)), 1)
     expect("sweep: the real file stays", FileManager.default.fileExists(atPath: f.path), true)
 
+    // A saved list that cannot be read is kept aside, so the next save cannot write over it (agent and deploy chats).
+    let list = dir.appendingPathComponent("list.json")
+    expect("saved list: none is nil", PrivateFile.load([String].self, from: list) == nil, true)
+    try? PrivateFile.write(Data(#"["a"]"#.utf8), to: list)
+    expect("saved list: read", PrivateFile.load([String].self, from: list), ["a"])
+    try? Data("{broken".utf8).write(to: list)
+    expect("saved list: unreadable is nil", PrivateFile.load([String].self, from: list) == nil, true)
+    let aside = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("list.json.unreadable-") }
+    expect("saved list: the old file is kept aside", [aside.count, FileManager.default.fileExists(atPath: list.path) ? 1 : 0], [1, 0])
+
     // Status alerts
     let nr = try? JSONDecoder().decode(NightlyReport.self, from: Data(#"{"scheduled":true,"repos":[{"repo":"o/r","at":5,"newLeaks":2,"newFindings":1},{"repo":"o/b","at":5,"newLeaks":9,"code":"baseline"}]}"#.utf8))
     let notes = nr.map { StatusAlerts.nightly($0, seen: []) } ?? []

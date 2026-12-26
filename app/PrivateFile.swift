@@ -26,6 +26,16 @@ enum PrivateFile {
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
+    /// Reads a saved list; nil when there is none. A file that cannot be read as `T` (damaged, or another version's
+    /// format) is moved aside first, so the next save does not write over it.
+    static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+        if let d = try? Data(contentsOf: url), let v = try? JSONDecoder().decode(T.self, from: d) { return v }
+        if FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))"))
+        }
+        return nil
+    }
+
     /// The file a chain of symlinks ends at (at most 20 hops); a path that is no link is returned as it is.
     static func linkTarget(_ url: URL) -> URL {
         let fm = FileManager.default

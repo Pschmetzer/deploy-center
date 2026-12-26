@@ -159,15 +159,13 @@ final class AgentsStore: ObservableObject {
     private var file: URL { QuitApps.configDir.appendingPathComponent("agent-chats.json") }
 
     init() {
-        if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode([AgentThread].self, from: d) { threads = t }
+        threads = PrivateFile.load([AgentThread].self, from: file) ?? []
     }
 
     func loadAgents() async { if agents.isEmpty { agents = await AgentCatalog.load() } }
 
     private func save() {
-        try? FileManager.default.createDirectory(at: QuitApps.configDir, withIntermediateDirectories: true)
-        if let d = try? JSONEncoder().encode(threads) { try? d.write(to: file, options: [.atomic]) }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        if let d = try? JSONEncoder().encode(threads) { try? PrivateFile.write(d, to: file) }
     }
 
     func create(agent: String, folder: String, task: String, allowEdits: Bool) -> UUID {
