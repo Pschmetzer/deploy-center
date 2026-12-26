@@ -1,0 +1,2 @@
+- Tasks of `deploys dispatch start` no longer stay "fired": the tick finds their pull requests, `dispatch list` shows pr, merged or noresult (`dispatch set resultHours`, default 24), and you are told once when a session is done or has no result.
+- New: `deploys dispatch wait <session>` ends once each task of the session has a result.

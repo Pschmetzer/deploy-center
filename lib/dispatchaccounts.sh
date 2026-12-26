@@ -4,6 +4,7 @@
 #
 #   deploys dispatch start --repo <owner/name> [--sessions <1-10>] [--model haiku|sonnet|opus] --yes <task>... | -
 #   deploys dispatch show <session>                 what a cloud session has to do and its pull requests, read from GitHub
+#   deploys dispatch wait <session> [--json]        ends once each of your tasks in that session has a result
 #                            your tasks (- reads one per line from stdin) as cloud sessions, shared out over the accounts;
 #                            without --sessions at most 3 of them. What finds no room waits and goes out with the next tick.
 #   deploys dispatch accounts [--json]   each saved account: week used, new quota, sessions out, allowed or not
@@ -138,7 +139,7 @@ dispatch_own_run() {
     st="$(dispatch_cloud "$bid" "$repo" "$g" "$st")"
     status="$(jq -r --arg b "$bid" 'first(.bundles[]? | select(.id == $b) | .status) // ""' <<<"$st")"
     why="$(jq -r '.lastWhy // ""' <<<"$st")"
-    st="$(jq -c --arg b "$bid" 'del(.lastWhy) | .bundles = ((.bundles // []) | map(if .id == $b then .own = true else . end))' <<<"$st")"
+    st="$(jq -c --arg b "$bid" 'del(.lastWhy) | .bundles = ((.bundles // []) | map(if .id == $b then .own = true | .track = true else . end))' <<<"$st")"
     printf '%s\n' "$st" | dispatch_state_save
     if [ -z "$status" ]; then
       dispatch_own_edit 'map(if .group == $g then .why = $w else . end)' --arg g "$(jq -r '.[0].group' <<<"$g")" --arg w "$why"
@@ -213,6 +214,120 @@ dispatch_approve() {
   done
 }
 
+# --- what became of your own tasks ---
+# A pull request belongs to a task when its body carries the session's link (as lib/dsesscloud.sh reads it) or the task's
+# marker; only branches of the repo itself count, and only pull requests opened after the hand-out.
+
+# dispatch_follow_prs <slug> <since>: [{number, url, state: open|merged, sessions, marks, at}] of the pull requests changed
+# since then (at most 3 pages of 100); 1 when GitHub could not be read.
+dispatch_follow_prs() {
+  local p page all='[]'
+  for p in 1 2 3; do
+    page="$(gh api "repos/$1/pulls?state=all&sort=updated&direction=desc&per_page=100&page=$p" </dev/null 2>/dev/null)" || return 1
+    jq -e 'type == "array"' >/dev/null 2>&1 <<<"$page" || return 1
+    all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc 'add')" || return 1
+    jq -e --argjson s "$2" 'length == 100 and ((.[-1].updated_at // "" | fromdateiso8601? // 0) >= $s)' >/dev/null <<<"$page" || break
+  done
+  jq -c 'map(select(.head.repo.full_name != null and .head.repo.full_name == .base.repo.full_name)
+    | select(.state == "open" or .merged_at != null) | (.body // "") as $b
+    | {number, url: .html_url, state: (if .merged_at then "merged" else "open" end), at: (.created_at | fromdateiso8601? // 0),
+       sessions: [$b | scan("claude\\.ai/code/(?:session|cse)_([A-Za-z0-9]+)") | .[0]], marks: [$b | scan("dc-task:(own-[0-9]+-[0-9]+-[0-9]+)") | .[0]]})' <<<"$all"
+}
+
+# dispatch_follow [<session id>]: looks for the pull requests of your tasks that are out, sets each hand-out to pr, merged
+# or noresult (resultHours after it went out) and says so once each. Hand-outs from before this was noted are updated
+# without a message. Only under the dispatch lock. 1 when a repo could not be read: nothing of it changes.
+dispatch_follow() {
+  local st now hours want="${1:-}" repos repo since prs rc=0 msgs="" m
+  st="$(dispatch_state)"; now="$(dispatch_now)"; hours="$(dispatch_conf | jq -r .resultHours)"
+  # Which hand-outs are still looked at: merged is final; a pull request for 30 days, no result for 7.
+  repos="$(jq -r --arg w "$want" --argjson now "$now" '
+    [.bundles[]? | select(.own == true and .place == "cloud" and ($w == "" or ((.session // "") | endswith("_" + $w))))
+      | select((.status == "fired" or .status == "unclear" or .status == "pending") and (.track == true or ($now - .at) < 2592000)
+          or (.status == "pr" and ($now - .at) < 2592000) or (.status == "noresult" and ($now - .at) < 604800))]
+    | group_by(.repo) | .[] | "\(.[0].repo)\t\([.[].at] | min)\t\([.[].id] | join(" "))"' <<<"$st")"
+  [ -n "$repos" ] || return 0
+  local ids
+  while IFS=$'\t' read -r repo since ids; do
+    prs="$(dispatch_follow_prs "$repo" "$since")" || { rc=1; continue; }
+    st="$(jq -c --slurpfile p <(printf '%s' "$prs") --arg ids " $ids " --argjson now "$now" --argjson h "$hours" '
+      .bundles |= map(if .id as $i | $ids | contains(" \($i) ") then . as $b
+        | ((.session // "") | split("_") | last // "") as $sid
+        | [$p[0][] | select(.at >= $b.at - 60) | select(($sid != "" and (.sessions | index($sid))) or any(.marks[]; . as $m | $b.tasks | index($m)))] as $mine
+        | (any($mine[].marks[]; . as $m | $b.tasks | index($m))) as $marked
+        | .results = (reduce $b.tasks[] as $t ({};
+            [$mine[] | select(($marked | not) or (.marks | index($t)))] as $c
+            | ((first($c[] | select(.state == "merged")) // first($c[])) // null) as $pr
+            | ($b.results[$t] // null) as $old
+            | (if $pr != null then {state: (if $pr.state == "merged" then "merged" else "pr" end), pr: $pr.number, url: $pr.url}
+               elif $old.state == "merged" then $old
+               # not in what was read (changed longest ago): as before; read and closed without a merge: no result
+               elif $old != null and ($p[0] | length) >= 300 then $old else null end) as $r
+            | if $r == null then . else .[$t] = $r end))
+        | (.results as $r | all($b.tasks[]; . as $t | $r[$t] != null)) as $all
+        | .status = (if $all then (if all(.results[]; .state == "merged") then "merged" else "pr" end)
+                     elif .status == "noresult" or ($now - .at) >= $h * 3600 then "noresult"
+                     elif .status == "pr" then "fired" else .status end)
+        else . end)' <<<"$st")" || { rc=1; continue; }
+  done <<<"$repos"
+  msgs="$(jq -r '.bundles[]? | select(.own == true and .track == true)
+    | if (.status == "pr" or .status == "merged") and .told.done != true then
+        "Dispatch: your \(.tasks | length) task(s) for \(.repo) are done: \([.results[].url] | unique | join(" "))"
+      elif .status == "noresult" and .told.none != true then
+        "Dispatch: no result for \((.tasks | length) - (.results // {} | length)) of \(.tasks | length) task(s) for \(.repo)\(if .session then ": \(.session)" else "" end)"
+      else empty end' <<<"$st")"
+  st="$(jq -c '.bundles |= ((. // []) | map(if .own != true or .track != true then .
+    elif .status == "pr" or .status == "merged" then .told.done = true elif .status == "noresult" then .told.none = true else . end))' <<<"$st")"
+  # Saved before it is said: a run that dies here says nothing twice.
+  printf '%s\n' "$st" | dispatch_state_save || return 1
+  while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    journal_add claude "" other "$m" 2>/dev/null || true
+    ! declare -F af_notify >/dev/null || af_notify "$m" >/dev/null || true
+  done <<<"$msgs"
+  return "$rc"
+}
+
+# dispatch_own_orders <only repo>: your tasks that went out, as items of `dispatch list`: the open ones and those of the
+# last 7 days.
+dispatch_own_orders() {
+  dispatch_state | jq -c --arg r "$1" --argjson now "$(dispatch_now)" '
+    [.bundles[]? | select(.own == true) | select((.status != "merged" and .status != "noresult") or ($now - .at) < 604800)
+      | select($r == "" or (.repo | ascii_downcase) == ($r | ascii_downcase))
+      | . as $b | range(0; .tasks | length) as $k | .tasks[$k] as $t | ($b.results[$t] // null) as $res
+      | {id: $t, repo: $b.repo, own: true, place: "cloud", text: ($b.texts[$k]? // $t), session: $b.session,
+         status: ($res.state // (if $b.status == "noresult" then "noresult" else "fired" end)),
+         why: (if $res then $res.url elif $b.status == "noresult" then "no pull request found" else "out \(($now - $b.at) / 60 | floor) min" end)}
+      + (if $res then {pr: $res.pr, url: $res.url} else {} end)]'
+}
+
+# dispatch_wait <session id or address>: looks every DEPLOYS_DISPATCH_WAIT_SECS (60) until each task of the session has a
+# result. Exit 0 when each has a pull request, 1 when one has none.
+dispatch_wait() {
+  local id="${1:-}" every="${DEPLOYS_DISPATCH_WAIT_SECS:-60}" lock="$CONFIG_DIR/locks/dispatch" b said=""
+  id="${id##*/}"; id="${id/#cse_/session_}"
+  [[ "$id" =~ ^session_[A-Za-z0-9]+$ ]] && [ "$#" -eq 1 ] || die_usage "Usage: deploys dispatch wait <session> [--json]"
+  [[ "$every" =~ ^[0-9]+$ ]] || every=60
+  id="${id#session_}"; mkdir -p "$CONFIG_DIR/locks"
+  while :; do
+    # A tick holds the lock: it looks itself.
+    if [ -z "${DEPLOYS_READONLY:-}" ] && job_lock "$lock"; then
+      if ! dispatch_follow "$id"; then [ -n "$said" ] || echo "dispatch: GitHub did not answer; trying again." >&2; said=1; fi
+      job_unlock "$lock"
+    fi
+    b="$(dispatch_state | jq -c --arg s "$id" '[.bundles[]? | select(.own == true and ((.session // "") | endswith("_" + $s)))]')"
+    [ "$(jq length <<<"$b")" -gt 0 ] || die "No task of yours went to this session (deploys dispatch list)."
+    jq -e 'all(.[]; .status == "pr" or .status == "merged" or .status == "noresult")' >/dev/null <<<"$b" && break
+    sleep "$every"
+  done
+  b="$(jq -c '{session: .[0].session, repo: .[0].repo, done: all(.[]; .status != "noresult"),
+    tasks: [.[] | . as $b | range(0; .tasks | length) as $k | .tasks[$k] as $t | ($b.results[$t] // null) as $r
+      | {id: $t, text: ($b.texts[$k]? // $t), state: ($r.state // "noresult"), pr: $r.pr, url: $r.url}]}' <<<"$b")"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$b"
+  else jq -r '.tasks[] | "  \(.state)  \(.text[0:90])\(if .url then "  \(.url)" else "" end)"' <<<"$b"; fi
+  jq -e .done >/dev/null <<<"$b"
+}
+
 # dispatch_accounts_main <accounts|waiting|drop|start|approve> ...
 # dispatch_show <session id or address>: no sign-in at claude.ai needed. A pull request belongs to the session when its body
 # names the session or the marker of one of its tasks.
@@ -243,6 +358,7 @@ dispatch_accounts_main() {
     start) dispatch_own_start "$@" ;;
     approve) dispatch_approve ;;
     show) dispatch_show "$@" ;;
+    wait) dispatch_wait "$@" ;;
     accounts)
       q="$(dispatch_accounts "$(dispatch_state)")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
