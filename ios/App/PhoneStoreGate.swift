@@ -176,6 +176,7 @@ extension PhoneStore {
     /// `noted`: the line in the incident's timeline. Written only once the host took the call: its texts read it as "rolled back".
     func rollbackSent(_ p: PhoneProject, to target: RollbackTarget, noted: String) {
         IncidentStore.record(.rollback, project: p.key, text: noted)
+        IncidentStore.noteRollback(project: p.key, text: noted)
         AuditTrail.record(.init(at: Date(), event: .rollbackStarted, platform: p.provider.rawValue, name: p.shownName,
                                 detail: "To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", by: auditLogin ?? "", sha: target.sha))
     }

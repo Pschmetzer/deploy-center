@@ -383,6 +383,7 @@ codex similar|codex similar 1
 comment-live|comment-live web --yes
 comment-next|comment-next web --yes
 check-run|check-run web --yes
+ignore-step $p|ignore-step web --yes
 commit-status|commit-status web --yes
 config import --yes|config import f --yes
 deploy-at $p|deploy-at web 18:00 --yes
@@ -469,6 +470,7 @@ tasks schedule|tasks schedule on
 tasks set-token|tasks set-token
 tasks template add|tasks template add n
 ticket-status|ticket-status web --yes
+autofix merge|autofix merge vercel web
 vercel promote|vercel promote web
 vercel unpause|vercel unpause web
 vercel-budget --set|vercel-budget --set 20;vercel-budget web --set 5 --yes

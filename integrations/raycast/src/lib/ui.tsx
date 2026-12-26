@@ -16,7 +16,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { aiPrompt, firstErrorBlock } from "./log";
-import { Hidden, deployPreviewLines, followStep, plural, snoozeUntil, waitingSentence } from "./text";
+import { Hidden, deployPreviewLines, followStep, plural, snoozeUntil, waitingSentence, meansNote } from "./text";
 import {
   ChangedProject,
   StatusProject,
@@ -33,6 +33,7 @@ import {
   openProject,
   pinsCommit,
   platformLabel,
+  capsOf,
   projectStates,
   releaseNotes,
   rollback,
@@ -310,7 +311,8 @@ async function askAndDeploy(
   const ok = await confirmAlert({
     title: `Deploy ${p.name}?`,
     message:
-      `${platformLabel(p.platform)} builds ${sha ? `commit ${sha}` : "the newest commit"} to production.` +
+      (meansNote((await capsOf(p.platform)).means) ||
+        `${platformLabel(p.platform)} builds ${sha ? `commit ${sha}` : "the newest commit"} to production.`) +
       [p.building ? "A build is already running. Starting again costs a second build." : "", detail, ...extra]
         .filter(Boolean)
         .map((l) => `\n\n${l}`)

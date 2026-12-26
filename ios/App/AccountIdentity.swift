@@ -13,6 +13,14 @@ enum AccountIdentity {
         var team: String?
     }
 
+    /// One host on the page "Who am I where": what it says about the key, or why it could not be asked.
+    struct Row: Equatable { var host: String; var ok: Bool; var text: String }
+
+    /// The page as text to send an admin: the iPhone's role, then each host. Never a key.
+    static func report(_ rows: [Row], role: String) -> String {
+        ([L("Role on this iPhone: \(role)", "Rolle auf diesem iPhone: \(role)")] + rows.map { $0.host + "\n" + $0.text }).joined(separator: "\n\n")
+    }
+
     /// "dev@example.TEST" → "example.test"; nil when it is no address.
     static func domain(ofEmail e: String?) -> String? {
         guard let e = e?.trimmingCharacters(in: .whitespacesAndNewlines), let at = e.lastIndex(of: "@") else { return nil }

@@ -129,7 +129,7 @@ HEROKU_JQ='
 '
 
 heroku_meta() {
-  printf '{"id":"heroku","label":"Heroku","noun":"app","defaultOn":false,"keyEnv":["HEROKU_API_KEY"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":false}}\n' "$HEROKU_KEYCHAIN"
+  printf '{"id":"heroku","label":"Heroku","noun":"app","deployMeans":"restart","defaultOn":false,"keyEnv":["HEROKU_API_KEY"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":false}}\n' "$HEROKU_KEYCHAIN"
 }
 
 heroku_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && heroku_key >/dev/null 2>&1; }

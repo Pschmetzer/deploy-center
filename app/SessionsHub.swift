@@ -517,6 +517,7 @@ struct SessionsHubView: View {
     @ObservedObject private var chats = DeployChatStore.shared
     @State private var search = ""
     @State private var allCloud = false
+    @AppStorage("hubCloudOpen") private var cloudOpen = true
     @State private var unreadOnly = false
     @ObservedObject private var shelf = HubShelfStore.shared
     @State private var showArchive = false
@@ -527,9 +528,9 @@ struct SessionsHubView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $pick) {
-                Label(L("New chat", "Neuer Chat"), systemImage: "bubble.left.and.text.bubble.right").tag(Pick.chat(nil))
+                Label { Text(L("New chat", "Neuer Chat")) } icon: { Image(systemName: "plus.circle.fill").foregroundStyle(ChatLook.accent) }.tag(Pick.chat(nil))
                 Label(L("Hand out tasks", "Aufgaben verteilen"), systemImage: "square.stack.3d.up").tag(Pick.starter)
-                Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
+                Label(L("New session", "Neue Sitzung"), systemImage: "terminal").tag(Pick.new)
                 Button { ask(.newFolder(nil, nil)) } label: { Label(L("New folder", "Neuer Ordner"), systemImage: "folder.badge.plus") }.buttonStyle(.plain)
                 if unreadOnly || !hub.unread.isEmpty {
                     Toggle(L("Unread only", "Nur ungelesene"), isOn: $unreadOnly).toggleStyle(.checkbox).font(.caption)
@@ -542,7 +543,7 @@ struct SessionsHubView: View {
                         ForEach(shelf.shelf.folders) { f in folder(f, kept.filter { shelf.shelf.place($0.id, asks: $0.asks) == .folder(f.id) }) }
                     }
                 }
-                rows(L("Chats", "Chats"), free.filter { if case .chat = $0.what { return true }; return false })
+                rows(L("Recents", "Zuletzt"), free.filter { if case .chat = $0.what { return true }; return false })
                 let sessions = free.compactMap { e -> HubSession? in if case .session(let s) = e.what { return s }; return nil }
                 let local = sessions.filter { !$0.isCloud }
                 section(L("Needs you", "Braucht dich"), local.filter { $0.status == .asks })
@@ -550,7 +551,11 @@ struct SessionsHubView: View {
                 section(L("Resting", "Ruht"), local.filter { $0.status == .idle })
                 let cloud = sessions.filter(\.isCloud)
                 let out = cloud.filter { $0.status != .idle }, rest = cloud.filter { $0.status == .idle }
-                section(L("Cloud, at work (\(out.count))", "Cloud, arbeitet (\(out.count))"), out)
+                if !out.isEmpty {
+                    Section(L("Cloud, at work (\(out.count))", "Cloud, arbeitet (\(out.count))"), isExpanded: $cloudOpen) {
+                        ForEach(out) { row(HubEntry(what: .session($0))) }
+                    }
+                }
                 if !rest.isEmpty {
                     Button(allCloud ? L("Hide finished", "Fertige ausblenden") : L("Show \(rest.count) finished", "\(rest.count) fertige zeigen")) { allCloud.toggle() }.buttonStyle(.link)
                 }
@@ -568,6 +573,8 @@ struct SessionsHubView: View {
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
             .navigationSplitViewColumnWidth(min: 240, ideal: 270)
+            .scrollContentBackground(.hidden).background(ChatLook.sidebar)
+            .background { Button("") { pick = .chat(nil) }.keyboardShortcut("n").opacity(0).accessibilityHidden(true) }
             .safeAreaInset(edge: .bottom) { cloudStand }
             .overlay { if !hub.loaded { ProgressView() } }
         } detail: {
@@ -728,7 +735,6 @@ struct HubConversation: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Text(Demo.mask(s.name)).font(.headline).lineLimit(1)
                 Text(Demo.mask(s.isCloud ? "Cloud" : s.project)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if let u = s.cloudURL { Button(L("Open", "Öffnen")) { NSWorkspace.shared.open(u) } }
@@ -764,10 +770,11 @@ struct HubConversation: View {
                     let t = drafts.texts[s.id] ?? ""
                     Task { if await hub.send(t, to: s) { drafts.sent(t, from: s.id) }; await reload() }
                 }
-                .padding(12)
+                .frame(maxWidth: ChatLook.width).padding(.horizontal, 24).padding(.vertical, 14)
                 .disabled(silent)
             }
         }
+        .background(ChatLook.page).navigationTitle(Demo.mask(s.name))
         .task {
             guard !s.isCloud else { return }
             Task { await hub.refreshReporting() }   // on its own: the messages do not wait for it
@@ -787,38 +794,72 @@ struct HubConversation: View {
     }
 }
 
-/// The text field with files, voice and send; the same for a new session and for an answer.
+/// The text field with files, voice and send; the same for a chat, a new session and an answer.
+/// Return sends, ⇧Return starts a new line.
 struct HubInput: View {
     /// Whose field this is: only its own note shows.
     let key: String
     @Binding var text: String
     let prompt: String
+    /// Sits left of the microphone: the model of a chat.
+    var accessory: AnyView? = nil
+    /// While set, the button stops the running answer instead of sending.
+    var stop: (() -> Void)? = nil
     var send: () -> Void
     @ObservedObject private var hub = SessionsHub.shared
     @StateObject private var voice = Dictation()
+    @FocusState private var focused: Bool
+    @State private var dropping = false
+
+    private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom, spacing: 10) {
-                Button { addFiles() } label: { Image(systemName: "plus") }
-                    .help(L("Add files", "Dateien anhängen")).accessibilityLabel(L("Add files", "Dateien anhängen"))
-                TextField(prompt, text: $text, axis: .vertical).textFieldStyle(.plain).lineLimit(1...12)
-                Button { talk() } label: { Image(systemName: voice.listening ? "mic.fill" : "mic").foregroundStyle(voice.listening ? Color.red : Color.primary) }
-                    .help(L("Speak instead of typing", "Sprechen statt tippen"))
-                    .accessibilityLabel(voice.listening ? L("Stop dictation", "Diktat beenden") : L("Dictate", "Diktieren"))
-                if hub.busy { ProgressView().controlSize(.small) } else {
-                    Button { voice.cancel(); send() } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .help(L("Send (⌘↩)", "Senden (⌘↩)")).accessibilityLabel(L("Send", "Senden"))
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                TextField(prompt, text: $text, axis: .vertical).textFieldStyle(.plain).font(.system(size: 15)).lineLimit(1...12)
+                    .focused($focused).padding(.horizontal, 4)
+                    .onSubmit { submit() }
+                    .onKeyPress(keys: [.return], phases: .down) { k in
+                        guard k.modifiers.contains(.shift), let field = NSApp.currentEvent?.window?.firstResponder as? NSTextView else { return .ignored }
+                        field.insertNewlineIgnoringFieldEditor(nil); return .handled
+                    }
+                HStack(spacing: 12) {
+                    Button { addFiles() } label: { Image(systemName: "plus").font(.system(size: 16)).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                        .help(L("Add files", "Dateien anhängen")).accessibilityLabel(L("Add files", "Dateien anhängen"))
+                    Spacer()
+                    accessory
+                    Button { talk() } label: { Image(systemName: voice.listening ? "mic.fill" : "mic").font(.system(size: 15)).foregroundStyle(voice.listening ? Color.red : Color.secondary) }
+                        .help(L("Speak instead of typing", "Sprechen statt tippen"))
+                        .accessibilityLabel(voice.listening ? L("Stop dictation", "Diktat beenden") : L("Dictate", "Diktieren"))
+                    if let stop {
+                        Button(action: stop) { round("stop.fill", on: true) }.keyboardShortcut(.cancelAction)
+                            .help(L("Stop (Esc)", "Stoppen (Esc)")).accessibilityLabel(L("Stop", "Stoppen"))
+                    } else if hub.busy { ProgressView().controlSize(.small) } else {
+                        Button { submit() } label: { round("arrow.up", on: !empty) }.keyboardShortcut(.return, modifiers: .command)
+                            .help(L("Send (↩)", "Senden (↩)")).accessibilityLabel(L("Send", "Senden")).disabled(empty)
+                    }
+                }.buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.secondary.opacity(0.12)))
+            .background(RoundedRectangle(cornerRadius: 20).fill(ChatLook.field).shadow(color: .black.opacity(0.08), radius: 10, y: 3))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(dropping ? ChatLook.accent : ChatLook.line))
+            .contentShape(Rectangle()).onTapGesture { focused = true }
+            .dropDestination(for: URL.self) { urls, _ in add(urls.filter(\.isFileURL)) } isTargeted: { dropping = $0 }
             if let n = voice.note ?? hub.notes[key] { Text(n).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         }
+        // Taking the focus marks all of the text: the next key would replace a kept draft.
+        .onAppear { focused = text.isEmpty }
         .onDisappear { voice.cancel() }
+    }
+
+    private func submit() {
+        guard !empty, stop == nil, !hub.busy else { return }
+        voice.cancel(); send(); focused = true
+    }
+
+    private func round(_ icon: String, on: Bool) -> some View {
+        Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 32, height: 32)
+            .background(RoundedRectangle(cornerRadius: 9).fill(ChatLook.accent.opacity(on ? 1 : 0.4)))
     }
 
     private func talk() {
@@ -828,8 +869,12 @@ struct HubInput: View {
 
     private func addFiles() {
         let p = NSOpenPanel(); p.allowsMultipleSelection = true; p.canChooseDirectories = true
-        guard p.runModal() == .OK else { return }
-        text += (text.isEmpty ? "" : "\n") + p.urls.map(\.path).joined(separator: "\n") + "\n"
+        if p.runModal() == .OK { _ = add(p.urls) }
+    }
+    private func add(_ files: [URL]) -> Bool {
+        guard !files.isEmpty else { return false }
+        text += (text.isEmpty ? "" : "\n") + files.map(\.path).joined(separator: "\n") + "\n"
+        return true
     }
 }
 
@@ -877,7 +922,7 @@ struct HubComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Spacer()
-            Text(L("What should be done?", "Was soll erledigt werden?")).font(.title2)
+            ChatGreeting().frame(maxWidth: .infinity).padding(.bottom, 14)
             HubInput(key: "", text: drafts.text(""), prompt: L("Describe the task", "Beschreibe die Aufgabe")) { start() }
             // Two rows: in one they were wider than the window and cut off both sides.
             VStack(alignment: .leading, spacing: 8) {
@@ -916,7 +961,8 @@ struct HubComposer: View {
             }
             Spacer()
         }
-        .padding(24).frame(maxWidth: 820).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24).frame(maxWidth: ChatLook.width + 48).frame(maxWidth: .infinity, maxHeight: .infinity).background(ChatLook.page)
+        .navigationTitle(L("New session", "Neue Sitzung"))
         .onChange(of: hub.profiles) { _, p in if !p.contains(account) { account = "" } }
     }
 

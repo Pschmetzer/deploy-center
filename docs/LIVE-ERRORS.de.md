@@ -1,11 +1,12 @@
 # Live-Fehler: was auf den laufenden Seiten kaputt ist
 
-`deploys live-errors` sammelt, was auf deinen Live-Seiten schiefgeht, und führt es als Liste, so wie ein Fehler-Tracker. Dafür braucht es keinen weiteren Dienst, keine Datenbank und kein Konto: drei Quellen, eine Liste auf diesem Mac (`live-errors.json` im Konfigurationsordner).
+`deploys live-errors` sammelt, was auf deinen Live-Seiten schiefgeht, und führt es als Liste, so wie ein Fehler-Tracker. Dafür braucht es keinen weiteren Dienst, keine Datenbank und kein Konto: vier Quellen, eine Liste auf diesem Mac (`live-errors.json` im Konfigurationsordner).
 
 | Quelle | Was sie sieht | Einschalten |
 |---|---|---|
 | Server | Fehler im Laufzeit-Log jedes Vercel- und Render-Projekts | `deploys live-errors schedule on` (alle 15 Minuten) |
 | Browser | was im Browser eines Besuchers abstürzt | drei Dateien in der Seite, siehe [examples/browser-errors](../examples/browser-errors) |
+| Prüfung | eine Prüfung nach dem Deploy (in der App oder `deploys verify`) bekam eine schlechte HTTP-Antwort | von selbst; erledigt, sobald dieselbe Adresse wieder besteht. Gar keine Antwort zählt nicht: das kann dein Netz sein |
 | Durchlauf | Seiten, die nicht laden, Knöpfe, die nicht klickbar sind, abgeschnittene Fenster, Seiten breiter als das Handy, kaputte Bilder, `undefined` im Text | `deploys site-walk setup`, dann `deploys site-walk schedule on` (täglich) |
 
 In der App: Info Center, Reiter „Live-Fehler“.

@@ -163,7 +163,8 @@ sv_builds() {  # sv_builds <platform> <name> <id>
     render_call GET "/services/$3/deploys?limit=100" 2>/dev/null | jq -sc 'def t: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
       .[0] | if type != "array" then error("no list") else . end | [.[].deploy] | {minutes:(map(select(.status == "live" or .status == "deactivated") | select(.createdAt and .finishedAt)
                                  | ((.finishedAt | t) - (.createdAt | t)) / 60) | .[0:20]),
-                       built:map(select(.createdAt) | {at:(.createdAt | t), sha:(.commit.id // null)}),
+                       built:map(select(.createdAt) | {at:(.createdAt | t), sha:(.commit.id // null),
+                                   min:(if .finishedAt then ((.finishedAt | t) - (.createdAt | t)) / 60 else null end)}),
                        full:(length < 100), oldestAt:(map(select(.createdAt) | .createdAt | t) | min)}' 2>/dev/null \
       || echo '{"error":"Render deploys could not be read"}'
   fi
