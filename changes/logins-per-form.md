@@ -1,0 +1,1 @@
+- Sessions can now click and type on a page that has a password or token field somewhere, as long as what they use does not belong to that field's form. Sign-in, password and payment pages stay closed.

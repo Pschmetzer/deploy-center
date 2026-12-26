@@ -1,7 +1,10 @@
 // The rules for sessions in the built-in browser (app/SessionLogins.swift): which hosts, what is asked each time, sign-in state.
 import Foundation
+import WebKit
+import AppKit
 
-func suite_session_logins() {
+@MainActor func suite_session_logins() {
+    actsPerForm()
     func host(_ s: String?) -> String { SessionAccess.target(s)?.host ?? "-" }
     expect("session target: own app", host("https://Shop.example.com/a?b=c"), "shop.example.com")
     expect("session target: vercel.app is an own app", host("https://shop.vercel.app"), "shop.vercel.app")
@@ -89,4 +92,46 @@ func suite_session_logins() {
     expect("central sign-in: the same account, or an entry without one", ["ads@example.com", "", "Owner"].allSatisfy { SessionAccess.fits(central, account: $0) }, true)
     expect("central sign-in: never as another account", SessionAccess.fits(central, account: "cloud@example.com"), false)
     expect("automatic: the script never reads a password", AutoLogins.submit.contains("pw[0].value"), false)
+}
+
+/// The click and type scripts on made-up pages in a real web view.
+@MainActor private func actsPerForm() {
+    var done = false
+    Task { @MainActor in await actsPerFormChecks(); done = true }
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+}
+
+@MainActor private func actsPerFormChecks() async {
+    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 700))
+    func load(_ body: String, _ path: String = "settings") async {
+        web.loadHTMLString("<!doctype html><title>Shop</title><body>\(body)</body>", baseURL: URL(string: "https://shop.example.com/\(path)"))
+        for _ in 0..<250 {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            if !web.isLoading, (try? await web.evaluateJavaScript("document.body && document.body.children.length")) as? Int ?? 0 > 0 { return }
+        }
+    }
+    func run(_ script: String, _ args: [String: Any]) async -> String {
+        let r = try? await web.callAsyncJavaScript(script, arguments: args.merging(["host": "shop.example.com"]) { a, _ in a }, in: nil, contentWorld: .defaultClient)
+        return (r as? [String: Any])?["result"] as? String ?? "failed"
+    }
+    func type(_ field: String) async -> String { await run(SessionAccess.type, ["wanted": field, "text": "x"]) }
+    func click(_ text: String) async -> String { await run(SessionAccess.click, ["wanted": text, "row": "", "expected": ""]) }
+
+    await load(#"<form><input aria-label="Shop name"><button>Save name</button></form><form id="t"><input aria-label="Label"><input type="password" aria-label="API token" value="hidden-value"><button>Store</button></form><button form="t">Outside store</button><a href="/help">Help</a>"#)
+    expectSame("per form: a field and button beside a token form", [await type("Shop name"), await click("Save name"), await click("Help")], ["ok", "found", "found"])
+    expectSame("per form: nothing in the token form, also by the form attribute", [await type("Label"), await click("Store"), await click("Outside store")],
+               ["secret-form", "secret-form", "secret-form"])
+    let read = (try? await web.callAsyncJavaScript(SessionAccess.read, arguments: ["host": "shop.example.com"], in: nil, contentWorld: .defaultClient)) as? [String: Any] ?? [:]
+    expect("per form: the token field is neither named nor read",
+           !((read["fields"] as? [String] ?? ["API token"]).contains("API token")) && !((read["text"] as? String ?? "hidden-value").contains("hidden-value")), true)
+
+    await load(#"<form><input aria-label="Email" type="email"><input type="password" aria-label="Password"></form><form><input aria-label="Search"></form>"#, "welcome")
+    expectSame("per form: a sign-in form closes the page", await type("Search"), "password-page")
+    await load(#"<form><input type="password" aria-label="New one"></form><form><input aria-label="Search"></form>"#, "account/password")
+    expectSame("per form: a password page is closed", await type("Search"), "password-page")
+
+    await load(#"<div><input aria-label="Name"><button>Apply</button><input aria-label="Token"></div>"#)
+    expectSame("per form: without a form and unclear, closed", [await type("Name"), await click("Apply")], ["secret-form", "secret-form"])
+    await load(#"<div><section><input aria-label="Name"><button>Apply</button></section><section><input aria-label="Token"></section></div>"#)
+    expectSame("per form: without a form, sections of their own", [await type("Name"), await click("Apply")], ["ok", "found"])
 }
