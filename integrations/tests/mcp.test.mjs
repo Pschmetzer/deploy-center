@@ -1154,6 +1154,14 @@ r = await s.call("deploys_ledger");
 check("ledger is not held to the short timeout", !r.error && JSON.parse(r.text).kind === "ledger", r.text.slice(0, 200));
 s.stop();
 
+// The checks that visit every page or repository get the long time too.
+s = start({ DEPLOYS_MCP_TIMEOUT: "1", FAKE_SLEEP_ALL: "2" });
+await s.init();
+for (const name of ["deploys_link_check", "deploys_vulns"]) {
+  const got = await s.call(name, {});
+  check(`${name}: not cut at DEPLOYS_MCP_TIMEOUT`, !got.error, got.text);
+}
+s.stop();
 s = start({ DEPLOYS_MCP_SLOW_TIMEOUT: "1", FAKE_SLEEP_ALL: "20.7" });
 await s.init();
 const t1 = Date.now();

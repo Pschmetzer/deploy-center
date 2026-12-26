@@ -514,7 +514,7 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 | `DEPLOYS_MCP_WRITE_TIMEOUT` | `300` | Sekunden für den Start eines Deploys oder Rollbacks. |
 | `DEPLOYS_BIN` | Suche | Das `deploys`, das ausgeführt wird. |
 | `DEPLOYS_MCP_TIMEOUT` | `90` | Sekunden je Befehl. |
-| `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Sekunden für die langsamen Abfragen: `deploys_simulate`, `deploys_ledger`, `deploys_plan`, `deploys_costs`, `deploys_repos` mit `refresh` und die anderen Aufrufe, die GitHub oder alle Hosts auf einmal fragen. |
+| `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Sekunden für die langsamen Abfragen: `deploys_simulate`, `deploys_ledger`, `deploys_plan`, `deploys_costs`, `deploys_repos` mit `refresh`, die Prüfungen von Live-Seiten, Repositorys und Abhängigkeiten (`deploys_link_check`, `deploys_seo_check`, `deploys_vulns` und ähnliche) und die anderen Aufrufe, die GitHub oder alle Hosts auf einmal fragen. |
 | `DEPLOYS_MCP_SESSION_CONTROL` | aus | `1` (oder `on`, `true`, `yes`) fügt `deploys_control_send`, `deploys_control_abort`, `deploys_desktop_close` und `deploys_desktop_archive` hinzu. Jedes fragt den Menschen, bevor es handelt. Die Beispielkonfiguration des Claude-Code-Plugins (`integrations/claude-code/mcp/deploys.mcp.json`) schaltet es ein; lass es weg, um diese Werkzeuge fernzuhalten. |
 | `DEPLOYS_MCP_PROGRESS_MS` | `10000` | Wenn der Client ein `progressToken` schickt: wie oft (Millisekunden) ein laufender Aufruf `notifications/progress` sendet („… still running (40 s)“), damit ein langsamer Aufruf (merges, simulate, ein Deploy-Start, die Antwort des Menschen) nicht aufgegeben wird. |
 | `DEPLOYS_MCP_MAX_OUTPUT` | `20000` | Zeichen je Antwort. |
