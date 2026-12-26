@@ -152,7 +152,7 @@ struct InfoFindingRow: View {
             Button(L("Copy a link to it", "Link darauf kopieren")) { Pasteboard.copy("deploycenter://info?finding=\(id)") }
         } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(L("What to do with it", "Was damit tun")) }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .disabled(Demo.on || id.isEmpty || actions.busy != nil)
+        .disabled(Demo.on || id.isEmpty || actions.marking(id))
     }
 
     private func revert(_ pr: String) {
@@ -232,7 +232,7 @@ struct InfoTidyUp: View {
                     Button(L("In 14 days (S)", "In 14 Tagen (S)")) { mark(e.finding, ["later", InfoText.day(Date().addingTimeInterval(14 * 86400))]) }.keyboardShortcut("s", modifiers: [])
                     Button(L("Skip (→)", "Weiter (→)")) { at += 1 }.keyboardShortcut(.rightArrow, modifiers: [])
                 }
-                .disabled(actions.busy != nil)
+                .disabled(actions.marking(e.finding.id ?? ""))
             } else {
                 Text(L("That was the last one.", "Das war der letzte.")).font(.title3)
                 Text(fix.isEmpty ? L("Nothing was picked to be fixed.", "Nichts zum Beheben ausgewählt.") : L("\(fix.count) picked to be fixed.", "\(fix.count) zum Beheben ausgewählt.")).foregroundStyle(.secondary)
@@ -248,8 +248,8 @@ struct InfoTidyUp: View {
                 }
                     // Return starts fixes only after the last finding, not in the middle of the pass.
                     .keyboardShortcut(fix.isEmpty || at >= list.count ? .defaultAction : nil)
-                    // `run` does nothing while another action runs; the picks would be lost.
-                    .disabled(!fix.isEmpty && actions.busy != nil)
+                    // `run` does nothing while this very command runs; the picks would be lost.
+                    .disabled(!fix.isEmpty && actions.busy(["codex", "fix-all", "--id", fix.joined(separator: ",")]))
             }
         }
         .padding(18).frame(width: 600, height: 380)

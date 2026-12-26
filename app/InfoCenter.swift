@@ -149,13 +149,22 @@ struct InfoCenterView: View {
             controls.padding([.horizontal, .bottom], 10)
             Divider()
             content
-            if let b = actions.busy ?? actions.message {
+            if !actions.jobs.isEmpty || actions.message != nil {
                 Divider()
-                HStack(spacing: 8) {
-                    if actions.busy != nil { ProgressView().controlSize(.small).accessibilityLabel(L("Running", "Läuft")) }
-                    Text(b).font(.caption).foregroundStyle(actions.failed ? Color.dangerText : Color.secondary).lineLimit(2).textSelection(.enabled)
-                    Spacer()
-                }.padding(8)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(actions.jobs) { job in
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small).accessibilityLabel(L("Running", "Läuft"))
+                            Text(job.what).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer()
+                            if job.cancellable { Button(L("Cancel", "Abbrechen")) { actions.cancel(job.id) }.controlSize(.small) }
+                        }
+                    }
+                    if let m = actions.message {
+                        Text(m).font(.caption).foregroundStyle(actions.failed ? Color.dangerText : Color.secondary).lineLimit(2).textSelection(.enabled)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
         }
         .frame(minWidth: 900, minHeight: 520)
@@ -242,9 +251,9 @@ struct InfoCenterView: View {
             Button(L("Tidy up …", "Aufräumen …")) { tidy = true }.disabled(entries.isEmpty || Demo.on)
                 .help(L("One finding after the other: fix, no bug or later", "Ein Fund nach dem anderen: beheben, kein Bug oder später"))
             Menu(L("More", "Mehr")) {
-                Button(L("Only scan, fix nothing", "Nur prüfen, nichts beheben")) { actions.run(L("Codex reads the new commits …", "Codex liest die neuen Commits …"), ["codex", "--no-notify"], timeout: 6 * 3600) { await reload(local: true) } }
+                Button(L("Only scan, fix nothing", "Nur prüfen, nichts beheben")) { actions.run(L("Codex reads the new commits …", "Codex liest die neuen Commits …"), ["codex", "--no-notify"], timeout: 6 * 3600) { await reload(local: true) } }.disabled(actions.busy(["codex", "--no-notify"]))
                 Button(L("Fix only the high ones", "Nur die hohen beheben")) { actions.run(L("Starting …", "Starte …"), ["codex", "fix-all", "--severity", "high"]) }
-                Button(L("Fix in the cloud instead of on this Mac", "In der Cloud statt auf diesem Mac beheben")) { actions.run(L("Handing over …", "Übergebe …"), ["codex", "fix-all", "--cloud"], timeout: 600) { await reload(local: true) } }
+                Button(L("Fix in the cloud instead of on this Mac", "In der Cloud statt auf diesem Mac beheben")) { actions.run(L("Handing over …", "Übergebe …"), ["codex", "fix-all", "--cloud"], timeout: 600) { await reload(local: true) } }.disabled(actions.busy(["codex", "fix-all", "--cloud"]))
                 Divider()
                 Button(L("How the scan works …", "So arbeitet die Prüfung …")) { setup = true }
                 if !hidden.isEmpty { Button(L("Show the hidden repos again (\(hidden.count))", "Ausgeblendete Repos wieder zeigen (\(hidden.count))")) { hiddenList = "" } }
@@ -252,7 +261,7 @@ struct InfoCenterView: View {
                 Button(L("Copy as Markdown", "Als Markdown kopieren")) { Pasteboard.copy(export(csv: false)) }
                 Button(L("Copy as CSV", "Als CSV kopieren")) { Pasteboard.copy(export(csv: true)) }
                 Button(L("Save as CSV …", "Als CSV sichern …")) { save() }
-            }.fixedSize().disabled(actions.busy != nil)
+            }.fixedSize()
             .popover(isPresented: $setup) { InfoSetup(repo: nil, actions: actions) }
         }
     }
@@ -352,7 +361,7 @@ struct InfoCenterView: View {
                     }.disabled(sel.shown.isEmpty)
                     Button(L("Clear", "Leeren")) { picked = [] }
                     Spacer()
-                }.padding(8).disabled(actions.busy != nil)
+                }.padding(8).disabled(sel.shown.contains(where: actions.marking))
                 Divider()
             }
             if Demo.on { Text(L("Findings are hidden in demo mode.", "Funde sind im Demo-Modus ausgeblendet.")).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
@@ -404,16 +413,18 @@ struct InfoCenterView: View {
                 Text(verbatim: Demo.mask(r.title)).font(.title3.weight(.semibold)).textSelection(.enabled)
                 Spacer()
                 Button(L("Fix this repo (\(r.fixable))", "Dieses Repo beheben (\(r.fixable))")) { actions.run(L("Starting …", "Starte …"), ["codex", "fix-all", "--only", r.path ?? ""]) }
-                    .disabled(r.fixable == 0 || r.path == nil || actions.busy != nil)
+                    .disabled(r.fixable == 0 || r.path == nil || actions.busy(["codex", "fix-all", "--only", r.path ?? ""]))
                 Menu(L("More", "Mehr")) {
                     Button(L("Scan now", "Jetzt prüfen")) { actions.run(L("Codex reads …", "Codex liest …"), ["codex", "--no-notify", "--only", r.path ?? ""], timeout: 7200) { await reload(repo: r.repo) } }
+                        .disabled(actions.busy(["codex", "--no-notify", "--only", r.path ?? ""]))
                     Button(L("Scan the whole repo again", "Ganzes Repo neu prüfen")) { actions.run(L("Codex reads …", "Codex liest …"), ["codex", "--no-notify", "--full", "--only", r.path ?? ""], timeout: 7200) { await reload(repo: r.repo) } }
+                        .disabled(actions.busy(["codex", "--no-notify", "--full", "--only", r.path ?? ""]))
                     Divider()
                     Button(L("Suggest rules for CLAUDE.md", "Regeln für CLAUDE.md vorschlagen")) { actions.run(L("Claude reads …", "Claude liest …"), ["codex", "rules", r.path ?? ""], page: L("Rules for CLAUDE.md", "Regeln für CLAUDE.md"), timeout: 900) }
                     Button(L("Make Semgrep rules from the fixed bugs", "Semgrep-Regeln aus den behobenen Fehlern")) { actions.run(L("Claude writes …", "Claude schreibt …"), ["codex", "semgrep", r.path ?? "", "--save"], timeout: 900) }
                     Divider()
                     Button(L("Settings for this repo …", "Einstellungen für dieses Repo …")) { repoSetup = true }
-                }.fixedSize().disabled(r.path == nil || actions.busy != nil)
+                }.fixedSize().disabled(r.path == nil)
                 .popover(isPresented: $repoSetup) { InfoSetup(repo: r, actions: actions) }
             }
             if r.urgent { Text(verbatim: L("Urgent: ", "Dringend: ") + r.reasons.joined(separator: ", ")).font(.callout).foregroundStyle(Color.dangerText) }
@@ -468,7 +479,7 @@ struct InfoCenterView: View {
             if !Demo.on, let u = pr.url.flatMap(URL.init(string:)), u.scheme == "https" {
                 // verbatim: a plain Text writes 1656 as 1.656.
                 Link(destination: u) { Text(verbatim: "#\(pr.number ?? 0) \(pr.title ?? "")") }.font(.callout)
-                Button(L("Change", "Änderung")) { actions.run(L("Loading …", "Lade …"), ["codex", "diff", u.absoluteString], page: pr.title ?? "") }.buttonStyle(.link).font(.caption).disabled(actions.busy != nil)
+                Button(L("Change", "Änderung")) { actions.run(L("Loading …", "Lade …"), ["codex", "diff", u.absoluteString], page: pr.title ?? "") }.buttonStyle(.link).font(.caption)
             } else {
                 Text(verbatim: "#\(pr.number ?? 0)").font(.callout)
             }

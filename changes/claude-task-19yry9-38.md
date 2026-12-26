@@ -1,0 +1,1 @@
+- Mac app, Info Center: a long scan or read no longer greys out marking, tidying and settings, and it has a Cancel button.
