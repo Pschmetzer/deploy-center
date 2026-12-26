@@ -134,8 +134,8 @@ calendar_month_json() {
                       and $date <= ((.to // "9999-12-31") | tostring | .[0:10]))],
             closed:[$deny[] | select(denies(.projects)) | shut($d)],
             noWindow:[$wins[] | select(mine([.project]) and (open(.window; $d) | not)) | .project],
-            planned:[$plan[] | select((.at | strflocaltime("%Y-%m-%d")) == $date and ($p == "" or (if .only then (.only | index($p)) != null
-                        else (.name == $p or .name == null) and ((.exclude // []) | index($p)) == null end)))
+            planned:[$plan[] | select((.at | strflocaltime("%Y-%m-%d")) == $date and ($p == "" or ((if .only then (.only | index($p)) != null
+                        else .name == $p or .name == null end) and ((.exclude // []) | index($p)) == null)))
                       | {time:(.at | strflocaltime("%H:%M")), what}]}]}'
 }
 

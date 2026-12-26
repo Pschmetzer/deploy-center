@@ -75,6 +75,12 @@ has "month: the heading and the weekdays" "$t" "Mon     Tue     Wed"
 has "month: a marked cell" "$t" "13 F"
 has "month: the line of a day" "$t" "2027-05-20 Thu  14:30 deploy vercel:shop-web"
 has "month: without YYYY-MM it is this month" "$(cli calendar --month | head -n 1)" "2027-05"
+# a daily job with --only and --exclude (deploy-at plans carry neither): both count
+job="$(jq -nc '[{at:("2027-05-20T14:30:00Z" | fromdateiso8601), what:"deploy-changed", only:["shop-api","shop-web"], exclude:["shop-api"]}]')"
+for p in shop-api:0 shop-web:1; do
+  expect "month --project: --only and --exclude both count, ${p%:*}" "$(. ./lib/x-calendar.sh
+    calendar_month_json 2027-05 "${p%:*}" '[]' '[]' '[]' "$job" | jq '[.days[].planned[]] | length')" "${p#*:}"
+done
 # names without case, a rule over midnight, a window that never opens
 echo '{"deny":[{"days":["fri"],"from":"22:00","to":"06:00","projects":["SHOP"]}]}' > "$DEPLOYS_CONFIG/window.json"
 n="$(cli calendar --month 2027-05 --project shop --json)"
