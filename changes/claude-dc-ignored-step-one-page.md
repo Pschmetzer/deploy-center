@@ -1,0 +1,1 @@
+- Website: the blog post and comparison about "Ignored Build Step or auto-deploy off" now lead to the one guide.
