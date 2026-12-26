@@ -14,6 +14,13 @@ enum TeamRules {
     static let maxBytes = 256 * 1024
     static let fileNames = ["deploy-center.json", ".deploy-center.json"]
 
+    /// Where the team file of a project is read: the central repo (managed teamFileRepo, as `deploys` reads
+    /// DEPLOYS_TEAM_FILE_REPO) at its root for every project, else the project's repository and folder; nil: nowhere.
+    static func place(central: String?, repo: String?, rootDirectory: String?) -> (repo: String, folder: String?)? {
+        if let central { return (central, nil) }
+        return repo.map { ($0, rootDirectory) }
+    }
+
     struct Freeze: Equatable {
         var from: String
         var to: String
@@ -227,6 +234,14 @@ enum TeamRules {
         if let z = o["freeze"] {
             if let list = oneOrList(z) {
                 for (i, d) in list.enumerated() {
+                    if d["holidays"] != nil {
+                        guard Set(d.keys).isSubset(of: ["holidays", "reason", "tz"]), let spec = d["holidays"] as? String, d["tz"] == nil || d["tz"] is String,
+                              d["reason"] == nil || d["reason"] is String, let days = Holidays.freezeDays(spec, now: Date()) else {
+                            problems.append("\(at)freeze[\(i)].holidays: DE, DE-<Land> such as DE-BY, AT, CH or US (with reason and tz, both text, only)"); continue
+                        }
+                        for day in days { e.freeze.append(Freeze(from: day.date, to: day.date, reason: d["reason"] as? String ?? day.name, tz: d["tz"] as? String)) }
+                        continue
+                    }
                     guard let from = d["from"] as? String, isStamp(from), let to = d["to"] as? String, isStamp(to) else {
                         problems.append("\(at)freeze[\(i)]: from and to are needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM"); continue
                     }

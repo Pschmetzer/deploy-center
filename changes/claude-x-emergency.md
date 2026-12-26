@@ -1,1 +1,0 @@
-- `deploys emergency <project>` prints an emergency sheet: what runs where, how to roll back and whom to call.

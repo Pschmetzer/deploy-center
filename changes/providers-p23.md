@@ -1,1 +1,0 @@
-- `deploys i18n-check <folder>...` lists translation keys that one language file has and another lacks (empty texts count as missing); exit 1 when a key is missing. Reads only.

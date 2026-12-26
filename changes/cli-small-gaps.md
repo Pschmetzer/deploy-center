@@ -1,6 +1,0 @@
-- `deploys failing` leaves out projects their host no longer has (`--all` shows them), so a deleted project no longer keeps exit 1 for good.
-- Rules with `paths` work for GitLab projects too, and a branch with `#`, `%`, `&` or `+` in its name is found on GitHub.
-- `deploys when` counts weekdays and hours in this machine's time, like the deploy window, not in UTC.
-- `deploys maintenance on|off` without `--url` keeps the page set at Render instead of sending an empty one.
-- `deploys prs` asks again with fewer pull requests per page when GitHub cannot answer 100 at once.
-- `deploys details` says `onlyDocs` when every changed file is a text file or lies in a `docs` folder.

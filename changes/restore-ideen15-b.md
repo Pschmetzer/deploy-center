@@ -1,1 +1,0 @@
-- Restored what a stale branch had removed: `disk apps trash --with-data`, and fixes to team commands, repo and CI checks and state files (scheduled deploys, limits, stars, claims).

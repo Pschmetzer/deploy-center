@@ -58,6 +58,7 @@ x_siteshot_main() {
     '{project: $p, before: $b, after: $a, phoneBefore: $pb, phoneAfter: $pa}')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   if jq -e '[.before, .after, .phoneBefore, .phoneAfter] | all(. == null)' <<<"$out" >/dev/null; then
+    # shellcheck disable=SC1111  # the quotes belong to the text
     echo "No picture of $p yet. The Mac app takes them after going live, once “Keep a picture of the site after going live” is on in its settings."
     return 0
   fi

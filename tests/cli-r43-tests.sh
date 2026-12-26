@@ -26,6 +26,7 @@ PROV
 echo '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 # deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
 yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+# shellcheck disable=SC2046  # yes_for prints several words or none
 d() { DEPLOYS_DIR="$tmp/fz" env -u DEPLOYS_LIB bash "$tmp/fz/deploys" "$@" $(yes_for "$@"); }
 
 expect "doctor: a provider whose own check fails does not end it" "$(d doctor --json 2>/dev/null | jq -r 'type' 2>/dev/null)" "object"

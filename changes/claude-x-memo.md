@@ -1,1 +1,0 @@
-- `deploys memo <project> "text"` keeps a sticky note per project.

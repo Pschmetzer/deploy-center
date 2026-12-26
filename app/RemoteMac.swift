@@ -54,6 +54,7 @@ final class RemoteModel: ObservableObject {
             handled.insert(id)
             await start(id: id, item: data)
         }
+        for item in all where item.account.hasPrefix(TalkSay.prefix) { HeadphonePhone.shared.take(item.account) }
         let asking = Self.pairs(all.filter { $0.account.hasPrefix("pair.") }.compactMap { PhoneLink.readItem($0.account) }, known: Set(devices.map(\.id)))
         if asking != pending {
             // A request only shows in Settings: say so, and a click opens them.
@@ -111,6 +112,7 @@ final class RemoteModel: ObservableObject {
                 writeAck(id, o)
                 if o["state"] as? String == "done", let v = Self.verb(of: text) {
                     if v.verb == "screen.open" { await RemoteScreen.shared.open(dev: v.dev) } else if v.verb == "screen.close" { await RemoteScreen.shared.stop("ended from the iPhone") }
+                    else if v.verb == "talk.open" { await HeadphonePhone.shared.start(id: id, dev: v.dev, key: v.args["key"]) } else if v.verb == "talk.close" { HeadphonePhone.shared.close() }
                     else if v.verb == "video.export", let cut = v.args["cut"] { VideoPhone.shared.export(cut) }
                 }
             }
@@ -137,7 +139,7 @@ final class RemoteModel: ObservableObject {
     /// Items older than a day go: commands, answers and pairing requests nobody answered.
     private func clean(_ items: [PhoneLink.ChannelItem]) {
         let old = Date().addingTimeInterval(-86400)
-        for i in items where i.modified < old && ["cmd.", "ack.", "pair."].contains(where: i.account.hasPrefix) { PhoneLink.deleteItem(i.account) }
+        for i in items where i.modified < old && ["cmd.", "ack.", "pair.", TalkSay.prefix].contains(where: i.account.hasPrefix) { PhoneLink.deleteItem(i.account) }
         if handled.count > 2000 { handled.removeAll() }
     }
 

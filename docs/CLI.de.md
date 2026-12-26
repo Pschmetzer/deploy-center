@@ -169,6 +169,7 @@ deploys codex schedule on [06:00] | off | status [--json]   # der Bug-Scan jeden
 deploys dispatch [list|tick|status|set|schedule]   # die Ideenlisten und Backlogs deiner Repos (IDEEN*.md, IDEAS*.md, BACKLOG*.md, TODO*.md, ROADMAP*.md, oberste Ebene und docs/, gelesen vom Standard-Branch von origin) als eine Warteschlange; `tick --yes` (oder `schedule on`, alle 10 Minuten) startet gebündelte Claude-Sitzungen, je 1 bis 3 Einträge eines Repos, so viele wie Platz ist: auf diesem Mac nur, was ihn braucht (Xcode, ein Simulator, Swift, eine Mac-App, eine lokale Datenbank) und nur solange die Lastwache grün ist (`set localMax`, Standard 2); alles andere in der Cloud verteilt auf deine gespeicherten Claude-Konten nach dem Kontingent, das jedes noch frei hat, oder über eine Routine von `deploys tasks` (`set cloudMax`, Standard 25, höchstens 99). Was in einer Liste oben steht, geht zuerst hinaus. Ausgelassen werden Einträge, deren Marke `[dc-task:<id>]` auf main steht oder für die ein offener Pull Request existiert, und jede Zeile, die die Liste selbst erledigt oder verworfen nennt (`[x]`, `1. [x]`, ✅, ~~durchgestrichen~~, `[erledigt: …]`, `[verworfen]`, `– erledigt` am Ende, ein Abschnitt „Erledigt“ oder „Done“, eine Datei `…archiv….md`). Ein Eintrag geht ganz hinaus, mit den darunter eingerückten Zeilen und offenen Unterpunkten; die Repos wechseln sich ab. Eine lokale Sitzung, die mit Fehler oder ohne Commit endet, gilt als gescheitert: du bekommst das Log genannt, und ihre Einträge gehen nach einer Stunde erneut hinaus. `status` zeigt auch, was diesen Sitzungen verweigert wurde, mit der Zeile für `localTools` in dispatch.json. Ist kein Platz frei, endet ein Tick, ohne die Backlogs zu lesen. Ein Versand ohne klare Antwort wird `ttlHours` lang nicht wiederholt. Eine Cloud-Sitzung gibt ihren Platz frei, sobald ihre Einträge in einem Pull Request oder auf main sind; `--dry-run` zeigt, was starten würde. DEPLOYS_DISPATCH_FIRE, DEPLOYS_DISPATCH_CLAUDE und DEPLOYS_DISPATCH_NOFETCH (Tests)
 deploys dispatch start --repo acme/shop --yes "Footer reparieren" "Sitemap ergänzen"   # eigene Aufgaben sofort als Cloud-Sitzungen (`-` liest eine pro Zeile von stdin; `--sessions 1`-`10`, sonst höchstens 3; `--model haiku|sonnet|opus`), jede auf dem gespeicherten Claude-Konto mit den wenigsten vergebenen Sitzungen für sein freies Kontingent. Was keinen Platz findet, wartet und startet mit dem nächsten Lauf, vor dem Backlog: `dispatch waiting`, `dispatch drop <id>`. `dispatch accounts` zeigt Verbrauch, neues Kontingent und Sitzungen je Konto. Mit `dispatch approve` (einmal, im Terminal) beantwortest du die Frage von Claude, ob es im Startordner arbeiten darf; dort liegen keine Projektdateien. In der App: Alle Sitzungen > Aufgaben verteilen. DEPLOYS_DISPATCH_CLI und DEPLOYS_DISPATCH_ACCOUNTS (Tests)
 deploys dispatch show session_0123   # was eine Cloud-Sitzung zu tun hat und ihre Pull-Requests, von GitHub gelesen (ohne Anmeldung bei claude.ai)
+deploys dispatch rules [show|edit]   # deine festen Regeln: der Text aus `~/.config/deploys/dispatch-rules.md` steht am Ende des Briefs jeder Sitzung, die dispatch startet, auf jedem Konto und auch für eine Aufgabe, die gewartet hat (gelesen beim Start der Sitzung), lokal und in der Cloud. Keine oder eine leere Datei ändert nichts. Ein Text, der wie ein Geheimnis aussieht, wird abgelehnt: Bis er weg ist, startet keine Sitzung (höchstens 20000 Bytes). `edit` öffnet `$VISUAL` oder `$EDITOR`
 deploys dispatch plan tasks.md [--repo acme/shop] [--out briefs]   # eine Liste von Aufgaben (Datei, - für stdin, oder --task "Text") als 1 bis 3 Bündel verwandter Aufgaben, je mit vorgeschlagenem Modell (haiku: Kleinkram, sonnet: Umsetzung, opus: Architektur oder ein schwerer Fehler) und fertigem Session-Brief: [dc-task:<id>]-Marker, auf origin/main aufsetzen, volle Typprüfung vor jedem Push, Branch pushen und Pull Request öffnen, die Checkliste jeder Art. Startet nichts; --bundles 1|2|3, --json
 deploys tasks [list|blocks|templates|template add|presets|add|export|import|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status]   # deine eigenen Prompts, an eine Claude-Code-Routine für gewählte Repos geschickt, einmal, stündlich, täglich oder wöchentlich (~/.config/deploys/tasks.json), an die Routine des Claude-Kontos, das gerade angemeldet ist; nichts geht ohne --yes oder `deploys tasks schedule on` raus. `tasks templates` listet fertige Bausteine (Abhängigkeits-Updates, flackernde Tests, Doku, Changelog, Sicherheit …), `tasks template add <id>… | --all` kopiert sie als eigene Bausteine hinein; `tasks presets` und `tasks add <repo> --preset <id>` machen aus einem fertigen Satz eine Aufgabe (Wartung, Qualität, Release-Vorbereitung, Härtung); `tasks export <task>` und `tasks import <file>|-` teilen eine mit jemandem (kein Konto, keine Routine, kein Token; sie kommt ausgeschaltet an). DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY und DEPLOYS_TASKS_PER_TASK (keine Obergrenze, solange nicht gesetzt), DEPLOYS_TASKS_LATE (360 Minuten), DEPLOYS_TASKS_ACCOUNT und DEPLOYS_TASKS_CLOCK (Tests) ([TASKS.de.md](TASKS.de.md))
 deploys digest [--days 7 | --since <date>] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, wer sie gestartet hat, die Freigaben des Teams (freigegeben, von wem, erzwungen, angefragt), Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
@@ -253,12 +254,14 @@ deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
 deploys new-errors <project> [--json]               # Laufzeitfehler, die vor dem Live-Release nie gesehen wurden (Exit 1); der erste Lauf zeichnet auf
 deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
-deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
+deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh|auto on|off|status|run --yes] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # jede Seite öffnen, alles anklicken, Kaputtes auflisten
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
 deploys leak-check <domain> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
 deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün); bei Render ist Point-in-Time-Recovery grün
+deploys local-apps [status|run <app> --yes|tick --yes|schedule on|off]   # eigene Mac-Apps, nach einem Merge gebaut, installiert und neu gestartet ([unten](#lokale-mac-apps)). DEPLOYS_LOCALAPPS_WAIT: Sekunden, die auf Beenden oder Start einer App gewartet wird (Tests)
+deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # die Datenbank-Migration des Projekts gegen die Produktion, Befehle aus migrate.json ([unten](#datenbank-migrationen)). DEPLOYS_MIGRATE_RETRY: Sekunden zwischen den Health-Versuchen (Standard 5)
 deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“); `deploy`, `plan` und `changed` zeigen ihn als Hinweis auf stderr, er sperrt nichts
@@ -364,7 +367,7 @@ deploys dev start <projekt> [<ordner>] | list | stop      # startet "run" aus de
 deploys worktree-deps <worktree> | --hook [--json]   # ein verknüpfter Worktree bekommt die node_modules des Haupt-Checkouts als APFS-Klon (cp -c -R), wenn seine Lockfiles byte-identisch sind (macOS; docs/CLAUDE-CODE.md hat den Hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: Volumes, die kein Container nutzt, mit ihren Daten (ohne --yes ein Plan; nie automatisch)
 deploys disk clear tm-snapshots [--yes] [--json]   # lokale Time-Machine-Snapshots (com.apple.TimeMachine.*) einzeln mit tmutil deletelocalsnapshots <Datum>; Update-Snapshots bleiben; kann Administratorrechte brauchen (dann wird der Befehl gezeigt, nie mit sudo ausgeführt); nie automatisch
-deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
+deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash, Submodule oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
 deploys disk clear app-copies [--yes] [--json]   # Ordner unter den Clean-Roots, die nur .app-Bundles enthalten (alte App-Versionen als Sicherung), 14 Tage unberührt, keine läuft, nie /Applications oder ~/Applications; in den Papierkorb verschoben (auch im Tageslauf mit auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # der perf-Agent führt `disk free --yes` aus, wenn weniger als <GB> frei sind (docs/PERF.md)
 deploys disk history reset   # beginnt den Verlauf neu (eine falsche Prognose); die alten Punkte bleiben als history.jsonl.bak
@@ -473,6 +476,43 @@ deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
 `--json` gibt es bei jedem Befehl, der etwas auflistet: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` und `autofix list`.
 
 Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|false}`: `schedule status` von `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` und `night-queue`, `nightly schedule`, `guard schedule`, `status` von `pg-idle`, `cloud-move` und `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Was es dazu noch zu sagen gibt, steht daneben: `minutes`, `minFreeGB`, der letzte Lauf (`last`). `autofix engine --json` ist `{"engine": "local"|"cloud"}`, `mcp-shared status --json` ist `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` ist `{"files": […]}`.
+
+## Lokale Mac-Apps
+
+`deploys local-apps` hält selbst gebaute Mac-Apps auf dem Stand ihres Main-Branches. Ohne `~/.config/deploys/local-apps.json` ist es aus:
+
+```json
+{"apps": [{"name": "Shop Helper", "repo": "~/Code/shop-helper", "branch": "main",
+  "build": "./build.sh", "product": "build/Shop Helper.app", "install": "~/Applications/Shop Helper.app"}]}
+```
+
+`name` ist der Name der App, wie macOS sie kennt, `repo` ein lokaler Checkout, `build` der Befehl, der die App unter `product` ablegt (Standard `build/<name>.app`), `branch` ist ohne Angabe `main`. Schalte die Updates mit `deploys local-apps schedule on` ein (oder in den Einstellungen der App; dafür muss die Datei da sein). `status` zeigt jede App; `run <app> --yes` aktualisiert eine sofort, auch während du sie benutzt und bei ausgelastetem Mac.
+
+Jede Minute wird nachgesehen (und alle 10 Minuten geholt): Ein neuerer Commit als der installierte wird in einem temporären Worktree gebaut, solange der Lastschutz grün ist, und dann per Umbenennen an seinen Platz gesetzt; die vorige Version bleibt als `.<app>.app.previous` daneben. Eine laufende App wird gebeten, sich zu beenden, sobald du sie 5 Minuten nicht benutzt hast (sie ist nicht vorn, oder du hast weder getippt noch die Maus bewegt), und wird dann wieder geöffnet. Sie wird nie hart beendet: Beendet sie sich nicht, wird sie 10 Minuten später erneut gefragt. Bleibt die neue Version nicht offen, kommt die vorige zurück, und dieser Commit bleibt liegen. Eine geschlossene App wird nicht geöffnet.
+
+## Datenbank-Migrationen
+
+`deploys migrate <projekt>` führt die eigene Migration eines Projekts gegen die Produktion aus, ohne Zugangsdaten auf die Platte zu schreiben. Die Befehle kommen aus `~/.config/deploys/migrate.json`, nie aus dem Repository:
+
+```json
+{"projects": {"shop": {
+  "folder": "apps/web",
+  "setup": "npm ci",
+  "status": "npx prisma migrate status",
+  "dryRun": "npx prisma migrate status",
+  "dryRunExit": 1,
+  "run": "npx prisma migrate deploy",
+  "health": "https://shop.example.com/health"
+}}}
+```
+
+`status`, `dryRun` und `run` sind Pflicht. `folder` (Standard: oberste Ebene), `setup` (läuft ohne die Produktions-Variablen), `health` (Standard: die Seite des Projekts), `repo` (`owner/name`), `dryRunExit` (ein Exit-Code des Probelaufs, der kein Fehler ist) und `env` sind optional. `env` ist bei einem Vercel-Projekt `vercel`: Jeder Befehl läuft unter `vercel env run -e production`; mit `none` (sonst Standard) lädt dein Befehl seine Variablen selbst.
+
+Der Befehl checkt den Live-Commit (oder `--sha`, das auf dem Branch des Projekts liegen muss) in einen temporären Ordner aus, führt Status und Probelauf aus und hört dort auf, solange `--yes` fehlt. Die Befehle bekommen nur die grundlegenden Shell-Variablen (`PATH`, `HOME` …), nicht die Token deiner Shell. Mit `--yes` schreibt er die UTC-Zeit als Wiederherstellungspunkt ins Journal, führt die Migration aus und fragt die Health-Adresse. Werte von Variablen, die nach Geheimnis aussehen, werden aus jeder Ausgabe entfernt.
+
+Steht in der Ausgabe des Probelaufs oder in einer dort genannten `.sql`-Datei `DROP TABLE`, `DROP COLUMN`, `DROP SCHEMA`, `DELETE` oder `TRUNCATE`, läuft ohne `--allow-data-loss` nichts. Das liest Text: Lass `dryRun` das SQL oder die Namen der ausstehenden Migrationsdateien ausgeben, und halte ein Backup bereit (`deploys backup-check`).
+
+`deploys deploy` und `deploy-changed` melden, wenn die Commits eines eingerichteten Projekts Migrationsdateien hinzufügen, und nennen den Befehl. Auch Status und Probelauf führen Code deines Repositorys mit den Produktions-Variablen aus.
 
 ## Platte: was für immer weg ist, was zurückkommen kann
 
@@ -600,6 +640,7 @@ deploys team ack <at|last> "rotated the key, PR 42"   # ein Nachbereitungs-Verme
 deploys changes <project> [--days 90] [--json]   # der Change-Verlauf eines Projekts, neueste zuerst: Deploys, Rollbacks, Freigaben, --force, Abweisungen, Notizen, iPhone-Einträge, mit dem Hash der Regeln von jetzt (der `policy` jeder Journalzeile) und der Eskalationskette
 deploys hygiene [--online] [--min-score <n>] [--json]   # eine Punktzahl für das, was Aufräumen braucht: Projekte (kein Deploy, kein Besitzer, keine Freigaberegel, fehlschlagend), fällige Schlüssel, mit --online ungeschützte Branches und veraltete Previews (Pull Request gemergt oder geschlossen, oder 30 Tage unberührt); keine Punktzahl, wenn kein Abschnitt angesehen werden konnte; Exit 1 unter --min-score. Liest nur
 deploys freeze ics > freezes.ics            # die gesperrten Zeiten aus window.json und die gemeinsamen Freezes und quietDays aus deploy-center.json als Kalender (Wochenregeln wiederholen sich); liest nur
+deploys calendar --month [YYYY-MM] [--project <name>] [--json]   # ein Monat im Terminal: je Tag F (gemeinsamer Freeze), x (durch window.json oder ein gemeinsames Fenster gesperrt) und D (geplanter Deploy), darunter eine Zeile je markiertem Tag; liest nur
 deploys team whoami   # dein GitHub-Login, Teams, die Rolle, die sie geben, Handy- und Break-Glass-Rechte
 deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys audit verify <file> [--json]   # die Hash-Kette eines Journals oder eines iPhone-Audit-Logs (das Handy schreibt das Journal-Format); Exit 1 bei einer Lücke
@@ -1095,6 +1136,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_MASK_IPS` | `1`: maskierte Texte (Logs an Claude, Nachweise, Audit-Listen) verbergen auch IPv4- und IPv6-Adressen als `[ip]`; E-Mail-Adressen sind immer verborgen |
 | `DEPLOYS_MIN_GROUP` | `deploys digest --by-owner` mit weniger Besitzern als dieser Zahl zeigt nur die Summen (wie `--min-group`) |
 | `DEPLOYS_TEAM_TTL` | Sekunden, die eine geteilte `deploy-center.json` zwischengespeichert bleibt (Standard 600) |
+| `DEPLOYS_TEAM_FILE_REPO` | `owner/name`: die `deploy-center.json` dieses Repos ist die gemeinsame Datei jedes Projekts, die Datei eines Projekt-Repos wird nicht gelesen (sonst die erste Zeile von `team-file-repo` im Konfigordner; [TEAM.de.md](TEAM.de.md)) |
 | `DEPLOYS_LOCKS` | die Datei von `deploys lock` (Standard `project-locks.json` im Konfigordner) |
 | `DEPLOYS_DISK_MAP_ROOTS` | Ordner (durch `:` getrennt), die die Plattenkarte statt des Home-Ordners und des Systems durchsucht |
 | `DEPLOYS_TRASH_DIR` | der Papierkorb-Ordner, in den `deploys disk` Dateien und Ordner verschiebt, auch `disk idle apply` und `disk clear app-copies` (Standard `~/.Trash`; Tests zeigen ihn auf einen erfundenen Ordner) |
@@ -1288,8 +1330,10 @@ tägliche Deploy:
 
 Jede genannte Bedingung muss gelten. `projects` sind `<platform>/<name>` (`*` passt auf jeden Teil).
 `paths` sind Globs (`**` beliebige Ordner, `*` innerhalb eines Ordners; ohne `/` der Dateiname irgendwo);
-`onlyPaths: true` heißt, jede geänderte Datei passt, sonst genügt eine (nur GitHub, bis zu
-300 Dateien). `labels`: ein Pull Request des Head-Commits hat eins. `minAgeHours`: der älteste
+`onlyPaths: true` heißt, jede geänderte Datei passt, sonst genügt eine. Die geänderten Dateien
+werden von GitHub (unter 300 Dateien), GitLab oder Bitbucket gelesen. `labels`: ein Pull Request des Head-Commits hat eins (GitHub und GitLab;
+Bitbucket hat keine). Lassen sich Dateien oder Labels nicht lesen, hält eine `hold`-Regel, die danach fragt, zurück und sagt es
+(„changed files could not be read“); eine `deploy`- oder `notify`-Regel passt dann nicht. `minAgeHours`: der älteste
 wartende Commit ist so alt; `minAgeDays` ist dasselbe in Tagen. `minCommits` und `minPRs`: mindestens
 so viele Commits oder Pull Requests warten (erst sammeln, dann ausliefern). Bedingungen sind UND: `{"minAgeDays":3,"minPRs":200}`
 heißt drei Tage und 200 PRs; für „50 Commits oder 3 Tage“ schreibe zwei Regeln. `ciGreen`: die CI des Heads ist grün oder hat keine Checks.

@@ -38,6 +38,23 @@ expect "deploy: the image is pinned to the revision's digest, no revision name, 
 expect "rollback target: the newest ready revision before the live one" "$(cloudrun_rollback_target alpha.europe-west1 | jq -r .id)" "alpha-00001-xyz"
 r="$( cloudrun_patch() { printf '%s' "$2" > "$tmp/body"; cloudrun_call PATCH "$1" "$2"; }; cloudrun_rollback alpha.europe-west1 )"
 expect "rollback: all traffic to that revision" "$(echo "$r" | jq -r .id):$(jq -c '[.traffic[0].revision, .traffic[0].percent, has("template")]' "$tmp/body")" 'op-1111:["alpha-00001-xyz",100,false]'
+# A named revision is used when it is a ready one of this service, else nothing changes. None named: as above.
+# A second, older ready revision, so the named one is not the one picked without a name.
+old="$tmp/fxr"; mkdir -p "$old"; cp -R tests/fixtures/cloudrun "$old/"
+rl="$old/cloudrun/GET_v2_projects_example_locations_europe-west1_services_alpha_revisions_pageSize_100.json"
+[ -f "$rl" ] || rl="$(grep -l 'alpha-00001-xyz' "$old"/cloudrun/GET_*revisions*.json | head -n 1)"
+{ sed '$d' "$rl" | jq '.revisions += [(.revisions[] | select(.name | endswith("alpha-00001-xyz"))
+  | .name |= sub("alpha-00001-xyz$"; "alpha-00000-old") | .createTime = "2026-01-01T00:00:00Z")]'; echo 200; } > "$rl.new" && mv "$rl.new" "$rl"
+: > "$CALLS"; : > "$tmp/body"
+r="$( cloudrun_patch() { printf '%s' "$2" > "$tmp/body"; cloudrun_call PATCH "$1" "$2"; }; FIXTURES="$old" cloudrun_rollback alpha.europe-west1 alpha-00000-old )"; rc=$?
+expect "rollback to a given ready revision: that one" "$rc:$(jq -r '.traffic[0].revision' "$tmp/body")" "0:alpha-00000-old"
+rm -rf "$DEPLOYS_CONFIG/locks"
+for bad in alpha-99999-zzz alpha-00002-abc '../x'; do
+  : > "$CALLS"; msg="$( (cloudrun_rollback alpha.europe-west1 "$bad") 2>&1 )"; rc=$?
+  expect "rollback to \"$bad\": refused, nothing sent" "$rc:$(grep -c '^curl PATCH' "$CALLS")" "1:0"
+  has "rollback to \"$bad\": says why" "$msg" "no ready revision"
+  rm -rf "$DEPLOYS_CONFIG/locks"
+done
 expect "status: an operation that failed" "$(cloudrun_status alpha.europe-west1 op-2222)" "$(printf 'op-2222\tfailed\tFAILED')"
 h="$(table() { cat; }; cloudrun_history alpha.europe-west1 2)"
 expect "history: newest first" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-02 10:00\tCONDITION_RECONCILING\talpha-00002-abc')"

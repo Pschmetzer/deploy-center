@@ -52,7 +52,7 @@ nachprüfen.
 ## Software-Stückliste (iPhone-App)
 
 Keine Fremdbibliotheken, keine Swift-Pakete, kein CocoaPods oder Carthage. App und Widgets nutzen nur Apples
-Frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (Kamera für den QR-Code), `BackgroundTasks`, `CFNetwork` (nur ob ein Proxy gesetzt ist, für die Diagnose), `Charts` (zeichnet das Diagramm der Deploy-Historie), `CoreImage` (zeichnet einen QR-Code), `CoreSpotlight`,
+Frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (Kamera für den QR-Code; Mikrofon und Stimme von „Sprechen“), `MediaPlayer` (die Kopfhörertaste), `NaturalLanguage` (welche Stimme einen Text liest), `Speech` (Sprache zu Text, auf dem Gerät, wo iOS die Sprache dort kann, sonst bei Apple), `BackgroundTasks`, `CFNetwork` (nur ob ein Proxy gesetzt ist, für die Diagnose), `Charts` (zeichnet das Diagramm der Deploy-Historie), `CoreImage` (zeichnet einen QR-Code), `CoreSpotlight`,
 `Combine` (beobachtet Änderungen in der Gruppenspalte), `CommonCrypto` (leitet den Schlüssel eines mit Passwort gesperrten QR-Codes ab), `CoreTransferable` (teilt ein Protokoll als Datei), `CryptoKit`, `Foundation`, `GameController` (ist eine Hardware-Tastatur verbunden), `LocalAuthentication` (Face ID), `MetricKit` (Absturzberichte, die auf dem iPhone bleiben), `Network` (Netzzustand),
 `os` (Protokoll ohne Geheimnisse), `SafariServices` (öffnet eine Vorschau in der App), `Security` (Schlüsselbund), `SwiftUI`, `TipKit`, `UIKit`, `UniformTypeIdentifiers`,
 `UserNotifications`, `WidgetKit`. `ios/Tests/check-deps.py` hält diese Liste und den Code zusammen.

@@ -1,1 +1,0 @@
-- `link-check`, `image-check` and `page-weight` read relative addresses as a browser does, also after the home page redirects. `page-weight` no longer counts an error page or a missing file as real weight.

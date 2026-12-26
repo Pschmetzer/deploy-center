@@ -4,7 +4,7 @@
     "en": "Free, open-source Mac app and command-line tool that turns off Git auto-deploy and deploys what changed when you decide.",
     "de": "Kostenlose, quelloffene Mac-App und Kommandozeilen-Werkzeug, das Git-Auto-Deploy abschaltet und Geändertes dann deployt, wenn du es entscheidest."
   },
-  "version": "0.18.0",
+  "version": "0.19.0",
   "website": "https://deploycenter.app/",
   "repository": "https://github.com/Pschmetzer/deploy-center",
   "latestRelease": "https://github.com/Pschmetzer/deploy-center/releases/latest",

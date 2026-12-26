@@ -94,6 +94,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "env-diff": return L("Before a deploy: name differing production and preview variables", "Vor dem Deploy: abweichende Production- und Preview-Variablen nennen")
         case "warn-archive": return L("Warn when auto-archive is off in a Claude account", "Warnen, wenn Auto-Archiv in einem Claude-Konto aus ist")
         case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
+        case "local-apps": return L("Update your own Mac apps after a merge", "Eigene Mac-Apps nach einem Merge aktualisieren")
         case "dispatch": return L("Hand out backlog items to Claude sessions", "Aufgaben aus dem Backlog an Claude-Sitzungen verteilen")
         case "night-queue": return L("Night queue (queued tasks at full load)", "Nacht-Warteschlange (Aufgaben mit voller Last)")
         case "logins-watch": return L("Warn before a sign-in runs out", "Warnen, bevor eine Anmeldung abläuft")

@@ -1,0 +1,1 @@
+- `scripts/precheck.sh` now checks the changelog fragments in `changes/`, so one without `- ` no longer stops the next release unnoticed.

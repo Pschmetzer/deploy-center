@@ -1,0 +1,1 @@
+- Website: the guides and the blog post no longer say that `deploys rollback <project>` rolls back at once; it asks [y/N], and scripts need `--yes`.

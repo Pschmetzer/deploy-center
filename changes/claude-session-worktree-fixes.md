@@ -1,1 +1,0 @@
-- Cleaning worktrees: a repo folder with a space can be retired again; a refused removal no longer piles up backups; an app session with a linked folder keeps its worktree; `clean` keeps a detached worktree with own commits.

@@ -1,1 +1,0 @@
-- `deploys mail-check <domain>` checks the SPF, DKIM and DMARC records, so you learn why mail lands in spam.

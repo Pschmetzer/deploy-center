@@ -483,7 +483,7 @@ echo '{"perSession":3,"localMax":0,"cloudMax":0}' > "$DEPLOYS_CONFIG/dispatch.js
 export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
 cat > "$tmp/cli" <<SH
 #!/bin/bash
-echo "\$1 \$2 \$4" >> "$tmp/cli.log"; cat "\$3" > "$tmp/cli-text"
+echo "\$1 \$2 \$4" >> "$tmp/cli.log"; cat "\$3" > "$tmp/cli-text"; cp "\$3" "$tmp/cli-text-\$1"
 code=200; [ ! -f "$tmp/cli-code-\$1" ] || code="\$(cat "$tmp/cli-code-\$1")"
 [ "\$2" != "\$(cat "$tmp/cli-badrepo" 2>/dev/null)" ] || code=repo
 printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_\$1"}' "\$code"
@@ -533,6 +533,7 @@ cp "$tmp/gh.small" "$tmp/bin/gh"
 cp "$tmp/bin/gh" "$tmp/gh.small"; printf '#!/bin/bash\ntouch "%s/reading"; for i in $(seq 200); do [ -e "%s/go" ] && break; sleep 0.1; done; echo "[]"\n' "$tmp" "$tmp" > "$tmp/bin/gh"
 printf '{"repos":["%s"],"localMax":0,"cloudMax":9}' "$tmp/code/shop" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$tmp/reading" "$tmp/go"
 "$D" dispatch tick --yes --json > "$tmp/tick.json" 2>/dev/null & tick=$!
+# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 for i in $(seq 200); do [ -e "$tmp/reading" ] && break; sleep 0.1; done
 expect "a second tick does not start next to it" "$(DEPLOYS_SINGLE_KEY="dispatch:dispatch tick --yes --json" "$D" dispatch tick --yes --json | jq -r .note)" "a tick is running already"
 expect "an order goes out while the tick reads" "$("$D" dispatch start --repo acme/shop --yes "Ninth thing" --json | jq -r '"\(.started | length) \(.waiting)"') $([ -e "$tmp/go" ] && echo late || echo now)" "1 0 now"
@@ -554,6 +555,33 @@ expect "answer: the trust question, words without blanks" "$(ans 124 'Trust\033[
 expect "answer: too many sessions" "$(ans 1 'Too many concurrent sessions')" 429
 expect "answer: silence until the time limit may be a session" "$(ans 124 '')" 000
 expect "answer: another error starts nothing" "$(ans 1 'boom')" 403
+# --- your standing rules (dispatch-rules.md) end every brief: on each account, and for a task that waited ---
+rules="$DEPLOYS_CONFIG/dispatch-rules.md"
+rm -f "$DEPLOYS_CONFIG/dispatch-own.json" "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/cli-text"*
+printf '{"repos":["%s"],"localMax":0,"cloudMax":0}' "$tmp/code/shop" > "$DEPLOYS_CONFIG/dispatch.json"
+brief() { "$D" dispatch start --repo acme/shop --yes "$@" >/dev/null 2>&1; }
+brief "No rules yet"; cp "$tmp/cli-text" "$tmp/without"
+printf '  \n\n' > "$rules"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; brief "No rules yet"
+expect "rules: a file of blanks changes nothing" "$(sed 's/dc-task:own-[0-9-]*/X/g' "$tmp/cli-text" | cksum)" "$(sed 's/dc-task:own-[0-9-]*/X/g' "$tmp/without" | cksum)"
+printf -- '- Answer in plain words, ask %s.\n- Keep the changelog short.\n' "test@""example.com" > "$rules"
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/cli-text"*
+brief --sessions 3 "Rule task one" "Rule task two" "Rule task three"
+expect "rules: in the brief on both accounts" "$(grep -c 'Keep the changelog short' "$tmp/cli-text-fresh") $(grep -c 'Keep the changelog short' "$tmp/cli-text-half")" "1 1"
+for a in fresh half; do echo 429 > "$tmp/cli-code-$a"; done; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+brief "Waiting task"; expect "rules: the task waits" "$("$D" dispatch waiting --json | jq length)" 1
+rm -f "$tmp/cli-code-"* "$tmp/cli-text"* "$DEPLOYS_CONFIG/dispatch-state.json"; printf -- '- Added while it waited.\n' >> "$rules"
+"$D" dispatch tick --yes >/dev/null 2>&1
+expect "rules: a queued task gets them as they are when it starts" "$(grep -cE 'Waiting task|Added while it waited' "$tmp/cli-text")" 2
+expect "rules show prints the file" "$("$D" dispatch rules show | head -1)" "- Answer in plain words, ask test@""example.com."
+# A text that looks like a secret is refused: said, never printed, and nothing starts without the rules.
+fake="ghp_$(printf 'a%.0s' $(seq 36))"; printf -- '- Use %s for GitHub.\n' "$fake" >> "$rules"; : > "$tmp/cli.log"
+out="$("$D" dispatch start --repo acme/shop --yes "Secret case" 2>&1)"
+case "$out" in *"$fake"*) fail "rules: the secret is not printed" "it is" ;; *"line 4 of "*"looks like a secret"*) ok "rules: refused with the line" ;; *) fail "rules: refused with the line" "$out" ;; esac
+expect "rules: nothing was sent, the task waits" "$(wc -l < "$tmp/cli.log" | tr -d ' ') $("$D" dispatch waiting --json | jq length)" "0 1"
+out="$("$D" dispatch rules show 2>&1)"; expect "rules show: refused too" "$? $(grep -c "$fake" <<<"$out")" "1 0"
+printf '#!/bin/bash\nprintf -- "- Edited rule.\\n" > "$1"\n' > "$tmp/bin/ed"; chmod +x "$tmp/bin/ed"
+VISUAL="$tmp/bin/ed" "$D" dispatch rules edit; expect "rules edit opens the editor on the file" "$? $(cat "$rules")" "0 - Edited rule."
+rm -f "$rules"; case "$("$D" dispatch rules)" in "No standing rules."*) ok "rules: none without the file" ;; *) fail "rules: none without the file" "$("$D" dispatch rules)" ;; esac
 unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

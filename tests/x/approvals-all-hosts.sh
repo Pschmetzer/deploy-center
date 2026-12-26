@@ -39,7 +39,7 @@ zfake_latest() { printf 'dpl_1\tready\tREADY\n'; }
 FAKE
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 export CALLS="$tmp/calls"
-run() { : > "$CALLS"; bash "$app/deploys" "$@" > "$tmp/out" 2>&1; rc=$?; got="$rc:$(paste -sd';' - < "$CALLS")"; }
+run() { : > "$CALLS"; bash "$app/deploys" "$@" --yes > "$tmp/out" 2>&1; rc=$?; got="$rc:$(paste -sd';' - < "$CALLS")"; }
 need() { printf '{"projects":{"shop":{"approvals":%s}}}' "$1" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"; }
 
 run deploy shop; expect "no rule: the deploy starts as before" "$got" "0:deploy p1"
@@ -49,8 +49,8 @@ for c in "deploy shop" "zfake deploy shop" "zfake deploy-json shop"; do
   read -ra w <<<"$c"; run "${w[@]}"; expect "$c: refused without the approval" "$got" "1:"
 done
 has "the refusal names what is missing" "$(cat "$tmp/out")" "Approvals for shop"
-run deploy-changed --yes; expect "deploy-changed: left out, nothing starts" "$got" "0:"
-has "deploy-changed: and says so" "$(cat "$tmp/out")" "its approvals are missing"
+run deploy-changed; expect "deploy-changed: left out, nothing starts" "$got" "0:"
+has "deploy-changed: and says so" "$(cat "$tmp/out")" "held by the approval rule"
 run zfake deploy shop --preview; expect "a preview needs none" "$got" "0:deploy shop --preview"
 export DOWN=1; run zfake deploy shop; unset DOWN
 expect "a project that cannot be read is not started" "$got" "1:"
@@ -59,6 +59,28 @@ run deploy shop; expect "with it: exactly the approved commit" "$got" "0:deploy 
 run zfake deploy shop; expect "with it, by the host's own command" "$got" "0:deploy shop --sha $head"
 export CAN_SHA=false; run zfake deploy shop
 expect "a host that cannot build a given commit gets none" "$got" "0:deploy shop"
+
+# Netlify (the real provider file, its calls replaced): `deploys deploy` of one project and of a group.
+export CAN_SHA=true OK=""
+cat >> "$app/providers/netlify.sh" <<'FAKE'
+netlify_ready() { return 0; }
+netlify_json() { echo '[{"id":"n1","name":"blog","repo":"acme/shop","ref":"main","auto":false,"deployable":true},{"id":"n2","name":"docs","repo":"acme/shop","ref":"main","auto":false,"deployable":true}]'; }
+netlify_has() { case "$1" in blog) echo n1 ;; docs) echo n2 ;; *) return 1 ;; esac; }
+netlify_deploy_json() { echo "deploy $*" >> "$CALLS"; echo '{"id":"dpl_1","state":"building"}'; }
+netlify_status() { printf 'dpl_1\tready\tREADY\n'; }
+netlify_latest() { printf 'dpl_1\tready\tREADY\n'; }
+FAKE
+printf '{"enabled":["netlify"]}' > "$DEPLOYS_CONFIG/providers.json"
+printf '{"groups":{"pair":["blog","docs"]},"projects":{"blog":{"approvals":1},"docs":{"approvals":1}}}' > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache"
+run deploy blog; expect "netlify: one project is refused without the approval" "$got" "1:"
+has "netlify: and says why" "$(cat "$tmp/out")" "needs 1 approval"
+run deploy group:pair; expect "netlify: a group is refused without the approval" "$got" "1:"
+run deploy blog --preview; expect "netlify: a preview needs none" "$got" "0:deploy n1 --preview"
+run deploy blog --force "urgent"; expect "netlify: --force still starts" "$got" "0:deploy n1"
+export OK=1; rm -rf "$DEPLOYS_CONFIG/team-cache"
+run deploy blog; expect "netlify: one project starts with the approval" "$got" "0:deploy n1"
+run deploy group:pair; expect "netlify: a group starts with the approval" "$got" "0:deploy n1;deploy n2"
 
 echo
 [ "$fails" = 0 ] && echo "All tests of the shared rules on every host passed." || { echo "$fails failed."; exit 1; }

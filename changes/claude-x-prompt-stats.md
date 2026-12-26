@@ -1,1 +1,0 @@
-- `deploys prompt-stats` shows which way of writing a task ends in a commit most often.

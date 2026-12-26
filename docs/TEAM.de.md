@@ -76,6 +76,14 @@ nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
 ]
 ```
 
+Feiertage brauchen keine Daten: `{ "holidays": "DE-BY" }` sperrt jeden gesetzlichen Feiertag dort den ganzen Tag, vom
+Vorjahr bis zum nächsten Jahr (`deploys holidays` listet sie). Der Wert ist `DE` (bundesweit), `DE-<Land>`, `AT`, `CH`
+oder `US`; Es gilt die Liste von
+`deploys holidays`: örtliche Feiertage (8. August in Augsburg) und in den USA die Ersatztage (Montag, 5. Juli 2027)
+fehlen; sie gehören als Freeze mit Datum dazu. `reason` ersetzt den Namen des Feiertags und `tz` setzt die Zeitzone des Tages. Ein Wert, der sich nicht lesen
+lässt, sperrt auf dem Mac alle Deploys und ist auf dem iPhone ein Fehler der Datei (ebenso bei einem Deploy Center, das
+diesen Schlüssel noch nicht kennt).
+
 `from` und `to` zählen beide mit: ein Datum heißt der ganze Tag, ein Datum mit `HH:MM` diese Minute, in `tz` (Standard
 UTC). Auf oberster Ebene gilt er für jedes Projekt des Repos, unter `projects.<name>` für eines. Freezes addieren sich:
 einer in `overrides.json` auf deinem Mac sperrt mehr, und nichts hebt einen aus der gemeinsamen Datei auf. Während eines
@@ -266,6 +274,14 @@ und steht nicht darin. Die App zeigt dasselbe unter Einstellungen → Team.
 In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Directory bei Vercel, `rootDir` bei Render).
 Eine Datei dort gilt auf dem iPhone **anstelle** der Datei in der Wurzel, nicht zusätzlich. CLI und Mac-App lesen nur
 die Datei in der Wurzel. Ein zentrales `teamFileRepo` (MDM) wird nur in seiner Wurzel gelesen.
+
+**Eine Datei für jedes Projekt (CLI).** Setze `DEPLOYS_TEAM_FILE_REPO=owner/name` oder schreibe nur `owner/name` (den Wert allein) in die Datei
+`team-file-repo` im Konfigordner (die Mac-App und geplante Jobs erben die Variablen deiner Shell nicht; die Variable geht
+vor der Datei). Dann zählt nur die Datei an der Wurzel dieses Repos, für jedes Projekt, und keine Datei eines
+Projekt-Repos wird gelesen: wie das verwaltete `teamFileRepo` des iPhones. Ihre Einträge unter `projects` gelten nach
+Namen. Ist das Repo nicht lesbar und keine frühere
+gute Kopie da, hat es keine Datei oder ist der Wert kein `owner/name`, wird ein Produktions-Deploy abgelehnt
+(`--force "Grund"` geht daran vorbei, im Journal vermerkt).
 
 Wer `deploy-center.json` ändern kann, ändert die Regeln. Den Default-Branch schützen (die Datei wird nur von dort gelesen,
 nie aus einem anderen Zweig) und die Datei den Team-Admins geben:

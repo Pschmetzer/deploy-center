@@ -1,1 +1,0 @@
-- Docs: corrected statements that did not match the code (what `disk free` removes, clipboard expiry, iPhone data flows, team settings and more) and completed the German pages for Claude watch and providers.

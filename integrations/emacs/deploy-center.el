@@ -60,6 +60,7 @@ Also how often it tries again when the CLI is missing or fails."
 (defvar deploy-center--loading nil "Non-nil while a read runs.")
 (defvar deploy-center--tried 0 "When the mode line last started a read.")
 (defvar deploy-center--callbacks nil "Functions waiting for the read that runs.")
+(defvar deploy-center--waiting-read nil "Non-nil when the last read also got what waits.")
 
 (defun deploy-center--de-p ()
   "Non-nil when the texts are German."
@@ -208,7 +209,8 @@ A second call while one runs only adds its CALLBACK."
                                   ;; A failed `changed' reads as nothing waiting, and the rows say so.
                                   (when (/= ccode 0)
                                     (dolist (r deploy-center--projects) (plist-put r :known nil)))
-                                  (setq deploy-center--counts (deploy-center--count deploy-center--projects)
+                                  (setq deploy-center--waiting-read (and (= ccode 0) (string-prefix-p "[" (string-trim cout)))
+                                        deploy-center--counts (deploy-center--count deploy-center--projects)
                                         deploy-center--error nil)
                                   (funcall finish t))))
                        (funcall finish nil))))))
@@ -332,13 +334,16 @@ Empty: HEAD of the repo in `default-directory'."
                                 (or last (format (deploy-center--L "did not start (exit %d)" "nicht gestartet (Exit %d)") code))))))
                    (deploy-center-refresh #'deploy-center--redraw))
                  300))))))
-    (let ((p (deploy-center--find ref)))
-      (if p (funcall go p)
-        (deploy-center-refresh
-         (lambda (ok)
-           (let ((q (and ok (deploy-center--find ref))))
-             (if q (funcall go q)
-               (message "%s%s" (deploy-center--L "No project named " "Kein Projekt namens ") ref)))))))))
+    ;; Always read again: the commit that is asked about must be the one waiting now, not the one of the last
+    ;; refresh (hours old, and pinning it would put older code live).
+    (deploy-center-refresh
+     (lambda (ok)
+       (if (not (and ok deploy-center--waiting-read))
+           (message "%s" (deploy-center--L "Could not read what is waiting. Nothing was started."
+                                           "Konnte nicht lesen, was wartet. Nichts wurde gestartet."))
+         (let ((q (deploy-center--find ref)))
+           (if q (funcall go q)
+             (message "%s%s" (deploy-center--L "No project named " "Kein Projekt namens ") ref))))))))
 
 (defun deploy-center--label (r)
   "Icon and text of row R."

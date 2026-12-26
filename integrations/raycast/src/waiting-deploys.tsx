@@ -67,11 +67,7 @@ export default function WaitingDeploys(props: LaunchProps<{ launchContext?: { se
                 {...changedItemProps(p)}
                 actions={
                   <ActionPanel title={p.name}>
-                    <Action
-                      title="Deploy"
-                      icon={Icon.Upload}
-                      onAction={() => confirmAndDeploy(p, waitingSentence(p), revalidate)}
-                    />
+                    <Action title="Deploy" icon={Icon.Upload} onAction={() => confirmAndDeploy(p, revalidate)} />
                     <Action.Push
                       title="Show Waiting Changes"
                       icon={Icon.List}

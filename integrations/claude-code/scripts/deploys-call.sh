@@ -106,7 +106,7 @@ deploys_write_cmd() {
         off) kind=weaken; text="removes a start limit" ;;
         */*) text="limit $w2" ;;
       esac ;;
-    env) case "$w3" in set|rm) text="env $w3" ;; esac ;;
+    env) case "$w3" in set|rm) text="env $w3" ;; esac; [ "$w2" != push ] || [ "$yes" = 0 ] || text="env push" ;;   # pull only reads from the host
     verify) case "$w2" in ''|-*) ;; *) [ "$norb" = 1 ] || text="verify (it may roll back)" ;; esac ;;
     autoship)
       case "$w2" in
@@ -164,7 +164,8 @@ deploys_write_cmd() {
     tag-live|comment-live|comment-next|commit-status|check-run|ignore-step) [ "$yes" = 0 ] || text="$w1" ;;
     agents) case "$w2" in install|update|remove|sync|learn) [ "$yes" = 0 ] || text="agents $w2" ;; esac ;;
     balances) [ "$w2" != key ] || text="balances key" ;;
-    env) [ "$w2" != push ] || [ "$yes" = 0 ] || text="env push" ;;   # pull only reads from the host
+    bitbucket) case "$w2" in set-token|forget-token) text="bitbucket $w2" ;; esac ;;
+    practice) [ "$yes" = 0 ] || text="practice" ;;   # makes a repository and a project
     prune) [ "$yes" = 0 ] || text="prune" ;;   # deletes old preview deployments
     build-cache) case "$w2" in setup|set-token) text="build-cache $w2" ;; esac ;;   # on|off: above
     claude)

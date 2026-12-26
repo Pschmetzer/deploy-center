@@ -1,1 +1,0 @@
-- Sessions that `deploys dispatch` starts on this Mac keep running after the scheduled run ends; launchd ended them seconds after their start.

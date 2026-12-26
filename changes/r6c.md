@@ -1,7 +1,0 @@
-- iPhone: a project's detail has a title with platform and state and a menu to copy the name, open the dashboard or share the status.
-- iPhone: pause and restart moved into their own Service section; auto-deploy is a switch in the status, for Vercel shown but changed in the Mac app.
-- iPhone: the detail shows waiting commits, since when builds fail, when a long build should be ready, further domains and an offline banner.
-- iPhone: new links to the live commit and to Actions on GitHub; a new issue starts with the project's name.
-- iPhone: with “Hide names” on, the detail also hides commit titles and shows authors as initials.
-- iPhone: VoiceOver gets an Actions rotor and hears when a build ends; a pull to refresh and a cancel are felt.
-- iPhone: questions about the service name the project, and you are told when Face ID or Touch ID is not set up yet.

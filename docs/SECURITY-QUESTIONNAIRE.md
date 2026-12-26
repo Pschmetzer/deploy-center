@@ -51,7 +51,7 @@ hold the details. Deploy Center is open source (MIT), so every answer can be che
 ## Software bill of materials (iPhone app)
 
 No third-party libraries, no Swift packages, no CocoaPods or Carthage. The app and its widgets link only Apple's
-frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (camera for the QR code), `BackgroundTasks`, `CFNetwork` (only whether a proxy is set, for the diagnosis), `Charts` (draws the deploy history chart), `CoreImage` (draws a QR code), `CoreSpotlight`,
+frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (camera for the QR code; microphone and voice of Talk), `MediaPlayer` (the headphone button), `NaturalLanguage` (which voice reads a text), `Speech` (speech to text, on the device where iOS can do the language there, else by Apple), `BackgroundTasks`, `CFNetwork` (only whether a proxy is set, for the diagnosis), `Charts` (draws the deploy history chart), `CoreImage` (draws a QR code), `CoreSpotlight`,
 `Combine` (observes changes in the groups column), `CommonCrypto` (derives the key of a password-locked QR code), `CoreTransferable` (shares a log as a file), `CryptoKit`, `Foundation`, `GameController` (is a hardware keyboard connected), `LocalAuthentication` (Face ID), `MetricKit` (crash reports that stay on the iPhone), `Network` (network
 state), `os` (logging without secrets), `SafariServices` (opens a preview inside the app), `Security` (keychain), `SwiftUI`, `TipKit`, `UIKit`, `UniformTypeIdentifiers`,
 `UserNotifications`, `WidgetKit`. `ios/Tests/check-deps.py` holds this list and the code together.

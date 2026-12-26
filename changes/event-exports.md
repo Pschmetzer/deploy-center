@@ -1,3 +1,0 @@
-- `deploys export --format sql` writes the journal and the costs as a script for sqlite3, for Datasette or your own queries.
-- `deploys otel` prints finished deploys as OpenTelemetry spans; `--send --yes` sends them to your own collector, each deploy once.
-- New example hooks: the changes of each deploy as a page in Notion or Confluence.
