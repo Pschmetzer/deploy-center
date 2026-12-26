@@ -224,6 +224,7 @@ perf_report_main() {
     usage) perfuse_main "$@" ;;
     commands) perfuse_commands_main "$@" ;;
     causes) perfcause_main "$@" ;;
+    why) perfwhy_main "$@" ;;
     at) perfat_main "$@" ;;
     builds) perfbuilds_main "$@" ;;
     gate-stats) perfgate_main "$@" ;;

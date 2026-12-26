@@ -800,6 +800,7 @@ deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   # one d
 deploys perf usage [--today|--days 7] [--json]   # the Claude Code sessions, projects and apps with the most Mac time (CPU, GB hours, test runs)
 deploys perf commands [--days 7] [--json]   # tsc, vitest, next build …: median and P95 time, CPU, peak RAM, and the gate's weight against the measured one
 deploys perf causes [--since 24h] [--json]   # what caused the red minutes and load spikes
+deploys perf why [--json]               # one sentence: what slows the Mac right now (a busy or hanging session, else the last spike)
 deploys perf at 14:32 [--json]          # what ran then: check runs, causes, stops, journal (also "2027-01-31 14:32")
 deploys perf builds [--days 7] [--json]   # deploys and builds of the journal with the load of the Mac at their start
 deploys perf gate-stats [--days 7] [--json]   # the load brake: commands a day, how many waited and how long, time lost today, the line, a suggestion for maxChecks

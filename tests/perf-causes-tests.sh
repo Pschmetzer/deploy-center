@@ -102,5 +102,16 @@ expect "builds: the load at the start, cleanups and old lines left out" "$(jq -c
 expect "builds: per level" "$(jq -c '[.byLevel[] | [.level, .starts, .failed, .medianS]]' <<<"$b")" '[["green",1,1,null],["red",1,0,120]]'
 expect "builds: a second look adds nothing, the journal is not changed" "$(perf builds --json | jq '.entries | length') $([ "$(cksum < "$DEPLOYS_JOURNAL")" = "$before" ] && echo same)" "2 same"
 
+# `perf why`: one sentence on what slows the Mac now.
+. lib/x-perf-causes.sh
+rows='[{"session":"aaaa1111","folder":"shop","state":"working","alive":true,"stuck":true,"cpu":612,"calls":[{"pid":7,"ageS":2400,"command":"npm test"},{"pid":8,"ageS":5,"command":"git status"}]},
+  {"session":"bbbb2222","folder":"blog","state":"working","alive":true,"stuck":false,"cpu":900,"calls":[]}]'
+w="$(perfwhy_from "$rows" '[{"sid":"aaaa1111","k":"vitest","s":0,"seen":1000,"cpu":50}]' null 1000)"
+expect "why: the hanging session comes first, with its run, cores and minutes" "$(jq -c '[.kind, .folder, .run, .cores, .minutes, .stuck, [.calls[].pid]]' <<<"$w")" '["session","shop","vitest",6,40,true,[7]]'
+expect "why: an idle session is no cause" "$(perfwhy_from '[{"session":"c","folder":"x","state":"working","alive":true,"stuck":true,"cpu":3,"calls":[]}]' '[]' null 1000 | jq -r .kind)" none
+expect "why: else the spike of the last minutes" "$(perfwhy_from '[]' '[]' '{"t":880,"what":"Big Editor"}' 1000 | jq -c '[.kind, .what, .agoMin]')" '["cause","Big Editor",2]'
+expect "why: an old spike is not now" "$(perfwhy_from '[]' '[]' '{"t":1,"what":"Big Editor"}' 1000 | jq -r .kind)" none
+expect "why: the command, without sessions" "$(DEPLOYS_PERF_NOW=$((now + 86400)) perf why)" "Nothing is slowing the Mac down right now."
+
 echo
 if [ "$fails" = 0 ]; then echo "all perf causes tests passed"; else echo "$fails perf causes test(s) failed"; exit 1; fi

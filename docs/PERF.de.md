@@ -517,6 +517,7 @@ also weitergeben. `--lang de` schreibt sie auf Deutsch, `--out -` gibt sie aus.
 deploys perf usage                    # heute: Sitzungen mit Titel, Projekte, die größten anderen Apps, der Anteil ohne Claude
 deploys perf commands --days 7        # pro Art von Befehl: Median, P95, CPU, höchster RAM, Gewicht an der Schranke
 deploys perf causes --since 24h       # was die roten Minuten und Lastspitzen verursacht hat
+deploys perf why                      # ein Satz: was den Mac gerade bremst
 deploys perf at 14:32                 # was da lief
 deploys perf builds                   # Deploys mit der Last des Macs bei ihrem Start
 ```

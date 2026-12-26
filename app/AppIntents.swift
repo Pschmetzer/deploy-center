@@ -384,6 +384,8 @@ struct HowBusyIntent: AppIntent {
         perf.refreshThermal()
         let waiting = await PerfQueue.read().count
         let level = PerfHealth.of(perf.status).known?.rawValue ?? "unknown"
-        return .result(value: level, dialog: IntentDialog(stringLiteral: MacBusyText.spoken(perf.status, celsius: perf.cpuCelsius, waiting: waiting)))
+        // Why, in front of the figures: the same sentence as on top of the performance window.
+        let why = await PerfWhy.load().map { $0.sentence() + " " } ?? ""
+        return .result(value: level, dialog: IntentDialog(stringLiteral: why + MacBusyText.spoken(perf.status, celsius: perf.cpuCelsius, waiting: waiting)))
     }
 }
