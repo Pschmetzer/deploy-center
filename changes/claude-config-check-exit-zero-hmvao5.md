@@ -1,0 +1,1 @@
+- `deploys config-check --exit-zero` lists the findings and still exits 0, like the other checks.
