@@ -599,6 +599,7 @@ tests/x-route-check-tests.sh lib/x-route-check.sh
 tests/x-sibling-hold-tests.sh lib/x-sibling-hold.sh
 tests/x-task-export-tests.sh lib/x-task-export.sh
 tests/x-undo-window-tests.sh lib/x-undo-window.sh
+tests/x-way-back-tests.sh lib/x-way-back.sh
 tests/x-uptime-badge-tests.sh lib/x-uptime-badge.sh
 tests/x-user-view-tests.sh lib/x-user-view.sh
 tests/x-webhook-check-tests.sh lib/x-webhook-check.sh
