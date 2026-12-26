@@ -79,6 +79,16 @@ import Foundation
     let g = (try? JSONDecoder().decode(DiskDupes.self, from: Data(#"{"minMB":500,"groups":[{"hash":"h","kb":10,"paths":["/a/x","/b/y","/b/z"]}]}"#.utf8)))?.groups ?? []
     expect("d1 dupes exclude folder", DupeRules.apply(excluded: ["/b"], to: g).count, 0)
     expect("d1 dupes exclude one", DupeRules.apply(excluded: ["/a"], to: g).first?.paths ?? [], ["/b/y", "/b/z"])
+    // A copy edited after the search is no copy any more, also with the same size.
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dupes-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let one = dir.appendingPathComponent("one").path, two = dir.appendingPathComponent("two").path
+    for f in [one, two] { try? Data("same".utf8).write(to: URL(fileURLWithPath: f)) }
+    expect("d1 dupes: the same content", DupeRules.sameContent(one, two), true)
+    try? Data("edit".utf8).write(to: URL(fileURLWithPath: two))
+    expect("d1 dupes: edited since", DupeRules.sameContent(one, two), false)
+    expect("d1 dupes: gone since", DupeRules.sameContent(one, two + "x"), false)
+    try? FileManager.default.removeItem(at: dir)
     expect("d1 dupes clones", DupeRules.distinctCopies(["a", "b", "c"], cloneIDs: ["a": 1, "b": 1, "c": 2]), 2)
 }
 
