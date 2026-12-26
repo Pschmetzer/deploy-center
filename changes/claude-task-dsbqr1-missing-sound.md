@@ -1,0 +1,1 @@
+- Mac app, video editor: a music or voice file that was moved or cannot be read is named in red and by scheduled and phone exports, and "Find missing files" links it again.

@@ -107,13 +107,7 @@ struct DeployWindowSettings: View {
                                   prompt: Text(L("e.g. weekend", "z. B. Wochenende")))
                     }
                     .labelsHidden()
-                    TextField(L("Only these projects", "Nur diese Projekte"), text: Binding(
-                        get: { ((rule.extra["projects"] as? [String]) ?? []).joined(separator: ", ") },
-                        set: { v in
-                            let names = v.split(whereSeparator: { $0 == "," }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                            if names.isEmpty { rule.extra.removeValue(forKey: "projects") } else { rule.extra["projects"] = names }
-                        }), prompt: Text(L("all projects", "alle Projekte")))
-                        .accessibilityLabel(L("Only these projects, separated by commas", "Nur diese Projekte, durch Komma getrennt"))
+                    RuleProjects(extra: $rule.extra)
                     RuleDates(dates: $rule.dates)
                     Text(Self.summary(rule)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -157,6 +151,17 @@ struct DeployWindowSettings: View {
         .onChange(of: config) { _, _ in done = false }
     }
 
+    /// "shop, blog," → ["shop", "blog"]: the names in the "Only these projects" field.
+    static func projectNames(_ typed: String) -> [String] {
+        typed.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// The field's new text when the rule's list no longer says what is typed (Revert, a change of the file), else nil:
+    /// a comma or space that is still being typed stays.
+    static func retypedProjects(_ typed: String, rule names: [String]) -> String? {
+        projectNames(typed) == names ? nil : names.joined(separator: ", ")
+    }
+
     /// "Fri, Sat 15:00–24:00" / "every day 22:00–06:00 (over midnight)", plus the fixed dates.
     static func summary(_ r: DeployWindowConfig.Rule) -> String {
         let days = r.days.isEmpty ? L("every day", "jeden Tag") : r.days.map(dayName).joined(separator: ", ")
@@ -165,6 +170,34 @@ struct DeployWindowSettings: View {
         if from > to { s += L(" (over midnight; the hours after it belong to the day it started)", " (über Mitternacht; die Stunden danach gehören zum Tag, an dem es beginnt)") }
         if !r.dates.isEmpty { s += " · " + r.dates.joined(separator: ", ") }
         return s
+    }
+}
+
+/// The projects a rule holds for. The typed text is its own state: a field bound to the joined list would
+/// swallow the comma before the second name. The rule follows each keystroke, so Save works while the field has focus.
+private struct RuleProjects: View {
+    @Binding var extra: [String: Any]
+    @State private var typed = ""
+    @FocusState private var focused: Bool
+
+    private var names: [String] { (extra["projects"] as? [String]) ?? [] }
+
+    var body: some View {
+        TextField(L("Only these projects", "Nur diese Projekte"), text: $typed, prompt: Text(L("all projects", "alle Projekte")))
+            .accessibilityLabel(L("Only these projects, separated by commas", "Nur diese Projekte, durch Komma getrennt"))
+            .focused($focused)
+            .onAppear { typed = names.joined(separator: ", ") }
+            .onChange(of: typed) { _, text in
+                let new = DeployWindowSettings.projectNames(text)
+                if new == names { return }
+                if new.isEmpty { extra.removeValue(forKey: "projects") } else { extra["projects"] = new }
+            }
+            .onChange(of: names) { _, list in
+                if let text = DeployWindowSettings.retypedProjects(typed, rule: list) { typed = text }
+            }
+            // Leaving or confirming the field tidies what was typed.
+            .onChange(of: focused) { _, on in if !on { typed = names.joined(separator: ", ") } }
+            .onSubmit { typed = names.joined(separator: ", ") }
     }
 }
 

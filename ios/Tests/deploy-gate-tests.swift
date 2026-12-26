@@ -24,6 +24,7 @@ final class FakeGitHub: ApprovalSource, @unchecked Sendable {
     }
     func login() async -> GitHubAnswer { reply("user") }
     func userTeams() async -> GitHubAnswer { reply("teams") }
+    func teamMembers(org: String, slug: String, page: Int) async -> GitHubAnswer { reply("members \(org)/\(slug) \(page)") }
     func contents(repo: String, name: String) async -> GitHubAnswer { reply("contents \(repo) \(name)") }
     func repository(repo: String) async -> GitHubAnswer { reply("repo \(repo)") }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { reply("pulls \(repo) \(sha)") }

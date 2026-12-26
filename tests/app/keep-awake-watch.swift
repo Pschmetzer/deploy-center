@@ -12,6 +12,11 @@ func suite_keep_awake_watch() {
 }
 
 func suite_keep_awake_strain() {
+    expect("left: 1:59:59 is two hours, not one", KeepAwake.span(secondsLeft: 7199), "2 h 0 min")
+    expect("left: 59:59 is a full hour", KeepAwake.span(secondsLeft: 3599), "1 h 0 min")
+    expect("left: one second over the hour rounds up", KeepAwake.span(secondsLeft: 3601), "1 h 1 min")
+    expect("left: whole minutes stay", KeepAwake.span(secondsLeft: 3540), "59 min")
+    expect("left: never zero minutes", KeepAwake.span(secondsLeft: 0), "1 min")
     func strain(_ battery: Bool, _ percent: Int?, _ thermal: ProcessInfo.ThermalState, _ closed: Bool) -> KeepAwake.Strain? {
         KeepAwake.strain(onBattery: battery, percent: percent, thermal: thermal, lidClosed: closed)
     }

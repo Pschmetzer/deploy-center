@@ -3,6 +3,10 @@
 import AppKit
 
 @MainActor func suite_main_window_fixes() {
+    // Beside the docked browser the split promises the window's half the same width its content asks for, or it is cut off.
+    let mainWindow = (try? String(contentsOfFile: "app/MainWindow.swift", encoding: .utf8)) ?? ""
+    expect("docked browser: the split promises the content's width", mainWindow.contains("chrome.frame(minWidth: Self.chromeMinWidth)"), true)
+    expect("docked browser: the content asks for the same", mainWindow.contains(".frame(minWidth: Self.chromeMinWidth, minHeight: 540)"), true)
     // Rows of a folded repo are not on screen; a repo with one row has no header to fold.
     var a = item(.vercel), b = item(.render), c = item(.vercel)
     a.repo = "o/r"; b.repo = "o/r"; c.repo = "o/single"

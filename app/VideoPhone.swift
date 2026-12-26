@@ -57,7 +57,7 @@ import CryptoKit
                 let folder = drive.appendingPathComponent("Deploy Center", isDirectory: true)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try FileManager.default.moveItem(at: part, to: folder.appendingPathComponent(part.lastPathComponent))
-                let lost = p.missing.isEmpty ? "" : " – " + L("not found (black): ", "nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")
+                let lost = p.missing.isEmpty ? "" : " – " + L("not found (black or silent): ", "nicht gefunden (schwarz oder ohne Ton): ") + p.missing.joined(separator: ", ")
                 set(id, .done, part.lastPathComponent + lost)
             } catch { set(id, .failed, error.localizedDescription) }
         }

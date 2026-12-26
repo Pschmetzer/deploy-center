@@ -1,5 +1,5 @@
-// Deploy Center — the guided first start (FEA-106), after docs/SAFE-START.md: look first, see
-// what turning auto-deploy off would save (the simulator, a dry run), then turn it off for one
+// Deploy Center — the guided first start (FEA-106), after docs/SAFE-START.md: two questions (hosts,
+// Claude; FirstStartPlan.swift), look first, see what turning auto-deploy off would save (the simulator, a dry run), then turn it off for one
 // project only, after a confirmation. Shown once; Settings → Help opens it again.
 
 import SwiftUI
@@ -25,6 +25,40 @@ struct FirstStartView: View {
     /// The projects ticked in step 3 (`Store.key`).
     @State private var picks: Set<String> = []
     @State private var confirming = false
+    /// The questions before step 0/1: until "Do you use Claude?" was answered once.
+    @State private var asking = UserDefaults.standard.object(forKey: FirstStartPlan.claudeKey) == nil
+    /// The answers; nil = untouched, so the detection (which may still be loading) shows.
+    @State private var hostAnswer: Set<String>?
+    @State private var claudeAnswer: Bool?
+    @State private var applying = false
+    @State private var applyError: String?
+
+    private var found: Set<String> {
+        guard let d = store.doctor else { return [] }
+        return d.keysOk.union(Platform.allCases.filter { Connection.isConnected($0, d) }.map(\.cli))
+    }
+    private var hosts: Set<String> { hostAnswer ?? FirstStartPlan.prefill(found: found, enabled: Set(store.enabledProviders.map(\.id))) }
+    private var usesClaude: Bool {
+        claudeAnswer ?? (UserDefaults.standard.object(forKey: FirstStartPlan.claudeKey) as? Bool) ?? FirstStartPlan.claudeFound()
+    }
+
+    /// Switches on exactly the hosts that were ticked (only where that differs), then goes on. Deploys nothing.
+    private func applyAnswers() {
+        applying = true; applyError = nil
+        let claude = usesClaude, picked = hosts
+        Task {
+            defer { applying = false }
+            // An older script knows no `providers` command, and demo mode changes nothing of the real setup.
+            if store.providersFromScript && !Demo.on {
+                for c in FirstStartPlan.changes(all: store.providers.map { (id: $0.id, on: $0.enabled) }, picked: picked) {
+                    if let why = await store.setProvider(c.id, on: c.on) { applyError = why; return }
+                }
+            }
+            UserDefaults.standard.set(claude, forKey: FirstStartPlan.claudeKey)
+            asking = false
+            step = nothingConnected ? 0 : 1
+        }
+    }
 
     private var autoOn: [Item] { Platform.allCases.flatMap { store.autoOn($0) } }
     private var platformsOn: [Platform] { store.enabledProviders.compactMap(\.platform) }
@@ -70,15 +104,16 @@ struct FirstStartView: View {
             HStack {
                 Text(L("Try it safely", "Sicher ausprobieren")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(step == 0 ? L("Connect platforms", "Plattformen verbinden") : L("Step \(step) of \(steps)", "Schritt \(step) von \(steps)")).foregroundStyle(.secondary)
+                Text(asking ? L("Two questions", "Zwei Fragen") : step == 0 ? L("Connect platforms", "Plattformen verbinden") : L("Step \(step) of \(steps)", "Schritt \(step) von \(steps)")).foregroundStyle(.secondary)
             }.padding(16)
             Divider()
-            if step == 4 {
+            if step == 4 && !asking {
                 autopilot
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        switch step {
+                        switch asking ? -1 : step {
+                        case -1: questions
                         case 0: connect
                         case 1: look
                         case 2: SimulatorView()
@@ -91,15 +126,18 @@ struct FirstStartView: View {
             HStack {
                 Button(L("Skip", "Überspringen")) { finish() }
                 Spacer()
-                if step > (nothingConnected ? 0 : 1) { Button(L("Back", "Zurück")) { step -= 1 } }
-                if step < steps { Button(L("Next", "Weiter")) { step += 1 }.keyboardShortcut(.defaultAction) }
+                if !asking { Button(L("Back", "Zurück")) { if step > (nothingConnected ? 0 : 1) { step -= 1 } else { asking = true } } }
+                if asking {
+                    Button(L("Next", "Weiter")) { applyAnswers() }.keyboardShortcut(.defaultAction).disabled(applying || hosts.isEmpty)
+                } else if step < steps { Button(L("Next", "Weiter")) { step += 1 }.keyboardShortcut(.defaultAction) }
                 else { Button(L("Done", "Fertig")) { finish() }.keyboardShortcut(.defaultAction) }
             }.padding(12)
         }
         .frame(minWidth: 620, idealWidth: 680, minHeight: 480, idealHeight: 560)
         // Esc or the close button counts as seen too: the guide does not come back on its own.
         .onAppear { if !started { started = true; if nothingConnected { step = 0 } } }
-        .onDisappear { if !(step == 0 && nothingConnected) { done = true } }   // closing the connect-only step keeps the rest of the guide for later
+        .task { _ = await store.refreshDoctor(timeout: 60) }
+        .onDisappear { if !((asking || step == 0) && nothingConnected) { done = true } }   // closing the questions or the connect step keeps the rest of the guide for later
         .onChange(of: step) { _, n in
             AccessibilityNotification.Announcement(n == 0 ? L("Connect your platforms", "Verbinde deine Plattformen") : L("Step \(n) of \(steps)", "Schritt \(n) von \(steps)")).post()
         }
@@ -110,6 +148,27 @@ struct FirstStartView: View {
             Text(L("Only \(pickedNames). A push will no longer build what is named here; you deploy it from here. It can be turned on again any time.",
                    "Nur \(pickedNames). Ein Push baut das Genannte nicht mehr; du deployst es von hier. Es lässt sich jederzeit wieder einschalten."))
         }
+    }
+
+    @ViewBuilder private var questions: some View {
+        Text(L("Which hosts do you use?", "Welche Anbieter nutzt du?")).font(.headline).accessibilityAddTraits(.isHeader)
+        ForEach(store.providers) { p in
+            Toggle(p.label + (found.contains(p.id) ? L(" (found on this Mac)", " (auf diesem Mac gefunden)") : ""), isOn: Binding(
+                get: { hosts.contains(p.id) },
+                set: { on in var h = hosts; if on { h.insert(p.id) } else { h.remove(p.id) }; hostAnswer = h }))
+        }
+        Text(L("Do you use Claude?", "Nutzt du Claude?")).font(.headline).accessibilityAddTraits(.isHeader)
+        Picker(L("Do you use Claude?", "Nutzt du Claude?"), selection: Binding(get: { usesClaude }, set: { claudeAnswer = $0 })) {
+            Text(L("Yes", "Ja")).tag(true)
+            Text(L("No", "Nein")).tag(false)
+        }
+        .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+        Text(L("Your three steps", "Deine drei Schritte")).font(.headline).accessibilityAddTraits(.isHeader)
+        PersonalSteps(store: store, hosts: hosts, claude: usesClaude)
+        Text(L("Next shows only the ticked hosts (change it any time in Settings). Nothing is deployed.",
+               "Weiter zeigt nur die angehakten Anbieter (jederzeit in den Einstellungen änderbar). Es wird nichts deployt."))
+            .font(.caption).foregroundStyle(.secondary)
+        if let applyError { ErrorText(applyError) }
     }
 
     @ViewBuilder private var connect: some View {
@@ -192,11 +251,14 @@ struct FirstStartView: View {
         Form {
             Section {
                 Text(L("Set up the autopilot", "Autopilot einrichten")).font(.headline).accessibilityAddTraits(.isHeader)
-                Text(L("Optional. Speed mode, autofix and the morning report: each is off until you switch it on, and can be switched off in Settings.",
-                       "Freiwillig. Speed-Modus, Autofix und Morgenbericht: jedes ist aus, bis du es einschaltest, und in den Einstellungen wieder abschaltbar."))
+                Text(usesClaude
+                     ? L("Optional. Speed mode, autofix and the morning report: each is off until you switch it on, and can be switched off in Settings.",
+                         "Freiwillig. Speed-Modus, Autofix und Morgenbericht: jedes ist aus, bis du es einschaltest, und in den Einstellungen wieder abschaltbar.")
+                     : L("Optional. The auto-deploy guard and the morning report: each is off until you switch it on, and can be switched off in Settings.",
+                         "Freiwillig. Auto-Deploy-Wächter und Morgenbericht: jedes ist aus, bis du es einschaltest, und in den Einstellungen wieder abschaltbar."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            BackgroundJobsSettings(only: ["speed", "autofix", "morning"])
+            BackgroundJobsSettings(only: usesClaude ? ["speed", "autofix", "morning"] : ["guard", "morning"])
             Section {
                 Text(L("There are more: scheduled deploys, the pull request merger, the auto-deploy guard, reports and watchers. All are off until you turn them on, except opus-saver.",
                        "Es gibt mehr: geplante Deploys, das Mergen von Pull Requests, den Auto-Deploy-Wächter, Berichte und Wächter. Alle sind aus, bis du sie einschaltest, außer opus-saver."))

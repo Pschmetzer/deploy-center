@@ -124,7 +124,7 @@ final class DiskIdleModel: ObservableObject {
         var args = ["disk", "idle", "apply", f.path, "--yes", "--json"]
         if f.rating == "yellow" { args.append("--include-yellow") }
         do {
-            let r = try JSONDecoder().decode(DiskIdleApplied.self, from: try await Tool.run(args, timeout: 1800))
+            let r = try await PartialReport.run(DiskIdleApplied.self, args, timeout: 1800)
             let kb = r.movedKB ?? 0
             if r.moved, (r.count ?? 0) > 0 || (r.failed ?? 0) == 0 {
                 done = L("Moved to the Trash: \(DiskIdleText.size(kb)) from \(f.name)", "In den Papierkorb gelegt: \(DiskIdleText.size(kb)) aus \(f.name)")
