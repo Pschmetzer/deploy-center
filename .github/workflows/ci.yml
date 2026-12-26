@@ -298,6 +298,7 @@ jobs:
           /bin/bash tests/x-task-export-tests.sh
           /bin/bash tests/x-undo-window-tests.sh
           /bin/bash tests/x-uptime-badge-tests.sh
+          /bin/bash tests/x-way-back-tests.sh
           /bin/bash tests/x-user-view-tests.sh
           /bin/bash tests/x-webhook-check-tests.sh
       - name: CLI fixes from the repository review

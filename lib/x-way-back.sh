@@ -17,7 +17,13 @@ way_back_from() {
      elif $v.commits == null then ["check", "the files of this deploy could not be read: look for migrations first (deploys deploy-diff \($p))"]
      elif ($v.migrations | length) > 0 then ["fix", "\($v.migrations | length) migration file(s) went live (\($v.migrations[0:3] | join(", "))): the old code would run against the new database"]
      else ["rollback", "no migration in this deploy, so the version before it still fits the database"] end) as [$do, $why]
-    | {project:$p, suggestion:$do, reasons:([$why,
+    # facts says the same as reasons, as codes and counts: the app words them in the language of the person.
+    | (if $last.result == "failed" then {code:"build-failed"} elif $v == null then {code:"no-earlier"} elif $v.commits == null then {code:"files-unread"}
+       elif $do == "fix" then {code:"migrations", n:($v.migrations | length)} else {code:"no-migration"} end) as $first
+    | {project:$p, suggestion:$do, facts:([$first,
+        (if $do == "rollback" and ($v.commits | length) == 1 and ($v.files | length) <= 3 then {code:"small", n:($v.files | length)} else empty end),
+        (if $do == "rollback" and ($live // 0) >= 24 then {code:"long-live", n:($live | round)} else empty end),
+        (if $do == "rollback" and ($v.lockfiles | length) > 0 then {code:"lockfiles"} else empty end)]), reasons:([$why,
         (if $do == "rollback" and ($v.commits | length) == 1 and ($v.files | length) <= 3 then "the change is small (1 commit, \($v.files | length) file(s)): a fix can follow quickly" else empty end),
         (if $do == "rollback" and ($live // 0) >= 24 then "it has been live for \($live | round) h: people may have used what is new, look at that first" else empty end),
         (if $do == "rollback" and ($v.lockfiles | length) > 0 then "dependencies changed too, so the cause may not be in your own code" else empty end)]),

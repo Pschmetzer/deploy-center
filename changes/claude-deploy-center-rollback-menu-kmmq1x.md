@@ -1,0 +1,1 @@
+- Mac app: for 24 h after a deploy the project row offers "Something wrong?": roll back or fix forward, with the reasons, and the button that opens the rollback question or starts Claude.

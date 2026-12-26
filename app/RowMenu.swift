@@ -43,6 +43,7 @@ extension ContentView {
             if !item.selected { store.toggle(item.platform, item.id) }
             confirming = true
         case .rollback: rollbackItem = item
+        case .somethingWrong: somethingWrongItem = item
         case .linkRepo(let text): linkRepoText = text; linkRepoError = nil; linkRepoItem = item
         case .log: logItem = item
         case .detail: detailItem = item
@@ -55,7 +56,7 @@ extension ContentView {
 }
 
 enum RowAction {
-    case tick, retry, ask, deploy, unchanged, askClearCache, deployClearCache, preview, deployMerged, rollback
+    case tick, retry, ask, deploy, unchanged, askClearCache, deployClearCache, preview, deployMerged, rollback, somethingWrong
     case linkRepo(String), log, detail, window, note, pages, budget
 }
 
@@ -141,6 +142,9 @@ struct RowMenuView: View {
         let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
         LocalCheckoutMenu(repo: item.repo)
         attemptMenu
+        if SomethingWrong.offered(item, observer: store.observer) {
+            Button(L("Something wrong?", "Stimmt was nicht?")) { m.act(.somethingWrong, m.item) }
+        }
         Button(L("Reload this project", "Dieses Projekt neu laden")) { Task { await m.store.reloadOne(m.item) } }
             .disabled(store.loading.contains(item.platform))
         if store.canFixWithClaude(item) {

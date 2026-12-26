@@ -90,6 +90,7 @@ struct ContentView: View {
     }
     @State var rollbackItem: Item?
     @State private var rollbackLine = ""
+    @State var somethingWrongItem: Item?
     @FocusState private var searchFocused: Bool
     @State var unchangedItem: Item?
     @State var detailItem: Item?
@@ -776,6 +777,7 @@ struct ContentView: View {
         }
         // A sheet, not an alert: a note may have several lines (links, steps).
         .background { Color.clear.sheet(item: $noteItem) { i in noteSheet(i) } }
+        .background { Color.clear.sheet(item: $somethingWrongItem) { i in SomethingWrongSheet(store: store, item: i) { rollbackItem = $0 } } }
         // A write to the remembered filter or tab from elsewhere (the menu bar) wins over a
         // session-only setting; the palette's toggle flips what is shown.
         .onChange(of: savedOnlyChanged) { _, _ in onlyChangedNow = nil }

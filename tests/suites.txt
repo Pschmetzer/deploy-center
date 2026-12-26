@@ -211,6 +211,7 @@ tests/x-route-check-tests.sh tag:cli
 tests/x-sibling-hold-tests.sh tag:cli
 tests/x-task-export-tests.sh tag:cli
 tests/x-undo-window-tests.sh tag:cli
+tests/x-way-back-tests.sh tag:cli
 tests/x-uptime-badge-tests.sh tag:cli
 tests/x-user-view-tests.sh tag:cli
 tests/x-webhook-check-tests.sh tag:cli
