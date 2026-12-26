@@ -65,7 +65,7 @@ Jede ist am Mac ein- oder ausschaltbar (`deploys remote classes set <klasse> on|
 | Klasse | Standard | Was |
 | --- | --- | --- |
 | `read` | an | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs`; Fehlersuche: `doctor`, `perf.status`, `failing`, `sim.status`, `local-sessions`, `remote.journal`, `why`, `explain`, `error-kind`, `logs` (50, 100 oder 200 Zeilen) und `diagnose`, das Paket der harmlosen Abfragen in einer maskierten Antwort (24000 Zeichen) |
-| `session` | an | `session.list`, `session.show`, `session.send` (Text über stdin), `session.stop`. Ab hier verlangt das iPhone Face ID. |
+| `session` | an | `session.list`, `session.show`, `session.send` (Text über stdin), `session.stop`, `talk.open <Schlüssel>`, `talk.close` (siehe Sprechen). Ab hier verlangt das iPhone Face ID. |
 | `ops` | an | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (Phone-Feed jetzt schreiben), `control.abort` (hängenden Test einer Session beenden), `autofix.dismiss`, `jobs.set` (nur prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
 | `live` | **aus** | `deploy <projekt> <sha>`, `rollback <projekt> <id>` |
 | `shell` | **aus** | `shell.run <Befehl>`: ein beliebiger Befehl, als du, im Home-Ordner, höchstens 60 Sekunden, ohne Eingabe, Ausgabe schon beim Lesen bei 8000 Zeichen gekürzt (so füllt `yes` nichts) und maskiert; beim Zeitlimit endet die ganze Prozessgruppe, Kindprozesse eingeschlossen; jeder Befehl steht mit Text im Journal. Nur bewusst am Mac einzuschalten (`deploys remote classes set shell on --yes`, Warnung in der App). Das iPhone verlangt für jeden Face ID. Ein Befehl, der autoship oder `speed set deploy` nennt, wird abgelehnt, nachdem die Zeile so aufgelöst ist, wie die Shell sie liest (`auto''ship`, `"auto"ship`, `auto\ship` und `AUTOSHIP` sind alle autoship). Ebenso eine Zeile, die Wörter erst beim Laufen baut (`eval`, `source`, `xargs`, ein Decoder wie `base64 -d`, eine Shell, die aus einer Pipe oder mit `-c` liest, Escapes wie `$'\x61'`, Klammerlisten, `${…}`-Operationen, eine an Buchstaben geklebte Ersetzung), und ein `deploys`-Befehl mit `$`, Backtick oder Platzhalter. Weiter eine Best-Effort-Regel, keine Mauer: ein freier Befehl hat deine Rechte, und zwei Befehle nacheinander (erst ein Skript schreiben, dann ausführen) kommen an jeder Prüfung einer einzelnen Zeile vorbei. |
@@ -93,6 +93,22 @@ Der Beobachtermodus (`deploys readonly on`) gilt weiter: der Kindbefehl lehnt ab
 `dry-run` (`--dry-run` prüft und führt nichts aus und verbraucht kein `seq`). Die Ausgabe ist maskiert und bei 4000 Zeichen gekürzt.
 
 Das iPhone zeigt jeden Befehl als gesendet, angenommen, erledigt oder abgelehnt (mit Grund) und wann der Mac zuletzt gesehen wurde.
+
+## Sprechen
+
+Einstellungen → Mac fernsteuern → **Sprechen** am iPhone: einstecken, Kopfhörer auf. Die Play-Taste nimmt auf, der Chat von Deploy
+Center am Mac antwortet, und das iPhone liest die Antwort und jede Mitteilung des Macs vor. Der Mac muss wach sein, mit
+offenem Deploy Center.
+
+Der gekoppelte Schlüssel kann bei gesperrtem iPhone nicht signieren. Deshalb nennt `talk.open` (damit signiert, nach Face ID,
+Klasse `session`) dem Mac die öffentliche Hälfte eines zweiten Schlüssels, der nur für diese Sitzung entsteht und im Speicher des iPhones bleibt.
+Gesagtes reist als `say.<uuid>`: `{"c","s"}` wie ein Befehl, mit `c` = `{"at","lang","n","session","text"}`, signiert mit diesem Schlüssel. Der
+Mac nimmt es nur für die offene Sitzung an, mit `n` über dem letzten und höchstens 5 Minuten alt, und löscht es. Antworten und Neues
+sind die letzten 20 Zeilen eines Eintrags, `talk.feed`. Eine Sitzung endet nach 6 Stunden, wenn die Mac-App endet, wenn das iPhone entkoppelt
+wird und wenn die Klasse `session` ausgeschaltet wird. Per Stimme vom iPhone geht nichts live: Das braucht den signierten Befehl `deploy` mit seinem Pin.
+
+Das Mikrofon bleibt während der Sitzung offen, weil iOS keiner App erlaubt, im Hintergrund eine Aufnahme zu beginnen; verwendet wird nur, was
+nach einem Druck gesagt wird. iOS macht daraus auf dem Gerät Text, wo es die Sprache dort kann, sonst macht es Apple; keine Aufnahme wird aufgehoben. Mit „Meine Musik weiterspielen“ gehört die Play-Taste der Musik: Sprich dann über den Kurzbefehl „Mit Claude sprechen“.
 
 ## Videos vom Mac
 

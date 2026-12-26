@@ -455,6 +455,7 @@ struct WindowSightProbe: NSViewRepresentable {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var asking = false
+    var locale = Locale(identifier: L("en-US", "de-DE"))
     /// Counts the recordings: the last words of an earlier one, or of a sent text, come late and are dropped.
     private var turn = 0
 
@@ -465,14 +466,14 @@ struct WindowSightProbe: NSViewRepresentable {
         Task { defer { asking = false }; await start(onText) }
     }
 
-    private func start(_ onText: @escaping (String) -> Void) async {
+    func start(_ onText: @escaping (String) -> Void) async {
         note = nil
         let mic = await AVCaptureDevice.requestAccess(for: .audio), speech = await SpeechRecognition.allowed()
         guard mic, speech else {
             note = L("Allow microphone and speech recognition for Deploy Center in System Settings → Privacy & Security.",
                      "Erlaube Deploy Center Mikrofon und Spracherkennung: Systemeinstellungen → Datenschutz & Sicherheit."); return
         }
-        guard let rec = SFSpeechRecognizer(locale: Locale(identifier: L("en-US", "de-DE"))) ?? SFSpeechRecognizer(), rec.isAvailable else {
+        guard let rec = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(), rec.isAvailable else {
             note = L("Speech recognition is not available right now.", "Die Spracherkennung ist gerade nicht verfügbar."); return
         }
         let input = engine.inputNode, format = input.outputFormat(forBus: 0)
