@@ -30,9 +30,8 @@ AUTOFIX_FAILED='((.platform == "vercel" and ((.latestState // .lastState) == "ER
   or (.platform == "render" and (.lastState | IN("build_failed", "pre_deploy_failed", "update_failed"))))'
 AUTOFIX_REPORT_ONLY='false'
 # Exit codes of `autofix --only`; a normal run only uses 0 and 1.
-# shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
 AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
-: "$AUTOFIX_PER_PROJECT" "$AUTOFIX_PER_DAY" "$AUTOFIX_REPORT_ONLY" "$AF_BUSY" "$AF_CAP" "$AF_LOCKED"   # read by autofix_run (lib/autofixrun.sh)
+: "$AUTOFIX_PER_PROJECT" "$AUTOFIX_PER_DAY" "$AUTOFIX_REPORT_ONLY" "$AF_BUSY" "$AF_CAP" "$AF_NO_ROUTINE" "$AF_LOCKED"   # read by autofix_run (lib/autofixrun.sh)
 
 af_state() { [ -s "$AUTOFIX_STATE" ] || { echo '{"fires":[]}'; return 0; }; jq -e 'type == "object"' "$AUTOFIX_STATE" >/dev/null 2>&1 || die "$AUTOFIX_STATE is damaged (no JSON object): fix it or move it away"; cat "$AUTOFIX_STATE"; }
 af_save() { af_trim | atomic_write "$AUTOFIX_STATE"; }   # af_trim: lib/autofixcfg.sh
