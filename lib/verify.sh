@@ -333,7 +333,7 @@ verify_main() {
     # FEA-033: without --path, the project's `checks` in deploy-center.json (["/health",
     # {"path":"/api","expect":"2xx"}]) are each asked; one failing fails the check. HTTP only:
     # a shared file never names a command to run here.
-    clist=""
+    clist=""; local pathgiven="$path" pages=""
     if [ -z "$path" ] && team_on; then
       clist="$(team_effective 2>/dev/null | jq -r --arg p "$p" --arg e "$expect" '(.projects[$p].checks.value // [])
         | if type == "array" then .[] else empty end
@@ -352,7 +352,14 @@ verify_main() {
       [ -z "$path" ] || echo "Checking $path (found by deploys health-paths)" >&2
     fi
     # Fields split by \037 (unit separator): a tab is whitespace to read and would drop an empty path.
+    # And the pages `deploys health-paths --pages --save` kept for this project (health-pages.json), beside the health path;
+    # not with --path or the shared config's `checks`, which say what to ask.
+    if [ -z "$clist" ] && [ -z "$pathgiven" ] && [ -f "$CONFIG_DIR/health-pages.json" ]; then
+      pages="$(jq -r --arg n "$p" --arg e "$expect" --arg have "$path" 'first(to_entries[] | select(.key == $n or (.key | endswith(":" + $n))) | .value) // empty
+        | arrays | map(strings | select(test("^/[A-Za-z0-9._~/-]{1,100}$") and . != $have)) | .[0:5][] | "\(.)\u001f\($e)"' "$CONFIG_DIR/health-pages.json" 2>/dev/null)" || pages=""
+    fi
     [ -n "$clist" ] || clist="$path"$'\037'"$expect"
+    [ -z "$pages" ] || clist="$clist"$'\n'"$pages"
     codes=""; target=""; cjson="[]"; failed=0
     # Every check is asked at the same time (at most six): a project with five paths takes as long as the slowest.
     vd="$(mktemp -d)"; trap_fn exit_rmrf "$vd"; vn=0; vtargets=()
