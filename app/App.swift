@@ -165,7 +165,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings(); RemoteSettings(); AppleSetupSettings().id("apple") }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
+            page(.help) { _ in PersonalStepsSection(store: store); SetupChecklistSection(); helpSection; shortcutsSection }
         }
         // Never taller than the screen (screen zoom): the form scrolls.
         .frame(minWidth: 560, minHeight: min(SettingsTab.resolve(tabRaw).height, Double(NSScreen.main?.visibleFrame.height ?? 900) - 80))
@@ -721,6 +721,7 @@ struct SettingsView: View {
             CopyButton(title: L("Copy diagnostics", "Diagnose kopieren")) { diagnosticsText() }
             Button(L("Show the first-start guide again", "Erststart-Anleitung wieder zeigen")) {
                 UserDefaults.standard.set(false, forKey: FirstStart.key)
+                UserDefaults.standard.removeObject(forKey: FirstStartPlan.claudeKey)
                 MainWindowFront.bringUp(openWindow)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { PaletteCenter.shared.ask("firstStart") }
             }
