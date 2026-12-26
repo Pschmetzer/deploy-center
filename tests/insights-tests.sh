@@ -169,7 +169,9 @@ expect "cli note: says what it wrote" "$(cli note web "hotfix for login")" "Note
 expect "cli note: one journal line with the result note" "$(jq -c '{platform, name, result, detail}' "$tmp/journal.jsonl")" '{"platform":"cli","name":"web","result":"note","detail":"hotfix for login"}'
 expect "cli note: it is in the timeline" "$(cli timeline --days 1 | grep -c 'note .*web (cli): hotfix for login')" "1"
 expect "cli note: observer mode may use it (only the local journal)" "$(DEPLOYS_READONLY=1 cli note web "seen" | head -n 1)" "Noted for web: seen"
-expect "cli note: a bad project name is refused" "$(cli note 'a b' x 2>&1 | head -n 1 | cut -c1-31)" "Error: A project name has lette"
+expect "cli note: a bad project name is refused" "$(cli note 'a?b' x 2>&1 | head -n 1 | cut -c1-30)" "Error: Invalid name or id \"a?b"
+expect "cli note: a name with a space (a Render service)" "$(cli note 'My API' x | head -n 1)" "Noted for My API: x"
+expect "cli note: owner/repo stays allowed" "$(cli note acme/web x | head -n 1)" "Noted for acme/web: x"
 expect "cli note: text is needed" "$(cli note web 2>&1 | head -n 1)" 'Error: Usage: deploys note <project> "text"'
 # Who did it: DEPLOYS_BY, else the cached GitHub login, else the account; shown in the timeline.
 : > "$tmp/journal.jsonl"

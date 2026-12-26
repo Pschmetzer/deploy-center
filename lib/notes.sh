@@ -69,7 +69,9 @@ note_main() {
   local name="${1:-}" text
   [ "$#" -ge 2 ] || die "Usage: deploys note <project> \"text\""
   shift
-  case "$name" in *[!A-Za-z0-9._:/@-]*|'') die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac
+  # The check of the other commands, so a Render service with a space in its name can get a note. "ghpages" lets one
+  # owner/repo or project/service pass without a prefix, as before: the name only goes into the local journal.
+  safe_name "$name" ghpages
   text="$(note_text "$*")" || exit 1
   journal_add cli "$name" note "$text"
   if [ "${json:-0}" = 1 ]; then jq -nc --arg n "$name" --arg t "$text" '{ok:true, name:$n, note:$t}'; else echo "Noted for $name: $text"; fi
