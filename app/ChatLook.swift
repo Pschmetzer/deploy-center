@@ -217,6 +217,9 @@ struct ChatList: View {
         .environment(\.openURL, OpenURLAction { SafeLink.ok($0) ? .systemAction : .discarded })
     }
 
+    /// Who wrote a message, for VoiceOver: on screen only the side and the background tell.
+    static func speaker(_ role: String) -> String { role == "user" ? L("You:", "Du:") : L("Agent:", "Agent:") }
+
     private var working: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkle").font(.system(size: 18)).foregroundStyle(ChatLook.accent).symbolEffect(.pulse, options: .repeating)
@@ -233,6 +236,7 @@ struct ChatList: View {
                 Text(Self.shown(parts.text)).font(.system(size: 14.5)).lineSpacing(4).textSelection(.enabled)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 14).fill(ChatLook.bubble))
+                    .accessibilityLabel(Text(Self.speaker(m.role) + " ") + Text(Self.shown(parts.text)))
             }
             if let state = m.mail {
                 HStack(spacing: 6) {
@@ -258,5 +262,7 @@ struct ChatList: View {
                 }.padding(.leading, -6)
             }
         }
+        // An answer is several views (text, code, buttons): the group is named, its parts stay readable one by one.
+        .accessibilityElement(children: .contain).accessibilityLabel(Self.speaker(m.role))
     }
 }
