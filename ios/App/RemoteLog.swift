@@ -149,6 +149,54 @@ extension Roles {
     }
 }
 
+/// What the argument forms of "All commands" call a field and fill in, so little has to be typed.
+enum RemoteForm {
+    static func label(_ arg: String) -> String {
+        switch arg {
+        case "project": return L("Project", "Projekt")
+        case "platform": return L("Host", "Anbieter")
+        case "sha": return L("Commit", "Commit")
+        case "id": return L("Deploy to go back to", "Ziel-Deploy")
+        case "session": return L("Session", "Session")
+        case "text": return L("Text", "Text")
+        case "command": return L("Command", "Befehl")
+        case "lines": return L("Lines", "Zeilen")
+        case "level": return L("Level", "Stufe")
+        case "state": return L("On", "An")
+        case "name": return L("Background job", "Hintergrund-Job")
+        case "app": return L("App name", "Name der App")
+        case "pid": return L("Process number (PID)", "Prozessnummer (PID)")
+        case "shortcut": return L("Shortcut name", "Name des Kurzbefehls")
+        case "query": return L("Search for", "Suche nach")
+        case "path": return L("File path", "Dateipfad")
+        case "data": return L("Content (Base64)", "Inhalt (Base64)")
+        case "key": return L("Talk key", "Sprech-Schlüssel")
+        case "cut": return L("Cut id", "Schnitt-ID")
+        default: return arg
+        }
+    }
+    /// What a switch, a slider and a picker show before they are touched.
+    static func defaults(_ args: [String]) -> [String: String] {
+        let start = ["state": "off", "level": "50", "lines": "100"]
+        return Dictionary(uniqueKeysWithValues: args.compactMap { a in start[a].map { (a, $0) } })
+    }
+    /// How <p> is named to the Mac: its name, "vercel:name" when another host has the same, its id when the name
+    /// has a character the Mac does not take.
+    static func projectArg(_ p: PhoneProject, in projects: [PhoneProject]) -> String {
+        let name = RemoteCommand.shapeOK("project", p.name) && !p.name.contains(":") ? p.name : p.id
+        let twin = projects.contains { $0.key != p.key && $0.name.caseInsensitiveCompare(p.name) == .orderedSame }
+        return twin ? p.provider.rawValue.lowercased() + ":" + name : name
+    }
+    /// The fields that follow from the picked project. The commit and the deploy of an earlier pick never stay.
+    static func filled(_ args: [String], project p: PhoneProject?) -> [String: String] {
+        var out: [String: String] = [:]
+        if args.contains("platform") { out["platform"] = p?.provider.rawValue.lowercased() ?? "" }
+        if args.contains("sha") { out["sha"] = p?.headSha ?? "" }
+        if args.contains("id") { out["id"] = "" }    // asked from the host: PhoneStore.rollbackTarget
+        return out
+    }
+}
+
 /// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
 enum RemoteRows {
     struct Row: Equatable, Identifiable { let id: String; let title: String; let detail: String }

@@ -2105,6 +2105,20 @@ check(paged?.list.count == 1000 && paged?.notes.isEmpty == false && !Stub.seen.c
 // A project with no deploy among the newest 100 of the team still shows its own newest one.
 check(paged?.list.first { $0.id == "prj_3" }?.latestId == "dpl_3", "vercel projects: latestDeployments as the fallback")
 
+// The argument forms of the Mac remote: translated fields, little to type, no commit of another project.
+do {
+    let a = PhoneProject(provider: .vercel, id: "prj_a", name: "shop", headSha: "abc1234"), twin = PhoneProject(provider: .render, id: "srv-b", name: "Shop")
+    let spaced = PhoneProject(provider: .render, id: "srv-c", name: "My Shop")
+    check(RemoteForm.label("sha") == "Commit" && RemoteVerb.all.flatMap(\.args).allSatisfy { RemoteForm.label($0) != $0 }, "remote form: every argument has a label")
+    check(RemoteForm.defaults(["state", "level", "lines", "pid"]) == ["state": "off", "level": "50", "lines": "100"]
+          && RemoteForm.defaults(["level"]).allSatisfy { RemoteCommand.shapeOK($0.key, $0.value) }, "remote form: a switch and a slider start with a value")
+    check(RemoteForm.projectArg(a, in: [a, spaced]) == "shop" && RemoteForm.projectArg(a, in: [a, twin]) == "vercel:shop"
+          && RemoteForm.projectArg(spaced, in: [a, spaced]) == "srv-c", "remote form: the project as the Mac reads it")
+    check(RemoteForm.filled(["project", "sha"], project: a) == ["sha": "abc1234"] && RemoteForm.filled(["project", "sha"], project: twin) == ["sha": ""]
+          && RemoteForm.filled(["platform", "project"], project: twin) == ["platform": "render"] && RemoteForm.filled(["project", "id"], project: a) == ["id": ""],
+          "remote form: the picked project fills the commit and host, and no earlier value stays")
+}
+
 // The background budget: a quick load answers, a hanging one is cancelled and reads as "not done".
 let quick = await withBudget(.seconds(5)) { true }
 let slow = await withBudget(.milliseconds(50)) { (try? await Task.sleep(for: .seconds(30))) != nil }
