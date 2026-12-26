@@ -46,7 +46,7 @@ extension Store {
     func repeatLastRun() {
         guard !refusedAsObserver() else { return }
         let jobs = RunMemory.last.compactMap { j -> Job? in
-            guard let i = itemNow(j.item), i.deployable, !i.state.isActive, !isHidden(i) else { return nil }
+            guard let i = itemNow(j.item), i.releasable, !i.state.isActive, !isHidden(i) else { return nil }
             return Job(item: i, preview: j.preview, clearCache: j.clearCache)
         }
         guard !jobs.isEmpty else {

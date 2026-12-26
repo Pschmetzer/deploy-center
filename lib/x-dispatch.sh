@@ -22,6 +22,7 @@
 #                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
 #                                                   running that long (default 6), then it may go out again
 #   deploys dispatch schedule on|off|status         `tick --yes` every 10 minutes (launchd); turning it on is the consent
+#   deploys dispatch rules [show|edit]              your standing rules for every session (dispatch-rules.md)
 #   deploys dispatch plan [<file>|-] [--task "text"]... [--repo <owner/name>] [--bundles 1|2|3] [--out <dir>]
 #                                                   a list of tasks as 1 to 3 bundles, each with a suggested model and a
 #                                                   ready session brief; starts nothing (lib/dispatchplan.sh)
@@ -48,7 +49,7 @@
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
-# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs; rules: your standing rules for every session | deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan|rules] [--json]
 # shellcheck source=lib/netbound.sh
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
@@ -61,6 +62,7 @@ declare -F dispatch_accounts_main >/dev/null || . "${BASH_SOURCE[0]%/*}/dispatch
 DISPATCH_FILE="$CONFIG_DIR/dispatch.json"
 DISPATCH_STATE="$CONFIG_DIR/dispatch-state.json"
 DISPATCH_LABEL="app.deploycenter.dispatch"
+DISPATCH_RULES="$CONFIG_DIR/dispatch-rules.md"   # your standing rules, added to every session brief
 DISPATCH_MAC_RE='xcode|xcodebuild|simulator|simctl|swiftui|swift package|\.swift\b|\bios\b|iphone|ipad|macos|mac[- ]app|menu ?bar|widget|testflight|app store|keychain|launchd|local (db|database)|lokale[nr]? (db|datenbank)|localhost|docker|postgres|mysql|sqlite|redis'
 # What a headless session on this Mac may run without asking (dispatch.json "localTools" replaces the list): git, opening
 # its pull request, the build and test tools of Mac, iPhone and web projects. Edits are accepted; nothing else runs.
@@ -296,6 +298,45 @@ dispatch_prompt() {
   fi
 }
 
+# dispatch_rules_problem: why the rules file may not be sent, or nothing. It names the line, never its text.
+dispatch_rules_problem() {
+  [ -s "$DISPATCH_RULES" ] || return 0
+  local masked n
+  [ -f "$DISPATCH_RULES" ] && [ -r "$DISPATCH_RULES" ] || { echo "$DISPATCH_RULES cannot be read"; return 0; }
+  # It travels as part of one argument of `claude`, and the mask below reads no further than 4000 characters of a line.
+  [ "$(wc -c < "$DISPATCH_RULES")" -le 20000 ] && LC_ALL=C awk 'length($0) > 4000 { exit 1 }' "$DISPATCH_RULES" \
+    || { echo "$DISPATCH_RULES is too long (20000 bytes, 4000 a line at most)"; return 0; }
+  # AF_MASK_SCAN: an email address is no secret.
+  masked="$(AF_MASK_SCAN=1 af_mask < "$DISPATCH_RULES" 2>/dev/null)" || { echo "$DISPATCH_RULES could not be checked for secrets (perl is missing)"; return 0; }
+  [ "$masked" != "$(cat "$DISPATCH_RULES")" ] || return 0
+  n="$(printf '%s\n' "$masked" | awk 'NR == FNR { m[FNR] = $0; next } $0 != m[FNR] { print FNR; exit }' - "$DISPATCH_RULES")"
+  echo "line ${n:-?} of $DISPATCH_RULES looks like a secret"
+}
+
+# dispatch_rules_text: the block that ends a session brief; nothing without a file or with one of blanks only.
+dispatch_rules_text() {
+  grep -q '[^[:space:]]' "$DISPATCH_RULES" 2>/dev/null || return 0
+  printf '\n## Standing rules of the owner (they apply to every task)\n%s\n' "$(cat "$DISPATCH_RULES")"
+}
+
+dispatch_rules_main() {
+  local why ed=()
+  case "${1:-show}" in
+    show)
+      why="$(dispatch_rules_problem)"; [ -z "$why" ] || die "Refused: $why. No session starts until it is gone (deploys dispatch rules edit)."
+      if [ "${json:-0}" = 1 ]; then jq -n --arg f "$DISPATCH_RULES" --rawfile t <(cat "$DISPATCH_RULES" 2>/dev/null) '{file: $f, rules: $t}'
+      elif [ -n "$(dispatch_rules_text)" ]; then cat "$DISPATCH_RULES"
+      else echo "No standing rules. Write them with: deploys dispatch rules edit ($DISPATCH_RULES)"; fi ;;
+    edit)
+      mkdir -p "$CONFIG_DIR"; [ -e "$DISPATCH_RULES" ] || ( umask 077; : > "$DISPATCH_RULES" )
+      # The editor is the user's own choice ("code --wait" too): split at spaces, never eval'd.
+      read -r -a ed <<< "${VISUAL:-${EDITOR:-vi}}"; [ "${#ed[@]}" -gt 0 ] || ed=(vi)
+      "${ed[@]}" "$DISPATCH_RULES" || die "The editor ended with an error."
+      why="$(dispatch_rules_problem)"; [ -z "$why" ] || die "Refused: $why. No session starts until it is gone." ;;
+    *) die_usage "Usage: deploys dispatch rules [show|edit] [--json]" ;;
+  esac
+}
+
 # dispatch_fire <routine> <text file>: "<code>\t<body>" (tasks_fire; a stand-in command under test).
 dispatch_fire() {
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_DISPATCH_FIRE:-}" ]; then "$DEPLOYS_DISPATCH_FIRE" "$1" "$2"; return; fi
@@ -307,8 +348,11 @@ dispatch_fire() {
 dispatch_cloud() {
   local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now pend profile why="no Claude account is allowed to start sessions (deploys dispatch approve) or has a routine (deploys tasks routine)"
   model="$(jq -r --arg m "$(dispatch_conf | jq -r .model)" '.[0].model // $m' <<<"$items")"; now="$(dispatch_now)"
+  # A session without your rules may do what they forbid: with a file that may not be sent, nothing starts.
+  local bad; bad="$(dispatch_rules_problem)"
+  [ -z "$bad" ] || { jq -c --arg w "standing rules refused: $bad (deploys dispatch rules edit)" '.lastWhy = $w' <<<"$st"; return 0; }
   text="$(mktemp)"; trap_fn exit_rm "$text"
-  { if [ "$(jq -r '.[0].own // false' <<<"$items")" = true ]; then dispatch_own_prompt "$repo" "$items"; else dispatch_prompt "$repo" cloud "$items"; fi; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
+  { if [ "$(jq -r '.[0].own // false' <<<"$items")" = true ]; then dispatch_own_prompt "$repo" "$items"; else dispatch_prompt "$repo" cloud "$items"; fi; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; dispatch_rules_text; } > "$text"
   accts="$(tasks_active_account 2>/dev/null)"
   accts="$(printf '%s\n%s\n' "$accts" "$(tasks_routines | jq -r '.accounts | keys[]')" | awk 'NF && !seen[$0]++')"
   while IFS=$'\t' read -r acct profile; do
@@ -365,13 +409,15 @@ dispatch_cloud() {
 dispatch_local() {
   local bid="$1" d="$2" repo="$3" items="$4" st="$5" ref wt log pid now prompt cmd
   now="$(dispatch_now)"
+  local bad; bad="$(dispatch_rules_problem)"
+  [ -z "$bad" ] || { jq -c --arg w "standing rules refused: $bad (deploys dispatch rules edit)" '.lastWhy = $w' <<<"$st"; return 0; }
   ref="$(dispatch_base "$d")"
   mkdir -p "$CONFIG_DIR/dispatch/work" "$CONFIG_DIR/dispatch/logs"; chmod 700 "$CONFIG_DIR/dispatch" 2>/dev/null || true
   wt="$CONFIG_DIR/dispatch/work/$bid"; log="$CONFIG_DIR/dispatch/logs/$bid.log"
   if ! git -c core.hooksPath=/dev/null -C "$d" worktree add -q -b "dc/$bid" "$wt" "$ref" </dev/null >/dev/null 2>&1; then
     jq -c --arg w "could not add a worktree to ${d##*/}" '.lastWhy = $w' <<<"$st"; return 0
   fi
-  prompt="$(dispatch_prompt "${repo:-${d##*/}}" local "$items")"
+  prompt="$(dispatch_prompt "${repo:-${d##*/}}" local "$items"; dispatch_rules_text)"
   cmd="${DEPLOYS_DISPATCH_CLAUDE:-}"
   [ -n "$cmd" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || cmd="$(declare -F sc_claude_bin >/dev/null && sc_claude_bin)"
   [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
@@ -620,6 +666,7 @@ x_dispatch_main() {
         (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
+    rules) [ "$#" -le 1 ] || die_usage "Usage: deploys dispatch rules [show|edit] [--json]"; dispatch_rules_main "$@" ;;
     accounts|waiting|drop|start|approve|show) dispatch_accounts_main "$sub" "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
     schedule)
@@ -632,6 +679,6 @@ x_dispatch_main() {
           if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
         *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
       esac ;;
-    *) die_usage "Usage: deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]" ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan|rules] [--json]" ;;
   esac
 }
