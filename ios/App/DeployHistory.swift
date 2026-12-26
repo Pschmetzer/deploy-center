@@ -154,12 +154,7 @@ struct DeployHistoryView: View {
         // The approvals this iPhone saw when a deploy went out, from its audit log.
         .task {
             let name = project.shownName
-            approvals = await Task.detached { () -> [AuditLog.Row] in
-                let seen = AuditLog.rows(AuditTrail.read()).filter { (r: AuditLog.Row) -> Bool in
-                    r.event == AuditLog.Event.approvalSeen.rawValue && r.name == name
-                }
-                return Array(seen.suffix(10).reversed())
-            }.value
+            approvals = await Task.detached { Self.approvalsSeen(name) }.value
         }
         .refreshable {
             await load()
@@ -183,6 +178,14 @@ struct DeployHistoryView: View {
         } message: { r in
             Text((DetailActionSection.freezeNote(store.feed).map { $0 + "\n" } ?? "") + HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
         }
+    }
+
+    /// The last ten approvals of a project in this iPhone's audit log, the newest first.
+    nonisolated private static func approvalsSeen(_ name: String) -> [AuditLog.Row] {
+        let event: String = AuditLog.Event.approvalSeen.rawValue
+        let rows: [AuditLog.Row] = AuditLog.rows(AuditTrail.read())
+        let seen: [AuditLog.Row] = rows.filter { $0.event == event && $0.name == name }
+        return Array(seen.suffix(10).reversed())
     }
 
     /// ⌘F searches; on a marked row Return opens its log and ⌘C copies the commit.
