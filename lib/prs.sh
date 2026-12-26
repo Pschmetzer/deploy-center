@@ -208,6 +208,10 @@ prs_report() {  # the whole answer as JSON
           | if (.state == "queued" or .state == "ready") and $e != null and $e.result == "failed"
             then .why = (if $e.kind == "merge" then "merge refused: \($e.detail | ltrimstr("gh pr merge: "))" else "failed the local check: \($e.detail)" end)
             else . end)' <<<"$rows")"
+    # Why the last pass left a pull request out, at this commit: with the row, not only in lastRun.skips and the log.
+    rows="$(jq -c --slurpfile sk <(jq -c '.lastRun.skips[]?' <<<"$state") '
+      (reduce $sk[] as $s ({}; .[$s.key] = $s.why)) as $why
+      | map(if $why[.key] then .skip = $why[.key] else . end)' <<<"$rows")"
   fi
   prs_scheduled && sched=true
   # "resolving": a pass holds the lock and names the pull request it works on.
@@ -248,7 +252,9 @@ prs_print() {  # stdin: the JSON of prs_report
     "  automatic: resolve \(if .settings.autoResolve then "on" else "off" end), merge \(if .settings.autoMerge then "on" else "off" end), schedule \(if .schedule then "on" else "off" end)\(if .firstRunPending then " (the next pass only reports)" else "" end)",
     (.errors[] | "  not read: \(.error | split("\n")[0])"),
     (.deadChecks[]? | "  required check never runs, every merge into \(.base) is refused: \(.repo) \(.base): \(.checks | join(", ")) (deploys prs drop-check \(.repo) \(.base) <check> --yes)"),
-    (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)\(if (.risk.level // "green") != "green" then "  [\(.risk.level): \(.risk.reasons[0])]" else "" end)")'
+    (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)\(if (.risk.level // "green") != "green" then "  [\(.risk.level): \(.risk.reasons[0])]" else "" end)"),
+    ([.prs[] | select(.skip)] | if length == 0 then empty else "  skipped in the last pass:",
+      (.[] | "    \(.repo)#\(.pr)  \(.state) – not \(if .state == "ready" or .state == "queued" then "merged" else "handled" end): \(.skip)") end)'
 }
 
 prs_set() {  # prs_set <key> <value>: under a lock, so the app switch and the terminal do not overwrite each other

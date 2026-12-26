@@ -23,6 +23,8 @@ struct PRsReport: Decodable, Equatable {
     }
     struct Row: Decodable, Equatable, Identifiable {
         let repo: String; let pr: Int; let title: String?; let url: String?; let state: String?; let why: String?; let key: String?
+        /// Why the last automatic pass left it out (newer scripts).
+        var skip: String? = nil
         var id: String { key ?? "\(repo)#\(pr)" }
     }
     struct Event: Decodable, Equatable {
@@ -287,6 +289,53 @@ struct PRsLastRunLine: View {
                 .font(.caption).foregroundStyle(l.failed ? Color.orange : Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(l.text)
+        }
+    }
+}
+
+/// Pure: the pull requests the last pass left out, each as "ready – not merged: <reason>".
+enum PRsSkipped {
+    struct Entry: Identifiable { let row: PRsReport.Row; let text: String; var id: String { row.id } }
+    static func list(_ r: PRsReport) -> [Entry] {
+        (r.prs ?? []).compactMap { row in
+            guard let why = row.skip, !why.isEmpty else { return nil }
+            let state: String
+            switch row.state {
+            case "ready": state = L("ready – not merged", "bereit – nicht gemergt")
+            case "queued": state = L("waiting for the local check – not merged", "wartet auf den lokalen Check – nicht gemergt")
+            case "conflict": state = L("conflict – not resolved", "Konflikt – nicht gelöst")
+            case "behind": state = L("behind its base – not updated", "hinter der Basis – nicht aktualisiert")
+            default: state = L("skipped", "übersprungen")
+            }
+            return Entry(row: row, text: state + ": " + why)
+        }
+    }
+}
+
+/// "3 pull requests skipped" next to the last-pass line; a click lists them with the reason.
+struct PRsSkippedChip: View {
+    @ObservedObject var watch = PRsWatch.shared
+    @State private var open = false
+    var body: some View {
+        let skipped = watch.report.map(PRsSkipped.list) ?? []
+        if !skipped.isEmpty {
+            Button(skipped.count == 1 ? L("1 pull request skipped", "1 Pull Request übersprungen")
+                                      : L("\(skipped.count) pull requests skipped", "\(skipped.count) Pull Requests übersprungen")) { open = true }
+                .buttonStyle(.link).font(.caption)
+                .popover(isPresented: $open, arrowEdge: .top) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(L("Skipped in the last pass", "Im letzten Durchlauf übersprungen")).font(.headline)
+                            ForEach(skipped) { s in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(Demo.mask(s.row.repo))#\(s.row.pr) \(Demo.mask(s.row.title ?? ""))").lineLimit(1)
+                                    Text(Demo.mask(s.text)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }.padding(12)
+                    }.frame(width: 460).frame(maxHeight: 360)
+                }
         }
     }
 }

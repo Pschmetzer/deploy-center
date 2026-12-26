@@ -45,6 +45,14 @@ private func unwrapped(_ x: Any) -> Any {
     withRun.lastRun = PRsReport.LastRun(at: nil, error: nil, brake: nil)
     expect("prs last run: a normal pass says nothing", PRsLastRun.line(withRun) == nil, true)
 
+    // Skipped in the last pass: only rows with a reason, with what did not happen.
+    var withSkips = onlyReady
+    withSkips.prs = [PRsReport.Row(repo: "o/r", pr: 1, title: "x", url: nil, state: "ready", why: "ready to merge", key: nil, skip: "autoMerge is off"),
+                     PRsReport.Row(repo: "o/r", pr: 2, title: "y", url: nil, state: "ready", why: "ready to merge", key: nil)]
+    expect("prs skipped: only those with a reason", PRsSkipped.list(withSkips).map(\.id), ["o/r#1"])
+    expect("prs skipped: says what did not happen and why", PRsSkipped.list(withSkips).first?.text,
+           L("ready – not merged", "bereit – nicht gemergt") + ": autoMerge is off")
+
     // Commits: a short sha equals its long form in both directions
     expect("same commit: short vs long", Item.sameCommit("abc1234", "abc1234def56"), true)
     expect("same commit: long vs short", Item.sameCommit("abc1234def56", "abc1234"), true)

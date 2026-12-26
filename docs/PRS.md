@@ -241,7 +241,7 @@ made-up `gh` and reads the local sessions from a JSON file named in `DEPLOYS_OVE
 ## Why does my pull request not merge?
 
 `deploys prs` shows the state of each one, and `deploys prs run --yes` ends with a "skipped" line and the reason for
-every one it left alone.
+every one it left alone. Until the next pass, `deploys prs` and the app keep those reasons under "skipped".
 
 | It says | Why | What to do |
 | --- | --- | --- |
