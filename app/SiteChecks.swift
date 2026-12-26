@@ -1,13 +1,17 @@
 // Deploy Center — Site checks: fourteen reads of the production sites in one card of Settings → Platforms. "Check all"
 // runs `deploys dns-check`, `seo-check`, `headers-check`, `redirect-check`, `mixed-content`, `cookie-check`,
-// `cache-check`, `compress-check`, `meta-check`, `tls-check`, `notfound-check`, `security-txt`, `image-check`, `sitemap-check` and `access-check` side by side (each with --exit-zero, so a problem is an answer, not a failure) and lists what needs a look; `deploys site-check` is the same in the
+// `cache-check`, `compress-check`, `meta-check`, `tls-check`, `notfound-check`, `security-txt`, `image-check`, `sitemap-check` and `access-check` side by side (each with --exit-zero, so a problem is an answer, not a failure) and lists what needs a look, by check and by project (SiteProjects.swift); `deploys site-check` is the same in the
 // terminal. Nothing is changed.
 
 import SwiftUI
 
 /// What one check found: its title, its headline and the rows that need a look. Pure.
 struct SiteCheckResult: Equatable, Identifiable {
-    struct Row: Equatable, Hashable { let title: String; let detail: String; let warn: Bool }
+    struct Row: Equatable, Hashable {
+        let title: String; let detail: String; let warn: Bool
+        /// "platform:name" where the title is a domain; empty: the title names the project itself.
+        var project: String = ""
+    }
     let id: String
     let title: String
     let summary: String
@@ -31,7 +35,7 @@ struct SiteCheckResult: Equatable, Identifiable {
 
     static func dns(_ r: DNSCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "dns", title: L("DNS records", "DNS-Einträge"), summary: r?.summary ?? failedText("dns-check"),
-                        rows: (r?.shown ?? []).map { Row(title: $0.host, detail: DNSCheckReport.line($0), warn: $0.state != "unknown") }, failed: r == nil)
+                        rows: (r?.shown ?? []).map { Row(title: $0.host, detail: DNSCheckReport.line($0), warn: $0.state != "unknown", project: $0.projects.first ?? "") }, failed: r == nil)
     }
 
     static func seo(_ r: SEOCheckReport?) -> SiteCheckResult {
@@ -52,9 +56,11 @@ struct SiteCheckResult: Equatable, Identifiable {
     static func redirects(_ r: RedirectCheckReport?) -> SiteCheckResult {
         SiteCheckResult(id: "redirects", title: L("Redirects", "Weiterleitungen"), summary: r?.summary ?? failedText("redirect-check"),
                         rows: (r?.domains ?? []).filter { $0.state == "problem" }
-                            .map { Row(title: $0.host, detail: $0.problems.map(RedirectCheckReport.problem).joined(separator: "; "), warn: true) },
+                            .map { Row(title: $0.host, detail: $0.problems.map(RedirectCheckReport.problem).joined(separator: "; "), warn: true, project: "\($0.platform):\($0.name)") },
                         failed: r == nil)
-            .unchecked((r?.domains ?? []).filter { $0.state == "down" }.map { unread($0.host) }, found: (r?.problems ?? 0) > 0)
+            .unchecked((r?.domains ?? []).filter { $0.state == "down" }.map {
+                var row = unread($0.host); row.project = "\($0.platform):\($0.name)"; return row
+            }, found: (r?.problems ?? 0) > 0)
     }
 
     static func mixed(_ r: MixedContentReport?) -> SiteCheckResult {
@@ -215,6 +221,7 @@ struct SiteChecksCard: View {
                 }
                 Button(L("Check all", "Alle prüfen")) { Task { await run.checkAll() } }.disabled(checking)
             }
+            if !results.isEmpty, !checking { SiteProjectsView(projects: SiteProject.group(results)) }
             ForEach(results) { r in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(r.title).font(.caption).foregroundStyle(.secondary)

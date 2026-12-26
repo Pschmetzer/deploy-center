@@ -13,4 +13,13 @@ func suite_cache_check() {
     let site = SiteCheckResult.cache(r)
     expect("site checks: only sites with problems are rows", site.rows.map(\.title), ["vercel:shop"])
     expect("site checks: a failed cache read names the command", SiteCheckResult.cache(nil).summary.contains("deploys cache-check"), true)
+
+    // The same results per project (SiteProjects.swift).
+    let other = SiteCheckResult(id: "dns", title: "DNS", summary: "", rows: [
+        SiteCheckResult.Row(title: "example.com", detail: "elsewhere", warn: true, project: "vercel:shop"),
+        SiteCheckResult.Row(title: "blog.example.net", detail: "unknown", warn: false, project: "render:blog")], failed: false)
+    let by = SiteProject.group([site, other])
+    expect("site projects: most red first", by.map { "\($0.id) \($0.red)/\($0.points.count)" }, ["vercel:shop 2/2", "render:blog 0/1"])
+    expect("site projects: the task holds the red points only", SiteProject.task(by).map { $0.contains("example.com") && !$0.contains("blog") } ?? false, true)
+    expect("site projects: nothing red, no task", SiteProject.task([by[1]]) == nil, true)
 }
