@@ -1,0 +1,1 @@
+- `deploys freeze-say` reads German dates such as "24.12." or "3.1.2027", and refuses times after 24:00 ("24.12" was read as 24:12).

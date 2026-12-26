@@ -21,6 +21,18 @@ for c in "bis 31.12.2026 keine deploys" "ab 24.12.2026 nichts" "24.12.2026 bis 3
   "Freitag nach 15 Uhr und am Wochenende" "Wochenende und Freitag ab 15 Uhr" "Freitag 18 Uhr bis Montag" "Freitag bis Montag 8 Uhr"; do
   fs "$c" >/dev/null 2>&1; expect "refused, it would close less than it says: $c" "$?" "1"
 done
+export DEPLOYS_NOW=1798200000   # 2026-12-25
+expect "German date without a year: the next one" "$(fs "am 24.12. nichts")" "2027-12-24 00:00 "
+expect "today counts" "$(fs "am 25.12.")" "2026-12-25 00:00 "
+expect "one-digit day and month" "$(fs "3.1.2027")" "2027-01-03 00:00 "
+expect "24.12 is a date, no clock shows it" "$(fs "am 24.12")" "2027-12-24 00:00 "
+expect "29 February: the next leap year" "$(fs "29.2.")" "2028-02-29 00:00 "
+expect "a date and a time" "$(fs "am 31.12. nach 18 Uhr")" "2026-12-31 18:00 "
+expect "24:00 ends a day" "$(fs "friday before 24:00")" "fri 00:00 24:00"
+for c in "friday after 24:30" "friday after 24.30" "am 31.2." "am 1.13.2027" "friday after 25"; do
+  fs "$c" >/dev/null 2>&1; expect "refused: $c" "$?" "1"
+done
+unset DEPLOYS_NOW
 fs "friday after banana" >/dev/null 2>&1; expect "an unknown word is refused" "$?" "1"
 fs "after 15:00" >/dev/null 2>&1; expect "no day is refused" "$?" "1"
 fs "friday 2026-12-24" >/dev/null 2>&1; expect "days and dates together are refused" "$?" "1"
