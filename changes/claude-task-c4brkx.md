@@ -1,0 +1,1 @@
+- `deploys prs drop-check` while a pass is running: the pass no longer brings the removed required check back into the list.
