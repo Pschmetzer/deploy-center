@@ -1,0 +1,1 @@
+- `deploys prs` no longer waits 6 hours after a merge that GitHub refused only because the base moved or the branch had to be up to date first.
