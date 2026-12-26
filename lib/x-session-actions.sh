@@ -16,7 +16,7 @@ session_actions_file() {
     def kind: if test(at_start + "git\\s+" + nostash + "[^;&|]*push[^;&|]*\\s(--force|--force-with-lease|-f)\\b") then "force"
       elif test(at_start + "git\\s+" + nostash + "([^;&|]*\\s)?push\\b") then "push"
       elif test(at_start + "gh\\s+pr\\s+merge\\b") then "merge"
-      elif test(at_start + "(deploys\\s+((vercel|render)\\s+)?(deploy|rollback)(\\s|$)|deploys\\s+deploy-changed\\s[^;&|]*(--yes|\\s-y)\\b|vercel\\s+(deploy|--prod)|netlify\\s+deploy|wrangler\\s+deploy|fly\\s+deploy|kubectl\\s+apply)") then "deploy"
+      elif test(at_start + "(deploys\\s+((vercel|render)\\s+)?(deploy|rollback)(\\s|$)|deploys\\s+deploy-changed\\s[^;&|]*(--yes|(?<=\\s)-y)\\b|vercel\\s+(deploy|--prod)|netlify\\s+deploy|wrangler\\s+deploy|fly\\s+deploy|kubectl\\s+apply)") then "deploy"
       elif test(at_start + "(npm|pnpm|yarn)\\s+publish\\b|" + at_start + "gh\\s+release\\s+create") then "publish"
       elif test(at_start + "git\\s+([^;&|]*\\s)?(reset\\s+--hard|clean\\s+-[a-z]*f|branch\\s+-D|checkout\\s+--\\s)") then "reset"
       elif test(at_start + "(rm|trash)\\s|drop\\s+(table|database)\\b"; "i") then "delete"
