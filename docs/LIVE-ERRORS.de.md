@@ -50,6 +50,8 @@ Manches löst keine Code-Änderung: ein fehlender Schlüssel, eine Datenbank-Mig
 - **Eigene**: im Fenster eintippen oder `deploys todo add "Text" --project <p> --url <https…> --note "wie"`. Eine Claude-Sitzung kann genauso Punkte eintragen.
 - **Abgehakt**: Ein Live-Fehler gilt damit als gelöst und kommt wieder, wenn er erneut auftritt. Eine Freigabe oder Anmeldung bleibt weg, bis sie erledigt war und neu ansteht. Eigene abgehakte Punkte bleiben 30 Tage erhalten.
 
+**Auto-Claude** (der Schalter oben im Fenster oder `deploys todo auto on`): Claude versucht die offenen Punkte selbst, ein Projekt nach dem anderen, in einer Sitzung ohne Fenster auf diesem Mac. Was gelöst und geprüft ist, wird abgehakt; beim Rest steht am Punkt, was fehlt. Einen Punkt, der dich braucht, versucht Claude erst wieder, wenn du den Schalter aus- und einschaltest. Abgelaufene Anmeldungen bleiben bei dir, und Claude hat die Anweisung, nie Passwörter anzufassen, Geld auszugeben, Nachrichten zu senden, Daten zu löschen oder Pull Requests freizugeben. Gemergt, live gestellt oder migriert wird nur, wo deine eigene `CLAUDE.md` es erlaubt. Es läuft im Auto-Modus von Claude Code, verbraucht deinen Claude-Plan und wartet, solange der Mac überlastet ist. Nach dem Ausschalten macht eine laufende Sitzung noch fertig. Log: `~/Library/Logs/DeployCenter-todo-auto.log`.
+
 Die Liste liegt in `~/.config/deploys/todo.json`, nur auf diesem Mac. Texte werden maskiert; schreib keinen Schlüssel hinein.
 
 ## Was es nicht ist

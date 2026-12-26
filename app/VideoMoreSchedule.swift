@@ -107,7 +107,7 @@ struct ScheduledExport: Codable, Identifiable, Equatable {
             await p.rebuild()
             p.start(.video, [(out, nil)], at: 0, VideoQuality(rawValue: job.quality))
             await p.exportTask?.value
-            let lost = p.missing.isEmpty ? "" : " " + L("Not found (black): ", "Nicht gefunden (schwarz): ") + p.missing.joined(separator: ", ")
+            let lost = p.missing.isEmpty ? "" : " " + L("Not found (black or silent): ", "Nicht gefunden (schwarz oder ohne Ton): ") + p.missing.joined(separator: ", ")
             report(out.lastPathComponent + " – " + p.note + lost)
         }
     }

@@ -18,7 +18,7 @@ changed_why() {
     map(. + {why: (
       if \$obs then {code:\"observer\", text:\"this Mac only watches (observer mode)\", fix:\"deploys readonly off\"}
       elif \$w.denied == true then {code:\"window\", text:(\"deploys are closed: \" + (\$w.reason // \"deploy window\")), fix:\"deploys window next\"}
-      elif .rule.then == \"hold\" then {code:\"rule\", text:(\"held by the rule \" + ((.rule.name // \"\") | tostring)), fix:\"deploys rules\"}
+      elif .rule.then == \"hold\" then {code:\"rule\", text:(\"held by the rule \" + ((.rule.name // \"\") | tostring) + (if .rule.reason then \": \" + .rule.reason else \"\" end)), fix:\"deploys rules\"}
       elif ((.phase // \"\") | IN(\"building\", \"queued\")) then {code:\"building\", text:\"a build runs right now\", fix:\"deploys watch \(.name)\"}
       elif (($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ((.latestSha // null) == null or .latestSha == .headSha)) then
         {code:\"failed\", text:\"its last build failed at this commit, automatic runs skip it\", fix:\"deploys logs \(.name)\"}

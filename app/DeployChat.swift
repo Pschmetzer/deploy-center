@@ -26,9 +26,9 @@ enum DeployChat {
         + ["Bash(gh pr list:*)"]
 
     /// `text` nil: the message comes over the standard input, with its pictures.
-    static func arguments(text: String?, session: String?, model: String = "sonnet", rules: String) -> [String] {
+    static func arguments(text: String?, session: String?, model: String = "sonnet", rules: String, extra: [String] = []) -> [String] {
         ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--model", model, "--strict-mcp-config", "--permission-mode", "dontAsk", "--tools", "Bash",
-         "--allowedTools", allowed.joined(separator: ","), "--append-system-prompt", rules]
+         "--allowedTools", (allowed + extra).joined(separator: ","), "--append-system-prompt", rules]
             + (session.map { ["--resume", $0] } ?? []) + (text.map { ["--", $0] } ?? ["--input-format", "stream-json"])
     }
 
@@ -121,7 +121,7 @@ final class DeployChatStore: ObservableObject {
     func stop(_ id: UUID) { runs[id]?.cancel() }
 
     /// Sends into a chat; nil starts a new one. The id of the chat, or nil when it still answers.
-    @discardableResult func send(_ text: String, to id: UUID?) -> UUID? {
+    @discardableResult func send(_ text: String, to id: UUID?, spoken: Bool = false) -> UUID? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         let i: Int
@@ -135,18 +135,18 @@ final class DeployChatStore: ObservableObject {
         let before = threads[i], run = Tool.Running()
         threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())); save()
         busy.insert(before.id); runs[before.id] = run; note[before.id] = nil
-        Task { await turn(before, text, run) }
+        Task { await turn(before, text, run, spoken: spoken) }
         return before.id
     }
 
-    private func turn(_ t: DeployChatThread, _ text: String, _ run: Tool.Running) async {
+    private func turn(_ t: DeployChatThread, _ text: String, _ run: Tool.Running, spoken: Bool) async {
         let dir = QuitApps.configDir.appendingPathComponent("chat")
         let model = DeployChat.model(UserDefaults.standard.string(forKey: DeployChat.modelKey))
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         async let list = try? Tool.json(["dispatch", "accounts", "--json"], as: [StarterAccount].self, timeout: 60)
         async let repos = try? Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)
         let own = (try? String(contentsOf: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/CLAUDE.md"), encoding: .utf8)) ?? ""
-        let rules = DeployChat.rules(repos: await repos ?? [], own: String(own.prefix(40_000)), model: model)
+        let rules = DeployChat.rules(repos: await repos ?? [], own: String(own.prefix(40_000)), model: model) + (spoken ? Spoken.rules : "")
         var last = DeployChat.Answer(text: L("No saved Claude account has room right now. Add one under Hand out tasks, or wait for the new quota.",
                                              "Gerade hat kein gespeichertes Claude-Konto Platz. Füge unter „Aufgaben verteilen“ eins hinzu oder warte auf das neue Kontingent."),
                                      session: nil, failed: true, next: false)
@@ -165,7 +165,7 @@ final class DeployChatStore: ObservableObject {
                 FileManager.default.createFile(atPath: f.path, contents: message, attributes: [.posixPermissions: 0o600])
                 stdin = try? FileHandle(forReadingFrom: f); try? FileManager.default.removeItem(at: f)
             }
-            let args = DeployChat.arguments(text: stdin == nil ? words : nil, session: same ? t.session : nil, model: model, rules: rules)
+            let args = DeployChat.arguments(text: stdin == nil ? words : nil, session: same ? t.session : nil, model: model, rules: rules, extra: spoken ? Spoken.allowed : [])
             // Ten times a second is smooth; every word on its own would redraw the chat far more often.
             let watch = Task { while !Task.isCancelled { show(t.id, stream, since: since); try? await Task.sleep(nanoseconds: 100_000_000) } }
             defer { watch.cancel() }

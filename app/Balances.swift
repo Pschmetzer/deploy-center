@@ -25,6 +25,22 @@ struct BalanceEntry: Decodable, Equatable, Identifiable {
         return try? JSONDecoder().decode([BalanceEntry].self, from: data)
     }
 
+    /// A typed amount in the form `deploys balances set --amount` takes (a point, no grouping); nil when it is not beyond doubt.
+    /// "1.234" is 1234 where the comma marks decimals and 1.234 where the point does. The other mark counts as the decimal
+    /// mark only where it cannot group thousands ("177,53" in English, "177.53" in German). Pure.
+    static func amount(_ text: String, locale: Locale = uiLocale) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dec = locale.decimalSeparator == "," ? "," : "."
+        let other = dec == "," ? "." : ","
+        let group = "([\(other)'’ \u{00a0}\u{202f}])"
+        let d = "([\(dec)][0-9]+)?"
+        if t.range(of: "^([1-9][0-9]{0,2}\(group)[0-9]{3}(\\2[0-9]{3})*|[0-9]+)\(d)$", options: .regularExpression) != nil {
+            return t.filter { $0.isNumber || String($0) == dec }.replacingOccurrences(of: dec, with: ".")
+        }
+        guard t.range(of: "^[0-9]+[.,]([0-9]{1,2}|[0-9]{4,})$", options: .regularExpression) != nil else { return nil }
+        return t.replacingOccurrences(of: ",", with: ".")
+    }
+
     var billing: URL? { url.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host != nil ? $0 : nil } }
 
     /// The state in words. Pure.
@@ -186,9 +202,13 @@ struct BalancesCard: View {
     }
 
     private func save(_ e: BalanceEntry) {
-        // "177,53" is how a German keyboard types it; anything the tool does not take as a number shows the error line.
-        let v = (drafts[e.id] ?? "").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard !v.isEmpty else { return }
+        let typed = (drafts[e.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return }
+        guard let v = BalanceEntry.amount(typed) else {
+            failed = L("“\(typed)” is not an amount. Type it like \(uiMoney(1234.5, code: e.currency, digits: 2)).",
+                       "„\(typed)“ ist kein Betrag. Schreib ihn wie \(uiMoney(1234.5, code: e.currency, digits: 2)).")
+            return
+        }
         Task { await load(["balances", "set", e.id, "--amount", v, "--json"]); if failed == nil { drafts[e.id] = nil } }
     }
 

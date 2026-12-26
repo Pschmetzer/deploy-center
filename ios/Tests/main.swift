@@ -965,8 +965,8 @@ check(NoteUrgency.timeSensitive(id: "failed:p", hasDomain: true, onCall: false, 
       && !NoteUrgency.timeSensitive(id: "failed:p", hasDomain: true, onCall: true, allowed: false)
       && !NoteUrgency.timeSensitive(id: "waiting:p", hasDomain: true, onCall: true, allowed: true)
       && !NoteUrgency.timeSensitive(id: nil, hasDomain: true, onCall: true, allowed: true), "time-sensitive: failed with a domain or on call, only where allowed")
-check(["QUEUED", "created", "INITIALIZING"].allSatisfy { DeployStage.of($0) == 1 } && DeployStage.of("BUILDING") == 2 && DeployStage.of("build_in_progress") == 2
-      && DeployStage.of("update_in_progress") == 3 && DeployStage.of("READY") == nil && DeployStage.of("ERROR") == nil && DeployStage.of("service") == nil, "deploy stage: queue, build, going live")
+check(["QUEUED", "created", "INITIALIZING"].allSatisfy { DeployStep.of($0) == 1 } && DeployStep.of("BUILDING") == 2 && DeployStep.of("build_in_progress") == 2
+      && DeployStep.of("update_in_progress") == 3 && DeployStep.of("READY") == nil && DeployStep.of("ERROR") == nil && DeployStep.of("service") == nil, "deploy stage: queue, build, going live")
 check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
 check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
       && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")
@@ -1619,6 +1619,7 @@ do {
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
+runTeamCentralTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
 runOrgHygieneTests(fixtures: fixture("").path)
@@ -1853,7 +1854,7 @@ do {
     var me = f; me.at = "2026-12-31T08:00:00Z"
     check(FeedNotes.items(me, hideNames: false, now: me.atDate!, calendar: cal, admin: true).map(\.id).contains("month-end:2026-12")
           && !FeedNotes.items(me, hideNames: false, now: me.atDate!, calendar: cal).map(\.id).contains("month-end:2026-12"), "feed notes: month end only for admins")
-    check(!FeedWords.lines(f, hideNames: false, now: now, showCosts: false).contains { $0.text.contains("$") || $0.text.contains("budget") }, "feed: costs hidden by the MDM")
+    check(!FeedWords.lines(f, hideNames: false, now: now, showCosts: false).contains { $0.text.contains("$") || $0.text.contains("monthly budget") }, "feed: costs hidden by the MDM (the error budget is no cost)")
     check(ListSearch("center:Marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false, center: "marketing")
           && !ListSearch("center:marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false)
           && !ListSearch("-kostenstelle:marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false, center: "marketing")

@@ -1,0 +1,1 @@
+- Mac app: a merged fix no longer ticks a project with a database migration or a destructive change, one whose risk is not known yet, or a rolled-back commit. Its ticks are marked "ticked by the fix" in row and footer.

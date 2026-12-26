@@ -1,0 +1,1 @@
+- The iPhone gets the Mac's feed again: `deploys phone-feed --refresh` ended with exit code 141 when no deploy goal was set and the journal was large.

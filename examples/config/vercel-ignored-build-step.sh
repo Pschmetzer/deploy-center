@@ -1,5 +1,5 @@
 #!/bin/sh
-# Vercel: Settings -> Git -> Ignored Build Step -> "Run my bash script": sh ./vercel-ignored-build-step.sh
+# Vercel: Settings -> Build and Deployment -> Ignored Build Step -> "Run my bash script": sh ./vercel-ignored-build-step.sh
 # Exit 0 skips the build, exit 1 runs it (Vercel's own convention). Vercel runs the command in the project's Root
 # Directory, so PATHS are relative to it. For a monorepo with the project in apps/web:
 #   PATHS=". ../../packages/ui" sh ./vercel-ignored-build-step.sh

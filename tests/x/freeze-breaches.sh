@@ -34,4 +34,9 @@ echo '{"freeze": {"from": "2026-12-20"}}' > "$tmp/bad.json"
 has "a file with problems is refused" "$(cli freeze-breaches --file "$tmp/bad.json" 2>&1)" "has problems"
 echo '{"freeze": {"from": "2026-12-20", "to": "2026-12-21", "tz": "Mars/Olympus"}}' > "$tmp/zone.json"
 has "an unknown zone is refused" "$(cli freeze-breaches --file "$tmp/zone.json" 2>&1)" "unknown time zone"
+# the holidays are those of the report's clock, not of DEPLOYS_NOW
+echo '{"freeze": {"holidays": "DE"}}' > "$tmp/holidays.json"
+echo '{"at":"2026-12-25T10:00:00Z","platform":"vercel","name":"shop-web","result":"live"}' > "$DEPLOYS_JOURNAL"
+expect "holidays follow the report's clock" \
+  "$(DEPLOYS_NOW="thu 10:00 2031-05-01" cli freeze-breaches --file "$tmp/holidays.json" --json --exit-zero | jq '.breaches | length')" "1"
 exit "$fails"

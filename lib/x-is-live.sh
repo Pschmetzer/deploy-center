@@ -61,7 +61,7 @@ x_is_live_main() {
        sha="$(printf '%s' "$what" | tr '[:upper:]' '[:lower:]')" ;;
   esac
   command -v gh >/dev/null 2>&1 || die "gh is missing: GitHub cannot be asked (brew install gh, then gh auth login)."
-  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map(select((.repo // "") | test("^[^/]+/[^/]+$")) | {platform:(.platform | ascii_downcase), name, repo, lastSha:(.lastSha // null)}) else [] end' 2>/dev/null)" || ps=""
+  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map(select((.repo // "") | test("^[^/]+/[^/]+$")) | {platform:(.platform | ascii_downcase), name, repo, lastSha:(.lastSha // null), rollout:(.rollout // null)}) else [] end' 2>/dev/null)" || ps=""
   [ -n "$ps" ] || ps="[]"
   if [ "${#only[@]}" -gt 0 ]; then
     ps="$(jq -c --argjson o "$(printf '%s\n' "${only[@]}" | jq -R . | jq -sc .)" \
@@ -96,9 +96,10 @@ x_is_live_main() {
     fi
     since=""; [ "$st" != live ] || since="$(islive_since "$nm" "$d" "$pl")"
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg r "$r" --arg s "$st" --arg d "$d" --arg b "$behind" --arg since "$since" --arg l "$live" \
+      --argjson ro "$(jq -c --arg p "$pl" --arg n "$nm" 'first(.[] | select(.platform == $p and .name == $n)) | .rollout' <<<"$ps")" \
       '. + [{project:$n, platform:$p, repo:$r, state:$s, liveSha:(if $l == "" or $l == "null" then null else $l end),
              committedAt:(if $d == "" then null else $d end), behindBy:(if $b == "" then null else ($b | tonumber) end),
-             liveSince:(if $since == "" then null else $since end)}]' <<<"$rows")"
+             liveSince:(if $since == "" then null else $since end)} + ($ro | if . then {rollout:.} else {} end)]' <<<"$rows")"
   done < <(jq -r '.[] | [.platform, .name, .repo, (.lastSha // "")] | @tsv' <<<"$ps")
   if [ "${json:-0}" = 1 ]; then
     jq -c --arg s "$sha" --arg p "$pr" '{commit:$s, pr:(if $p == "" then null else $p end), projects:.}' <<<"$rows"
@@ -107,7 +108,8 @@ x_is_live_main() {
     echo "${pr:+#$pr, }commit ${sha:0:7}:"
     jq -r '.[] | "  \(.project) (\(.platform))  " + (if .state == "live" then "LIVE\(if .liveSince then " since \(.liveSince)" else "" end)"
       elif .state == "waiting" then "not live yet — waits: deploys deploy \(.platform):\(.project)"
-      else "unknown (no live commit known, or GitHub did not answer)" end)' <<<"$rows"
+      else "unknown (no live commit known, or GitHub did not answer)" end)
+      + (.rollout | if . then " — a rolling release runs: Rollout \(.percent) %\(if .stage then ", stage \(.stage)/\(.stages)" else "" end)\(if .paused then ", paused" else "" end)" else "" end)' <<<"$rows"
   fi
   # exit 0 only when a project holds it and every one that does has it live (the same with --json)
   [ "$zero" = 1 ] || [ "$(jq 'length > 0 and ([.[] | select(.state != "live")] | length) == 0' <<<"$rows")" = true ]
