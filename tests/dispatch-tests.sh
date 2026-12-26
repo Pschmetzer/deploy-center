@@ -584,4 +584,30 @@ VISUAL="$tmp/bin/ed" "$D" dispatch rules edit; expect "rules edit opens the edit
 rm -f "$rules"; case "$("$D" dispatch rules)" in "No standing rules."*) ok "rules: none without the file" ;; *) fail "rules: none without the file" "$("$D" dispatch rules)" ;; esac
 unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
+# --- the same file: one after the other; the brief names what open pull requests change ---
+mk hot IDEEN.md "# Ideen
+- Speed up the search in src/Store.ts for large shops
+- Show a count in the header of src/routes.ts
+- Sort the list in src/Store.ts by the newest first
+- Fix the wording of the footer on the home page"
+printf '{"repos":["%s"],"perSession":1}' "$tmp/code/hot" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$DEPLOYS_CONFIG/dispatch-own.json" "$tmp/fire.log" "$tmp"/fire-*.txt
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+case "\$*" in
+  *"repos/acme/hot/pulls/12/files"*) echo '[{"filename":"src/api.ts"},{"filename":"src/Store.ts"}]' ;;
+  *"repos/acme/hot/pulls/13/files"*) echo '[{"filename":"src/api.ts"}]' ;;
+  *"repos/acme/hot/pulls"*) printf '%s' '[{"number":12,"title":"A","head":{"ref":"a","repo":{"full_name":"acme/hot"}},"base":{"repo":{"full_name":"acme/hot"}},"body":""},
+    {"number":13,"title":"B","head":{"ref":"b","repo":{"full_name":"acme/hot"}},"base":{"repo":{"full_name":"acme/hot"}},"body":""}]' ;;
+  *) exit 0 ;;
+esac
+SH
+export DEPLOYS_LOADGUARD_SNAPSHOT="$red"
+j="$("$D" dispatch tick --dry-run --json)"
+expect "same file: only one of the two goes out" "$(jq -r '[.started[].items[].text | select(contains("Store.ts"))] | length' <<<"$j")" 1
+expect "same file: the others go out" "$(jq -r '[.started[].items[]] | length' <<<"$j")" 3
+"$D" dispatch tick --yes >/dev/null
+brief="$(cat "$tmp"/fire-1.txt)"
+expect "brief: the files of open pull requests, the busiest first" "$(grep -A2 '^Open pull requests are changing' <<<"$brief" | tail -2 | paste -sd'|' -)" "- src/api.ts (#12, #13)|- src/Store.ts (#12)"
+expect "same file: held while the first runs" "$("$D" dispatch tick --yes --json | jq '.started | length')" 0
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

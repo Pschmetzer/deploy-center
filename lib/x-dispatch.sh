@@ -46,6 +46,8 @@
 # next; one at its limit waits an hour. Your own tasks (`dispatch start`) go out first.
 # Local sessions start headless (`claude -p`) in a new worktree on a branch dc/<bundle>, only while the load guard says
 # green and fewer than localMax of them run. Nothing is merged or deployed here; the sessions open pull requests.
+# Items that name the same file never go out side by side (the second waits for the next tick after the first is done), and
+# each brief names the files open pull requests are changing.
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
@@ -276,6 +278,29 @@ dispatch_green() {
   return 0
 }
 
+# The files an item names (lib/x-dispatch.sh, src/app/page.tsx). Two items of one repo that name the same file do not go out
+# side by side: the second waits, or the two sessions would meet in a merge conflict.
+DISPATCH_FILES_JQ='def files: [ascii_downcase | scan("[a-z0-9_./\\[\\]-]*[a-z0-9_\\]-]\\.(?:swift|sh|tsx|ts|jsx|js|mjs|py|go|rs|rb|java|kt|css|scss|html|vue|svelte|json|yml|yaml|sql|toml)\\b") | ltrimstr("./")] | unique;
+  def same($a; $b): $a == $b or ($a | endswith("/" + $b)) or ($b | endswith("/" + $a));
+  def clashes($r; $taken): any(files[]; . as $f | any($taken[]; .r == $r and same(.f; $f)));'
+
+# dispatch_hot <owner/name>: what a brief says about the files open pull requests are changing (the newest 10 whose branch is
+# in the repo, their first 100 files); nothing without one or when GitHub does not answer. Read only.
+dispatch_hot() {
+  local list n rows='' got
+  [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*/[A-Za-z0-9_.-]+$ ]] && command -v gh >/dev/null 2>&1 || return 0
+  list="$(with_timeout 20 gh api "repos/$1/pulls?state=open&sort=created&direction=desc&per_page=100" </dev/null 2>/dev/null \
+    | jq -r '[.[] | select(.head.repo.full_name != null and .head.repo.full_name == .base.repo.full_name) | .number | numbers] | .[0:10][]' 2>/dev/null)" || return 0
+  for n in $list; do
+    got="$(with_timeout 20 gh api "repos/$1/pulls/$n/files?per_page=100" </dev/null 2>/dev/null \
+      | jq -c --argjson n "$n" '.[] | {f: .filename, n: $n} | select(.f | test("^[A-Za-z0-9_.@+()\\[\\]/ -]{1,200}$"))' 2>/dev/null)" || continue
+    rows="$rows$got"$'\n'
+  done
+  printf '%s' "$rows" | jq -rs 'group_by(.f) | sort_by([-length, .[0].f]) | .[0:20] | if length == 0 then empty else
+    "", "Open pull requests are changing these files. Do not edit them; where a task needs one, build on the branch of that pull request and say so:",
+    (.[] | "- \(.[0].f) (\(map("#\(.n)") | join(", ")))") end' 2>/dev/null || true
+}
+
 # dispatch_prompt <repo> <place> <items JSON array>: the text a session gets.
 dispatch_prompt() {
   jq -r --arg r "$1" --arg p "$2" --argjson tools "$(dispatch_conf | jq -c .localTools)" '
@@ -352,7 +377,7 @@ dispatch_cloud() {
   local bad; bad="$(dispatch_rules_problem)"
   [ -z "$bad" ] || { jq -c --arg w "standing rules refused: $bad (deploys dispatch rules edit)" '.lastWhy = $w' <<<"$st"; return 0; }
   text="$(mktemp)"; trap_fn exit_rm "$text"
-  { if [ "$(jq -r '.[0].own // false' <<<"$items")" = true ]; then dispatch_own_prompt "$repo" "$items"; else dispatch_prompt "$repo" cloud "$items"; fi; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; dispatch_rules_text; } > "$text"
+  { if [ "$(jq -r '.[0].own // false' <<<"$items")" = true ]; then dispatch_own_prompt "$repo" "$items"; else dispatch_prompt "$repo" cloud "$items"; fi; dispatch_hot "$repo"; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; dispatch_rules_text; } > "$text"
   accts="$(tasks_active_account 2>/dev/null)"
   accts="$(printf '%s\n%s\n' "$accts" "$(tasks_routines | jq -r '.accounts | keys[]')" | awk 'NF && !seen[$0]++')"
   while IFS=$'\t' read -r acct profile; do
@@ -417,7 +442,7 @@ dispatch_local() {
   if ! git -c core.hooksPath=/dev/null -C "$d" worktree add -q -b "dc/$bid" "$wt" "$ref" </dev/null >/dev/null 2>&1; then
     jq -c --arg w "could not add a worktree to ${d##*/}" '.lastWhy = $w' <<<"$st"; return 0
   fi
-  prompt="$(dispatch_prompt "${repo:-${d##*/}}" local "$items"; dispatch_rules_text)"
+  prompt="$(dispatch_prompt "${repo:-${d##*/}}" local "$items"; dispatch_hot "$repo"; dispatch_rules_text)"
   cmd="${DEPLOYS_DISPATCH_CLAUDE:-}"
   [ -n "$cmd" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || cmd="$(declare -F sc_claude_bin >/dev/null && sc_claude_bin)"
   [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
@@ -573,10 +598,15 @@ dispatch_tick() {
     | [.[] | select(.status == "queued")] | sort_by(.tries // 0) | group_by([.dir, .place])
     | sort_by($last[.[0] | "\(.place) \(if .repo == "" then (.dir | split("/") | last) else .repo end)"] // 0)
     | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]] | [.[range(0; length; 2)], .[range(1; length; 2)]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
+  # The files the running items name: no other session gets an item that names one of them.
+  local taken
+  taken="$(jq -c "$DISPATCH_FILES_JQ"' [.[] | select(.status == "running") | .dir as $r | .text | files[] | {r: $r, f: .}]' <<<"$q")" || taken='[]'
   while IFS= read -r b; do
     [ -n "$b" ] || continue
     # The run is stopped after 900 seconds; stopped in the middle of a hand-out, its items hang as "pending" for hours.
     [ "$SECONDS" -lt "${DEPLOYS_DISPATCH_SECONDS:-780}" ] || break
+    b="$(jq -c --argjson t "$taken" "$DISPATCH_FILES_JQ"' map(select(.dir as $r | .text | clashes($r; $t) | not))' <<<"$b")"
+    [ "$(jq length <<<"$b")" -gt 0 ] || continue
     place="$(jq -r '.[0].place' <<<"$b")"
     if [ "$place" = local ] && [ "$lfree" -le 0 ]; then continue; fi
     if [ "$place" = cloud ] && [ "$cfree" -le 0 ]; then continue; fi
@@ -602,6 +632,7 @@ dispatch_tick() {
       [ "$result" = started ] || { [ "$place" = cloud ] && cfree=0; continue; }
     fi
     if [ "$place" = cloud ]; then cfree=$((cfree - 1)); else lfree=$((lfree - 1)); fi
+    taken="$(jq -c --argjson t "$taken" "$DISPATCH_FILES_JQ"' $t + [.[] | .dir as $r | .text | files[] | {r: $r, f: .}]' <<<"$b")" || taken='[]'
   done < <(jq -c '.[]' <<<"$bundles")
   # Kept for the ticks that do not read the queue.
   [ -n "$dry" ] || jq -c --slurpfile q <(printf '%s' "$q") --argjson s "$out" '.queued = (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0))' <<<"$st" | dispatch_state_save

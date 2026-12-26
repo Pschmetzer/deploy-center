@@ -1,0 +1,1 @@
+- `deploys dispatch` no longer hands two items that name the same file to two sessions at once, and tells every session which files open pull requests are changing.
