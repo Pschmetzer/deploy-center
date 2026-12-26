@@ -172,6 +172,7 @@ tests/x-leak-check-tests.sh 2
 tests/x-line-cost-tests.sh 0
 tests/x-mail-check-tests.sh 2
 tests/x-memo-tests.sh 2
+tests/x-snippets-tests.sh 9
 tests/x-move-cost-tests.sh 2
 tests/x-mute-error-tests.sh 9
 tests/x-new-deps-tests.sh 5

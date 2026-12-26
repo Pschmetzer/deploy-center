@@ -42,7 +42,7 @@ rm_verb_info() {
     doctor|perf.status|failing|sim.status|local-sessions|remote.journal|diagnose) echo "read -" ;;
     why|explain|error-kind) echo "read project" ;;
     logs) echo "read project,lines" ;;
-    session.list) echo "session -" ;;
+    session.list|snippets.list) echo "session -" ;;
     session.show|session.stop) echo "session session" ;;
     session.send) echo "session session,text" ;;
     prs.run|speed.on|speed.off|sim.test|feed.refresh) echo "ops -" ;;
@@ -74,7 +74,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs deploy-at.list doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall talk.open talk.close prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss deploy-at.cancel jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs deploy-at.list doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send snippets.list session.stop session.stopall talk.open talk.close prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss deploy-at.cancel jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -108,6 +108,7 @@ rm_argv() {
     session.show) printf '%s\n' control show "$s" --json ;;
     session.send) printf '%s\n' control send "$s" --stdin ;;
     session.stop) printf '%s\n' control send "$s" --stop --stdin ;;
+    snippets.list) printf '%s\n' snippets list --json ;;
     prs.run) printf '%s\n' prs run --yes ;;
     speed.on) printf '%s\n' speed on ;;
     speed.off) printf '%s\n' speed off ;;

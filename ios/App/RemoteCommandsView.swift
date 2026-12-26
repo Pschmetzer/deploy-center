@@ -17,7 +17,7 @@ enum RemoteCatalog {
         "why": ("Why a project is not live", "Warum ein Projekt nicht live ist"), "explain": ("Why a project counts as changed", "Warum ein Projekt als geändert zählt"),
         "error-kind": ("What kind of error a build had", "Was für ein Fehler ein Build hatte"), "logs": ("End of the build log", "Ende des Build-Logs"),
         "session.list": ("Claude sessions", "Claude-Sessions"), "session.show": ("One session", "Eine Session"),
-        "session.send": ("Message a session", "Einer Session schreiben"), "session.stop": ("Ask a session to stop", "Eine Session bitten zu stoppen"),
+        "session.send": ("Message a session", "Einer Session schreiben"), "snippets.list": ("Your reply snippets", "Deine Antwort-Bausteine"), "session.stop": ("Ask a session to stop", "Eine Session bitten zu stoppen"),
         "prs.run": ("Run the PR round (merge)", "PR-Runde laufen lassen (mergen)"), "speed.on": ("Speed mode on", "Speed-Modus an"), "speed.off": ("Speed mode off", "Speed-Modus aus"),
         "sim.test": ("Run the iOS checks in the simulator", "iOS-Prüfungen im Simulator laufen lassen"), "feed.refresh": ("Write the phone feed now", "Phone-Feed jetzt neu schreiben"),
         "control.abort": ("End a hung test of a session", "Hängenden Test einer Session beenden"), "autofix.dismiss": ("Stop autofix for a project", "Autofix für ein Projekt beenden"),

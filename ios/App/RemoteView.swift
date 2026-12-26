@@ -125,6 +125,12 @@ struct RemoteSessionsView: View {
     @State private var text = ""
     @State private var confirmStop: RemoteRows.Row?
     @State private var answer: String?
+    /// The answer to "snippets.list": the person's own replies, offered under the message field.
+    @State private var snippetsID: String?
+    private var snippets: [String] {
+        let out = box.log.entries.first { $0.id == snippetsID }?.output
+        return ReplySnippets.parse(out.map { Data($0.utf8) })
+    }
     var body: some View {
         let list = box.log.entries.first { $0.id == listID }
         let rows = RemoteRows.parse(list?.output)
@@ -132,6 +138,7 @@ struct RemoteSessionsView: View {
             Section {
                 Button(L("Load the list", "Liste laden")) { Task { listID = await box.send("session.list", title: L("Sessions", "Sessions")) } }
                 if let list, list.stateName != "done" { RemoteRow(entry: list) }
+                Button(L("Load your reply snippets", "Antwort-Bausteine laden")) { Task { snippetsID = await box.send("snippets.list", title: L("Reply snippets", "Antwort-Bausteine")) } }
             }
             if !rows.isEmpty {
                 Section {
@@ -149,6 +156,13 @@ struct RemoteSessionsView: View {
         .remoteAnswer($answer)
         .alert(L("Message to the session", "Nachricht an die Session"), isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
             TextField(L("Text", "Text"), text: $text)
+            // One tap sends the snippet as it is; Face ID is asked as for any message.
+            ForEach(snippets.prefix(5), id: \.self) { s in
+                Button(s) {
+                    if let t = target { Task { if let id = await box.send("session.send", ["session": t.id, "text": s], title: t.title) { answer = id } } }
+                    target = nil
+                }
+            }
             Button(L("Send", "Senden")) {
                 if let t = target, !text.isEmpty {
                     let m = text

@@ -57,6 +57,9 @@ func suite_ui_setup() {
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
+    // Reply snippets: only a list of one-line texts, at most ten.
+    expect("reply snippets: the list as the script prints it", ReplySnippets.parse(Data("[\"Yes.\",\"\",\"Show the test first.\"]".utf8)), ["Yes.", "Show the test first."])
+    expect("reply snippets: anything else is empty", ReplySnippets.parse(Data("{}".utf8)).isEmpty && ReplySnippets.parse(nil).isEmpty, true)
     // The first start's two questions: prefilled from what was found, and three steps from the answers.
     expect("first start: found hosts and the extra ones are ticked", FirstStartPlan.prefill(found: ["vercel"], enabled: ["vercel", "render", "netlify"]).sorted(), ["netlify", "vercel"])
     expect("first start: nothing found keeps what is on", FirstStartPlan.prefill(found: [], enabled: ["vercel", "render"]).sorted(), ["render", "vercel"])
