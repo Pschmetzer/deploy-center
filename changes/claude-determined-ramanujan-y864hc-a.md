@@ -1,0 +1,2 @@
+- Observer mode now also refuses `deploys live-errors fix on` and its hourly run, which hands errors to Claude and opens pull requests.
+- "Restore the last backup" of Claude's configuration and the deploy window hint now show up again in the Mac app.
