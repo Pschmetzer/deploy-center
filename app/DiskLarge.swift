@@ -90,6 +90,10 @@ enum DiskLargeText {
 
     /// Whether an app at `path` is among the bundles that run now.
     static func isRunning(_ path: String, in running: Set<String>) -> Bool { running.contains(URL(fileURLWithPath: path).standardizedFileURL.path) }
+    /// Why neither the app nor its caches may go to the Trash now: it is running and may be writing there.
+    @MainActor static func stillRunning(_ path: String, name: String, in running: Set<String>) -> String? {
+        isRunning(path, in: running) ? L("\(Demo.file(name)) is running. Quit it first.", "\(Demo.file(name)) läuft noch. Beende die App zuerst.") : nil
+    }
     @MainActor static func runningBundles() -> Set<String> {
         Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.standardizedFileURL.path })
     }
@@ -231,10 +235,7 @@ final class DiskLargeModel: ObservableObject {
     /// The whole app bundle goes to the Trash as it is (nothing inside it is changed).
     func trash(_ a: DiskApps.App) async {
         appsError = nil
-        if DiskLargeText.isRunning(a.path, in: DiskLargeText.runningBundles()) {
-            appsError = L("\(Demo.file(a.name)) is running. Quit it first.", "\(Demo.file(a.name)) läuft noch. Beende die App zuerst.")
-            return
-        }
+        if let why = DiskLargeText.stillRunning(a.path, name: a.name, in: DiskLargeText.runningBundles()) { appsError = why; return }
         let before = apps
         let r = await recycle([a.path])
         appsError = r.problem
@@ -248,6 +249,8 @@ final class DiskLargeModel: ObservableObject {
     /// Only what lies outside the bundle: its cache and old updater downloads.
     func trashExtras(_ a: DiskApps.App) async {
         appsError = nil
+        // Asked again at the click: it can have been started since the list was shown.
+        if let why = DiskLargeText.stillRunning(a.path, name: a.name, in: DiskLargeText.runningBundles()) { appsError = why; return }
         let before = apps
         let r = await recycle(a.extras.map(\.path))
         appsError = r.problem
@@ -530,6 +533,7 @@ struct DiskLargeSection: View {
             if a.extrasKB > 0 {
                 Button(L("Caches \(DiskLargeText.size(a.extrasKB)) …", "Caches \(DiskLargeText.size(a.extrasKB)) …")) { extrasToTrash = a }
                     .controlSize(.small)
+                    .disabled(DiskLargeText.isRunning(a.path, in: running))
                     .help(L("Its cache and old update downloads outside the app", "Ihr Cache und alte Update-Downloads außerhalb der App"))
                     .accessibilityLabel(L("Move the caches of \(Demo.file(a.name)) to the Trash", "Caches von \(Demo.file(a.name)) in den Papierkorb legen"))
             }

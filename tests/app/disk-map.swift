@@ -69,4 +69,6 @@ func suite_disk_lists() {
     expect("large: longest untouched first, unknown last", DiskLargeText.arrange(f, search: "", oldestFirst: true).map(\.name), ["old.zip", "new.mov", "unknown"])
     expect("large: search", DiskLargeText.arrange(f, search: "OLD", oldestFirst: false).map(\.name), ["old.zip"])
     expect("large: running app", DiskLargeText.isRunning("/Applications/A.app", in: ["/Applications/A.app"]), true)
+    expect("large: a running app keeps its caches", DiskLargeText.stillRunning("/Applications/A.app", name: "A", in: ["/Applications/A.app"]) != nil, true)
+    expect("large: a quit app may lose them", DiskLargeText.stillRunning("/Applications/A.app", name: "A", in: []) == nil, true)
 }
