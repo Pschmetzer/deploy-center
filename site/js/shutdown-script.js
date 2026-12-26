@@ -2,10 +2,12 @@
 // It writes two bash scripts for the host you pick: one that stops builds on push, one that undoes it.
 // No key is typed in: the scripts read it from an environment variable. Every typed value is checked
 // against a short list of allowed characters before it goes into a script, so it cannot add a command.
+// tests/site/shutdown-script.mjs runs what it writes, against a stand-in for curl.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  if (!$('host')) return;
-  var de = (document.documentElement.lang || 'en').slice(0, 2) === 'de';
+  var test = typeof module !== 'undefined' && !!module.exports;
+  if (!test && !$('host')) return;
+  var de = !test && (document.documentElement.lang || 'en').slice(0, 2) === 'de';
   var T = de ? {
     bad: 'enthält Zeichen, die hier nicht erlaubt sind', need: 'fehlt', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', copy: 'Kopieren',
     ready: 'Skripte für diesen Host sind bereit.', fix: 'Bitte prüfen: ', saved: 'Datei speichern'
@@ -15,7 +17,6 @@
   };
 
   var NAME = /^[A-Za-z0-9._-]{1,100}$/;
-  var SLUG = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/;
   var ID = /^[A-Za-z0-9_-]{1,64}$/;
   var BRANCH = /^[A-Za-z0-9._\/-]{1,100}$/;
   var URLRE = /^https:\/\/[A-Za-z0-9.-]{1,100}(:[0-9]{1,5})?$/;
@@ -30,22 +31,22 @@
       label: 'Vercel',
       fields: [
         { id: 'name', label: L('Project name', 'Projektname'), re: NAME, req: true, ph: 'my-shop' },
-        { id: 'repo', label: L('GitHub repo to reconnect (owner/repo; GitHub only)', 'GitHub-Repo zum Wiederverbinden (owner/repo; nur GitHub)'), re: SLUG, req: true, ph: 'my-org/my-shop' },
         { id: 'team', label: L('Team ID (optional, team_…)', 'Team-ID (optional, team_…)'), re: ID, req: false, ph: 'team_abc123' }
       ],
       off: function (v) {
-        return head('Vercel: stop deploying on push by disconnecting the Git repo of ' + v.name) +
-          ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
-          "NAME='" + v.name + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
-          '# The undo script connects the repo you typed again.\n' +
-          'echo "Disconnecting $NAME from ' + v.repo + ' (undo: connect it again with the other script)"\n' +
-          'curl -sS -f -X DELETE "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN"\necho\necho "$NAME no longer deploys on push. Deploy by hand with: vercel deploy --prod"\n';
+        return head('Vercel: stop deploying on push by disconnecting the Git repo of ' + v.name) + vercelCommon(v) +
+          '# The repo is read from Vercel and kept in a file, so the undo script connects exactly that one again.\n' +
+          'info="$(curl -sS -f "https://api.vercel.com/v9/projects/$NAME$QS" -H "Authorization: Bearer $VERCEL_TOKEN")"\n' +
+          'if [ "$(echo "$info" | jq \'.link == null\')" = true ]; then echo "$NAME is not connected to a Git repo: nothing changed."; exit 0; fi\n' +
+          'link="$(echo "$info" | jq -c \'.link | select(.type == "github" and .org and .repo) | {type, repo: "\\(.org)/\\(.repo)"}\')"\n' +
+          '[ -n "$link" ] || { echo "$NAME is not connected to a GitHub repo this script can connect again: nothing changed. Use Settings > Git in Vercel." >&2; exit 1; }\n' +
+          'echo "$link" > "$BACKUP"\n' +
+          'curl -sS -f -X DELETE "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN"\necho\necho "$NAME no longer deploys on push. The repo is noted in $BACKUP. Deploy by hand with: vercel deploy --prod"\n';
       },
       undo: function (v) {
-        return head('Vercel: connect ' + v.name + ' to ' + v.repo + ' again, so every push deploys') +
-          ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
-          "NAME='" + v.name + "'\nREPO='" + v.repo + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
-          'curl -sS -f -X POST "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d "{\\"type\\":\\"github\\",\\"repo\\":\\"$REPO\\"}"\necho\necho "$NAME deploys on push again."\n';
+        return head('Vercel: connect the Git repo of ' + v.name + ' again, so every push deploys') + vercelCommon(v) +
+          '[ -f "$BACKUP" ] || { echo "$BACKUP is missing: run the off script first, in this folder (or connect the repo under Settings > Git in Vercel)." >&2; exit 1; }\n' +
+          'curl -sS -f -X POST "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d @"$BACKUP"\necho\necho "$NAME deploys on push again."\nrm "$BACKUP"\n';
       }
     },
     render: {
@@ -150,6 +151,11 @@
     }
   };
 
+  function vercelCommon(v) {
+    return ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
+      "NAME='" + v.name + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
+      'BACKUP="vercel-' + (v.team ? v.team + '-' : '') + '$NAME.before.json"\n';
+  }
   function render(v, mode, what) {
     var off = mode === 'off';
     return head('Render: ' + what + ' for the service named ' + v.name) +
@@ -189,6 +195,8 @@
       'curl -sS -f -X PATCH "$COOLIFY_URL/api/v1/applications/$APP_UUID" \\\n  -H "Authorization: Bearer $COOLIFY_TOKEN" -H "Content-Type: application/json" \\\n  -d \'{"is_auto_deploy_enabled": ' + flag + '}\' >/dev/null\n' +
       'echo "Done: is_auto_deploy_enabled of $APP_UUID is ' + flag + '."\n';
   }
+
+  if (test) { module.exports = HOSTS; return; }
 
   var sel = $('host'), box = $('fields'), msg = $('gen-msg');
   Object.keys(HOSTS).forEach(function (k) {

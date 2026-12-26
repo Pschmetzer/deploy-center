@@ -10,7 +10,7 @@ export NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null)}"
 # Isolated after NODE_PATH: the global npm folder may come from the real ~/.npmrc.
 . "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 # The scripts the ignore-command generator writes, run in a git repo (no browser).
-gen=0; if command -v node >/dev/null; then node tests/site/ignore-command.mjs || gen=1; node tests/site/badge.mjs || gen=1; fi
+gen=0; if command -v node >/dev/null; then node tests/site/ignore-command.mjs || gen=1; node tests/site/badge.mjs || gen=1; node tests/site/shutdown-script.mjs || gen=1; fi
 if ! command -v node >/dev/null || ! node -e "require('playwright')" >/dev/null 2>&1; then
   echo "skip site browser tests: node with Playwright is not installed"; exit "$gen"
 fi
