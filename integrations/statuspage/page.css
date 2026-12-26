@@ -4,6 +4,8 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 main{max-width:46rem;margin:0 auto;padding:2.5rem 16px 3rem}
 a{color:var(--link)}
+.skip{position:absolute;left:-999rem}
+.skip:focus{left:16px;top:8px;background:var(--card);padding:.35rem .6rem;border-radius:.4rem}
 h1{font-size:1.6rem;margin:0 0 .25rem;letter-spacing:-.01em}
 h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:2.25rem 0 .75rem}
 h3{font-size:1rem;margin:0;overflow-wrap:anywhere}
