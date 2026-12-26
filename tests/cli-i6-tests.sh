@@ -155,7 +155,7 @@ mkdir -p "$tmp/repo-l" "$tmp/repo-p" "$tmp/repo-s" "$tmp/repo-n"; touch "$tmp/re
 expect "464: hook managers are told apart" "$( (DEPLOYS_LIB=1 . ./deploys; for r in l p s n; do printf '%s,' "$(hooks_manager "$tmp/repo-$r")"; done) )" "lefthook,pre-commit,simple-git-hooks,,"
 h="$(bash deploys deploy-changed --help)"
 has "410: --help shows the lines that continue a command" "$h" "[--skip-failed]"
-has "--help: the options of the command, once each" "$(bash deploys rollback --help)" "Options: --yes --dry-run --to --json"
+has "--help: the options of the command, once each" "$(bash deploys rollback --help)" "Options: --yes --dry-run --to --wait --timeout --json"
 hasnt "410: and not the next command" "$h" "deploys plan"
 
 expect "437: where --json" "$(bash deploys where --json 2>/dev/null | jq -r '.config')" "$DEPLOYS_CONFIG"
