@@ -2109,6 +2109,26 @@ check(paged?.list.first { $0.id == "prj_3" }?.latestId == "dpl_3", "vercel proje
 let quick = await withBudget(.seconds(5)) { true }
 let slow = await withBudget(.milliseconds(50)) { (try? await Task.sleep(for: .seconds(30))) != nil }
 check(quick == true && slow == nil, "background budget")
+let inTime = await answered(by: Date().addingTimeInterval(5)) { 7 }
+let tooLate = await answered(by: Date().addingTimeInterval(0.05)) { try? await Task.sleep(for: .seconds(30)); return 7 }
+let past = await answered(by: Date().addingTimeInterval(-1)) { 7 }
+check(inTime == 7 && tooLate == nil && past == nil, "background: reads for notes end at their deadline")
+// A run cut off after its load keeps the list from before: the next run compares with it again.
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("untold-" + UUID().uuidString)
+    try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let l = UntoldList(list: dir.appendingPathComponent("last.json"), held: dir.appendingPathComponent("untold.json"))
+    func read() -> String? { (try? Data(contentsOf: l.url)).map { String(decoding: $0, as: UTF8.self) } }
+    func save(_ t: String) { l.hold(); try! Data(t.utf8).write(to: l.list, options: .atomic) }
+    l.hold()
+    check(read() == nil, "untold list: nothing before the first load")
+    try! Data("told".utf8).write(to: l.list)
+    save("failed"); save("later")
+    check(read() == "told", "untold list: a load cut off twice still compares with what was told")
+    l.drop()
+    check(read() == "later", "untold list: once told, the newest list is the comparison")
+}
 
 var titled = found
 titled.headSha = "abc1234def"; titled.pendingTitles = ["Fix the checkout button"]

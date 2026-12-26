@@ -257,7 +257,7 @@ enum Background {
         guard !store.demo, store.hasAccount, store.backgroundAllowed else { return }
         UserDefaults.standard.set(Date(), forKey: lastRunKey)
         // Nothing seen yet (first run, or the file is gone): nothing counts as new, no flood of notes.
-        let before = readLast()
+        let before = readUntold()
         let complete = await withBudget(budget) { await store.reload(inBackground: true) } ?? false
         guard !Task.isCancelled else { return }
         // An expired or revoked key makes every run fail quietly: say it, once a day.
@@ -265,8 +265,13 @@ enum Background {
         // The keys work again: a new refusal on the same day is told again (IDEEN-74 ui 1591).
         else if complete { UserDefaults.standard.removeObject(forKey: refusedKey) }
         await notifyKeyExpiry()
+        if complete {
+            if let before { await store.notifyChanges(from: before) }
+            untold.drop()
+        }
+        // Last: the number on the icon may ask GitHub per project, and no note waits for that.
+        await store.updateBadge()
         guard complete else { return }
-        if let before { await store.notifyChanges(from: before) }
         schedule()      // again, now that it is known whether a build runs
     }
 
@@ -305,6 +310,11 @@ enum Background {
     }
     private static var oldLastURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("last-projects.json")
+    }
+    /// The list from before the news that is not told yet (UntoldList).
+    static var untold: UntoldList { UntoldList(list: lastURL, held: lastURL.deletingLastPathComponent().appendingPathComponent("untold-projects.json")) }
+    static func readUntold() -> [PhoneProject]? {
+        (try? Data(contentsOf: untold.url)).flatMap { try? JSONDecoder().decode([PhoneProject].self, from: $0) } ?? readLast()
     }
     static func readLast() -> [PhoneProject]? {
         let data = (try? Data(contentsOf: lastURL)) ?? (try? Data(contentsOf: oldLastURL))

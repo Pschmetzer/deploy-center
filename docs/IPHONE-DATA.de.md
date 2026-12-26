@@ -125,7 +125,7 @@ Wie die App mit ihnen spricht:
 |---|---|---|---|
 | Deine API-Schlüssel | Schlüsselbund, Dienst `app.deploycenter.ios` | `…ThisDeviceOnly` (nicht in iCloud, nicht im Backup); mit `strictKeys` nur lesbar, solange das Gerät entsperrt ist | Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“, App löschen |
 | Die Kopplung mit dem Mac (übergebene Schlüssel und Stand) | Eintrag des Macs im iCloud-Schlüsselbund | Ende-zu-Ende-verschlüsselt durch Apple | am Mac (iPhone-Kopplung ausschalten) |
-| Letzte Projektliste für einen Start ohne Netz | `last-projects.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt; „Alle Schlüssel entfernen“ |
+| Letzte Projektliste für einen Start ohne Netz, und die davor, bis eine Hintergrundprüfung ihre Mitteilungen geschickt hat | `last-projects.json`, `untold-projects.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt; „Alle Schlüssel entfernen“ |
 | Letztes fehlgeschlagenes Build-Log von bis zu 8 Projekten, maskiert | `failed-logs.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Absturz- und Hänger-Berichte, die iOS der App gibt (Art, Versionen, Stack; kein Freitext), höchstens 10 | `crash-reports.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | nach 30 Tagen; „Alle Schlüssel entfernen“; verlassen das iPhone nur mit „Berichte teilen“ |
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |

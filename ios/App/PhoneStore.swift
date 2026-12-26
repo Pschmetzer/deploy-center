@@ -406,7 +406,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog(); CrashLog.clear()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
-        try? FileManager.default.removeItem(at: Background.lastURL)
+        try? FileManager.default.removeItem(at: Background.lastURL); Background.untold.drop()
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
         for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, FocusNotes.pinnedKey, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey, IncidentStore.key, IncidentStore.remindedKey, IncidentStore.rollbacksKey, OnCallMode.untilKey, Tenants.labelsKey, Tenants.sensitiveKey,
@@ -494,7 +494,6 @@ final class PhoneStore: ObservableObject, DeployStage {
     }
     /// Rows of a provider that cannot be read are shown for a day at most.
     static let rowsExpire: TimeInterval = 24 * 3600
-
     /// The resolved Vercel team, per token: asked once, not on every status poll.
     var teamCache: (token: String, team: String?, teams: Int)?
     /// The Vercel teams and Render workspaces the keys reach, read only when the MDM lists allowed ones (DC-P011).
@@ -619,9 +618,10 @@ final class PhoneStore: ObservableObject, DeployStage {
         loadedAt = times.values.min() ?? now
         if ManagedConfig.current.vercelTeamIds != nil || ManagedConfig.current.renderOwnerIds != nil { DeviceFacts.refresh(self) }
         writeSnapshot()
-        // What the person has seen; the background refresh only notes what is new after this.
+        // Seen by the person, or (background) not told yet: then the list from before stays, and the badge waits for the notes.
+        if HTTP.inBackground { Background.untold.hold() } else { Background.untold.drop() }
         Background.writeLast(projects)
-        await updateBadge()
+        if !HTTP.inBackground { await updateBadge() }
         return true
     }
 
