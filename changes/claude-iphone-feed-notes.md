@@ -1,0 +1,1 @@
+- iPhone: notifications about no project (approval needed, certificate, budget, waiting Claude session) no longer offer "Mute this project", which silenced all of them; a tap opens the approvals or the sessions.

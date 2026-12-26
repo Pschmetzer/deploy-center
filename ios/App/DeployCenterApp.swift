@@ -101,7 +101,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let key = response.notification.request.content.userInfo["project"] as? String
+        // A note delivered by an older version may still carry the placeholder for "no project".
+        let key = NotePlan.project(response.notification.request.content.userInfo["project"] as? String)
         let sha = response.notification.request.content.userInfo["sha"] as? String
         let id = response.notification.request.identifier
         // Seen: the history's unread count agrees with what was read (IDEEN-74 ui 1581).

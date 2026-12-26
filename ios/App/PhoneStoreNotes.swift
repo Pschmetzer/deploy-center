@@ -204,12 +204,12 @@ extension PhoneStore {
         }
         // Held back by quiet hours, "Mute for today" or a Focus on pinned projects: no note now, but it stands in the history.
         for e in events where wanted(e, quiet: false) && (Notes.muted || !wanted(e, quiet: quiet) || held(e)) && !(e.id.hasPrefix("failed:") && onCall) {
-            await Notes.keep(e.text, project: e.key, id: e.id)
+            await Notes.keep(e.text, project: NotePlan.project(e.key), id: e.id)
         }
         events.removeAll { !wanted($0, quiet: quiet) || held($0) }
         // A Focus set to "Mute all": into the history, except a failure while on call.
         if FocusNotes.muteAll() {
-            for e in events where !(onCall && e.id.hasPrefix("failed:")) { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) }
+            for e in events where !(onCall && e.id.hasPrefix("failed:")) { await Notes.keep(e.text, project: NotePlan.project(e.key), id: e.id) }
             events.removeAll { !(onCall && $0.id.hasPrefix("failed:")) }
         }
         // Once per deploy, marked only when it is really told. Every note of the feed: its id names the day, month or step.
@@ -235,13 +235,13 @@ extension PhoneStore {
                 if let cause, e.id.hasPrefix("failed:") { CauseMemo.set(e.key, cause.components(separatedBy: "\n").last ?? cause) }
                 var refusal: String?
                 if let p, e.id.hasPrefix("failed:") || e.id.hasPrefix("reminder:"), !Notes.muted { refusal = await redeployRefusal(p, until: Date().addingTimeInterval(5)) }
-                await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause,
+                await Notes.post(e.text, project: NotePlan.project(e.key), projectName: p?.shownName, id: e.id, news: true, detail: cause,
                                  sha: p.flatMap { $0.foreignRepo ? nil : $0.headSha }, refusal: refusal)
             }
             return
         }
         await Notes.post(summary.text, project: nil, id: "summary", news: true, inbox: false, hiddenBody: summary.hiddenBody)
         // The history holds each one, also those behind "+N more". Muted ones are kept above.
-        if !Notes.muted { for e in events { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) } }
+        if !Notes.muted { for e in events { await Notes.keep(e.text, project: NotePlan.project(e.key), id: e.id) } }
     }
 }
