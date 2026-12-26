@@ -2239,6 +2239,7 @@ struct ContentView: View {
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
             onAutofix: store.canFixWithClaude(item) ? { Task { await store.fixWithClaude(item) } } : nil,
+            // Asks about this project only, as "Deploy …" in its menu: the other ticked rows stay ticked and out of it.
             onDeployMerged: item.releasable && !store.observer && !item.state.isActive ? { act(.deployMerged, item) } : nil,
             onPromote: item.staged != nil && !store.observer && !item.state.isActive ? { store.promote(item) } : nil,
             onUnpause: item.paused && item.platform == .vercel && !store.observer ? { store.unpause(item) } : nil, onRedeploy: ListKeys.canDeploy(item, observer: store.observer) ? { store.pendingAskDeploy = item } : nil,

@@ -20,6 +20,12 @@ import AppKit
     expect("only curl", MainTexts.missingTools(["curl"]).contains("perl"), false)
     expect("nothing to add to the question", MainTexts.confirmNote(sha: nil, clearCache: false), "")
 
+    // "Put the merged fix live" on a row asks about that project alone, never about everything ticked.
+    let fixAction = (try? String(contentsOfFile: "app/RowMenu.swift", encoding: .utf8))?
+        .components(separatedBy: "case .deployMerged:").dropFirst().first?.components(separatedBy: "case .").first ?? ""
+    expect("merged fix button: asks about its own row", fixAction.contains("askDeployItem = item"), true)
+    expect("merged fix button: leaves the ticks alone", fixAction.contains("confirming = true") || fixAction.contains("toggle("), false)
+
     // "Preview this commit" builds the chosen commit, not the newest one.
     let oldUndo = UserDefaults.standard.object(forKey: "undoSeconds")
     UserDefaults.standard.set(60, forKey: "undoSeconds")   // the job waits in the queue, nothing starts

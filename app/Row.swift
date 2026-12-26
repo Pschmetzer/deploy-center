@@ -965,7 +965,7 @@ struct AgentChips: View {
     /// The line of a build that needs a person (NeedsYou): a "Needs you" chip with the fix, and no Claude button.
     var needsYou: String? = nil
     var onFix: (() -> Void)? = nil
-    /// A merged fix: the chip ticks the row and asks to put it live (the PR is in the row's menu).
+    /// A merged fix: the chip asks to put this project live, and only this one (the PR is in the row's menu).
     var onDeployMerged: (() -> Void)? = nil
     /// "Dismiss": the chip goes until a newer hand-over (Store.dismissAutofix).
     var onDismiss: (() -> Void)? = nil
@@ -1086,7 +1086,7 @@ struct AgentChips: View {
         if case .merged = a, let onDeployMerged {
             Button(action: onDeployMerged) { Label(label(a), systemImage: icon) }
                 .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
-                .help(L("Tick it and put the fix live", "Anhaken und den Fix live schalten"))
+                .help(L("Put the fix of this project live, after a confirmation", "Den Fix dieses Projekts live schalten, nach einer Rückfrage"))
         } else if let u = Self.link(a), !Demo.on {
             Button { SafeLink.open(u) } label: { Label(label(a), systemImage: icon) }
                 .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)

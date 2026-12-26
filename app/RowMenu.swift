@@ -39,9 +39,7 @@ extension ContentView {
         case .askClearCache: retryJob = Store.Job(item: item, clearCache: true); askDeployItem = item
         case .deployClearCache: deployOne(item, clearCache: true)
         case .preview: deployOne(item, preview: true)
-        case .deployMerged:
-            if !item.selected { store.toggle(item.platform, item.id) }
-            confirming = true
+        case .deployMerged: askDeployItem = item
         case .rollback: rollbackItem = item
         case .linkRepo(let text): linkRepoText = text; linkRepoError = nil; linkRepoItem = item
         case .log: logItem = item
