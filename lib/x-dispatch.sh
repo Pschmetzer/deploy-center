@@ -30,7 +30,7 @@
 # IDEAS*.md, BACKLOG*.md, TODO*.md and ROADMAP*.md at the top and in docs/, read from origin's default branch (fetched first), so
 # what is marked done on main is never handed out. An item is a list line ("- …", "* …", "1. …") that is not done:
 # "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", "1. [x]", ~~struck~~, ✅, "Status: PR|done|erledigt|umgesetzt",
-# a tag such as "[erledigt: …]" or "[rejected]", a "– done" at the end, a section under "## Erledigt" or "## Done" and a file
+# a tag such as "[erledigt: …]" or "[rejected]" (one that turns the item down and starts it also over "Rest offen"), a "– done" at the end, a section under "## Erledigt" or "## Done" and a file
 # called …archiv…/…done… are done. Lines indented under an item and its open sub-items belong to it; code blocks
 # are no items. The queue keeps the order of the list: what stands first goes out first, an item that went
 # out before without a result last. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
@@ -67,7 +67,7 @@ DISPATCH_MAC_RE='xcode|xcodebuild|simulator|simctl|swiftui|swift package|\.swift
 DISPATCH_TOOLS='["Read","Grep","Glob","Edit","Write","MultiEdit","TodoWrite","Bash(git:*)","Bash(gh pr create:*)","Bash(gh pr view:*)","Bash(gh pr list:*)","Bash(xcodebuild:*)","Bash(xcrun:*)","Bash(swift:*)","Bash(npm:*)","Bash(npx:*)","Bash(pnpm:*)","Bash(yarn:*)","Bash(bun:*)","Bash(node:*)","Bash(python3:*)","Bash(make:*)","Bash(bash tests/*)","Bash(ls:*)","Bash(cat:*)"]'
 DISPATCH_APP_RE='(^|[ `(])(app|ios|macos|widgets)/|\.swift\b'
 # Words that say an item is finished or turned down; so does the marker of a session that had it ("[dc-task:…]").
-# A line with "teils", "teilweise" or "Rest offen" stays open.
+# A line with "teils", "teilweise" or "Rest offen" stays open, unless it starts with a tag that turns it down ("[rejected: why]").
 DISPATCH_DONE_RE='(nicht umgesetzt|nicht bauen|erledigt|umgesetzt|gebaut|fertig|gemergt|verworfen|abgelehnt|entfällt|done|shipped|merged|rejected|dropped|wontfix|obsolete)'
 
 dispatch_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
@@ -156,11 +156,13 @@ dispatch_items() {
         or (($some | not) and (test("\\[\\s*" + $w + "\\b[^\\]]*\\](?!\\()"; "i") or test("\\[dc-task:[0-9]{10}\\]")
           or test("status:\\s*\\**\\s*((schon|bereits|already)\\s+)?(" + $w + "|(auf|on|in)\\s+`?main)\\b"; "i")
           or test("(\\s[–—-]|\\*\\*(S|M|L|XL)\\*\\*|\\((S|M|L|XL)\\))\\s+" + $w + "\\s*($|[\\[(–—:,.;])"; "i")));
+      # Turned down as the first thing the line says: no rest of it is left, whatever "Rest offen" further on says.
+      def turned_down: test("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?(\\*\\*)?\\[\\s*(rejected|verworfen|abgelehnt|entfällt|nicht bauen|dropped|wontfix|obsolete)\\b[^\\]]*\\](?!\\()"; "i");
       def tidy: gsub("\\s*[Ss]tatus:\\s*\\**\\s*(offen|open|todo|new|neu)\\b\\**\\.?"; "") | gsub("\\s*\\[dc-task:[0-9]{10}\\]"; "") | gsub("\\s+"; " ");
       split("\t") as [$first, $more, $subs]
       | ($first | sub("^\\s+"; "")) as $l | ($l + $more) as $all
       | ($all | test("rest offen|teilweise|teils"; "i")) as $some
-      | select((($l | marked) or ($l | done($some)) or ($all | done($some))) | not)
+      | select((($l | marked) or ($l | turned_down) or ($l | done($some)) or ($all | done($some))) | not)
       | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "")
           | tidy) as $key
       | ($key + ($more + $subs | tidy) | sub("\\s+$"; "")) as $t

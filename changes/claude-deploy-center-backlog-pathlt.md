@@ -1,0 +1,1 @@
+- Backlog dispatch: an item that starts with "[rejected: …]" (or "[verworfen]") is no longer handed out again because the line also says "Rest offen" or "teilweise".
