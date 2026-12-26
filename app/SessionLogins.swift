@@ -333,7 +333,9 @@ struct SessionAskForm: View {
     @State private var login: SavedLogin?
     @State private var user = ""
     @State private var password = ""
-    @State private var automatic = false
+    /// Off until the person ticks it: whoever only types a password gives sessions no standing access.
+    nonisolated static let automaticAtFirst = false
+    @State private var automatic = SessionAskForm.automaticAtFirst
     @State private var error: String?
     /// The login is in the keychain, but signing in by itself could not be switched on: the window stays and says so.
     @State private var storedWithoutAutomatic: SavedLogin?
@@ -426,8 +428,6 @@ struct SessionAskForm: View {
         .onAppear {
             login = ask.logins.first { $0.user == ask.account } ?? ask.logins.first
             if isStore, ask.account.contains("@") { user = ask.account }
-            // Proposed only to someone who uses the automatic sign-in, and never for a bank or a mailbox.
-            automatic = isStore && !AutoLogins.isDelicate(ask.host) && !BrowserLogins.store.automatic().isEmpty
         }
     }
 

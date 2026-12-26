@@ -1,0 +1,1 @@
+- When a session asks for the login of a new site, "Sign in here by itself; sessions may work here without asking" is no longer ticked in advance.
