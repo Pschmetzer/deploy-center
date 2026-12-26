@@ -384,7 +384,7 @@ deploys dev start <project> [<folder>] | list | stop      # runs "run" of your o
 deploys worktree-deps <worktree> | --hook [--json]   # a linked worktree gets the main checkout's node_modules as an APFS clone (cp -c -R) when its lockfiles are byte-identical (macOS; docs/CLAUDE-CODE.md has the hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
 deploys disk clear tm-snapshots [--yes] [--json]   # local Time Machine snapshots (com.apple.TimeMachine.*) one by one with tmutil deletelocalsnapshots <date>; update snapshots stay; may need an administrator (the command is then shown, never run with sudo); never automatic
-deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
+deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash, submodules or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
 deploys disk clear app-copies [--yes] [--json]   # folders under the clean roots that hold only .app bundles (old app versions kept as a backup), untouched for 14 days, none running, never /Applications or ~/Applications; moved to the Trash (also in the daily run with auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
 deploys disk history reset   # starts the history again (a wrong forecast); the old points stay as history.jsonl.bak
@@ -1352,8 +1352,10 @@ daily deploy:
 
 Every condition given must hold. `projects` are `<platform>/<name>` (`*` matches any part).
 `paths` are globs (`**` any folders, `*` within one; without `/` the file name anywhere);
-`onlyPaths: true` means every changed file matches, otherwise one is enough (GitHub only, up to
-300 files). `labels`: a pull request of the head commit has one. `minAgeHours`: the oldest
+`onlyPaths: true` means every changed file matches, otherwise one is enough. The changed files are
+read from GitHub (under 300 files), GitLab or Bitbucket. `labels`: a pull request of the head commit has one (GitHub and GitLab;
+Bitbucket has none). When the files or labels cannot be read, a `hold` rule that asks for them holds and says so
+("changed files could not be read"); a `deploy` or `notify` rule does not match then. `minAgeHours`: the oldest
 waiting commit is that old; `minAgeDays` is the same in days. `minCommits` and `minPRs`: at least
 that many commits or pull requests wait (collect first, then ship). Conditions are AND: `{"minAgeDays":3,"minPRs":200}`
 means three days and 200 PRs; for "50 commits or 3 days" write two rules. `ciGreen`: CI of the head is green or has no checks.

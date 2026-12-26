@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pickWaiting, toolRow } from "../src/lib/text";
+import { freshTarget, pickWaiting, toolRow } from "../src/lib/text";
 import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
@@ -686,4 +686,26 @@ test("AI tools: a deploy needs the listed project at the listed commit", () => {
   ])
     assert.ok("problem" in pickWaiting([p], project, commit), `${project} ${commit}`);
   assert.ok("problem" in pickWaiting([], "vercel:web", p.headSha as string));
+});
+
+test("a deploy is asked about and pinned to the fresh commit, not the cached one", () => {
+  const cached = { name: "app-web", platform: "vercel", headSha: "a".repeat(40) };
+  const row = { ...cached, projectRef: "app-web", headSha: "b".repeat(40), changed: true };
+  const read = freshTarget([row], cached);
+  assert.ok("row" in read);
+  assert.equal(read.row.headSha, "b".repeat(40));
+});
+
+test("a fresh read that says too little starts nothing", () => {
+  const cached = { name: "app-web", platform: "vercel", headSha: "a".repeat(40) };
+  const row = { ...cached, projectRef: "app-web" };
+  for (const rows of [
+    [],
+    [{ ...row, fetchError: "HTTP 500" }],
+    [{ ...row, headError: "rate limit" }],
+    [{ ...row, headSha: null }],
+  ])
+    assert.ok("problem" in freshTarget(rows, cached));
+  // A host without a repository has no commit to lose.
+  assert.ok("row" in freshTarget([{ ...row, headSha: null }], { name: "app-web", platform: "hook" }));
 });

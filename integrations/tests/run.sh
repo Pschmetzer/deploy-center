@@ -1558,9 +1558,21 @@ if command -v ruby >/dev/null; then
   DEPLOY_IN=true EVENT_NAME=push run_step changed.sh; expect "action: deploy: true under push is allowed" "$?" 0
   DEPLOY_IN=true EVENT_NAME=push run_step changed.sh; expect "action: deploy: true under push passes" "$?" 0
   rm -f "$DEPLOYS_CONFIG/ignored.json"
+  export FAKE_RENDER_KEY=true
   ONLY=api run_step changed.sh; expect "action: only keeps the named projects" "$(grep '^names=' "$tmp/out")" "names=api"
-  expect "action: only writes the others to this run's ignored.json" "$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" '["app-web"]'
-  EXCLUDE='api, x' run_step changed.sh; expect "action: exclude leaves projects out" "$(grep '^count=' "$tmp/out"):$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" 'count=1:["api"]'
+  expect "action: only writes the others to this run's ignored.json" "$(jq -c 'index("app-web") != null and index("api") == null' "$DEPLOYS_CONFIG/ignored.json")" 'true'
+  ONLY=render:api run_step changed.sh; expect "action: only takes platform:name" "$(grep '^names=' "$tmp/out")" "names=api"
+  EXCLUDE='api' run_step changed.sh; expect "action: exclude leaves projects out" "$(grep '^count=' "$tmp/out"):$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" 'count=1:["api"]'
+  EXCLUDE=vercel:app-web run_step changed.sh; expect "action: exclude takes platform:name" "$(grep '^names=' "$tmp/out"):$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" 'names=api:["app-web"]'
+  EXCLUDE=vercel:app-web FAKE_DUP=1 run_step changed.sh; expect "action: the same name on another host stays" "$(jq -c . "$DEPLOYS_CONFIG/ignored.json")" '["vercel:app-web"]'
+  for input in ONLY EXCLUDE; do
+    for bad in typo vercel:api 'api,typo'; do
+      rm -f "$DEPLOYS_CONFIG/ignored.json"
+      env "$input=$bad" GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" bash "$tmp/changed.sh" > "$tmp/act.log" 2>&1; rc=$?
+      expect "action: $input=$bad matches nothing and stops" "$rc:$(grep -c '::error::.*no project is called' "$tmp/act.log")" "1:1"
+    done
+  done
+  unset FAKE_RENDER_KEY
   ONLY='a;b' run_step changed.sh; expect "action: only refuses what is not a name" "$?" 1
   rm -f "$DEPLOYS_CONFIG/ignored.json"
   : > "$tmp/ac.log"; FAKE_MCP_CALLS="$tmp/ac.log" run_step plan.sh; expect "action: dry-run shows the plan, starts nothing" "$?:$(grep -c 'vercel  app-web  would-deploy' "$tmp/sum")" "0:1"

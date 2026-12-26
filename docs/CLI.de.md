@@ -365,7 +365,7 @@ deploys dev start <projekt> [<ordner>] | list | stop      # startet "run" aus de
 deploys worktree-deps <worktree> | --hook [--json]   # ein verknüpfter Worktree bekommt die node_modules des Haupt-Checkouts als APFS-Klon (cp -c -R), wenn seine Lockfiles byte-identisch sind (macOS; docs/CLAUDE-CODE.md hat den Hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: Volumes, die kein Container nutzt, mit ihren Daten (ohne --yes ein Plan; nie automatisch)
 deploys disk clear tm-snapshots [--yes] [--json]   # lokale Time-Machine-Snapshots (com.apple.TimeMachine.*) einzeln mit tmutil deletelocalsnapshots <Datum>; Update-Snapshots bleiben; kann Administratorrechte brauchen (dann wird der Befehl gezeigt, nie mit sudo ausgeführt); nie automatisch
-deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
+deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash, Submodule oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
 deploys disk clear app-copies [--yes] [--json]   # Ordner unter den Clean-Roots, die nur .app-Bundles enthalten (alte App-Versionen als Sicherung), 14 Tage unberührt, keine läuft, nie /Applications oder ~/Applications; in den Papierkorb verschoben (auch im Tageslauf mit auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # der perf-Agent führt `disk free --yes` aus, wenn weniger als <GB> frei sind (docs/PERF.md)
 deploys disk history reset   # beginnt den Verlauf neu (eine falsche Prognose); die alten Punkte bleiben als history.jsonl.bak
@@ -1313,8 +1313,10 @@ tägliche Deploy:
 
 Jede genannte Bedingung muss gelten. `projects` sind `<platform>/<name>` (`*` passt auf jeden Teil).
 `paths` sind Globs (`**` beliebige Ordner, `*` innerhalb eines Ordners; ohne `/` der Dateiname irgendwo);
-`onlyPaths: true` heißt, jede geänderte Datei passt, sonst genügt eine (nur GitHub, bis zu
-300 Dateien). `labels`: ein Pull Request des Head-Commits hat eins. `minAgeHours`: der älteste
+`onlyPaths: true` heißt, jede geänderte Datei passt, sonst genügt eine. Die geänderten Dateien
+werden von GitHub (unter 300 Dateien), GitLab oder Bitbucket gelesen. `labels`: ein Pull Request des Head-Commits hat eins (GitHub und GitLab;
+Bitbucket hat keine). Lassen sich Dateien oder Labels nicht lesen, hält eine `hold`-Regel, die danach fragt, zurück und sagt es
+(„changed files could not be read“); eine `deploy`- oder `notify`-Regel passt dann nicht. `minAgeHours`: der älteste
 wartende Commit ist so alt; `minAgeDays` ist dasselbe in Tagen. `minCommits` und `minPRs`: mindestens
 so viele Commits oder Pull Requests warten (erst sammeln, dann ausliefern). Bedingungen sind UND: `{"minAgeDays":3,"minPRs":200}`
 heißt drei Tage und 200 PRs; für „50 Commits oder 3 Tage“ schreibe zwei Regeln. `ciGreen`: die CI des Heads ist grün oder hat keine Checks.

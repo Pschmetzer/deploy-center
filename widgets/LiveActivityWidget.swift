@@ -80,11 +80,11 @@ private func stageRing(_ stage: Int, _ w: Words) -> some View {
     case 2: w("Building", "Wird gebaut")
     default: w("Going live", "Geht live")
     }
-    return ProgressView(value: Double(stage), total: Double(DeployStage.count)) { EmptyView() } currentValueLabel: {
+    return ProgressView(value: Double(stage), total: Double(DeployStep.count)) { EmptyView() } currentValueLabel: {
         Image(systemName: "hammer.fill").font(.system(size: 9)).foregroundStyle(.orange)
     }
     .progressViewStyle(.circular).tint(.orange)
-    .accessibilityLabel(w("\(name), step \(stage) of \(DeployStage.count)", "\(name), Schritt \(stage) von \(DeployStage.count)"))
+    .accessibilityLabel(w("\(name), step \(stage) of \(DeployStep.count)", "\(name), Schritt \(stage) von \(DeployStep.count)"))
 }
 
 /// Running: a clock from the start. Ended: the time it took.
