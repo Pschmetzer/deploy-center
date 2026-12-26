@@ -1,0 +1,1 @@
+- The disk cleanup "Developer caches" also offers the Go build cache and the Swift package download cache, often many GB.

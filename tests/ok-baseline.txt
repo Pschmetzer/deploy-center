@@ -210,3 +210,4 @@ tests/x-uptime-badge-tests.sh 6
 tests/x-user-view-tests.sh 4
 tests/x-webhook-check-tests.sh 3
 tests/x-whose-tests.sh 2
+tests/render-blueprints-tests.sh 10

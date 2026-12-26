@@ -446,7 +446,8 @@ enum Tool {
     /// `status` is nil when it could not start or ran out of time.
     /// Without `env`, the program gets the filtered environment (see `execEnvironment`), not the app's own.
     static func exec(_ exe: String, _ args: [String], env: [String: String]? = nil, cwd: URL? = nil,
-                     mergeStderr: Bool = false, timeout: Double = 30, running: Running? = nil) async -> (status: Int32?, out: Data) {
+                     mergeStderr: Bool = false, timeout: Double = 30, running: Running? = nil,
+                     onOutput: (@Sendable (Data) -> Void)? = nil) async -> (status: Int32?, out: Data) {
         await withCheckedContinuation { cont in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: exe)
@@ -476,6 +477,7 @@ enum Tool {
                 if over { c.capped = true }
                 c.lock.unlock()
                 if over && p.isRunning { killTree(p.processIdentifier) }
+                if !d.isEmpty { onOutput?(d) }
                 if d.isEmpty { h.readabilityHandler = nil; done(false) }
             }
             p.terminationHandler = { _ in

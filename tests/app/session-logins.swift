@@ -38,6 +38,16 @@ func suite_session_logins() {
     expect("always: reading and clicking", always(.read, "admin.shopify.com") && always(.act, "ads.example.com"), true)
     expect("always: not for one click, a sign-in, a bank or a mailbox", always(.click("Send"), "a.example.com") || always(.signIn, "a.example.com")
         || always(.read, "www.sparkasse.de") || always(.act, "mail.example.com"), false)
+    func forAll(_ kind: SessionAsk.Kind) -> Bool { SessionAsk(kind: kind, host: "www.sparkasse.de", session: "s").answerForAll != nil }
+    expect("allow everything: no window for reading, clicking or signing in", forAll(.read) && forAll(.act) && forAll(.click("Delete")) && forAll(.signIn), true)
+    expect("allow everything: a missing password is still asked for", forAll(.store(proposed: false)), false)
+    func picked(_ account: String) -> String {
+        let two = ["alice@example.com", "bob@example.com"].map { SavedLogin(host: "a.example.com", user: $0) }
+        guard case .yes(let l)? = SessionAsk(kind: .signIn, host: "a.example.com", session: "s", logins: two, account: account).answerForAll else { return "ask" }
+        return l?.user ?? "-"
+    }
+    expect("allow everything: the login of the named account, whatever its case", picked("BOB@example.com"), "bob@example.com")
+    expect("allow everything: an account that fits none of several logins is asked", picked("carl@example.com"), "ask")
     let now = Date(timeIntervalSince1970: 1_000_000), day = 86_400.0
     func state(_ name: String, _ domain: String, _ left: Double?, seen: Bool = false) -> String {
         SessionAccess.state(host: "shop.example.com", cookies: [(name, domain, left.map { now.addingTimeInterval($0) })], seenBefore: seen, now: now)

@@ -105,16 +105,28 @@ perf_procs() {
   case "$cpu" in ''|*[!0-9]*|0) cpu="$(perf_src ncpu sysctl -n hw.ncpu)"; case "$cpu" in ''|*[!0-9]*|0) cpu=8 ;; esac ;; esac
   { perf_session_pids | sed 's/^/@S /'; perf_src ps-comm ps -axwwo pid=,comm= | sed 's/^/@C /'
     perf_src ps ps -axo pid=,ppid=,rss=,args=; } | awk -v cpu="$cpu" "$PERF_AWK_FN"'
-    # Compiler and pytest runs: they fill the cores like any check, so they count against the cap. Only counted: what
-    # stops, pauses or lowers processes goes by ischeck alone. An editor'\''s own background builds do not count.
-    function isbuild(a,   t, n, i, w, c) { n = split(a, t, " "); w = base(t[1])
+    # Compiler, test and type check runs: they fill the cores like any check, so they count against the cap. Only counted: what
+    # stops, pauses or lowers processes goes by ischeck alone. An editor'\''s own background builds do not count, nor do
+    # watchers and idle build daemons (Gradle, MSBuild).
+    function isbuild(a,   t, n, i, w, c, s) { n = split(a, t, " "); w = base(t[1])
       if (a ~ /--message-format[= ]json|-for-indexing/) return 0
-      if (w ~ /^(pytest|swift-build|swift-test)$/) return 1
-      if (w ~ /^[Pp]ython[0-9.]*$/) return a ~ /^[^ ]+ +(-[A-Za-z]+ +)*(-m +pytest|[^ -][^ ]*\/pytest)( |$)/
+      if (w ~ /^(pytest|mypy|pyright|basedpyright|swift-build|swift-test|rspec)$/) return 1
+      if (w ~ /^[Pp]ython[0-9.]*$/) return a ~ /^[^ ]+ +(-[A-Za-z]+ +)*(-m +(pytest|mypy|unittest)|[^ -][^ ]*\/(pytest|mypy))( |$)/
+      # What the gate hook holds besides these (integrations/claude-code/hooks/perf-gate.sh): its runs count too.
+      if (a ~ / --watch(All)?( |=|$)/) return 0
+      if (w == "node") { s = script(a); sub(/\.m?js$/, "", s)
+        if (s ~ /^((based)?pyright|vue-tsc)$/) return 1
+        return s ~ /^(vite|nuxt|nuxi|astro|ng)$/ && a ~ / build( |$)/ }
+      if (w ~ /^ruby[0-9.]*$/) return a ~ /^[^ ]+ +(-[^ ]+ +)*([^ -][^ ]*\/)?rspec( |$)/
+      if (w == "beam.smp") return a ~ / -extra ([^ ]*\/)?mix test( |$)/
+      if (w == "dart") return a ~ /flutter_tools\.snapshot( +-[^ ]+)* +(build|test)( |$)/
+      if (w == "java") return a ~ /(classworlds\.launcher\.Launcher|GradleWrapperMain|gradle-wrapper\.jar|org\.gradle\.launcher\.GradleMain) (.* )?(:[^ ]*:)?(build|test|check|package|install|verify|assemble[A-Za-z]*)( |$)/
       for (i = 2; i <= n && i <= 5; i++) if (t[i] !~ /^[-+]/) { c = t[i]; break }
       if (w ~ /^cargo(-nextest)?$/) return c ~ /^(build|test|check|clippy|nextest)$/
       if (w == "go") return c ~ /^(build|test|vet)$/
       if (w == "swift") return c ~ /^(build|test)$/
+      if (w == "deno") return c == "test"
+      if (w == "dotnet") return c ~ /^(build|test|publish)$/
       if (w == "docker") return a ~ /^[^ ]+ +(buildx +|compose +)?(build|bake)( |$)/
       return 0 }
     function grp(a) {

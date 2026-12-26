@@ -49,7 +49,7 @@ if [ -d lib ]; then
   # The shortcut list `deploys shortcuts` reads.
   if [ -f app/ShortcutSheet.swift ]; then want+="deploys-cli-$version/app/ deploys-cli-$version/app/ShortcutSheet.swift "; fi
   # The roles table of `deploys identity whoami` and the webhook code of `deploys notify`.
-  if [ -f docs/roles.json ]; then want+="deploys-cli-$version/docs/ deploys-cli-$version/docs/roles.json "; fi
+  if [ -f docs/roles.json ]; then want+="deploys-cli-$version/docs/ deploys-cli-$version/docs/deploy-center.schema.json deploys-cli-$version/docs/roles.json "; fi
   if [ -f integrations/lib/post.sh ]; then want+="deploys-cli-$version/integrations/lib/ deploys-cli-$version/integrations/lib/post.sh "; fi
   want="$(printf '%s' "$want" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')"
 fi

@@ -1708,7 +1708,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Vervollständigung für Flags und `p:name`. `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem … [Rest offen] (Flags, `--platform`-Werte und fish gab es schon; neu: ein Name auf zwei Hosts steht auch als `plattform:name` zur Wahl, und bash ergänzt direkt nach dem Doppelpunkt) Status: PR [dc-task:0726538334]
 - [x] `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit … (der Abbruch bei `bash ./deploys` ohne x-Bit ist behoben. Der eigene Prozess je Provider bleibt: die Zeitgrenze braucht einen Prozess, den sie beenden kann) Status: PR [dc-task:1997952078]
 - [x] Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … (schon gelöst bzw. mit diesem Punkt erledigt: lib/autofix*.sh, lib/ai.sh, lib/guard.sh, lib/savings.sh) 
-- `deploys self-update` für reine CLI-Installationen. [Rest offen]
+- [x] (schon gelöst: `deploys self-update --check` für jede Installation, `--install` für Kopien aus `install.sh`; Homebrew, Nix, Docker und Git-Checkouts bekommen den passenden Befehl genannt) `deploys self-update` für reine CLI-Installationen. [dc-task:2340476846]
 - [x] (gebaut: „nur Doku“ in der App und in `deploys changed`; Kommentar-Erkennung bewusst nicht, zu unsicher) Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … (Status: PR: Kennzeichen „nur Doku“ und „Heute nicht“ in den Details, Hinweis beim Überfahren; Kommentare zählen nicht als Doku; die App wurde ohne Mac nicht übersetzt) [dc-task:3302798076] [dc-task:3008809020]
 - [x] (gebaut) lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft. [dc-task:1236004746]
 - [x] (⏭ so gewollt und im Kopf der Datei beschrieben: den Ausfall meldet `dns-check`) lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`. [dc-task:3489074612]
@@ -1944,7 +1944,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `release.sh`: Keine Vorabprüfung vor dem langen Bau: Läuft das Zertifikat bald ab (`security find-identity -v -p codesigning`, Ablaufdatum), antwortet `xcrun notarytool` … [Rest offen]
 - [x] `release.sh`: `ADDON_VERSION_FILES` kennt Raycast und `.claude-plugin/marketplace.json` nicht; `check_addons` sagt für Raycast, das eigene Versionen hat, nie "geändert … (falsch: diese beiden Dateien tragen keine Version)
 - [x] `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag. (annotiertes Tag, mit Signaturschlüssel signiert, vor dem Veröffentlichen gepusht; ein echter Lauf auf dem Release-Mac steht noch aus; schon in offenem Pull Request #2959) Status: PR [dc-task:0534203059] [dc-task:3454480377]
-- `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand). (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
+- [x] `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand). (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar) (schon gebaut: `./release.sh --publish --open-prs` legt Branch, Commit und PR im Tap selbst an; ohne den Schalter werden die Befehle gedruckt) [dc-task:0489271086]
 - [x] `build.sh`: `CFBundleVersion` ist `x.y.z` ohne Build-Nummer. (kein Fehler: jedes Release hat eine neue Version, nach der Sparkle ordnet)
 - [x] `build.sh`: `YEAR="$(date +%Y)"` und die Zip-Zeitstempel machen zwei Builds desselben Commits unterschiedlich. (nicht sinnvoll: signierte Builds sind durch den Zeitstempel nie bytegleich)
 - [x] Kein `THIRD-PARTY-NOTICES.md` und kein Lizenz-Ordner im App-Bundle: Sparkle (MIT mit eingebetteten Fremdlizenzen), `@modelcontextprotocol/sdk` und alle `node_modules` … (`scripts/third-party-notices.py`; `build.sh` legt die Liste und die Lizenz von Sparkle in die App)
@@ -1985,17 +1985,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
 - [x] `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … (gebaut) [Rest offen: Raycast-Store-Prüfung, Schlüsselverlust]
 - [x] `SECURITY.md`: Keine Beschreibung, wie ein Schlüsselverlust des Entwickler-Zertifikats oder ein Widerruf der Notarisierung behandelt wird (Sparkle-Update mit neuem …
-- `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen] (offen, bis die Release-Dateien der CLI signiert werden; die Prüfung der App, des `.vsix`, des Images und der Action steht dort)
+- [rejected: erst sinnvoll mit signierten Release-Dateien: dafür braucht es einen Schlüssel, den nur der Maintainer anlegen kann, und GitHub Actions (Attestierungen) ist aus. Der Befehl kommt mit der Änderung, die signiert; den Plan nennt `SECURITY.md`] `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen] (offen, bis die Release-Dateien der CLI signiert werden; die Prüfung der App, des `.vsix`, des Images und der Action steht dort) [dc-task:3978888362]
 - [x] `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in … (gebaut, EN und DE)
 - [x] Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved … (Seite `badge-generator`; ein Badge, das den Projekten folgt, macht weiter `integrations/badge`)
 - [x] GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac. (`integrations/worker/`)
-- Statusseite `integrations/statuspage` als Muster-Seite live. (offen: braucht einen Ort zum Ausliefern und Projekte, die öffentlich sein dürfen)
-- alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
+- [x] Statusseite `integrations/statuspage` als Muster-Seite live. (offen: braucht einen Ort zum Ausliefern und Projekte, die öffentlich sein dürfen) (Status: PR: `site/demo/statuspage/` mit erfundenen Projekten, erzeugt von `scripts/statuspage-sample.sh`; live mit der nächsten Veröffentlichung der Website) [dc-task:1792906030]
+- [x] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen] (erledigt: die Suche steht einmal in `find-cli.sh`, neben den Skripten, weil der Workflow sie flach kopiert; `build-workflow.sh` baut das `.alfredworkflow`) [dc-task:3364921891]
 - [x] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht (im Digest gebaut; `plan` zeigt nur, was wartet, dort gibt es je Projekt genau einen Branch)
 - [x] Erste-Woche-Bilanz-Mitteilung aus `ledger`. (`deploys trial`: eine Woche ohne Auto-Deploy, danach die Bilanz)
-- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das)
+- [x] `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das) (erledigt: `changed --platform <p> --one <name>` liest nur dieses Projekt, Ignorieren und Zurückstellen zählen weiter) [dc-task:3299358841]
 - [x] `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
-- Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner. (bewusst offen: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete; `claude mcp add` steht in der README)
+- [rejected: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete, ein `mcpServers`-Eintrag stünde bei jeder Installation ohne App und Klon als fehlgeschlagen da; `claude mcp add deploys -- deploys mcp` findet ihn selbst und steht in der README] Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner. (bewusst offen: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete; `claude mcp add` steht in der README) [dc-task:3936508598]
 - [x] Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` … (startet mit `/deploys-ship`)
 - [x] `scheduler.sh`: Jobs laufen nacheinander; ein `statuspage` mit 480 s Prüfbudget verspätet jeden `every 30m`-Job. (zwei Jobs zugleich, `DEPLOYS_SCHEDULER_PARALLEL`)
 - [x] `lib/post.sh`: Kein Format für Grafana-Annotationen (`POST /api/annotations`: `text`, `tags`, Zeit). (schon gelöst: examples/post-deploy-grafana-annotation.sh)
@@ -2018,10 +2018,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … (Raycast nutzt `deploy-changed`, das das Backend schon zuerst startet; VS Code startet ein Backend vor seinem Frontend, offen im PR #2905) (Status: PR, [dc-task:3531369147])
 - [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
 - [x] VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. … (gebaut: `npm run test:host` in `integrations/vscode`, mit VS Code 1.151 unter xvfb gelaufen; hier ohne Download nicht ausführbar) (Status: PR, [dc-task:2264240012])
-- Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä] [rejected: drei Pakete mit eigenen Läden, die Raycast-Erweiterung muss eigenständig bleiben; die kopierten Teile hält `integrations/tests/run.sh` gleich] [dc-task:3262017995]
+- [x] Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä] [rejected: drei Pakete mit eigenen Läden, die Raycast-Erweiterung muss eigenständig bleiben; die kopierten Teile hält `integrations/tests/run.sh` gleich] [dc-task:3262017995] [dc-task:0117659461]
 - [x] `daily-deploy.yml` nutzt die eigene Action nicht. (`examples/daily-deploy-action.yml`)
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
-- Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen] (Guard: `examples/guard-hourly.yml`; Autofix offen: braucht eine Claude-Anmeldung und das Gedächtnis früherer Läufe auf dem Runner)
+- [x] Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen] (Guard: `examples/guard-hourly.yml`; Autofix offen: braucht eine Claude-Anmeldung und das Gedächtnis früherer Läufe auf dem Runner) (Status: PR: Autofix als `examples/autofix-hourly.yml`, mit der Cloud-Routine statt einer Claude-Anmeldung auf dem Runner und dem Actions-Cache als Gedächtnis) [dc-task:0102294192]
 - [x] Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
 - [x] (war schon gebaut: `menu-bar`; gestartet wird in „Waiting Deploys“ nach der Rückfrage) Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
 - [x] Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
@@ -2031,16 +2031,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Docker-Image auf GHCR, multi-arch. Beim Release `linux/amd64,arm64` bauen und taggen; die Beispiele nutzen dann `container:` statt Downloads. … (offen: braucht ein Konto zum Veröffentlichen)
 - [x] Release automatisiert auch die Integrationen. VS Code (`vsce publish`, `ovsx publish`) und Raycast als manueller Workflow mit Secrets, ausgelöst durch einen Tag … (gebaut: `.github/workflows/integrations-release.yml`; Secrets setzt der Besitzer, Raycast reicht er selbst ein; der Workflow lief hier noch nie) (offen: braucht ein Konto zum Veröffentlichen) (Status: PR, [dc-task:2956747827])
 - [x] GitHub App mit Check-Run „Waiting to deploy“. Am Merge-Commit ein neutraler Check „nicht live, 3 Commits warten“, der grün wird, sobald der Stand live ist. (gebaut als `deploys check-run`: schreibt den Check mit dem Token einer GitHub App, etwa dem von Actions; keine eigene App, mit echtem GitHub nicht ausprobiert) (offen: braucht eine angemeldete GitHub App) (Status: PR, [dc-task:2242940628])
-- Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac. (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
+- [rejected: ein Plugin braucht Elgato-SDK und ein Gerät zum Prüfen; Zahlen und Status liefert die lesende Vorlage `integrations/streamdeck`, und eine Taste deployt dort mit Absicht nicht] Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac. (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`) [dc-task:2109926399]
 - JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen] (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
 - [x] (war schon gelöst: `context_servers` in `integrations/mcp/README.md`, ohne eigene Erweiterung) Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
 - [x] (war schon gebaut: `deploys ticket-status`) Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
-- Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen] (die Prüfbefehle stehen in `integrations/VERIFY.md`; der Signaturweg der CLI fehlt noch)
-- Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt] (offen: braucht ein Konto zum Veröffentlichen)
+- [x] Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen] (die Prüfbefehle stehen in `integrations/VERIFY.md`; der Signaturweg der CLI fehlt noch) (schon gebaut: die Seite `/docs/verify/` entsteht aus `integrations/VERIFY.md`, mit spctl/codesign für die App und der Prüfsumme für die CLI; ein Signaturbefehl kommt erst mit signierten CLI-Dateien) [dc-task:3644129785]
+- [rejected: veröffentlichen kann nur der Maintainer mit eigenem Raycast-Konto und einem PR an `raycast/extensions`; die Erweiterung in `integrations/raycast` ist dafür da, in einer Sitzung ist nichts zu bauen] Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt] (offen: braucht ein Konto zum Veröffentlichen) [dc-task:2090496825]
 - [x] Kosten nach Urheber (Agent/Mensch). Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der … (`deploys cost-per-pr --by-author`)
 - [x] Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
 - [x] Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
-- JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen] (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
+- [rejected: Status, Gründe, Log und is-live gibt es in beiden schon über `integrations/ide` (nur lesend, deployt wird in CLI, App oder VS Code); eigene Erweiterungen bräuchten je einen Store und eine IDE zum Prüfen] JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen] (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`) [dc-task:2627189468]
 - [x] Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen". (gebaut: öffnet die Rückfrage)
 
 ## iPhone/iPad
@@ -2069,7 +2069,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Laufzeit-Log eines fehlgeschlagenen Render-Dienstes. (iPhone: nach `pre_deploy_failed` und `update_failed` zeigt „Log“ das App-Log wie `deploys logs`; auf macOS noch nicht gebaut) (Status: PR, [dc-task:1237493044])
 - [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
-- Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
+- [rejected: das iPhone spricht zugesagt nur mit Vercel, Render und GitHub (`DataInventory`, Datenschutz); Anfragen an die eigenen Domains brächen das. Am Mac prüft `deploys site-check`] Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502". [dc-task:3285869494]
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
 - [x] Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … (erledigt: Auswahl und eine Abfrage gab es schon; neu ist der Zwischenstand. Die Anfragen gehen weiter gleichzeitig raus, damit „Rückgängig“ alle zusammen trifft) (Status: PR, [dc-task:0227656169])
 - [x] Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen. (erledigt: "Erneut versuchen" im Hinweis öffnet die Deploy-Frage wieder) [dc-task:2994425724]
@@ -2271,7 +2271,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (die Deploy-Frage nennt Funde des Mac-Scans für das Projekt (`FeedWords.secretNote`)) Secrets-Scan der wartenden Commits vor Deploy anzeigen.
 - ✅ (schon vorhanden: Mitteilung 14/7/1 Tage vorher, Hinweis zu Rechten) Token-Ablauf/Rechte prüfen und vorwarnen.
 - ✅ (schon vorhanden: `Accounts.swift` mit Umschalter) Mehrere Konten/Teams je Anbieter, Umschalter.
-- Ruhezeiten / Fokus-Filter je Projektgruppe.
+- [x] Ruhezeiten / Fokus-Filter je Projektgruppe. (erledigt: der Fokus-Filter hat „Nur angeheftete Projekte“; Angeheftete sind die eigene Gruppe) [dc-task:2816570150]
 - ✅ (schon vorhanden: zeitkritisch nur bei einem Prod-Fehler in der Bereitschaft) Zeitkritische Mitteilung nur bei Prod-Fehler.
 - ✅ (schon vorhanden: `FeedNotes`) Hinweis TLS/Domain läuft bald ab.
 - ✅ (schon vorhanden: `FeedNotes` bei 50, 80 und 100 %) Hinweis Kostenbudget überschritten.
@@ -2329,16 +2329,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
 - Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).
-- TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac).
+- [x] TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac). (schon da: `FeedWords.domainNote` in `DetailStatusView`, Zertifikat und Registrierung) [dc-task:0091116122]
 - [x] Freeze-Hinweis im Detail über dem Deploy-Knopf.
 - [x] Incident-Zeitachse: Deploy → Fehler → Rollback → grün.
 - [x] Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar).
 - [x] Badge „schon zurückgerollt“ an einem fehlgeschlagenen Deploy.
-- Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen).
+- [x] Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen). (erledigt: Kontextmenü im Verlauf öffnet den GitHub-Vergleich, älterer Commit als Basis) [dc-task:0928289044]
 - [x] Build-Log: Zeilen falten (Abhängigkeiten installieren).
 - [x] ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build …
 - [x] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. (schon da: `BuildLogView.lineRow` und `HintCard`)
-- Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt).
+- [x] Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt). (erledigt: Feed-Feld `costs.projects30`, im Detail „Builds, letzte 30 Tage“) [dc-task:4244057295]
 - Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt).
 - [x] „Wer hat zuletzt deployt“ (Ersteller des Deploys, wenn der Anbieter ihn nennt).
 - [x] PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App).
@@ -2346,7 +2346,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Detail zeigt „im Freeze-Fenster deployt“ an Verlaufseinträgen. (Freeze aus MDM und Team; das Wochenfenster des Macs hat keinen Verlauf)
 - [x] ✅ (`PhoneFeed.closed(at:)` in `shared/PhoneFeed.swift`: bekannt bis zur nächsten Änderung des Fensters, sonst nil; Tests in `ios/Tests/main.swift`) Logik: liegt ein …
 - [x] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen.
-- Notiz-Vorlage „Post-Mortem“ nach einem Rollback.
+- [x] Notiz-Vorlage „Post-Mortem“ nach einem Rollback. (erledigt: eine Woche nach einem Rollback ohne offenen Vorfall bieten die Details die Postmortem-Vorlage an) [dc-task:1420206121]
 - [x] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“).
 - [x] Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus). (Status: PR; ohne neues Feld: das vorhandene `readonly` sperrt jetzt im Deploy-Tor, Code `mac.observer`) [dc-task:3297380049]
 - [x] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …
@@ -2584,9 +2584,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - GitHub-Org-Audit-Log (`/orgs/<o>/audit-log`, Enterprise) für Deploy-relevante Ereignisse. (`ClientGitHub.swift`)
 - [x] Auto-Deploy wieder eingeschaltet (vom Guard bekannt)
 - [x] Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
-- Audit-Eintrag bei Rate-Limit-Sperre? ⏭ kein Sicherheitsbezug.
+- [rejected: kein Sicherheitsbezug. Die Sperre kommt von GitHubs Rate-Limit bei der Freigabeprüfung (`ApprovalLock.swift`); an Schlüsseln, Rechten und Deploys ändert sie nichts.] Audit-Eintrag bei Rate-Limit-Sperre? [dc-task:0268724946]
 - [x] Export nur mit Face ID. (`AuditLogView`)
-- Kurzbefehl „Audit-Log exportieren“ ⏭ (Export ohne Face ID wäre ein Abflussweg).
+- [rejected: Export ohne Face ID wäre ein Abflussweg. Die Ansicht exportiert erst nach Face ID (`AuditLogView`); ein Kurzbefehl liefe auch aus Automationen und würde das umgehen.] Kurzbefehl „Audit-Log exportieren“. [dc-task:1721747251]
 - [x] Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
 - [x] Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz). (schon da: `AuditLogView.row` fasst die Zeile für VoiceOver zusammen)
 - [x] Suchfeld im Audit-Log (Projekt, SHA).
@@ -2766,8 +2766,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
 - [rejected: kein Widget und keine Ansicht liest team.owners aus dem Mac-Snapshot (er bleibt in der App Group des Macs); den Besitzer tragen die roten Zeilen schon (row.owner), die Kostenstelle geht über deploys phone-feed ans iPhone] Mac schreibt Besitzer und Kostenstelle je Projekt. [dc-task:0474628506]
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
-- Mac schreibt Hygiene-Punktzahl (1036).
-- Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
+- [rejected: nichts auf dem iPhone liest sie: die Kachel dafür gehört zum Admin-Tab, den es noch nicht gibt. Die Zahl gibt es schon (`deploys project-hygiene --json`); ins Feed kommt sie zusammen mit der Ansicht, sonst ist es ein totes Feld] Mac schreibt Hygiene-Punktzahl (1036). [dc-task:4116178444]
+- [rejected: nicht nötig: das iPhone liest deploy-center.json selbst von GitHub, der Team-Block im Snapshot des Macs ist nur die Reserve (`TeamSync.swift`). Eine Datei in iCloud bräuchte einen iCloud-Container und wäre eine zweite, ältere Kopie] Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal … [dc-task:0790490810]
 - [x] (im Deploy-Verlauf, Knopf „Mit iPhone-Protokollen“) Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
 - [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]
 - [x] (schon da: gemeinsame Fixture vulns/cases.json) (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
@@ -2778,7 +2778,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Feed war da, Anzeige jetzt in der App) (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:4054768864]
 - [x] (Feed war da, Warnung jetzt in der App) (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). Status: PR (Teil `actions` im Phone-Feed, Tagesabruf von `deploys actions-audit`; die Anzeige im iPhone-Widget bleibt für Xcode) [dc-task:2362049232]
 - [x] (schon da: SupplySection) (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`) Status: PR (Release-Dateien des Live-Commits, Anzeige im Projekt-Detail: `SupplySection.swift`) [dc-task:3465859735]
-- (`deploys` ist an der Größengrenze, und `status` bräuchte einen GitHub-Abruf je Projekt) CLI gleicher Hinweis in `deploys status`.
+- [rejected: `deploys status` liest nur den Anbieter. Ein GitHub-Abruf je Projekt bei jedem Status ist für einen Hinweis zu teuer, und `deploys` ist an der Größengrenze] CLI gleicher Hinweis in `deploys status`. [dc-task:2000430774]
 - [x] (schon da: TagSection) (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`) Status: PR (Detailseite: Tags am neuesten Commit) [dc-task:3112163937]
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Kacheln `AdminSummary.tiles`) Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. (`AdminView`)
 - (den Admin-Tab gibt es noch nicht (1311); der MDM-Schlüssel kommt mit ihm) Admin-Tab per MDM ausblendbar. (`ManagedConfig.swift`)
@@ -2798,8 +2798,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (nichts zu bauen: die Teamdatei ist reines JSON, die Doku erklärt Felder im Text) Policy-Dateien (MDM, Teamdatei) mit Kommentaren?
 - [x] (schon da: `teamFile(rootDirectory:)`) (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDirectory`) Vercel `rootDirectory` als Projektordner nutzen. (`ClientVercel.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:1311160287]
 - [x] (schon da: ClientRender liest `rootDir`) (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. (`ClientRender.swift`) Status: PR (Teamdatei zuerst im Projektordner) [dc-task:2155517831]
-- (die CLI liest die Teamdatei aus der Repo-Wurzel; Unterordner wären ein eigenes Paket in lib/team.sh) CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen).
-- (eigene Schema-Erweiterung; `requireStaging`/`lockWhileBuilding` nennen schon die Umgebung) Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod.
+- [rejected: eine Datei im Projektordner ersetzt die der Wurzel und kann sie lockern. Die CLI kennt den Ordner nur aus der gemerkten Anbieter-Liste (fehlt oder ist alt), dann gälten mal die einen, mal die anderen Regeln. docs/TEAM.md sagt: CLI und Mac lesen nur die Wurzel] CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen). [dc-task:1144090552]
+- [rejected: Preview hat schon `previewPolicy`, die oberen Regeln gelten für Production. Staging ist die Stufe vor dem Tor (`requireStaging`); eigene Regeln dafür wären eine Schema-Erweiterung in zwei Regelwerken (Swift und CLI) ohne gefragten Fall] Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod. [dc-task:0000465557]
 - [x] (schon da: Umgebung in der Vorschauliste) (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`) Status: PR (Vorschauliste nennt die Umgebung und ob sie als Staging zählt, `TeamDaily.env`) [dc-task:3592603942]
 - (Freigaben hängen am Commit, nicht an der Umgebung; Trennung bräuchte ein neues Freigabe-Format) Freigaben gelten je Umgebung getrennt. (`Approvals.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. (`ProjectDetail.swift`)
@@ -2807,9 +2807,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `rollingRelease`) (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`) Status: PR (Zeile im Status des Projektdetails) [dc-task:0929113794]
 - [x] (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`) Status: PR (Knöpfe in den Projektdetails) [dc-task:1131190802]
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
-- (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt).
-- (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
-- (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
+- [x] (gebaut: `deploys team explain [<Schlüssel>]`, englisch) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). [dc-task:2930712833]
+- [x] (gebaut: `check-team-schema.py` verlangt je Schlüssel eine englische Beschreibung; die deutsche Seite ist docs/TEAM.de.md, das jeden Schlüssel nennen muss) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`) [dc-task:2182797471]
+- [x] (gebaut: Hinweise von `deploys team doctor`: Projekt ohne Freigabe, während andere eine brauchen; Freezes, von denen keiner das kommende Jahresende abdeckt) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende). [dc-task:0906843640]
 - [x] (gebaut als `deploys compliance check --profile`) (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
 - [x] (schon da) (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
 - [x] (schon da: PolicyViews) (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`) Status: PR [dc-task:3249999825]
@@ -2846,7 +2846,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Rollback anderer Personen-Deploys: gleicher Hinweis. (`Asks.swift`)
-- Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen.
+- [rejected: wie beim gleichen Punkt weiter unten: jeder Deploy braucht ohnehin Tipp, Frage und Face ID, ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann handeln können] Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen. [dc-task:2100950059]
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand
 - [x] (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden … (`KeepAlive.swift`) Status: PR [dc-task:0862883404]
 - [x] (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. Status: PR (`check-security.py`, Regel `strict`) [dc-task:3218871692]
@@ -2860,7 +2860,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
 - [x] (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
 - [x] „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
-- (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
+- [rejected: auf dem iPhone gibt es keine solche Regel, mit der die CLI eine Fixture teilen könnte; `deploys new-projects` vergleicht mit seiner eigenen Liste und hat eigene Tests] CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen. [dc-task:0049743229]
 - [x] (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`) (Status: PR, in `deploys team validate`) [dc-task:1168749925]
 - [x] (schon gelöst: `startIncident` liest die Kette aus der Teamdatei) Vorfall-Vorlage füllt Eskalationskette ein. Status: PR (`escalation` der Teamdatei in Eskalations-Text und Postmortem-Vorlage) [dc-task:1793475181]
 - [x] (schon gelöst) `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]
@@ -3291,7 +3291,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Accessibility-Angaben in App Store Connect. Die neuen Barrierefreiheits-Labels (VoiceOver, größerer Text, Dunkelmodus …) erst nach geprüftem VoiceOver-Durchgang … [Offen: braucht ein iPhone und eine Person]
 - [x] Doku nennt nicht geprüfte Pfade. Echte Deploys, Rollback und iCloud-Verknüpfung sind laut Doku nie gelaufen; vor der nächsten Version eine kurze Testliste mit einem … [Rest offen] [Testliste steht in docs/WIDGETS-IOS.md; der Durchlauf braucht ein Gerät]
 - Die README-Alternativen nennen Status-Apps ohne Namen. [Offen: Aussagen über fremde Apps brauchen Belege, Entscheidung des Maintainers]
-- [rejected: ob der Betriebsstand aus der öffentlichen Datei wandert, entscheidet der Maintainer; hier ist nichts zu bauen] APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung] [Offen: Entscheidung des Maintainers] [dc-task:3340480938]
+- [rejected: ob der Betriebsstand aus der öffentlichen Datei wandert, entscheidet der Maintainer; hier ist nichts zu bauen] APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung] [Offen: Entscheidung des Maintainers] [dc-task:3340480938] [dc-task:0021753331]
 - [x] Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
 - [x] Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
 - [rejected: wie der Name auf der Website erscheint, entscheidet der Maintainer selbst; hier ist nichts zu bauen] Der Klarname steht maschinenlesbar auf etwa 12 Seiten. [Offen: Entscheidung des Maintainers] [dc-task:4213603522]
@@ -3479,7 +3479,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kalender-Rücksicht. Liest (mit Erlaubnis) den eigenen Kalender und rät von Deploys kurz vor langen Terminen oder vor dem Urlaub ab, damit niemand ein Problem live stellt … (App-Teil: braucht macOS)
 - [x] Urlaubsmodus. Für einen Zeitraum schaltet die App auf Beobachten, verschiebt Erinnerungen und zeigt Kollegen per geteilter Konfiguration, wer stattdessen deployt. (gebaut im CLI: `deploys vacation`)
 - [x] Wochenendbündel für Bot-Updates. Projekte, in denen nur Dependabot/Renovate-Commits warten, werden gesammelt und einmal pro Woche zu einer festen Zeit zur Bestätigung … (schon da: examples/bot-only.sh mit dependency-updates-weekly.yml)
-- [rejected: `deploys ship-dates` zeigt die Termine; Zurückhalten beim Mergen wäre eine neue Merge-Sperre] PR mit Live-Termin. Ein Label wie `ship:2026-12-01` lässt einen PR bis zu diesem Tag aus der Auswahl heraus und erinnert am Tag selbst, etwa für Kampagnen oder … (teilweise: `deploys ship-dates` listet das Label `ship:<Datum>` und was fällig ist; Zurückhalten beim Mergen offen, das wäre eine neue Merge-Sperre) [dc-task:2887756295]
+- [rejected: `deploys ship-dates` zeigt die Termine; Zurückhalten beim Mergen wäre eine neue Merge-Sperre] PR mit Live-Termin. Ein Label wie `ship:2026-12-01` lässt einen PR bis zu diesem Tag aus der Auswahl heraus und erinnert am Tag selbst, etwa für Kampagnen oder … (teilweise: `deploys ship-dates` listet das Label `ship:<Datum>` und was fällig ist; Zurückhalten beim Mergen offen, das wäre eine neue Merge-Sperre) [dc-task:2887756295] [dc-task:4061084239]
 - Countdown bis zum Fensterende. Die Menüleiste zeigt „Deploy-Fenster schließt in 40 Min“, damit man den Sammel-Deploy nicht knapp verpasst. [Rest offen] (im CLI da: `deploys window next`; die Menüleiste braucht macOS)
 - [x] Lokaler Probe-Build. Vor dem bezahlten Build läuft auf Wunsch `npm run build` (oder der Build-Befehl des Projekts) lokal auf dem wartenden Stand; scheitert er, wird gar … (schon da: `deploys preflight --yes`)
 - Secret-Scan des wartenden Diffs. Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild … [Rest offen] (im CLI da: `deploys secrets` und `diff-check`; das Schild in der App braucht macOS)

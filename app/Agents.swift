@@ -414,48 +414,6 @@ struct NewAgentTaskView: View {
     }
 }
 
-struct ChatList: View {
-    let messages: [AgentMessage]
-    let waiting: Bool
-    /// The button under a sent message that still waits.
-    var withdraw: (() -> Void)? = nil
-    /// An answer may quote a log or a web page (prompt injection): only web links stay clickable, each with its domain.
-    /// Chat texts quote files, paths and names, too many to replace one by one: demo mode hides them.
-    static func shown(_ text: String, demo: Bool = Demo.on) -> AttributedString {
-        demo ? AttributedString(L("Hidden in demo mode", "Im Demo-Modus ausgeblendet")) : ClaudeAI.rendered(text)
-    }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
-                        HStack {
-                            if m.role == "user" { Spacer(minLength: 60) }
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
-                                    .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
-                                if let state = m.mail {
-                                    HStack(spacing: 6) {
-                                        Text(ChatMail.line(state, at: m.at)).font(.caption2).foregroundStyle(.secondary)
-                                        if state == .waiting, let withdraw { Button(L("Withdraw …", "Zurückziehen …"), action: withdraw).buttonStyle(.link).font(.caption2) }
-                                    }
-                                }
-                            }
-                            if m.role != "user" { Spacer(minLength: 60) }
-                        }.id(i)
-                    }
-                    if waiting { ProgressView().controlSize(.small).id(-1) }
-                }.padding()
-            }
-            // The last message, not the count: at the reader's cap (40, 100) the count stays the same.
-            .onChange(of: messages.last) { _, _ in withAnimation { proxy.scrollTo(waiting ? -1 : messages.count - 1, anchor: .bottom) } }
-            .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
-        }
-        .environment(\.openURL, OpenURLAction { SafeLink.ok($0) ? .systemAction : .discarded })
-    }
-}
-
 struct ChatInput: View {
     /// Whose draft this is: it stays with that chat and comes back with it.
     let key: String

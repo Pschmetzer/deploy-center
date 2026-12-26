@@ -959,12 +959,17 @@ printf '#!/bin/bash\necho p1\necho "n%s/busy/sock.log"\n' "$TMPDIR" > "$tmp/bin/
 # dev-caches: the caches build tools make again, a tool skipped while it builds. android-avds: one at a time, to the Trash.
 fill "$HOME/.gradle/caches/x" 32; fill "$HOME/.cargo/registry/x" 32; fill "$HOME/go/pkg/mod/x" 32
 fill "$HOME/Library/Developer/Xcode/DocumentationCache/x" 32; fill "$HOME/Library/Developer/Xcode/UserData/Previews/x" 32
-printf '#!/bin/bash\n[ "$1" = env ] && echo "%s/go/pkg/mod"\n[ "$1" = clean ] && echo "go $*" >> "%s"\nexit 0\n' "$HOME" "$calls" > "$tmp/bin/go"; chmod +x "$tmp/bin/go"
-expect "dev-caches: plan" "$(json=1 cli disk clear dev-caches --json | jq -r '[.items[].id] | join(",")')" "gradle,cargo,go,xcode-docs,previews"
+fill "$HOME/Library/Caches/go-build/x" 32; fill "$HOME/Library/Caches/org.swift.swiftpm/x" 32
+printf '#!/bin/bash\n[ "$1 $2" = "env GOMODCACHE" ] && echo "%s/go/pkg/mod"\n[ "$1 $2" = "env GOCACHE" ] && echo "%s/Library/Caches/go-build"\n[ "$1" = clean ] && echo "go $*" >> "%s"\nexit 0\n' "$HOME" "$HOME" "$calls" > "$tmp/bin/go"; chmod +x "$tmp/bin/go"
+expect "dev-caches: plan" "$(json=1 cli disk clear dev-caches --json | jq -r '[.items[].id] | join(",")')" "gradle,cargo,go,go-build,xcode-docs,swiftpm,previews"
 printf '#!/bin/bash\necho "/opt/homebrew/bin/cargo build"\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
 cli disk clear dev-caches --yes >/dev/null 2>&1
 expect "dev-caches: a tool that builds is left alone, the others go" "$([ -d "$HOME/.cargo/registry" ] && [ ! -e "$HOME/.gradle/caches" ] && [ ! -e "$HOME/Library/Developer/Xcode/DocumentationCache" ] && echo yes)" yes
-expect "dev-caches: go and simctl clean their own" "$(grep -cE '^(go clean -modcache|xcrun simctl --set previews delete all)$' "$calls")" 2
+expect "dev-caches: go and simctl clean their own" "$(grep -cE '^(go clean -modcache|go clean -cache|xcrun simctl --set previews delete all)$' "$calls")" 3
+expect "dev-caches: the Swift package cache goes" "$([ -e "$HOME/Library/Caches/org.swift.swiftpm" ] && echo kept || echo gone)" gone
+fill "$HOME/Library/Caches/org.swift.swiftpm/x" 32
+printf '#!/bin/bash\necho "/usr/bin/swift-package resolve"\n' > "$tmp/bin/ps"; cli disk clear dev-caches --yes >/dev/null 2>&1
+expect "dev-caches: not while Swift resolves packages" "$([ -d "$HOME/Library/Caches/org.swift.swiftpm" ] && echo kept)" kept
 AV="$HOME/.android/avd"; fill "$AV/Pixel.avd" 32; fill "$AV/Tablet.avd" 32; echo x > "$AV/Pixel.ini"
 expect "android-avds: plan" "$(json=1 cli disk clear android-avds --json | jq -r '[.items[].name] | join(",")')" "Pixel,Tablet"
 expect "android-avds: --yes alone and odd names are refused" "$(cli disk clear android-avds --yes >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear android-avds --yes --only ../avd >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"

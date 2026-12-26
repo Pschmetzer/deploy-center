@@ -1,0 +1,95 @@
+# Example: autofix from GitHub Actions, for failed builds while no Mac is awake.
+# Copy to .github/workflows/autofix-hourly.yml in a PRIVATE repo of your own (the "ops" repo, as for daily-deploy.yml):
+# the cache below holds which builds were handed over, with project names.
+#
+# Claude does not run on the runner and needs no login there: each failed build goes to your Claude Code routine
+# (docs/AUTOFIX.md, "Setup"), which fixes it in the cloud and opens a pull request. Nothing is merged.
+#
+# It can deploy: as on the Mac, a fix that you merged goes live at its own merge commit while that project's newest
+# build is still failed (docs/AUTOFIX.md). So the schedule only shows what it would do until you set the repository
+# variable AUTOFIX_ON to "true". Preview builds of main are switched off here (they cost build minutes).
+#
+# Run it on one place only: turn the Mac's schedule off (deploys autofix schedule off), or a build is handed over twice.
+#
+# Secrets: AUTOFIX_ROUTINE_TOKEN (the routine's API trigger), VERCEL_TOKEN, RENDER_API_KEY (if you use Render),
+# GH_READ_TOKEN (read the repos' contents and pull requests). Variables: AUTOFIX_ROUTINE (trig_...), AUTOFIX_ON,
+# DEPLOYS_VERCEL_TEAM.
+name: Autofix failed builds
+on:
+  schedule:
+    - cron: "43 * * * *"   # once an hour, at a minute few others use
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what autofix would hand over or deploy"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  autofix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One run at a time, and none is cut off: two at once would not know of each other's hand-overs.
+    concurrency:
+      group: deploys-autofix
+      cancel-in-progress: false
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      GH_TOKEN: ${{ secrets.GH_READ_TOKEN }}
+      DEPLOYS_VERCEL_TEAM: ${{ vars.DEPLOYS_VERCEL_TEAM }}
+      DEPLOYS_CONFIG: ${{ github.workspace }}/deploys-config
+      DEPLOYS_AUTOFIX_ENGINE: cloud
+      DEPLOYS_SOURCE: autofix-action
+      DEPLOYS_VERSION: "0.18.0"        # pin a release; update it by hand
+      VERCEL_CLI_VERSION: "65.12.1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What earlier runs handed over: without it a failed build could be handed over again.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deploys-config
+          key: deploys-autofix-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: deploys-autofix-
+      - name: Install the Vercel CLI
+        run: npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}"
+      - name: Get deploys (release tarball, SHA-256 checked)
+        run: |
+          set -euo pipefail
+          base="https://github.com/Pschmetzer/deploy-center/releases/download/v${DEPLOYS_VERSION}"
+          file="deploys-cli-${DEPLOYS_VERSION}.tar.gz"
+          mkdir -p "$RUNNER_TEMP/deploys-dl" && cd "$RUNNER_TEMP/deploys-dl"
+          curl -fsSL "$base/$file" -o "$file"
+          curl -fsSL "$base/checksums.txt" -o checksums.txt
+          awk -v f="$file" '$2 == f' checksums.txt | sha256sum -c -
+          tar -xzf "$file"
+          echo "$RUNNER_TEMP/deploys-dl/deploys-cli-${DEPLOYS_VERSION}" >> "$GITHUB_PATH"
+      - name: Autofix
+        env:
+          DEPLOYS_ROUTINE_TOKEN: ${{ secrets.AUTOFIX_ROUTINE_TOKEN }}
+          ROUTINE: ${{ vars.AUTOFIX_ROUTINE }}
+          ON: ${{ vars.AUTOFIX_ON }}
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$DEPLOYS_CONFIG"
+          deploys autofix main off
+          [ -z "$ROUTINE" ] || deploys autofix routine "$ROUTINE"
+          dry=""
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [ "$DRY_RUN" != "true" ] || dry="--dry-run"
+          elif [ "$ON" != "true" ]; then
+            dry="--dry-run"
+            echo "The repository variable AUTOFIX_ON is not \"true\": only showing what a run would do."
+          fi
+          deploys autofix ${dry:+"$dry"}
+      # Also after a failed run: what was handed over before the failure must be remembered.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: deploys-config
+          key: deploys-autofix-${{ github.run_id }}-${{ github.run_attempt }}
