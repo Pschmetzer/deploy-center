@@ -41,9 +41,9 @@ expect "restore --yes rolls back to the pinned deploy" "$out" "CALLED rollback v
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_pin_main restore api --yes' _ "$tmp/self" 2>&1)"
 expect "restore --yes without deploy id builds the commit" "$out" "CALLED deploy api --sha abcdef1234 --yes"
 # rollback --dry-run names the pin
-out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; json=0; rollback_dry nosuch id1 web dpl_x' 2>&1)"
+out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; json=0; nosuch_rollback_lookup() { echo "{}"; }; rollback_dry nosuch id1 web dpl_x' 2>&1)"
 has "rollback --dry-run names the pin" "$out" "known good  3333333"
-out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; json=1; rollback_dry nosuch id1 web dpl_x' 2>&1)"
+out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; json=1; nosuch_rollback_lookup() { echo "{}"; }; rollback_dry nosuch id1 web dpl_x' 2>&1)"
 expect "rollback --dry-run --json carries the pin" "$(jq -r .pin.sha <<<"$out")" "3333333ccccccc"
 has "remove" "$(cli pin web --remove)" "forgotten"
 expect "removed" "$(jq -c 'keys' "$DEPLOYS_CONFIG/pins.json")" '["api"]'

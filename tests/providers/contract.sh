@@ -228,6 +228,16 @@ for f in providers/*.sh; do
   expect "$p: a given rollback id is used or refused" "$verdict" "ok"
   rm -rf "$tmp/config-$p/locks"
 
+  # rollback --dry-run with a named deploy reads it first: an unknown one is never confirmed, and nothing is written.
+  if [ "$(echo "$meta" | jq -r .caps.rollback)" = true ]; then
+    : > "$CALLS"
+    got="$(lib "$p" "${p}_rollback_lookup $CONTRACT_ID 987654321")"
+    w="$(grep -cE '^curl (POST|PUT|PATCH|DELETE) |--method (POST|PATCH|DELETE)|start-job' "$CALLS")"
+    [ "$p" != railway ] || w=0   # its reads are GraphQL POSTs
+    expect "$p: a dry run does not confirm an unknown deploy" "$(lib "$p" "declare -F ${p}_rollback_lookup")|$got|$w" "${p}_rollback_lookup||0"
+    rm -rf "$tmp/config-$p/locks"
+  fi
+
   label="$(echo "$meta" | jq -r .label)"
   for cap in $(echo "$meta" | jq -r '.caps | to_entries[] | select(.value == false) | .key'); do
     : > "$CALLS"; rm -rf "$tmp/config-$p/locks"

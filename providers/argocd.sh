@@ -298,6 +298,14 @@ argocd_rollback_target() {
   [ -n "$out" ] || die "Argo CD: $1 has no earlier deployment to go back to"
   printf '%s\n' "$out"
 }
+# argocd_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+argocd_rollback_lookup() {
+  local app
+  app="$(argocd_app "${1:-}")" || exit 1
+  printf '%s' "$app" | jq -c --arg w "$2" "$ARGOCD_JQ"'[ac_hist[] | select((.id | tostring) == $w)] | last // empty
+    | {sha:(.revision // (.revisions // [])[0]), createdAt:(.deployedAt | t)}'
+}
+
 argocd_rollback() {  # argocd_rollback <application> [history id]
   local t app lock="" hid want="${2:-}"
   app="$(argocd_app "${1:-}")" || exit 1

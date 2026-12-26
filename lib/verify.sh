@@ -590,7 +590,11 @@ rollback_dry() {
   local plat="$1" pid="$2" name="$3" want="${4:-}" label t now
   label="$(meta_str "$plat" label 2>/dev/null)"; [ -n "$label" ] || label="$plat"
   if [ -n "$want" ]; then
-    t="$(jq -nc --arg i "$want" '{id:$i, sha:null, createdAt:null, wasLive:null, liveId:null, asked:true}')"
+    # A named deploy is read from the host first: a typo must not look like a confirmed target.
+    declare -F "${plat}_rollback_lookup" >/dev/null || die "$label cannot look up a named deploy ahead; nothing was rolled back"
+    t="$("${plat}_rollback_lookup" "$pid" "$want")" || return 1
+    [ -n "$t" ] || die "$label: a rollback of $name cannot go to \"$want\": no such deploy, or not one to go back to (see: deploys history $name)"
+    t="$(jq -c --arg i "$want" '{sha:null, createdAt:null, wasLive:null, liveId:null} + . + {id:$i, asked:true}' <<<"$t")" || return 1
   elif declare -F "${plat}_rollback_target" >/dev/null; then
     t="$("${plat}_rollback_target" "$pid")" || return 1
   else

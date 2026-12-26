@@ -409,6 +409,15 @@ digitalocean_cancel() {
   jq -nc --arg d "$d" '{id:$d, state:"CANCELED", phase:"canceled", message:"DigitalOcean: deployment \($d) canceled"}'
 }
 
+# digitalocean_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+digitalocean_rollback_lookup() {
+  local id out
+  case "$2" in ''|*[!A-Za-z0-9_-]*) die "DigitalOcean: \"$2\" is not a deployment id" ;; esac
+  id="$(digitalocean_id_fast "$1")" || die "DigitalOcean app $1 not found"
+  out="$(digitalocean_call GET "/v2/apps/$id/deployments/$2")" || die "DigitalOcean: could not read deployment $2"
+  printf '%s' "$out" | jq -c "$DIGITALOCEAN_JQ"'.deployment // empty | {sha:sha_of, createdAt:(.created_at | t)}'
+}
+
 # digitalocean_rollback <app> [deployment-id]: back to the deployment that was live before the
 # active one (or the one given). Each candidate is checked with /rollback/validate first. The
 # rollback is committed at once (skip_pin): a pinned app takes no new deployments, ours included.

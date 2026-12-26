@@ -316,6 +316,15 @@ heroku_rollback_target() {
   printf '%s\n' "$t"
 }
 
+# heroku_rollback_lookup <id> <deploy>: the named deploy as {sha, createdAt} for `rollback --dry-run`; nothing when a rollback cannot go there.
+heroku_rollback_lookup() {
+  local out
+  heroku_valid "$1" || die "Heroku: \"$1\" is not an app name"
+  case "$2" in -*|*[!A-Za-z0-9-]*) die "Not a release id or version: $2" ;; esac
+  out="$(heroku_call GET "/apps/$1/releases/${2#v}")" || die "Heroku: could not read release $2"
+  printf '%s' "$out" | jq -c "$HEROKU_JQ"'select(.id != null) | {sha:sha, createdAt:(.created_at | t)}'
+}
+
 # Back to the release before the one that is live (heroku_rollback_target). Heroku makes it a new release
 # (a new version number).
 heroku_rollback() {
