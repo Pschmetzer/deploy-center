@@ -39,6 +39,8 @@ It listens on `127.0.0.1` only. GitHub needs an HTTPS address: put your reverse 
 - It starts empty: commits pushed before the webhook existed are not on the list.
 - A deploy started without `deploys` (in the host's dashboard, by a push) stays on the list until someone reports it to `/live`.
 - The hook runs when a deploy starts. If the build fails, the commits are off the list all the same; `deploys changed` knows better.
+- A forced push (an amend, a rebase) keeps what waited before and marks the list "history rewritten": commits that no longer exist can stay until the new head is live.
+- The case of a repo's name does not matter (`Acme/Web` is `acme/web`).
 - It keeps the repo's name, and per commit the id, the first line, the author's name and the time, at most 200 commits a repo.
 - As a Worker, two pushes to one repo within the same second can overwrite each other: Cloudflare KV has no locks. `local.mjs` handles one after the other.
 

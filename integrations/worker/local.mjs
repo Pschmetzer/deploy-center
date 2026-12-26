@@ -16,9 +16,11 @@ const port = Number(opts["--port"]), file = resolve(opts["--file"]);
 if (!Number.isInteger(port) || port < 0 || port > 65535) { console.error("--port takes a number from 0 to 65535"); process.exit(2); }
 let data = {};
 try { data = JSON.parse(readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") { console.error(`${file} cannot be read: ${e.message}`); process.exit(1); } }
+const save = () => { writeFileSync(`${file}.tmp`, JSON.stringify(data), { mode: 0o600 }); renameSync(`${file}.tmp`, file); };
 const WAITING = {
   async get(key) { return Object.hasOwn(data, key) ? structuredClone(data[key]) : null; },
-  async put(key, value) { data = { ...data, [key]: JSON.parse(value) }; writeFileSync(`${file}.tmp`, JSON.stringify(data), { mode: 0o600 }); renameSync(`${file}.tmp`, file); },
+  async put(key, value) { data = { ...data, [key]: JSON.parse(value) }; save(); },
+  async delete(key) { const { [key]: _, ...rest } = data; data = rest; save(); },
   async list() { return { keys: Object.keys(data).map((name) => ({ name })), list_complete: true }; },
 };
 const { GITHUB_WEBHOOK_SECRET, LIVE_TOKEN, READ_TOKEN } = process.env, MAX = 5 * 1024 * 1024;

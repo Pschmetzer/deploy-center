@@ -1,0 +1,2 @@
+- Waiting worker: the case of a repo's name no longer matters, so `/live` with `Acme/Web` or `acme/web` takes the same list.
+- Waiting worker: a forced push no longer drops earlier commits that still wait; the list is marked "history rewritten".
