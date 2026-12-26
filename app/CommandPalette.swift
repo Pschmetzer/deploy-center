@@ -635,6 +635,8 @@ final class PaletteCenter: ObservableObject {
     /// Text the next palette opens with (a hit of the main search that is an action).
     var prefill = ""
     func ask(_ kind: String) { windowRequest = (windowRequest.n + 1, kind) }
+    /// The ticks "Deploy repo …" replaced, for the window to restore when its question is closed without a deploy.
+    var ticksBeforeQuestion: TickMemory?
     /// A saved search the palette asks the window to put into its search box (a counter makes equal texts fire again).
     @Published var searchRequest: (n: Int, text: String) = (0, "")
     /// Main windows on screen that can show the palette.
@@ -862,7 +864,12 @@ struct CommandPaletteHost: ViewModifier {
             // like "deploy all": a ticked project on a switched-off one would deploy unseen.
             let keys = store.enabledProviders.compactMap(\.platform).flatMap { store.items[$0] ?? [] }
                 .filter { $0.repo == repo && $0.hasNewCommits && $0.deployable && !$0.state.isActive && !store.isHidden($0) }.map(Store.key)
-            guard !keys.isEmpty else { return }
+            guard !keys.isEmpty else {
+                store.show(Store.Toast(text: L("Nothing to deploy in \(Demo.mask(repo)): its projects are up to date, running or hidden.",
+                                               "In \(Demo.mask(repo)) gibt es nichts zu deployen: Die Projekte sind aktuell, laufen schon oder sind ausgeblendet."), ok: false))
+                return
+            }
+            PaletteCenter.shared.ticksBeforeQuestion = store.tickMemory()
             Platform.allCases.forEach { store.clearSelection($0) }
             store.applySelectionSet(SelectionSets.Set(name: repo, keys: keys))
             PaletteCenter.shared.ask("confirmSelected")

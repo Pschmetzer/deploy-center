@@ -1,0 +1,1 @@
+- Mac app: cancelling "Deploy repo …" from the command palette keeps the projects you had ticked, and it says why when there is nothing to deploy.
