@@ -52,6 +52,10 @@ import Foundation
     expect("info center: cancelled", CodexResume.shared.at == nil, true)
 
     // A long scan leaves the other buttons alone, and it can be stopped.
+    func spin(until done: () -> Bool) {
+        let end = Date().addingTimeInterval(5)
+        while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+    }
     let actions = InfoActions()
     Tool.testRunner = { args in
         if args == ["codex", "--no-notify"] { try await Task.sleep(nanoseconds: 60_000_000_000) }

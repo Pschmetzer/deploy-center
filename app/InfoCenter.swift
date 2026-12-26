@@ -361,7 +361,7 @@ struct InfoCenterView: View {
                     }.disabled(sel.shown.isEmpty)
                     Button(L("Clear", "Leeren")) { picked = [] }
                     Spacer()
-                }.padding(8).disabled(sel.shown.contains(where: actions.marking))
+                }.padding(8).disabled(sel.shown.contains { actions.marking($0) })
                 Divider()
             }
             if Demo.on { Text(L("Findings are hidden in demo mode.", "Funde sind im Demo-Modus ausgeblendet.")).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
