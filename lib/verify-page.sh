@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034  # PAGE_JSON, CONSOLE_JSON and SCRIPT_* are read by lib/verify.sh
 # lib/verify-page.sh - what `deploys verify` can look at besides the status: the home page's shape (--blank-check), the
 # errors in its browser console (--console) and a click path script of your own (--script). Sourced by lib/verify.sh;
-# uses CONFIG_DIR, LIB_DIR, atomic_write, with_timeout, af_mask.
+# uses CONFIG_DIR, LIB_DIR, atomic_write, file_lock, with_timeout, af_mask.
 #
 # --blank-check and --console only report: they compare with what the last good run saw (page-checks.json) and never fail a
 # check, so a false alarm cannot roll anything back. --accept-page keeps what is there now as the new comparison.
@@ -10,9 +10,13 @@
 verify_page_file() { echo "$CONFIG_DIR/page-checks.json"; }
 verify_page_get() { jq -c --arg k "$1" '.[$k] // {}' "$(verify_page_file)" 2>/dev/null || echo '{}'; }
 verify_page_put() {  # verify_page_put <key> <field> <JSON>
-  local all; all="$(jq -c 'if type == "object" then . else {} end' "$(verify_page_file)" 2>/dev/null)" || all=""
-  mkdir -p "$CONFIG_DIR"
-  jq -c --arg k "$1" --arg f "$2" --argjson v "$3" '.[$k][$f] = $v' <<<"${all:-"{}"}" | atomic_write "$(verify_page_file)"
+  local f all rc=0; f="$(verify_page_file)"; mkdir -p "$CONFIG_DIR"
+  # Read and written under a lock: two checks at once would write over each other's page.
+  file_lock "$f" || true
+  all="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || all=""
+  jq -c --arg k "$1" --arg f "$2" --argjson v "$3" '.[$k][$f] = $v' <<<"${all:-"{}"}" | atomic_write "$f" || rc=$?
+  file_unlock "$f"
+  return "$rc"
 }
 
 # page_shape <file>: {title, text (characters a visitor reads), html (bytes)} of one HTML page.

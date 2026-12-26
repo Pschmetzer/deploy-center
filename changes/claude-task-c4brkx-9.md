@@ -1,0 +1,1 @@
+- Two `deploys verify --blank-check` or `--console` runs at the same time no longer write over each other's saved comparison.
