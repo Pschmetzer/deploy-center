@@ -27,6 +27,8 @@ Der Chat selbst hängt nicht an einem Konto: Ist sein Konto voll oder abgemeldet
 
 Eine Aufgabe, die keinen Platz findet, wartet. **Aufgaben verteilen** zeigt sie, und dort kannst du sie zurücknehmen. Sie startet beim nächsten Lauf der Verteilung: wenn du weitere Aufgaben verteilst, mit `deploys dispatch tick --yes`, oder alle 10 Minuten nach `deploys dispatch schedule on`. Beide Befehle starten auch Sitzungen für die offenen Punkte deiner Backlog-Dateien.
 
+Regeln für jede Aufgabe gehören in `~/.config/deploys/dispatch-rules.md` (`deploys dispatch rules edit`), etwa „- Halte Pull Requests klein.“. Ihr Text wird an den Brief jeder Sitzung angehängt, auf jedem Konto. Schreib dort nie Geheimnisse hinein: So ein Text wird abgelehnt, und bis er weg ist, startet nichts.
+
 ## Cloud-Sitzungen ohne Anmeldung
 
 Bei einer Sitzung, die Deploy Center vergeben hat, zeigt das Fenster ihre Aufgaben und die Pull Requests, die sie geöffnet hat, mit dem, was Claude hineingeschrieben hat. Das wird mit `gh` von GitHub gelesen, eine Anmeldung bei claude.ai ist dafür nicht nötig. Es ist nicht das Gespräch der Sitzung.
