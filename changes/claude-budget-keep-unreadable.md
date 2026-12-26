@@ -1,0 +1,1 @@
+- Mac app: a project budget typed as "50 $", "50,-" or "1.000 €" in the costs sheet is read; text that is no amount shows a message instead of deleting the budget.

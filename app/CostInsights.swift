@@ -199,19 +199,30 @@ struct ProjectBudgetEditor: View {
     // The text is bound as a String and parsed on save: a number-format field only commits on Return or focus loss,
     // and a click on "Save" does not take the focus away on the Mac, so the old value would be stored.
     @State private var text = ""
-    /// Reads what the person typed in the interface's number format; empty or unreadable means no budget (0).
-    static func parseBudget(_ text: String, locale: Locale = uiLocale) -> Double {
-        let t = text.trimmingCharacters(in: .whitespaces)
+    @State private var unreadable = false
+    /// What the person typed, read like the budget alert of the main window (`ContentView.parseBudget`), with a currency sign or
+    /// ",-" around it: "50 $", "50,- ", "1.000 €". Empty = 0 (no budget); nil = not an amount, the old budget stays. Pure.
+    static func parseBudget(_ text: String) -> Double? {
+        let sign = #"(US\$|\$|€|£|USD|EUR)"#
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return 0 }
-        let f = NumberFormatter(); f.locale = locale; f.numberStyle = .decimal
-        if let n = f.number(from: t)?.doubleValue, n.isFinite, n > 0 { return n }
-        return 0
+        for pattern in ["^\(sign)\\s*|\\s*\(sign)$", "[.,][-–—]$"] {
+            t = t.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return ContentView.parseBudget(t)
     }
-    private func save() { ProjectBudgets.set(name, Self.parseBudget(text)); onSave() }
+    private func save() {
+        guard let v = Self.parseBudget(text) else { unreadable = true; return }
+        ProjectBudgets.set(name, v); onSave()
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("Monthly budget for this project (0 = none)", "Monatsbudget für dieses Projekt (0 = keins)")).font(.caption)
-            TextField("0", text: $text).frame(width: 140).onSubmit { save() }
+            TextField("0", text: $text).frame(width: 140).onSubmit { save() }.onChange(of: text) { unreadable = false }
+            if unreadable {
+                Text(L("That is no amount – the budget is unchanged", "Das ist kein Betrag – das Budget bleibt, wie es war"))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             Button(L("Save", "Sichern")) { save() }
         }
         .padding(12).onAppear {
