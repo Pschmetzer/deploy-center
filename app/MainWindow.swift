@@ -40,6 +40,9 @@ extension Color {
 }
 
 struct ContentView: View {
+    /// The least width of the window's own half: its content asks for it and the split beside the docked browser promises
+    /// the same. A smaller promise lets the split squeeze the half and cut its content off on both sides.
+    static let chromeMinWidth: CGFloat = 680
     @ObservedObject var store: Store
     @ObservedObject private var browser = AppBrowser.shared   // docked as the right half (AppBrowser.swift)
     @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
@@ -505,7 +508,7 @@ struct ContentView: View {
             Divider()
             footer
         }
-        .frame(minWidth: 680, minHeight: 540)
+        .frame(minWidth: Self.chromeMinWidth, minHeight: 540)
         .overlay(alignment: .bottom) {
             if let t = store.toast ?? stickyError {
                 HStack(spacing: 10) {
@@ -611,7 +614,7 @@ struct ContentView: View {
     /// The sheets in two layers: one long chain was too much for the type checker on CI.
     private var withFirstSheets: some View {
         HSplitView {
-            chrome.frame(minWidth: 560)
+            chrome.frame(minWidth: Self.chromeMinWidth)
             if browser.docked { AppBrowserView(isDocked: true).frame(idealWidth: 700) }
         }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
