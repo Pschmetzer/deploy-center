@@ -1,0 +1,1 @@
+- Mac app: quitting while the chat is still answering now asks first, and stops its Claude process.
