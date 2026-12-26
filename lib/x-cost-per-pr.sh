@@ -11,9 +11,13 @@
 # price); --top shows that many (0: all). --by-author asks GitHub who wrote each of them (kept for a week by gh) and adds
 # the sums for agents and for people: an agent is a bot account, a login, a co-author, a label or a branch of the lists
 # DEPLOYS_AGENT_AUTHORS, DEPLOYS_AGENT_LABELS and DEPLOYS_AGENT_BRANCHES (the rules of integrations/digest/classify.sh,
-# compared by tests/x/cost-per-pr.sh). A pull request GitHub does not show counts as unknown. Reads only. Sourced by deploys; uses journal_file, sv_rates_by_host, die_usage, json,
-# load_savings, DEPLOYS_NOW (tests).
-# x-command: cost-per-pr | build minutes and cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--pr <n>] [--by-author] [--json]
+# compared by tests/x/cost-per-pr.sh). A pull request GitHub does not show counts as unknown.
+# Claude: the sessions on this Mac whose transcript links a pull request (pr-link lines) add their tokens and estimated
+# cost (API list prices, as `deploys claude-usage`), split evenly over the pull requests each one linked. Sessions of
+# the --days and the two weeks before them; cloud sessions and other Macs are not seen. A pull request no session here
+# linked has no Claude figure. Reads only. Sourced by deploys; uses journal_file, sv_rates_by_host, cu_records, cu_report,
+# cu_projects (lib/x-claude-usage.sh), die_usage, json, load_savings, DEPLOYS_NOW (tests).
+# x-command: cost-per-pr | build and Claude cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--pr <n>] [--by-author] [--json]
 
 # cpp_from <now> <days> <project> <rates JSON {"vercel": usd/min}> <top> [<pr number>]: stdin is the journal. With a
 # number only the pull requests of that number, each with its builds (oldest first). Pure.
@@ -52,6 +56,30 @@ cpp_from() {
                         usd: (if ($prs | length) == 0 or any($prs[]; .usd == null) then null else (($prs | map(.usd) | add) / ($prs | length) | r2) end)},
        withoutPullRequest: {builds: ($loose | length), minutes: ($loose | map(.seconds / 60) | add // 0 | r2)},
        list: (if $top > 0 then $prs[0:$top] else $prs end)}'
+}
+
+# cpp_claude <report> <days>: the report with claude per pull request ({usd, tokens, sessions}, null without a session) and
+# the sum over all of them. usd null: a model without a known price.
+cpp_claude() {
+  local days="$2" root use links
+  root="$(cu_projects 2>/dev/null)"
+  if ! declare -F cu_records >/dev/null || [ ! -d "$root" ]; then printf '%s\n' "$1"; return 0; fi
+  days=$((days > 985 ? 999 : days + 14))
+  links="$(find "$root" -name '*.jsonl' -type f -mtime "-$((days + 1))" -print0 2>/dev/null | xargs -0 grep -h '"pr-link"' 2>/dev/null \
+    | jq -Rnc '[inputs | fromjson? | objects | select(.type == "pr-link" and (.sessionId | type) == "string" and (.prRepository | type) == "string" and (.prNumber | type) == "number")
+        | {s: .sessionId, k: "\(.prRepository | ascii_downcase)#\(.prNumber)"}] | unique')" || links='[]'
+  if [ -z "$links" ] || [ "$links" = '[]' ]; then printf '%s\n' "$1"; return 0; fi
+  use="$(cu_records "$days" | cu_report "$days" 100000 "" "" | jq -c '.sessions')" || use='[]'
+  jq -c --slurpfile l <(printf '%s' "$links") --slurpfile u <(printf '%s' "${use:-[]}") '
+    def r2: . * 100 | round / 100;
+    ($u[0] | map({key: .session, value: .}) | from_entries) as $use
+    | ($l[0] | group_by(.s) | map(select($use[.[0].s] != null) | length as $n | .[] | {k, s, usd: ($use[.s].usd | if . == null then null else . / $n end), tokens: ($use[.s].tokens / $n)})) as $parts
+    | ($parts | group_by(.k) | map({key: .[0].k, value: {usd: (if any(.usd == null) then null else (map(.usd) | add) end),
+        tokens: (map(.tokens) | add | round), sessions: length}}) | from_entries) as $by
+    | .list |= map(. + {claude: ($by["\(.repo | ascii_downcase)#\(.number)"] | if . == null then null else .usd |= (if . == null then null else r2 end) end)})
+    | [.list[].claude | values] as $c
+    | if ($c | length) == 0 then . else .claude = {pullRequests: ($c | length), tokens: ($c | map(.tokens) | add),
+        usd: (if any($c[]; .usd == null) then null else ($c | map(.usd) | add | r2) end)} end' <<<"$1"
 }
 
 # Who counts as an agent: the same defaults as integrations/digest/classify.sh.
@@ -109,8 +137,12 @@ cpp_by_author() {
 cpp_print_pr() {
   jq -r 'def money: if . == null then "" else " · $\(. * 100 | round / 100)" end;
     def s($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
+    def cents: (. * 100 | round) as $c | "$\($c / 100 | floor).\($c % 100 | tostring | if length < 2 then "0" + . else . end)";
     (if .days == 1 then "last day" else "last \(.days) days" end) as $span
     | .list[] | "\(.repo)#\(.number)  \(.title)",
+      (if (.claude.usd // null) != null then
+         "  This change cost about \(.claude.usd | cents) of Claude (\(s(.claude.sessions; "session"))) and \(if .usd == null then "\(.minutes) build minutes" else "\(.usd | cents) of builds" end)."
+       else empty end),
       "  \(s(.builds; "build")), \(.failedBuilds) failed, \(.minutes) min\(.usd | money) (\($span))\(if .author then ", author: \(.author)" else "" end)",
       (.detail[] | "  \(.at | .[0:16] | sub("T"; " ")) UTC  \(.project)  \(.seconds / 60 * 100 | round / 100) min build"
         + (if .sharedBy > 1 then ", shared by \(.sharedBy) pull requests: \(.minutes) min" else "" end) + (.usd | money)
@@ -130,12 +162,14 @@ cpp_print() {
   fi
   jq -r '
     def money: if . == null then "" else " · $\(. * 100 | round / 100)" end;
+    def claude: if (.usd // null) == null then "" else " · Claude about $\(.usd)" end;
     "Builds behind \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), \(if .days == 1 then "last day" else "last \(.days) days" end): \(.minutes) min\(.usd | money)",
     "  per pull request: \(.perPullRequest.minutes) min\(.perPullRequest.usd | money)",
     ((.byAuthor // [])[] | "  \({agent: "by agents", human: "by people", unknown: "author unknown"}[.author]): \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), \(.minutes) min\(if .share == null then "" else " (\(.share)%)" end)\(.usd | money)"),
+    (if (.claude.usd // null) != null then "  Claude, sessions on this Mac: about $\(.claude.usd) for \(.claude.pullRequests) of them (an estimate at API list prices)" else empty end),
     (if .withoutPullRequest.builds > 0 then "  builds that name no pull request: \(.withoutPullRequest.builds), \(.withoutPullRequest.minutes) min" else empty end),
     "",
-    (.list[] | "  \(.repo)#\(.number)  \(.minutes) min\(.usd | money)  \(.builds) build\(if .builds == 1 then "" else "s" end)\(if .failedBuilds > 0 then " (\(.failedBuilds) failed)" else "" end)  \(.title)"),
+    (.list[] | "  \(.repo)#\(.number)  \(.minutes) min\(.usd | money)  \(.builds) build\(if .builds == 1 then "" else "s" end)\(if .failedBuilds > 0 then " (\(.failedBuilds) failed)" else "" end)  \(.title)\(.claude // {} | claude)"),
     (if .priced | not then "", "No price of a build minute is set: deploys price set vercel 0.008 (or DEPLOYS_VERCEL_USD_PER_MIN)." else empty end)' <<<"$w"
 }
 
@@ -158,8 +192,10 @@ x_cost_per_pr_main() {
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   [ -z "$pr" ] || top=0
   jf="$(journal_all_file)"
-  w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$([ "$by" = 1 ] && echo 0 || echo "$top")" "${pr:-0}")" || w=""
+  w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" 0 "${pr:-0}")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."
+  w="$(cpp_claude "$w" "$days")" || die "Could not read the Claude Code transcripts."
+  [ "$by" = 1 ] || [ "$top" = 0 ] || w="$(jq -c --argjson top "$top" '.list |= .[0:$top]' <<<"$w")"
   if [ "$by" = 1 ]; then
     command -v gh >/dev/null 2>&1 || die "--by-author asks GitHub who wrote each pull request: gh is missing (brew install gh)."
     w="$(cpp_by_author "$w" | jq -c --argjson top "$top" 'if $top > 0 then .list |= .[0:$top] else . end')" || w=""

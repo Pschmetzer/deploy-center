@@ -1,0 +1,1 @@
+- `deploys cost-per-pr` also shows what Claude cost: the sessions on this Mac that linked a pull request, at API list prices, e.g. "This change cost about $4.00 of Claude and $0.60 of builds".

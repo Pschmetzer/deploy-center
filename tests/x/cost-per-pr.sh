@@ -4,6 +4,7 @@
 set +e
 export DEPLOYS_NOW=1790000000   # 2026-09-21T14:13:20Z
 unset DEPLOYS_VERCEL_USD_PER_MIN DEPLOYS_RENDER_USD_PER_MIN
+export DEPLOYS_CLAUDE_PROJECTS="$tmp/transcripts" DEPLOYS_CLAUDE_USAGE_NOW="$DEPLOYS_NOW"   # none until the Claude part below
 cat > "$DEPLOYS_JOURNAL" <<'J'
 {"at":"2026-09-10T10:00:00Z","platform":"Vercel","name":"shop","result":"other","detail":"Started","repo":"acme/shop","prs":[{"n":41,"title":"Tax fix"},{"n":42,"title":"Cart"}]}
 {"at":"2026-09-10T10:05:00Z","platform":"Vercel","name":"shop","result":"live","seconds":240}
@@ -73,5 +74,20 @@ expect "--by-author: a gh that hangs is stopped" "$(DEPLOYS_CLI_TIMEOUT=1 seven 
 has "--by-author: text" "$(by)" "by agents: 2 pull requests, 7 min (41%) · \$0.07"
 expect "without --by-author nothing is asked" "$(cli cost-per-pr --json | jq -c 'has("byAuthor")')" "false"
 expect "the agent lists are those of integrations/digest/classify.sh" "$(grep -o "^CPP_AGENT_[A-Z]*='.*" lib/x-cost-per-pr.sh | sed 's/^CPP_//')" "$(grep -o "^DEFAULT_AGENT_[A-Z]*='.*" integrations/digest/classify.sh | sed 's/^DEFAULT_//')"
+# Claude: two sessions on this Mac; s1 ($10 of output tokens) linked #41 and #42, s2 ($1) linked #42 alone.
+mkdir -p "$DEPLOYS_CLAUDE_PROJECTS/w"
+tx() {  # tx <session> <output tokens> <pr number>...
+  local s="$1" o="$2" n; shift 2
+  printf '{"type":"assistant","sessionId":"%s","timestamp":"2026-09-10T09:00:00Z","cwd":"/w/shop","message":{"id":"m-%s","model":"claude-sonnet-5-5","usage":{"input_tokens":0,"output_tokens":%s}}}\n' "$s" "$s" "$o"
+  for n in "$@"; do printf '{"type":"pr-link","sessionId":"%s","prRepository":"Acme/Shop","prNumber":%s,"timestamp":"2026-09-10T09:30:00Z"}\n' "$s" "$n"; done
+}
+tx s1 1000000 41 42 > "$DEPLOYS_CLAUDE_PROJECTS/w/s1.jsonl"; tx s2 100000 42 > "$DEPLOYS_CLAUDE_PROJECTS/w/s2.jsonl"
+j="$(cli cost-per-pr --top 0 --json)"
+expect "Claude: split over the pull requests a session linked" "$(jq -c '[.list[] | [.number, .claude.usd, .claude.sessions]]' <<<"$j")" '[[7,null,null],[42,6,2],[41,5,1]]'
+expect "Claude: the sum" "$(jq -c '[.claude.pullRequests, .claude.usd]' <<<"$j")" '[2,11]'
+has "Claude: the sentence in plain words" "$(cli cost-per-pr --pr 42)" "This change cost about \$6.00 of Claude (2 sessions) and \$0.05 of builds."
+o="$(cli cost-per-pr)"
+has "Claude: on the list" "$o" "Cart · Claude about \$6"
+has "Claude: the sum in words" "$o" "about \$11 for 2 of them"
 has "more lists it" "$(cli more)" "cost-per-pr"
 exit "$fails"
