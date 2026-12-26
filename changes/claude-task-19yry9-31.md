@@ -1,0 +1,1 @@
+- Mac app: when deleting old worktrees fails, the reason stays on screen instead of vanishing with the new look right after.
