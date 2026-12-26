@@ -1751,6 +1751,7 @@ writeFileSync(calls, "");
 r = await s.call("deploys_state_add", { project: "app-web", section: "error", text: "error TS2322 in cart.ts", fix: "typed the total", pr: 12, commit: "abcdef1" });
 check("state add: one line, marked as a session's, no question to the human", !r.error && /(^|\n)state app-web add error session: error TS2322 in cart\.ts --fix typed the total --pr 12 --commit abcdef1 --json$/.test(callLog().trim()) && s.asked.length === askedBefore, r.text + callLog());
 writeFileSync(calls, "");
+writeFileSync(calls, "");
 for (const [args, why] of [[{ project: "app-web", section: "rule", text: "x", pr: 3 }, "a pr outside section error"], [{ project: "app-web", section: "rule", text: "a \u202eb" }, "direction characters"],
   [{ project: "app-web", section: "boss", text: "x" }, "an unknown section"], [{ project: "--all", section: "log", text: "x" }, "a project like an option"]]) {
   r = await s.call("deploys_state_add", args);
@@ -1768,6 +1769,13 @@ for (const [args, why] of [[{ repo: "me/app", check: "tests", ok: true }, "neith
   [{ repo: "me/app", branch: "a/../b", check: "tests" }, "a branch with .."], [{ repo: "me/app", pr: 1, check: "merge" }, "an unknown check"]]) {
   r = await s.call("deploys_worklog_add", args);
   check(`worklog add: ${why} is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
+for (const [answer, sent] of [[{ action: "decline" }, false], [{ action: "accept", content: { confirm: true } }, true]]) {
+  ctlAnswer = answer;
+  writeFileSync(calls, "");
+  r = await s.call("deploys_state_add", { project: "app-web", section: "rule", text: "never deploy on Fridays" });
+  check(`state add: a rule is ${sent ? "written after the human's yes" : "not written without it"}`,
+    r.error !== sent && /state app-web add rule session: never/.test(callLog()) === sent && /never deploy on Fridays/.test(s.asked.at(-1)?.message ?? ""), r.text + callLog());
 }
 rmSync(join(dirname(calls), "grow.n"), { force: true });
 r = await s.call("deploys_control_abort", { session: "s1-abcd" });
