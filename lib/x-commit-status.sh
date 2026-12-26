@@ -7,6 +7,7 @@
 # x-command: commit-status | the status "deploy-center/live" on the commit the newest deploy took live (only with --yes) | deploys commit-status <project> [--context <name>] [--yes]
 
 x_commit_status_main() {
+  [ "${json:-0}" != 1 ] || die_usage "commit-status has no --json output: run it without --json."
   local p="" ctx="deploy-center/live" yes=0 l repo sha full platform
   while [ "$#" -gt 0 ]; do
     case "$1" in

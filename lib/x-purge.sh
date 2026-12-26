@@ -9,6 +9,7 @@
 # x-command: purge | empty a Vercel project's CDN and Data cache without a deploy | deploys purge <project> [--type cdn|data] [--yes]
 
 x_purge_main() {
+  [ "${json:-0}" != 1 ] || die_usage "purge has no --json output: run it without --json."
   local p="" type="" yes="" team args=()
   local usage="Usage: deploys purge <project> [--type cdn|data] [--yes]"
   while [ "$#" -gt 0 ]; do
