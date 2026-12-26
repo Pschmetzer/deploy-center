@@ -803,19 +803,32 @@
         }
       }
     },
+    "freezeHolidays": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["holidays"],
+      "description": "Every public holiday there is a freeze of that whole day (deploys holidays lists them).",
+      "properties": {
+        "holidays": {
+          "type": "string",
+          "pattern": "^([Dd][Ee](-([Bb][WwYyEeBb]|[Hh][BbHhEe]|[Mm][Vv]|[Nn][IiWw]|[Rr][Pp]|[Ss][LlNnTtHh]|[Tt][Hh]))?|[Aa][Tt]|[Cc][Hh]|[Uu][Ss])$",
+          "description": "DE (nationwide), DE-<Land> such as DE-BY, AT, CH or US."
+        },
+        "reason": { "type": "string", "description": "Shown in place of the holiday's name." },
+        "tz": { "type": "string", "description": "The time zone of the day (default UTC)." }
+      }
+    },
+    "freezeEntry": {
+      "oneOf": [
+        { "$ref": "#/$defs/freezeOne" },
+        { "$ref": "#/$defs/freezeHolidays" }
+      ]
+    },
     "freeze": {
       "description": "Closed spans of days without production deploys: {from, to, reason}. A list adds up, and no other file or Mac lifts one.",
       "oneOf": [
-        {
-          "$ref": "#/$defs/freezeOne"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/freezeOne"
-          },
-          "minItems": 1
-        }
+        { "$ref": "#/$defs/freezeEntry" },
+        { "type": "array", "items": { "$ref": "#/$defs/freezeEntry" }, "minItems": 1 }
       ]
     },
     "approvalsValidHours": {

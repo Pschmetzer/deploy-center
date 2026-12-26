@@ -1,0 +1,1 @@
+- Mac app: when saving a prompt block or a task fails (Settings > Tasks), the editor stays open with your text and says why.

@@ -1,0 +1,29 @@
+{
+  "files": {
+    "central": {
+      "approvals": 2,
+      "dismissStale": true,
+      "observers": ["dev-watcher"],
+      "freeze": { "from": "2030-12-20", "to": "2030-12-31", "reason": "company freeze" },
+      "projects": { "shop-web": { "approvals": 1, "freeze": { "from": "2030-06-01", "to": "2030-06-02", "reason": "launch" } } },
+      "ignored": ["shop-sandbox"]
+    },
+    "repo": {
+      "approvals": 3,
+      "freeze": { "from": "2030-03-01", "to": "2030-03-02", "reason": "repo freeze" },
+      "projects": { "shop-web": { "approvals": 0 } }
+    }
+  },
+  "cases": [
+    { "name": "central: the project's entry wins over its defaults, freezes add up", "central": true, "project": "shop-web",
+      "approvals": 1, "dismissStale": true, "ignored": false, "freezes": ["company freeze", "launch"], "observers": ["dev-watcher"] },
+    { "name": "central: a project it does not name gets its defaults, not the repo file's", "central": true, "project": "shop-api",
+      "approvals": 2, "dismissStale": true, "ignored": false, "freezes": ["company freeze"], "observers": ["dev-watcher"] },
+    { "name": "central: its ignored list counts", "central": true, "project": "shop-sandbox",
+      "approvals": 2, "dismissStale": true, "ignored": true, "freezes": ["company freeze"], "observers": ["dev-watcher"] },
+    { "name": "no central repo: the project repo's file", "central": false, "project": "shop-web",
+      "approvals": 0, "dismissStale": false, "ignored": false, "freezes": ["repo freeze"], "observers": [] },
+    { "name": "no central repo: an unnamed project gets the repo file's defaults", "central": false, "project": "shop-api",
+      "approvals": 3, "dismissStale": false, "ignored": false, "freezes": ["repo freeze"], "observers": [] }
+  ]
+}
