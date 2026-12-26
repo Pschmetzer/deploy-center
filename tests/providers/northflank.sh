@@ -176,5 +176,8 @@ expect "json: a custom domain first, else the code.run address; no public web po
   "$(northflank_json 2>/dev/null | jq -c 'map({(.name): .url}) | add | [.alpha, .beta, .gamma]')" '["https://app.example.com","https://p01--beta--demo--abc.code.run",null]'
 expect "json: ports that cannot be read say so" \
   "$(northflank_json 2>/dev/null | jq -c '.[] | select(.name == "delta") | [.url, .fetchWarn]')" '[null,"public domains could not be read"]'
+# An unclear failure says it may have started once, not twice (start_post prints it; the message must not repeat it).
+rm -rf "$DEPLOYS_CONFIG/locks"; msg="$( (CURLFAIL_WRITES=502 northflank_deploy_json demo/alpha) 2>&1 )"
+expect "deploy: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
 echo
 [ "$fails" = 0 ] && echo "All Northflank tests passed." || { echo "$fails failed."; exit 1; }

@@ -136,5 +136,8 @@ out="$(cli deploy-json nope)"
 expect "cli deploy-json: an unknown name fails, nothing sent" "$?:$(grep -c '^curl POST' "$CALLS")" "1:0"
 has "cli deploy-json: and says so" "$out" 'No Koyeb service named "nope"'
 
+# An unclear failure says it may have started once, not twice (start_post prints it; the message must not repeat it).
+rm -rf "$DEPLOYS_CONFIG/locks"; msg="$( (CURLFAIL_WRITES=502 koyeb_deploy_json svc-alpha) 2>&1 )"
+expect "deploy: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
 echo
 [ "$fails" = 0 ] && echo "All Koyeb tests passed." || { echo "$fails failed."; exit 1; }

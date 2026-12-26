@@ -48,5 +48,8 @@ has "a 401 names the fix" "$( (CURLSTUB=401 clevercloud_json) 2>&1 )" "check CC_
 has "an application of no owner is said" "$( (clevercloud_url app_nope) 2>&1 )" "no application app_nope"
 expect "set-key: a refused token is not saved" "$(: > "$CALLS"; echo bad_token | ( CURLSTUB=401 clevercloud_set_key ) >/dev/null 2>&1; echo $?:"$(grep -c 'security -i' "$CALLS")")" "1:0"
 
+# An unclear failure says it may have started once, not twice (start_post prints it; the message must not repeat it).
+rm -rf "$DEPLOYS_CONFIG/locks"; msg="$( (CURLFAIL_WRITES=502 clevercloud_deploy_json app_alpha) 2>&1 )"
+expect "deploy: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
 echo
 [ "$fails" = 0 ] && echo "All Clever Cloud tests passed." || { echo "$fails failed."; exit 1; }

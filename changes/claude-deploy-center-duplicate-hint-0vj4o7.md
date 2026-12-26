@@ -1,0 +1,1 @@
+- A redeploy or rollback that fails without a clear answer says "It may have started anyway" only once on Cloud Run, Koyeb, Northflank, Platform.sh, Scalingo and Clever Cloud.

@@ -82,5 +82,10 @@ expect "a bad id never reaches the API" "$(: > "$CALLS"; (cloudrun_deploy_json '
 expect "a bad region is refused" "$(CLOUDRUN_REGIONS='x/y' cloudrun_services 2>&1 | grep -c 'is not a region')" "1"
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 cloudrun_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
+# An unclear failure says it may have started once, not twice (start_post prints it; the message must not repeat it).
+rm -rf "$DEPLOYS_CONFIG/locks"; msg="$( (CURLFAIL_WRITES=502 cloudrun_deploy_json alpha.europe-west1) 2>&1 )"
+expect "deploy: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
+rm -rf "$DEPLOYS_CONFIG/locks"; msg="$( (CURLFAIL_WRITES=502 cloudrun_rollback alpha.europe-west1) 2>&1 )"
+expect "rollback: the may-have-started hint appears once" "$(printf '%s\n' "$msg" | grep -o 'may have started anyway' | grep -c .)" "1"
 echo
 [ "$fails" = 0 ] && echo "All Cloud Run tests passed." || { echo "$fails failed."; exit 1; }

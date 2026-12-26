@@ -262,7 +262,7 @@ koyeb_deploy_json() {
   printf '%s' "$out" | jq -e '.service.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Koyeb answered without a service for $id"; }
   echo "Koyeb: redeploying the service as it is defined (a pinned commit or image is built again, not your newest code)" >&2
   if ! out="$(start_post koyeb_call POST "/services/$id/redeploy" '{}' 2>&1)"; then
-    start_unlock "$lock"; die "Koyeb: redeploying $id failed: $out $(start_note "$out")"
+    start_unlock "$lock"; die "Koyeb: redeploying $id failed: $out"
   fi
   printf '%s' "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || { die "Koyeb answered without a deployment for the redeploy of $id"; }
   printf '%s' "$out" | jq -c "$KOYEB_JQ"'.deployment | {id:.id, url:null, state:(.status // "PENDING"), phase:((.status // "PENDING") | phase)}'
