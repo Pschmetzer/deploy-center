@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { capsOf, deployCenterURL, history, rollbackDry } from "./deploys";
-import { historyLine, rollbackDryLine, rollbackPreview } from "./text";
+import { historyLine, rollbackDryLine, rollbackPreview, rollbackTargetArg } from "./text";
 import { ErrorView, confirmAndRollback, errorMessage } from "./ui";
 
 // What a rollback of one project would do: the CLI's own answer where the platform names it
@@ -14,7 +14,9 @@ export function Preview(props: { name: string; platform: string; projectRef: str
   const { data: caps } = usePromise(capsOf, [props.platform]);
   const recent = hist.data?.data ?? [];
   const { current, target } = rollbackPreview(recent);
-  const named = dry.data?.known ? dry.data : null;
+  // Named only when the rollback can be told to go exactly there.
+  const arg = dry.data ? rollbackTargetArg(props.platform, dry.data) : null;
+  const named = arg ? dry.data : null;
   const targetText = named ? rollbackDryLine(named) : target ? historyLine(target) : "";
   const refresh = () => {
     hist.revalidate();
@@ -36,6 +38,7 @@ export function Preview(props: { name: string; platform: string; projectRef: str
               { name: props.name, platform: props.platform, projectRef: props.projectRef },
               targetText,
               refresh,
+              arg,
             )
           }
         />

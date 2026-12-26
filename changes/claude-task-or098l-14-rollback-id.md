@@ -1,0 +1,1 @@
+- VS Code and Raycast: a rollback now goes to exactly the deploy the confirmation named, also when another deploy lands before the click.

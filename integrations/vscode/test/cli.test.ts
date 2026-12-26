@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
+import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, rollbackArgs, rollbackTargetArg, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
 import { summarize } from "../src/model";
 import { scopeProjects } from "../src/repo";
 
@@ -218,6 +218,14 @@ test("rollback --dry-run is only for a CLI whose help names it", () => {
   assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>]   production back\n  deploys deploy <p> [--dry-run]"), false);
   assert.equal(helpHasRollbackDry(""), false);
   assert.deepEqual(rollbackDryArgs({ ref: "vercel:web" }), ["rollback", "vercel:web", "--dry-run", "--json"]);
+});
+
+test("rollback takes the target the dry run named: the id, on Coolify the commit", () => {
+  const d = parseRollbackDry('{"known":true,"started":false,"target":{"id":"d1","sha":"abc1234"}}')!;
+  assert.deepEqual(rollbackArgs({ platform: "vercel", name: "web" }, rollbackTargetArg("vercel", d)), ["vercel", "rollback", "web", "d1", "--yes"]);
+  assert.equal(rollbackTargetArg("coolify", d), "abc1234");
+  assert.equal(rollbackTargetArg("vercel", { ...d, id: "--dry-run" }), null);
+  assert.deepEqual(rollbackArgs({ platform: "vercel", name: "web" }, null), ["vercel", "rollback", "web", "--yes"]);
 });
 
 test("parseRollbackDry: only an answer that says nothing started", () => {

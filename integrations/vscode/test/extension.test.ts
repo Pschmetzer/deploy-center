@@ -246,6 +246,8 @@ test("rollback: asked first; the CLI's reason when it cannot", async () => {
   await c.rollback(project(c, "app-web"));
   assert.match(said("warning")[1], /Roll back app-web on Vercel\?/);
   assert.deepEqual(said("info"), ["app-web: rolled back to dpl_0 (READY)"]);
+  // The deploy the dialog named goes along: another one landing in between cannot change where it goes.
+  assert.match(cliCalls(), /vercel\nrollback\napp-web\ndpl_old\n--yes/);
   vs.answers.warning.push("Roll back");
   await c.rollback(project(c, "api"));
   assert.deepEqual(said("error"), ["api: no earlier deploy of api"]);

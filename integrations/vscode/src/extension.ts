@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadApprovals, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, capsOf, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadApprovals, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, capsOf, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, rollbackTargetArg, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
@@ -785,26 +785,27 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     try { await this.rollbackOne(run, p); } finally { this.rolling.delete(key); }
   }
 
-  /** The line of the confirmation that names the target, from the CLI's dry run; "" when it does not say. */
-  private async rollbackTarget(run: Runner, p: Project): Promise<string> {
+  /** The target from the CLI's dry run: the line of the confirmation and the argument for the rollback; null when it does not say. */
+  private async rollbackTarget(run: Runner, p: Project): Promise<{ line: string; arg: string } | null> {
     await this.loadCapsOnce();
-    if (!this.rollbackDry) return "";
+    if (!this.rollbackDry) return null;
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the deploys of {0}…", p.name) },
       () => run(rollbackDryArgs(p), Math.min(cfg().timeoutMs, 30_000)));
     const d = r.code === 0 ? parseRollbackDry(r.stdout) : null;
-    if (!d?.known || !d.id) return "";
+    const arg = d ? rollbackTargetArg(p.platform, d) : null;
+    if (!d || !d.id || !arg) return null;
     const what = d.sha ? d.sha.slice(0, 7) : d.id;
-    return t("Goes back to: {0}", d.createdAt !== null ? `${what} · ${localTime(d.createdAt * 1000)}` : what);
+    return { line: t("Goes back to: {0}", d.createdAt !== null ? `${what} · ${localTime(d.createdAt * 1000)}` : what), arg };
   }
 
   private async rollbackOne(run: Runner, p: Project): Promise<void> {
     const target = await this.rollbackTarget(run, p);
     const go = t("Roll back");
     const ok = await vscode.window.showWarningMessage(t("Roll back {0} on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: [t("Production goes back to the deploy before the current one. The site changes at once."), target].filter(Boolean).join("\n") }, go);
+      { modal: true, detail: [t("Production goes back to the deploy before the current one. The site changes at once."), target?.line].filter(Boolean).join("\n") }, go);
     if (ok !== go) return;
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Rolling back {0}…", p.name) },
-      () => run(rollbackArgs(p), DEPLOY_TIMEOUT_MS));
+      () => run(rollbackArgs(p, target?.arg), DEPLOY_TIMEOUT_MS));
     const d = parseDeploy(r.stdout);
     // Exit 0 without an answer it can read: it most likely rolled back. Saying "failed" would
     // invite a second rollback, which goes back one more deploy.
