@@ -78,6 +78,7 @@ struct DeployConfirmSheet: View {
             .frame(maxHeight: 300)
             DeployWindowHint()
             EnvChangedConfirm(items: kept)
+            if atHead { EnvMissingHint(items: kept) }
             DeployChecklist(items: kept)
             ConfirmExtras(items: kept, atHead: atHead)
             if atHead, kept.count == 1, let one = kept.first, critical(one), ClaudeAI.enabled, ShipVerdict.auto {

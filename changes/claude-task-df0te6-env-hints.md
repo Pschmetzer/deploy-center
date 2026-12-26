@@ -1,0 +1,1 @@
+- Mac app: the deploy question says which variables the waiting code reads that production does not have ("STRIPE_KEY is missing in production"). A hint only, nothing is held back.
