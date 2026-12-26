@@ -768,7 +768,7 @@ deploys approval-wait [--hours 4] [--remind [--yes]] [--json]   # deploys that w
 deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them. Same check as tag-live
 deploys check-run shop [--name <name>] [--yes]       # a GitHub check run on the branch head: neutral "Not live, 3 commits waiting", green once live (earlier neutral ones too). Only a GitHub App may write checks: in Actions use its GITHUB_TOKEN with `checks: write`, elsewhere an installation token in GH_TOKEN; without --yes it only says what it would set
 deploys commit-status shop [--yes]       # the commit status "deploy-center/live" on the commit the newest deploy took live, for branch rules and tools that read statuses (--context to rename); without --yes only says what it would do
-deploys comment-next shop [--yes]        # before a deploy: "goes live with the next deploy" on each waiting pull request, once; without --yes only lists them
+deploys comment-next shop [--yes]        # before a deploy: "goes live with the next deploy" on each waiting pull request, once; without --yes only lists them; exit 1 when a comment failed
 deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names
 deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines in the runtime log; exit 1 over --max 5, exit 3 when the log could not be read after the first time (rolls back nothing)
 deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does

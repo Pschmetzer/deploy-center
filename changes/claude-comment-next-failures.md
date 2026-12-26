@@ -1,0 +1,1 @@
+- `deploys comment-next --yes` now counts and names the comments that failed and exits 1, instead of reporting success.

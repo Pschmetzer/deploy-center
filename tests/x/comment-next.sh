@@ -33,5 +33,12 @@ has "a damaged file is refused" "$(run shop --yes)" "could not be read"
 expect "damaged file left as it is" "$(cat "$CONFIG_DIR/comment-next.json")" "{broken"
 expect "damaged file: no comment" "$(grep -c '^gh api -X POST' "$tmp/gh.log")" "$n0"
 rm -f "$CONFIG_DIR/comment-next.json"
+gh() { case "$*" in *issues/9/*) return 1 ;; esac; }
+out="$(run shop --yes)"; expect "a failed comment: exit 1" "$?" "1"
+has "and it is counted and named" "$out" "1 of 2 comment(s) failed: #9."
+expect "the one that went through is remembered" "$(jq -c 'keys' "$CONFIG_DIR/comment-next.json")" '["acme/shop#7:vercel/shop"]'
+rm -f "$CONFIG_DIR/comment-next.json"
+gh() { return 1; }
+out="$(run shop --yes)"; expect "all failed: exit 1" "$?:$(grep -c '2 of 2 comment(s) failed' <<<"$out")" "1:1"
 run >/dev/null; expect "a project is needed" "$?" "2"
 exit "$fails"
