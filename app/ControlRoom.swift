@@ -9,6 +9,8 @@ struct ControlRoom: View {
     let changedProjects: Int
     /// Opens the build log of a failed row (the sheet belongs to the main window).
     var openLog: ((Item) -> Void)? = nil
+    /// Narrows the main window's list to the failed builds.
+    var showFailed: (() -> Void)? = nil
     @ObservedObject private var desktop = DesktopSessionsMonitor.shared
     @ObservedObject private var cloud = SessionsWatch.shared
     @ObservedObject private var prs = PRsWatch.shared
@@ -23,9 +25,6 @@ struct ControlRoom: View {
                 HStack(spacing: 6) {
                     Image(systemName: "square.grid.2x2.fill").foregroundStyle(.tint).accessibilityHidden(true)
                     Text(L("Control room", "Leitstand")).font(.callout.weight(.semibold))
-                    if today.attentionTotal > 0 {
-                        Text("· " + ControlRoomText.needLook(today.attentionTotal)).font(.callout).foregroundStyle(Color.warningText)
-                    }
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.secondary)
                 }
@@ -34,6 +33,7 @@ struct ControlRoom: View {
             .buttonStyle(.plain)
             .accessibilityHint(L("Shows or hides the control room", "Zeigt oder verbirgt den Leitstand"))
             .accessibilityValue(open ? L("shown", "eingeblendet") : L("hidden", "ausgeblendet"))
+            breakdown(today.counts)
             if open {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 8) { tiles(today) }
@@ -44,6 +44,21 @@ struct ControlRoom: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+
+    /// What needs a look, one button per kind, each leading to where those are.
+    @ViewBuilder private func breakdown(_ counts: DeploySnapshot.Today.Counts?) -> some View {
+        let parts = counts.map(ControlRoomText.parts) ?? []
+        if !parts.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 2) {
+                ForEach(parts) { p in
+                    Button {
+                        if let window = ControlRoomText.window(p.kind) { openWindow(id: window) } else { showFailed?() }
+                    } label: { Text(p.text).font(.callout).lineLimit(1) }
+                        .buttonStyle(.link).foregroundStyle(Color.warningText)
+                }
+            }
+        }
     }
 
     @ViewBuilder private func tiles(_ t: DeploySnapshot.Today) -> some View {
@@ -153,9 +168,26 @@ enum ControlRoomText {
                                commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0, since: i.lastAt, message: nil)
     }
 
-    /// The heading counts every kind of row (failed builds and conflicts too), so it does not say "waiting on you" as the tile does.
-    static func needLook(_ n: Int) -> String {
-        n == 1 ? L("1 needs a look", "1 braucht einen Blick") : L("\(n) need a look", "\(n) brauchen einen Blick")
+    /// One number of the heading; `kind` says where it leads (`window`).
+    struct Part: Equatable, Identifiable {
+        let id: String
+        let kind: DeploySnapshot.Today.Item.Kind
+        let text: String
+    }
+
+    /// The heading's numbers, only those above zero.
+    static func parts(_ c: DeploySnapshot.Today.Counts) -> [Part] {
+        var out: [Part] = []
+        func add(_ id: String, _ kind: DeploySnapshot.Today.Item.Kind, _ n: Int, _ one: String, _ many: String) {
+            if n > 0 { out.append(Part(id: id, kind: kind, text: n == 1 ? one : many)) }
+        }
+        add("failed", .failed, c.failed, L("1 build failed", "1 Build rot"), L("\(c.failed) builds failed", "\(c.failed) Builds rot"))
+        add("mac", .mac, c.mac, L("Mac is overloaded", "Mac ist überlastet"), L("Mac is overloaded", "Mac ist überlastet"))
+        add("conflicts", .conflict, c.conflicts, L("1 conflict", "1 Konflikt"), L("\(c.conflicts) conflicts", "\(c.conflicts) Konflikte"))
+        add("waiting", .waiting, c.waiting, L("1 session waits on you", "1 Sitzung wartet auf dich"), L("\(c.waiting) sessions wait on you", "\(c.waiting) Sitzungen warten auf dich"))
+        add("stopped", .stopped, c.stopped, L("1 session stopped", "1 Sitzung steht"), L("\(c.stopped) sessions stopped", "\(c.stopped) Sitzungen stehen"))
+        add("old", .stopped, c.old, L("1 stopped over 7 days", "1 steht seit über 7 Tagen"), L("\(c.old) stopped over 7 days", "\(c.old) stehen seit über 7 Tagen"))
+        return out
     }
 
     /// Under the list: what is not shown, and how many of the stopped sessions are among it. nil when all is shown.

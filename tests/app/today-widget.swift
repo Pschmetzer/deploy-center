@@ -164,7 +164,18 @@ func suite_today() {
     expect("control room: the rest and the stopped ones in it", ControlRoomText.more(both) ?? "",
            L("and 3 more", "und 3 weitere") + L(" · +1 stopped", " · +1 stehen geblieben"))
     expect("control room: nothing hidden, no line", ControlRoomText.more(none) == nil, true)
-    expect("control room: the heading does not say waiting", ControlRoomText.needLook(2), L("2 need a look", "2 brauchen einen Blick"))
+    // The heading names what it is made of; sessions standing for over a week are counted apart.
+    expect("control room: the heading's parts", ControlRoomText.parts(.init(failed: 1, stopped: 2, old: 3, conflicts: 2)).map(\.text),
+           [L("1 build failed", "1 Build rot"), L("2 conflicts", "2 Konflikte"), L("2 sessions stopped", "2 Sitzungen stehen"), L("3 stopped over 7 days", "3 stehen seit über 7 Tagen")])
+    expect("control room: nothing to look at, no parts", ControlRoomText.parts(.init()).isEmpty, true)
+    let week = try! dec.decode(SessionsReport.self, from: Data("""
+    {"settings":{"prefix":"claude/","wait":30,"idle":45,"hours":24},"repos":["me/app"],"errors":[],
+     "summary":{"merged":0,"mergedLastHour":0,"open":0,"waiting":0,"stuck":2,"closed":0},
+     "sessions":[{"repo":"me/app","branch":"claude/a","state":"stuck","idleMinutes":90},{"repo":"me/app","branch":"claude/b","state":"stuck","idleMinutes":20000}]}
+    """.utf8))
+    let aged = TodaySummary.make(now: noon, calendar: cal, desktop: nil, cloud: week, prs: nil, level: "green", memory: nil,
+                                 journal: [], failed: [], demo: false, mask: { $0 })
+    expect("today: old standing sessions are counted apart", [aged.counts?.stopped ?? -1, aged.counts?.old ?? -1], [1, 1])
     // Only the line that needs a look is orange: a conflict or a waiting session does not color the main figure.
     expect("control room: waiting sessions color the detail", ControlRoomText.see(both).alert == .detail, true)
     expect("control room: no failed deploy, no color", ControlRoomText.ship(changed: 19, deploys: nil).alert == nil, true)
