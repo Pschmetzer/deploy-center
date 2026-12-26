@@ -2601,7 +2601,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
 - [rejected: App Attest braucht einen eigenen Server, der die Bestätigung prüft; Deploy Center hat keinen, das iPhone spricht direkt mit den Hosts] App-Integrität: App Attest? ⏭ braucht Server. [dc-task:2000677942]
-- Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung.
+- [rejected: kaum Nutzen gegen gezielte Angriffe, stört Entwicklung] Debugger-Erkennung. [dc-task:1437123894]
 - [x] Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). (`ClientGitHub.swift`)
 - [x] Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. (`ClientVercel.swift`)
 - [x] Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. (`KeyHealth.swift`)
@@ -2657,19 +2657,19 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Reine Logik Rechteprüfung unmittelbar vor dem POST (nicht nur beim Anzeigen). (`Roles.swift`)
 - [x] Test: Rechte entzogen zwischen Anzeige und Bestätigung
 - [x] Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter. (schon da: Abschnitt zu Rollen, „keine Zugriffskontrolle“)
-- Firmen-Kennzeichnung im App-Icon? ⏭ alternatives Icon für verwaltete Geräte (rotes Band)
+- [rejected: iOS meldet jeden Icon-Wechsel mit einem Systemdialog, ein verwaltetes Gerät bekäme ihn ungefragt; wer kennzeichnen will, verteilt einen eigenen Build] Firmen-Kennzeichnung im App-Icon. [dc-task:3002828208]
 - [x] Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`) (gab es schon: `allowDemoMode`)
 - [x] Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`) (gab es schon: `ManagedConfig.repoAllowed`)
 - [x] Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? (`TeamFile.swift`) (gab es schon: ohne `teamFileRepo` gilt die Repo-Datei)
-- CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). (`lib/team.sh`)
-- Tests für zentrale + Repo-Datei-Zusammenführung (bash und Swift, gleiche Fixtures).
+- [x] CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). (`lib/team.sh`) Status: PR [dc-task:0629372320]
+- [x] Tests für zentrale + Repo-Datei-Zusammenführung (bash und Swift, gleiche Fixtures). (`ios/Tests/fixtures/team/central-cases.json`) Status: PR [dc-task:1176726555]
 - [x] Roaming: Hintergrundabruf aus (Option). (`KeepAlive.swift`) (gab es schon: „Hintergrund-Prüfung nur im WLAN“)
 - [x] Team-weites API-Kontingent schonen: Hinweis, wenn dieses Gerät > 30 % des Limits nutzt. (`KeyHealth.swift`)
 - Audit-Log im Backup? Policy-Schalter (Standard: ja, damit Nachweis überlebt). (`AuditLog.swift`)
 - [x] Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend.
 - [x] Option „Commit-Texte nicht speichern“ (nur anzeigen, kein Cache). (`HistoryCache.swift`)
 - [x] Löschung (Art. 17): „Alles löschen“ (vorhanden teilweise) vollständig mit Bericht. (`Wipe.swift`)
-- Kinder-/Jugendschutz? ⏭ nicht relevant (Entwickler-Werkzeug).
+- [rejected: nicht relevant, ein Entwickler-Werkzeug] Kinder-/Jugendschutz. [dc-task:3420623837]
 - Einwilligung für Hintergrundabruf? ⏭ keine Datenübertragung an uns; iOS-Berechtigungen reichen.
 - [x] Anonymisierter Demo-Export für Support (Projektnamen ersetzt). (`DemoExtras.swift`)
 - [x] Test: Demo-Export enthält keinen echten Namen aus Fixture. (gab es schon: Status-Export mit verborgenen Namen, `integration-tests.swift`)
@@ -2680,16 +2680,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). (`lib/x-compliance.sh`)
 - [x] iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. (`AuditLog.swift`)
 - [x] iPhone zeigt Kontrollen-Status (vom Mac-Snapshot oder eigene Teile). (gab es schon: Seite „Regeln“ mit erfüllten Punkten je Profil)
-- Ausgabeformat CEF/LEEF? ⏭ JSON reicht für moderne SIEM; Doku zeigt Feldzuordnung.
+- [rejected: JSON reicht für moderne SIEM; docs/COMPLIANCE.md zeigt die Feldzuordnung] Ausgabeformat CEF/LEEF. [dc-task:3438096893]
 - iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. (`Asks.swift`)
 - [x] iPhone: Vermerk erfassen.
 - [x] iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). (`Asks.swift`)
-- Compliance-Abzeichen auf der Website? ⏭ keine Zertifizierung, kein Abzeichen.
+- [rejected: keine Zertifizierung, kein Abzeichen] Compliance-Abzeichen auf der Website. [dc-task:3462693118]
 - [x] Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`) (gab es schon: die Deploy-Frage hat dann keinen Bestätigen-Knopf und nennt `Freeze.banner`)
 - [x] Freeze-Countdown im Widget. (`widgets/`)
-- Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
-- Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
-- Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
+- [x] Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel. Status: PR [dc-task:0046318200]
+- [x] Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys. (im CLI: `deploys calendar --month`; eine Ansicht in der App ist nicht gebaut) Status: PR [dc-task:3215638440]
+- [x] Geplanten Deploy vom Handy abbrechen (Mac führt aus; die Rückleitung gibt es inzwischen über die gekoppelten Befehle: `deploy-at.list`, `deploy-at.cancel`, docs/REMOTE.md). Status: PR [dc-task:4169535111]
 - [x] Teamdatei `changeClasses` mit eigenen Schwellen. (`changeClasses: {maxFiles, maxLines}`; `deploys cab` und die iPhone-Freigaben, Status: PR, [dc-task:1945924187])
 - Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). (`Approvals.swift`)
 - Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. (`ProjectDetail.swift`)

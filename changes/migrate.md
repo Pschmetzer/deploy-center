@@ -1,0 +1,1 @@
+- `deploys migrate <project>`: a project's own database migration against production (Vercel: `vercel env run`), commands from `migrate.json`. Status and dry run first; `--yes` records a restore point, runs and checks health. Steps that delete data need `--allow-data-loss`. A deploy names pending migrations.

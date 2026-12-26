@@ -59,7 +59,7 @@ extension Store {
             guard var rows = items[p] else { continue }
             let ids = Swift.Set(SelectionSets.tickable(set, rows: rows, hidden: isHidden).map(\.id))
             var touched = false
-            for i in rows.indices where ids.contains(rows[i].id) { rows[i].selected = true; touched = true; ticked += 1 }
+            for i in rows.indices where ids.contains(rows[i].id) { rows[i].selected = true; rows[i].tickedByFix = false; touched = true; ticked += 1 }
             if touched { items[p] = rows }
         }
         return (ticked, max(0, set.keys.count - ticked))

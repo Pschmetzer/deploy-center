@@ -118,6 +118,12 @@ import ServiceManagement
         begin(.date(max(t, Date()).addingTimeInterval(TimeInterval(minutes * 60))))
     }
 
+    /// "2 h 0 min", "5 min": rounded up to whole minutes first, then split, so 1:59:59 is not "1 h 0 min".
+    nonisolated static func span(secondsLeft left: Int) -> String {
+        let minutes = (max(0, left) + 59) / 60
+        return minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(max(1, minutes)) min"
+    }
+
     /// "Unlimited", "1 h 20 min left (until 15:30)", "while Safari runs".
     var statusLine: String {
         guard on else { return L("Off", "Aus") }
@@ -131,8 +137,7 @@ import ServiceManagement
         case .date(let t):
             let left = max(0, Int(t.timeIntervalSince(now)))
             // Whole minutes, rounded up: `now` moves every 30 s, so a seconds countdown would jump.
-            let h = left / 3600, m = (left % 3600 + 59) / 60
-            let span = h > 0 ? "\(h) h \(m % 60) min" : "\(max(1, m)) min"
+            let span = Self.span(secondsLeft: left)
             let at = uiDate(t, date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)
             return L("\(span) left (until \(at))", "noch \(span) (bis \(at))")
         case .app(_, let n): return L("While \(n) runs", "Solange \(n) läuft")
