@@ -771,6 +771,9 @@ struct HubConversation: View {
                            "Diese Sitzung ruht in einem anderen Programm; eine Nachricht liest sie erst, wenn sie dort weiterläuft."))
                         .font(.caption).foregroundStyle(.secondary).padding(6)
                 }
+                SnippetBar(text: drafts.texts[s.id] ?? "") { reply in Task { _ = await hub.send(reply, to: s); await reload() } }
+                    .frame(maxWidth: ChatLook.width).padding(.horizontal, 24)
+                    .disabled(silent || hub.busy)
                 HubInput(key: s.id, text: drafts.text(s.id), prompt: L("Message", "Nachricht")) {
                     let t = drafts.texts[s.id] ?? ""
                     Task { if await hub.send(t, to: s) { drafts.sent(t, from: s.id) }; await reload() }

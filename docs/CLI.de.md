@@ -265,6 +265,7 @@ deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-l
 deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“); `deploy`, `plan` und `changed` zeigen ihn als Hinweis auf stderr, er sperrt nichts
+deploys snippets [list|add <Text>|remove <n>]   # eigene kurze Antworten an Claude-Code-Sitzungen (höchstens 10, je eine Zeile), mit einem Klick vom Mac und iPhone gesendet; in ~/.config/deploys/reply-snippets.json
 deploys new-deps <project> [--json]                  # neue npm-Pakete im wartenden Code, mit Lizenz und Alter (Exit 1: sehr neu, riskante Lizenz oder Lockfile ohne package.json-Änderung geändert)
 deploys affected <package>[@version] [--json]       # welche Live-Projekte ein npm-Paket enthalten: aufgelöste Versionen, direkt oder indirekt, aus dem npm- oder pnpm-Lockfile am Live-Commit (gh; Exit 1: gefunden, 3: nichts gefunden, aber ein Projekt nicht prüfbar)
 deploys build-machines [--json]                     # die Build-Maschine je Vercel-Projekt und parallele Builds on demand, teure Einstellungen markiert mit ihrer Einstellungsseite (nur lesen; die App markiert sie in der Kostenansicht)

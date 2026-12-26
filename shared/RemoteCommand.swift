@@ -24,6 +24,7 @@ public struct RemoteVerb: Equatable, Sendable {
         ("remote.journal", .read, []), ("diagnose", .read, []),
         ("why", .read, ["project"]), ("explain", .read, ["project"]), ("error-kind", .read, ["project"]), ("logs", .read, ["project", "lines"]),
         ("session.list", .session, []), ("session.show", .session, ["session"]), ("session.send", .session, ["session", "text"]),
+        ("snippets.list", .session, []),
         ("session.stop", .session, ["session"]), ("session.stopall", .session, []), ("talk.open", .session, ["key"]), ("talk.close", .session, []),
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),

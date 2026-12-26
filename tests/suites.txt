@@ -171,6 +171,7 @@ tests/x-ports-tests.sh tag:cli
 tests/cli-audit-batch-tests.sh tag:cli
 tests/x-mail-check-tests.sh tag:cli
 tests/x-memo-tests.sh tag:cli
+tests/x-snippets-tests.sh tag:cli
 tests/x-incident-timeline-tests.sh tag:cli
 tests/x-new-deps-tests.sh tag:cli
 tests/x-new-errors-tests.sh tag:cli

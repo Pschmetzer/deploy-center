@@ -1,0 +1,1 @@
+- Your own reply snippets: keep a reply to a Claude Code session once ("Yes, open a pull request.") and send it with one click from the Sessions window or the iPhone; `deploys snippets` lists, adds and removes them.

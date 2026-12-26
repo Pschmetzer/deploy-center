@@ -266,6 +266,7 @@ deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-l
 deploys price-radar [--days 30] [--json]   # has the host changed its prices? billed price per build minute against the one you set (exit 1: it differs)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so"); `deploy`, `plan` and `changed` show it as a hint on stderr, it blocks nothing
+deploys snippets [list|add <text>|remove <n>]   # your own short replies to Claude Code sessions (at most 10, one line each), sent with one click from the Mac and the iPhone; kept in ~/.config/deploys/reply-snippets.json
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
 deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
 deploys build-machines [--json]                     # the build machine of each Vercel project and on-demand concurrent builds, the costly settings marked with their settings page (reads only; the app marks them in the Costs sheet)

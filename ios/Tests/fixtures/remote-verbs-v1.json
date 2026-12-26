@@ -124,6 +124,11 @@
     ]
   },
   {
+    "verb": "snippets.list",
+    "class": "session",
+    "args": []
+  },
+  {
     "verb": "session.stop",
     "class": "session",
     "args": [
