@@ -1091,7 +1091,7 @@ final class Store: ObservableObject {
                   let at = list.firstIndex(where: { $0.id == item.id }) else { return }
             var row = n
             let o = list[at]
-            row.selected = o.selected && n.deployable
+            row.selected = o.selected && n.releasable
             row.tickedByFix = o.tickedByFix && row.selected
             if row.repo == nil, let linked = repoLinks[Self.key(row)] { row.repo = linked }
             if Self.keepsState(old: o, fresh: n) {
@@ -1262,7 +1262,7 @@ final class Store: ObservableObject {
             var n = n
             if n.repo == nil, let linked = repoLinks[Self.key(n)] { n.repo = linked }
             if let o = old[n.id] {
-                n.selected = o.selected && n.deployable
+                n.selected = o.selected && n.releasable
                 n.tickedByFix = o.tickedByFix && n.selected
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
@@ -1412,7 +1412,7 @@ final class Store: ObservableObject {
     func changedCount(_ p: Platform) -> Int { waiting(for: [p]).projects }
 
     func toggle(_ p: Platform, _ id: String) {
-        guard let i = items[p]?.firstIndex(where: { $0.id == id }), items[p]![i].deployable else { return }
+        guard let i = items[p]?.firstIndex(where: { $0.id == id }), items[p]![i].releasable else { return }
         items[p]![i].selected.toggle()
         heldFixTicks.remove(Self.key(items[p]![i]))
     }

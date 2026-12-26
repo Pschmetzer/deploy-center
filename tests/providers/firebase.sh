@@ -32,6 +32,7 @@ export FIREBASE_ACCESS_TOKEN="ya29.secret_token_123" FIREBASE_PROJECT=fixture-pr
 expect "meta: roll back yes, cancel and logs no" "$(firebase_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.rollback, .caps.cancel, .caps.logs, .caps.sha]')" '["firebase","FIREBASE_ACCESS_TOKEN",false,true,false,false,false]'
 j="$(firebase_json)"
 expect "json: phases from the version of the live release" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
+expect "json: nothingNewer unless a newer version was live before (alpha was rolled back)" "$(echo "$j" | jq -cS 'map({(.name): .nothingNewer}) | add')" '{"alpha":false,"beta":true,"delta":true,"gamma":true}'
 expect "json: url, dashboard, release type and the time of the release" "$(echo "$j" | jq -c '.[] | select(.name == "alpha") | [.url, .dashboardUrl, .releaseType, .lastAt, .lastMsg]')" '["https://alpha.web.app","https://console.firebase.google.com/project/fixture-project/hosting/sites/alpha","ROLLBACK",1772614800,"rollback"]'
 expect "json: a site that never released is neither failed nor changed" "$(echo "$j" | jq -c '.[] | select(.name == "delta") | [.phase, .lastAt, .fetchError]')" "[null,null,null]"
 : > "$CALLS"

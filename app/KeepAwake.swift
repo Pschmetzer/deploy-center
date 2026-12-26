@@ -96,6 +96,7 @@ import ServiceManagement
         }
         on = true
         d.set(true, forKey: K.on)
+        try? FileManager.default.removeItem(at: Self.offNote)   // an older "off" does not end this one
         apply()
     }
     func begin(minutes: Int) { begin(.date(Date().addingTimeInterval(TimeInterval(minutes * 60)))) }
@@ -181,9 +182,16 @@ import ServiceManagement
         }
     }
 
+    /// Written by `deploys mac awake off` (lib/x-mac.sh), also from the iPhone.
+    static var offNote: URL { QuitApps.configDir.appendingPathComponent("mac-awake-off") }
+
     private func step() {
         now = Date()
         guard on else { return }
+        if FileManager.default.fileExists(atPath: Self.offNote.path) {
+            try? FileManager.default.removeItem(at: Self.offNote)
+            end(); return
+        }
         if finished() { tellEnded(); end(); return }
         if let strain = Self.strain(onBattery: PollPace.onBattery, percent: Self.batteryPercent,
                                     thermal: ProcessInfo.processInfo.thermalState, lidClosed: Self.lidClosed) {

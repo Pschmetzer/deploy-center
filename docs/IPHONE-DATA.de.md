@@ -86,6 +86,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/orgs/{}/members/{}` | ob die Person eines Labels Mitglied ist (nur mit membersOnly) | - |
 | `GET` | api.github.com | `/orgs/{}` | 2FA-Pflicht und Basisrechte, unter „Org-Hygiene“ | - |
 | `GET` | api.github.com | `/orgs/{}/members` | Zahl der Mitglieder, Inhaber und Mitglieder ohne 2FA; wer der wartenden Autoren Mitglied ist | - |
+| `GET` | api.github.com | `/orgs/{}/teams/{}/members` | wer in einem GitHub-Team ist, für die Freigabeliste | - |
 | `GET` | api.github.com | `/orgs/{}/outside_collaborators` | Zahl der externen Mitarbeiter | - |
 | `GET` | api.github.com | `/orgs/{}/installations` | Zahl der installierten GitHub-Apps und derer mit allen Repositories | - |
 | `GET` | api.github.com | `/repos/{}/branches/{}` | ob der Produktionszweig geschützt ist, unter „Repository-Schutz“ | - |
