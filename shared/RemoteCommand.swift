@@ -19,7 +19,7 @@ public struct RemoteVerb: Equatable, Sendable {
     public let args: [String]
     public static let all: [RemoteVerb] = ([
         ("status", .read, []), ("list", .read, []), ("changed", .read, []), ("prs", .read, []), ("speed.status", .read, []),
-        ("freeze.status", .read, []), ("phone-feed", .read, []), ("jobs", .read, []),
+        ("freeze.status", .read, []), ("phone-feed", .read, []), ("jobs", .read, []), ("deploy-at.list", .read, []),
         ("doctor", .read, []), ("perf.status", .read, []), ("failing", .read, []), ("sim.status", .read, []), ("local-sessions", .read, []),
         ("remote.journal", .read, []), ("diagnose", .read, []),
         ("why", .read, ["project"]), ("explain", .read, ["project"]), ("error-kind", .read, ["project"]), ("logs", .read, ["project", "lines"]),
@@ -27,7 +27,7 @@ public struct RemoteVerb: Equatable, Sendable {
         ("session.stop", .session, ["session"]), ("session.stopall", .session, []), ("talk.open", .session, ["key"]), ("talk.close", .session, []),
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),
-        ("autofix.dismiss", .ops, ["platform", "project"]), ("jobs.set", .ops, ["name", "state"]),
+        ("autofix.dismiss", .ops, ["platform", "project"]), ("deploy-at.cancel", .ops, ["project"]), ("jobs.set", .ops, ["name", "state"]),
         ("shell.run", .shell, ["command"]),
         ("screen.open", .screen, []), ("screen.close", .screen, []),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),

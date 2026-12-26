@@ -27,6 +27,13 @@ In a monorepo the iPhone app first looks in the project's folder (Vercel's root 
 there is used **instead of** the root file on the phone, not on top of it. The CLI and the Mac app read the root file
 only. A central `teamFileRepo` (MDM) is read at its root only.
 
+**One file for every project (CLI).** Set `DEPLOYS_TEAM_FILE_REPO=owner/name`, or write just `owner/name` (the value alone) into the file
+`team-file-repo` in the config folder (the Mac app and scheduled jobs do not inherit your shell's variables; the variable
+wins over the file). Then only the root file of that repo counts, for every project, and no project repo's file is read:
+the same as the iPhone's managed `teamFileRepo`. Its entries under `projects` apply by name. If that repo cannot be read
+and there is no earlier good copy, or it has no file, or the value is not `owner/name`, a production deploy is refused
+(`--force "why"` goes past it, journaled).
+
 ```json
 {
   "$schema": "https://deploycenter.app/schema/deploy-center.schema.json",
@@ -77,6 +84,12 @@ after a deploy, deploy windows). This file only says what they are.
   { "from": "2026-11-27 15:00", "to": "2026-11-27 23:00", "reason": "Launch" }
 ]
 ```
+
+Public holidays need no dates: `{ "holidays": "DE-BY" }` closes every public holiday there, the whole day, from last
+year's to next year's (`deploys holidays` lists them). The value is `DE` (nationwide), `DE-<Land>`, `AT`, `CH` or `US`;
+The list is the one of `deploys holidays`: it leaves out local holidays (Augsburg's 8 August) and US
+observed days (Monday 5 July 2027), so add those as dated freezes. `reason` replaces the holiday's name and `tz` sets the zone of the day. A value that cannot be read closes all deploys on
+a Mac and is a problem of the file on the iPhone (so does a Deploy Center older than this key).
 
 `from` and `to` are both included: a date means the whole day, a date with `HH:MM` that minute, in `tz` (default UTC).
 At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
