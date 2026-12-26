@@ -255,7 +255,7 @@ function endTurn() {
   else active--;
 }
 
-async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue = true } = {}) {
+async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue = true, cap } = {}) {
   const bin = findDeploys();
   if (!bin) {
     if (process.env.DEPLOYS_BIN) {
@@ -265,22 +265,21 @@ async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue =
       "The deploys CLI was not found. Set DEPLOYS_BIN (DEPLOYS is not read here), put deploys on PATH, or install Deploy Center in /Applications or ~/Applications.",
     );
   }
-  if (!queue) return spawnDeploys(bin, args, timeoutMs, keep);
+  if (!queue) return spawnDeploys(bin, args, timeoutMs, keep, cap);
   if (!(await takeTurn(callSignal.getStore()))) return { code: null, timedOut: true, aborted: true, stdout: "", stderr: "", cut: 0 };
   try {
-    return await spawnDeploys(bin, args, timeoutMs, keep);
+    return await spawnDeploys(bin, args, timeoutMs, keep, cap);
   } finally {
     endTurn();
   }
 }
 
-function spawnDeploys(bin, args, timeoutMs, keep) {
+function spawnDeploys(bin, args, timeoutMs, keep, cap = 4 * MAX_OUTPUT + 65536) {
   return new Promise((resolve) => {
     // An argument array, no shell. Its own process group, so a timeout also stops the vercel,
     // gh or curl it started, which would otherwise keep the pipes open.
     const child = spawn(bin, args, { detached: true, stdio: ["ignore", "pipe", "pipe"], env: childEnv() });
     if (child.pid) running.add(child.pid);
-    const cap = 4 * MAX_OUTPUT + 65536;
     let stdout = "", stderr = "", timedOut = false, done = false, cut = 0, aborted = false;
     // Strings, not Buffers: a multi-byte character split across two chunks stays whole.
     child.stdout.setEncoding("utf8");
@@ -513,8 +512,10 @@ async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = true
 // Runs and parses JSON that the server itself works with (control and desktop sessions). The raw stdout, not
 // textOf's text: a trim note or an exit note would break the JSON. Too large or not valid: a ToolError that echoes
 // none of it (a parse error quotes the input, which may hold an unmasked command line). Scrubbed.
+// Read far past MAX_OUTPUT: a long list is parsed whole and then shortened by entries (fitAnswer), not refused.
+const JSON_READ_CAP = 8 * 1024 * 1024;
 async function jsonOf(args) {
-  const r = await runDeploys(args);
+  const r = await runDeploys(args, { cap: Math.max(JSON_READ_CAP, 4 * MAX_OUTPUT + 65536) });
   if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
   if (r.cut) throw new ToolError(`deploys ${args.join(" ")} printed more than this server reads; ask for less (DEPLOYS_MCP_MAX_OUTPUT).`);
   try {
@@ -640,6 +641,37 @@ async function codexLast(a = {}) {
   const fits = forms.find((x) => x.length <= MAX_OUTPUT);
   if (fits === undefined) throw new ToolError(`DEPLOYS_MCP_MAX_OUTPUT (${MAX_OUTPUT}) is too small even for the counts of this Codex scan; raise it.`);
   return fits;
+}
+
+// An answer longer than MAX_OUTPUT: every list in it keeps at most its first k entries (the largest k that
+// fits) and says how many were left out. Only for what goes to the model: the server itself works with whole lists.
+function fitAnswer(v, max = MAX_OUTPUT) {
+  const size = JSON.stringify(v).length;
+  if (size <= max) return v;
+  let omitted = 0;
+  const keep = (x, k) => {
+    if (Array.isArray(x)) {
+      omitted += Math.max(0, x.length - k);
+      return x.slice(0, k).map((y) => keep(y, k));
+    }
+    if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([key, y]) => [key, keep(y, k)]));
+    return x;
+  };
+  const cut = (k) => {
+    omitted = 0;
+    const out = keep(v, k);
+    const note = `${omitted} more left out to fit; ask for less (one project, fewer days) or raise DEPLOYS_MCP_MAX_OUTPUT.`;
+    return Array.isArray(out) ? { result: out, omitted, note } : { ...out, omitted, omittedNote: note };
+  };
+  let lo = 0, hi = size;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (JSON.stringify(cut(mid)).length <= max) lo = mid;
+    else hi = mid - 1;
+  }
+  const out = cut(lo);
+  if (JSON.stringify(out).length <= max) return out;
+  return { note: `The answer is ${size} characters of JSON, more than the ${max} this server returns; ask for less (DEPLOYS_MCP_MAX_OUTPUT).` };
 }
 
 function fitJson(list, args, max = MAX_OUTPUT) {
@@ -3468,7 +3500,7 @@ const tools = [
       "`to` is the deploy to go back to: 2 (the one before, the default) or more, or a commit prefix.",
     inputSchema: { type: "object", properties: { project: projectProp, to: { type: "string", pattern: "^([0-9]{1,4}|[0-9a-fA-F]{4,40})$", description: "Deploy number (1 = newest) or a commit prefix." } }, required: ["project"], additionalProperties: false },
     annotations: { title: "What a rollback takes out", ...READ },
-    run: async (a) => untrusted("pull request titles", JSON.stringify(await jsonOf(["rollback-prs", checkProject(a.project), ...(a.to ? ["--to", String(a.to)] : []), "--json"]))),
+    run: async (a) => untrusted("pull request titles", JSON.stringify(fitAnswer(await jsonOf(["rollback-prs", checkProject(a.project), ...(a.to ? ["--to", String(a.to)] : []), "--json"])))),
   },
   {
     name: "deploys_error_kind",
@@ -3477,7 +3509,7 @@ const tools = [
       "No model and no key; read-only. kind is null when no rule matches.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Kind of a build failure", ...READ },
-    run: async (a) => untrusted("a build log line", JSON.stringify(await jsonOf(["error-kind", checkProject(a.project), "--json"]))),
+    run: async (a) => untrusted("a build log line", JSON.stringify(fitAnswer(await jsonOf(["error-kind", checkProject(a.project), "--json"])))),
   },
   {
     name: "deploys_failing",
@@ -3752,7 +3784,7 @@ const tools = [
         l.push("--line", a.line.replace(/[\r\n]+/g, " "));
       }
       const off = a.offline === true ? ["--offline"] : [];
-      return untrusted("build log lines", JSON.stringify(await jsonOf(["recurring", checkProject(a.project), ...l, ...off, "--json"])));
+      return untrusted("build log lines", JSON.stringify(fitAnswer(await jsonOf(["recurring", checkProject(a.project), ...l, ...off, "--json"]))));
     },
   },
   {
@@ -5095,7 +5127,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     if (tool.json) {
       try {
         // Every JSON answer scrubbed once more here: journal notes, PR titles and session commands reach many tools.
-        const v = scrub(JSON.parse(text));
+        // deploys_video_show stays whole: deploys_video_write takes back the whole list, so a cut one would delete clips.
+        const v = tool.name === "deploys_video_show" ? scrub(JSON.parse(text)) : fitAnswer(scrub(JSON.parse(text)));
         const clean = JSON.stringify(v, null, text.trim().includes("\n") ? 2 : 0);
         return { content: [{ type: "text", text: clean }, ...note(clean)], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
       } catch {

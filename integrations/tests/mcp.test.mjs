@@ -1034,6 +1034,18 @@ r = await s.call("deploys_doctor");
 check("a CLI that does not answer times out", r.error && r.text.includes("did not finish") && Date.now() - t0 < 8000, r.text);
 s.stop();
 
+// A list too long for one answer (and longer than 4 × max + 64k): whole entries are left out and counted.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_BIG: "3000" });
+await s.init();
+r = await s.call("deploys_jobs");
+{
+  let big = {};
+  try { big = JSON.parse(r.text); } catch {}
+  check("a long list is shortened, not refused", !r.error && r.text.length <= 20000 && big.result?.[0]?.name === "job0" && big.result.length > 100 && big.omitted === 3001 - big.result.length &&
+    big.omittedNote === undefined && new RegExp(`^${big.omitted} more left out`).test(big.note) && r.structured?.omitted === big.omitted, r.text.slice(0, 300));
+}
+s.stop();
+
 // The journal's analyses in one tool: the CLI arguments per report, defaults, project only where it is taken.
 {
   s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });

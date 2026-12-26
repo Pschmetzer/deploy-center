@@ -1,0 +1,1 @@
+- MCP server: a JSON answer too long for one call is shortened (lists keep their first entries, with a count of what was left out) instead of costing many tokens or failing.
