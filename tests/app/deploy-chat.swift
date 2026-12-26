@@ -11,8 +11,6 @@ func suite_deploy_chat() {
     expect("chat: it stays on its account while there is room", C.order(all, current: "a"), ["a", "b"])
     expect("chat: a full account is left", C.order(all, current: "full"), ["b", "a"])
     expect("quota: all accounts together, one without a number left out", HubQuota.free([acc("a", 0.4), acc("b", 1.2), acc("c", nil)]).map { Int(($0 * 100).rounded()) }, 30)
-    let args = C.arguments(text: "--help", session: "s1", rules: "r")
-    expect("chat: a message that starts with a dash is no option", Array(args.suffix(2)), ["--", "--help"])
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), pic = dir.appendingPathComponent("a b.png").path
     defer { try? FileManager.default.removeItem(at: dir) }
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -27,18 +25,51 @@ func suite_deploy_chat() {
     let sentBlocks = (sent?["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
     expect("chat: the picture goes along, one that cannot be read is named", sentBlocks.map { $0["type"] as? String ?? "" } + [sentBlocks.last?["text"] as? String ?? ""],
            ["image", "text", "hi\n(This picture could not be read: /no/such.png)"])
-    expect("chat: with pictures the message comes over the standard input", Array(C.arguments(text: nil, session: "s1", rules: "r").suffix(2)), ["--input-format", "stream-json"])
+    expect("chat: with pictures the message comes over the standard input", C.arguments(session: "s1", rules: "r").contains("--input-format"), true)
     let board = NSPasteboard(name: .init("dc-test-" + UUID().uuidString)); defer { board.releaseGlobally() }
     board.clearContents(); board.setString("x", forType: .string); board.setData(png, forType: .png)
     expect("chat: copied text is pasted as text, also with a picture of it", ChatImages.pasted(board).count, 0)
     board.clearContents(); board.writeObjects([URL(fileURLWithPath: pic) as NSURL])
     expect("chat: a copied file is added", ChatImages.pasted(board).map(\.path), [pic])
-    expect("chat: the chosen model", C.arguments(text: "a", session: nil, model: "opus", rules: "r").contains("opus") && C.rules(repos: [], own: "", model: "opus").contains("--model opus"), true)
+    expect("chat: the chosen model", C.arguments(session: nil, model: "opus", rules: "r").contains("opus") && C.rules(repos: [], own: "", model: "opus").contains("--model opus"), true)
     expect("chat: an unknown saved model is sonnet", [C.model("gpt"), C.model(nil), C.model("haiku")], ["sonnet", "sonnet", "haiku"])
     expect("cloud: markers and comments are not shown", CloudReport.readable("Fixed [dc-task:0123456789]\n<!-- x -->\n- one"), "Fixed\n\n- one")
     expect("chat: goes on with its session", args.firstIndex(of: "--resume").map { args[$0 + 1] }, "s1")
     expect("chat: nothing that deploys or merges is allowed", C.allowed.contains { $0.contains("deploy:") || $0.contains("merge") || $0.contains("rollback") || $0 == "Bash" }, false)
     // What the CLI prints while it answers, cut in the middle of a line as a pipe does it.
+    // What it may do: reading goes through, everything else is a question.
+    let rights = (try? JSONSerialization.jsonObject(with: Data(ChatRights.settings(C.allowed + ["Bash(npm view x)"]).utf8))) as? [String: [String: [String]]] ?? [:]
+    let may = rights["permissions"] ?? [:]
+    expect("chat: reading commands and what was allowed for good run by themselves", ["Bash(deploys status:*)", "Bash(gh pr view:*)", "Bash(npm view x)"].allSatisfy { may["allow"]?.contains($0) == true }, true)
+    expect("chat: going live is asked and keys are refused", may["ask"]?.contains("Bash(deploys deploy:*)") == true && may["deny"]?.contains("Read(//**/.env)") == true, true)
+    let modes = C.arguments(session: nil, rules: "r")
+    expect("chat: unknown commands are asked, never skipped", modes[modes.firstIndex(of: "--permission-mode")! + 1], "manual")
+    for c in ["deploys deploy shop --yes", "deploys rollback shop", "git push --force", "rm -rf x", "gh pr merge 3", "gh api -X DELETE x", "bash -c 'x'", "ls *", "ls\nls", "/bin/rm x"] {
+        expect("chat: asked every time: " + c, ChatAsk.rule(command: c), nil)
+    }
+    expect("chat: always allow remembers this very command", ChatAsk.rule(command: "deploys logins list"), "Bash(deploys logins list)")
+    let project = dir.appendingPathComponent("shop"), code = project.appendingPathComponent("src/a.swift").path
+    try? FileManager.default.createDirectory(at: project.appendingPathComponent(".git"), withIntermediateDirectories: true)
+    expect("chat: always allow for a file means its project", ChatAsk.rule(path: code), "Read(/\(project.standardizedFileURL.path)/**)")
+    expect("chat: outside a project it is asked every time", ChatAsk.rule(path: dir.path), nil)
+    expect("chat: the home folder is no project", ChatAsk.rule(path: code, home: project), nil)
+    let asking = ChatStream()
+    func question(_ id: String, _ command: String) -> Data {
+        Data("{\"type\":\"control_request\",\"request_id\":\"\(id)\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"Bash\",\"input\":{\"command\":\"\(command)\"}}}\n".utf8)
+    }
+    asking.feed(question("q1", "npm view x") + question("q2", "touch a"))
+    expect("chat: the exact commands wait for the person", asking.asks.map(\.what), ["npm view x", "touch a"])
+    func answered(_ r: ChatAsk.Reply) -> [String: Any] {
+        let o = (try? JSONSerialization.jsonObject(with: asking.asks[0].answer(r))) as? [String: Any]
+        return (o?["response"] as? [String: Any])?["response"] as? [String: Any] ?? [:]
+    }
+    expect("chat: declining allows nothing", [answered(.no)["behavior"] as? String, answered(.no)["updatedInput"] as? String], ["deny", nil])
+    expect("chat: allowing gives the same command back", (answered(.once)["updatedInput"] as? [String: String])?["command"], "npm view x")
+    expect("chat: only always allow changes the rules", [answered(.once)["updatedPermissions"] == nil, answered(.always)["updatedPermissions"] == nil], [true, false])
+    expect("chat: a question is answered once", [asking.take("q1"), asking.take("q1")], [true, false])
+    asking.feed(Data("{\"type\":\"control_cancel_request\",\"request_id\":\"q2\"}\n".utf8))
+    expect("chat: a question the CLI takes back is gone", asking.asks.isEmpty, true)
+
     let stream = ChatStream()
     let printed = Data([#"{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"text","text":""}}}"#,
                         #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Grü"}}}"#,

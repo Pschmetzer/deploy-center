@@ -1,0 +1,1 @@
+- The chat asks instead of giving up: a card shows the exact command, with Allow, Always allow and Decline. Going live, merging, pushing, deleting and sending are asked every time, files with keys stay closed.
