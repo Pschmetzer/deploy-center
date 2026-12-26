@@ -2173,7 +2173,8 @@ const tools = [
     description:
       "Build minutes and cost behind each pull request (deploys cost-per-pr --json), the dearest first, offline from the journal: each build's seconds " +
       "(failed ones too) split over the pull requests it took along, priced with the price of a build minute where one is set. Builds that name no pull request are counted apart. " +
-      "Read-only. Returns {days, project, priced, pullRequests, minutes, usd, perPullRequest, withoutPullRequest, list}.",
+      "Where Claude Code sessions on this Mac linked a pull request, list[].claude is their estimated cost. " +
+      "Read-only. Returns {days, project, priced, pullRequests, minutes, usd, perPullRequest, withoutPullRequest, list, claude?}.",
     inputSchema: {
       type: "object",
       properties: {
