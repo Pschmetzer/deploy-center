@@ -1,0 +1,1 @@
+- `deploys clients report <client> --pictures <folder>` writes the monthly report with before and after pictures of each live page, from the ones `deploys shot-diff` keeps.

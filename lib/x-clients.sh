@@ -8,6 +8,7 @@
 #   deploys clients invoice [--month YYYY-MM] [--csv [--decimal comma]]   build and runtime cost plus markup per client
 #   deploys clients quota [--month YYYY-MM] [--exit-zero]         deploys used of those included; exit 1 when one is over
 #   deploys clients report <client> [--month YYYY-MM]             the month as Markdown, as a record for a maintenance contract
+#       --pictures <folder>: writes report.md there, with the before and after pictures `deploys shot-diff` took
 #   deploys clients time [--month YYYY-MM] --format toggl|harvest [--fix-cap 120]   deploys and fixes as time entries (CSV)
 #   deploys clients mail <client> [--month YYYY-MM] [--open]      the month's changes as a mail; --open: a draft in your mail program
 #   deploys clients notes <client>                                `deploys ai notes` for each project, in the client's language
@@ -16,9 +17,9 @@
 # live in clients.json ({"clients": {"acme": {"markup": 20, "included": 10, "contact": "…", "lang": "de"}}}). Months are UTC.
 # Sourced by deploys; uses the cost center map and costc_month_costs (lib/x-cost-centers.sh), INSIGHTS_JQ (lib/insights.sh),
 # journal_all_file, CONFIG_DIR, SELF, atomic_write, json_keep, table, die, die_usage, json.
-# x-command: clients | per client (cost center): cost with your markup, deploys against the agreed number, a monthly report, time entries, a mail draft | deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice [--month YYYY-MM] [--csv [--decimal comma]] | quota [--month YYYY-MM] [--exit-zero] | report <client> [--month YYYY-MM] | time [--month YYYY-MM] --format toggl|harvest [--fix-cap 120] | mail <client> [--month YYYY-MM] [--lang en|de] [--open] | notes <client>
+# x-command: clients | per client (cost center): cost with your markup, deploys against the agreed number, a monthly report, time entries, a mail draft | deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice [--month YYYY-MM] [--csv [--decimal comma]] | quota [--month YYYY-MM] [--exit-zero] | report <client> [--month YYYY-MM] [--pictures <folder>] | time [--month YYYY-MM] --format toggl|harvest [--fix-cap 120] | mail <client> [--month YYYY-MM] [--lang en|de] [--open] | notes <client>
 
-CLIENTS_USAGE="Usage: deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice|quota|time [--month YYYY-MM] | report|mail <client> [--month YYYY-MM] | notes <client> (all options: deploys clients --help)"
+CLIENTS_USAGE="Usage: deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice|quota|time [--month YYYY-MM] | report|mail <client> [--month YYYY-MM] | report <client> --pictures <folder> | notes <client> (all options: deploys clients --help)"
 
 clients_file() { echo "$CONFIG_DIR/clients.json"; }
 # The terms as {client: {markup, included, contact, lang}}. A damaged file ends the command: terms that are not read would
@@ -148,6 +149,36 @@ clients_mail() {
           + (if $n > 0 then ["", "Plus \($n) technical improvement\(if $n == 1 then "" else "s" end) in the background."] else [] end) + ["", "Best regards"] | join("\n"))} end'
 }
 
+# clients_pictures <month> <client> <folder>: stdin is clients_month's JSON; copies the last two pictures `deploys shot-diff`
+# keeps of each of the client's live pages (previous.png, saved.png) into the folder and prints the Markdown that shows them.
+# Only when the newer one was taken in the month: an old picture is not this month's change. A project whose picture folder
+# another client's project shares ("a b" and "a-b", or only the case differs) is left out: one client must not see another's page.
+clients_pictures() {
+  local month="$1" c="$2" out="$3" j p pl key d f taken before md others
+  j="$(cat)"
+  others="$(jq -r --arg c "$c" '.clients[] | select(.client != $c) | .projects[]' <<<"$j" | while IFS= read -r p; do clients_shot_key "$p"; echo; done)"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    ! grep -qixF -e "$(clients_shot_key "$p")" <<<"$others" || continue
+    for pl in "${PROVIDERS[@]}"; do
+      key="$pl-$(clients_shot_key "$p")"
+      d="$CONFIG_DIR/shots/$key"
+      [ -s "$d/previous.png" ] && [ -s "$d/saved.png" ] || continue
+      taken="$(clients_day "$d/saved.png")"; before="$(clients_day "$d/previous.png")"
+      [ "${taken%-*}" = "$month" ] || continue
+      for f in before:previous after:saved; do
+        cp "$d/${f#*:}.png" "$out/$key-${f%:*}.png" || die "Could not write into $out."
+      done
+      md="$(jq -rn --arg p "$p" '$p | gsub("(?<x>[\\\\`*_\\[\\]<>|#])"; "\\" + .x)')"
+      printf '\n**%s** (%s)\n\n![Before, %s](%s-before.png)\n\n![After, %s](%s-after.png)\n' "$md" "$pl" "$before" "$key" "$taken" "$key"
+    done
+  done < <(jq -r --arg c "$c" '.clients[] | select(.client == $c) | .projects[]' <<<"$j")
+}
+# clients_shot_key <project>: the name part of its picture folder, as shot-diff builds it.
+clients_shot_key() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
+# clients_day <file>: the UTC day it was written.
+clients_day() { jq -rn --argjson t "$(mtime "$1")" '$t | strftime("%Y-%m-%d")'; }
+
 clients_set() {  # clients_set <client> [options]: adds to or changes that client's terms; an empty value removes one
   local c="${1:-}" add='{}' f
   cc_check_name "$c" "The client"; shift
@@ -171,7 +202,7 @@ clients_set() {  # clients_set <client> [options]: adds to or changes that clien
 }
 
 x_clients_main() {
-  local verb="${1:-list}" c="" month="" csv=0 dec=point fmt="" cap=120 lang="" open=0 zero=0 terms map now jf j costs p rc=0 url
+  local verb="${1:-list}" pics="" c="" month="" csv=0 dec=point fmt="" cap=120 lang="" open=0 zero=0 terms map now jf j costs p rc=0 url
   [ "$#" = 0 ] || shift
   case "$verb" in
     set) clients_set "$@"; return 0 ;;
@@ -187,6 +218,7 @@ x_clients_main() {
       --fix-cap) [[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die_usage "--fix-cap takes minutes, 1 to 9999"; cap="$2"; shift ;;
       --lang) case "${2:-}" in en|de) lang="$2" ;; *) die_usage "--lang takes en or de here (other languages: deploys clients notes)" ;; esac; shift ;;
       --open) open=1 ;;
+      --pictures) [ -n "${2:-}" ] && [ "${2#-}" = "$2" ] || die_usage "--pictures takes a folder"; pics="$2"; shift ;;
       --exit-zero) zero=1 ;;
       --json) json=1 ;;
       -*) die_usage "Unknown option $1. $CLIENTS_USAGE" ;;
@@ -196,6 +228,7 @@ x_clients_main() {
   done
   case "$verb" in remove|report|mail|notes) [ -n "$c" ] || die_usage "Which client? $CLIENTS_USAGE" ;; *) [ -z "$c" ] || die_usage "$CLIENTS_USAGE" ;; esac
   [ "$verb" != time ] || [ -n "$fmt" ] || die_usage "clients time needs --format toggl or harvest"
+  [ -z "$pics" ] || { [ "$verb" = report ] && [ "${json:-0}" != 1 ]; } || die_usage "--pictures goes with clients report, without --json"
   terms="$(clients_terms)" || exit 1
   json_keep "$(costc_file)"   # a damaged map would put every project under "(none)"
   map="$(costc_map)"; now="$(date +%s)"
@@ -252,6 +285,19 @@ x_clients_main() {
   esac
   jq -e --arg c "$c" 'any(.clients[]; .client == $c)' <<<"$j" >/dev/null || die "Nothing in the journal for $c in $month (deploys clients list)."
   if [ "$verb" = report ]; then
+    if [ -n "$pics" ]; then
+      ( umask 077; mkdir -p "$pics" ) || die "Could not make $pics."
+      local text shots n
+      text="$(clients_report "$c" <<<"$j")" || die "The report could not be written."
+      shots="$(umask 077; clients_pictures "$month" "$c" "$pics" <<<"$j")" || exit 1
+      n="$(grep -c '^!\[Before' <<<"$shots")" || true
+      [ -z "$shots" ] || shots=$'\n## Before and after\n'"$shots"$'\n'
+      # The footer of the report stays last.
+      ( umask 077; printf '%s\n%s\n%s\n' "${text%$'\n\n'_From*}" "$shots" "_From${text##*$'\n\n'_From}" > "$pics/report.md" ) || die "Could not write $pics/report.md."
+      echo "Written: $pics/report.md, with pictures of $n page$([ "$n" = 1 ] || echo s). Look at them before you send them."
+      [ "$n" != 0 ] || echo "No pictures of $month: run deploys shot-diff <project> before and after a deploy."
+      return 0
+    fi
     if [ "${json:-0}" = 1 ]; then jq -c --arg c "$c" '{month, complete, until} + (.clients[] | select(.client == $c) | del(.builds))' <<<"$j"; else clients_report "$c" <<<"$j"; fi
     return 0
   fi
