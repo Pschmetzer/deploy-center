@@ -1,0 +1,1 @@
+- Claude Code plugin: without `jq` the deploy and config-edit hooks now ask instead of staying silent. The skills pre-approve only the reading forms of `deploys window` and `deploys state`, so writing to the project memory asks first.

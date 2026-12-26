@@ -7,7 +7,18 @@ input="$(cat)"
 for v in "${DEPLOYS_DEPLOY_GATE:-}" "${CLAUDE_PLUGIN_OPTION_DEPLOY_GATE:-}"; do
   case "$v" in off|false|0|no) exit 0 ;; esac
 done
-command -v jq >/dev/null 2>&1 || exit 0
+# Without jq the path cannot be read out: an edit whose input names a guarded file or a rule of the gate is asked anyway.
+if ! command -v jq >/dev/null 2>&1; then
+  own="${DEPLOYS_CONFIG:-}"; own="${own%/}"; hit=0
+  case "$input" in *DEPLOYS_MCP_*|*DEPLOY_GATE*|*deploys/readonly*) hit=1 ;; esac
+  for n in window rules ignored overrides vercel-repos schedule providers mcp-starts mcp-policy; do
+    case "$input" in *"deploys/$n.json"*) hit=1 ;; esac
+    [ -z "$own" ] || case "$input" in *"$own/$n.json"*) hit=1 ;; esac
+  done
+  [ -z "$own" ] || case "$input" in *"$own/readonly"*) hit=1 ;; esac
+  [ "$hit" = 0 ] || printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Deploy Center: jq is not installed, so this edit cannot be checked. It may change the deploy window, rules or another safeguard. Confirm only if the user asked for it."}}'
+  exit 0
+fi
 f="$(jq -r '.tool_input.file_path // .tool_input.path // empty' <<<"$input" 2>/dev/null)"
 # A settings or MCP file (.mcp.json, ~/.claude.json, settings.json, a shell profile, a .env) whose new text sets one of
 # the MCP server's write rules or switches the deploy gate off: with DEPLOYS_MCP_CONFIRM=client the server deploys

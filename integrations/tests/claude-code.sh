@@ -116,8 +116,8 @@ if grep -hE '^allowed-tools:' "$plug"/skills/*/SKILL.md | grep -qiE 'deploy-chan
   fail "skills: no deploy command is pre-approved" "found in allowed-tools"
 else ok "skills: no deploy command is pre-approved"; fi
 # Pre-approved is only what reads (`freeze *` or `providers *` would let `freeze clear` or `providers disable` run
-# unasked). The one exception: `state`, where Claude notes what it learned into the project's memory.
-reads=" changed_* checklist_*_--json ci_* control_list_* costs_* diff_* doctor_* explain_* flaky_* forecast_* freeze_status_* history_* logs_* notes_* oncall oncall_now_* outages_* plan_* providers_--json recurring_* repo-check_* report_* risk_* secrets_* shipped_* site-check_* slowbuilds_* state_* status_* window_* "
+# unasked). `state` only in the forms that cannot add: `state <p> add` writes into the project's memory.
+reads=" changed_* checklist_*_--json ci_* control_list_* costs_* diff_* doctor_* explain_* flaky_* forecast_* freeze_status_* history_* logs_* notes_* oncall oncall_now_* outages_* plan_* providers_--json recurring_* repo-check_* report_* risk_* secrets_* shipped_* site-check_* slowbuilds_* state state_--json state_list state_--repo_* status_* window_--json "
 extra=""
 while IFS= read -r c; do
   case "$reads" in *" ${c// /_} "*) ;; *) extra="$extra [$c]" ;; esac
@@ -166,6 +166,21 @@ check "hooks: SessionStart hands over the project memory (session-state.sh)" jq 
 check "plugin: state_hint is on by default (a local file, nothing online)" jq -e '.userConfig.state_hint.default == true' "$man"
 grep -qi 'never deploy without an explicit OK' "$plug/skills/deploy-center/SKILL.md" \
   && ok "deploy-center skill: never deploy without an explicit OK" || fail "deploy-center skill: never deploy without an explicit OK" "missing"
+
+# --- without jq the gate asks instead of staying silent ---
+nj="$(mktemp -d)"; ln -s "$(command -v cat)" "$nj/cat"
+nojq() { printf '%s' "$2" | env -u DEPLOYS_DEPLOY_GATE -u CLAUDE_PLUGIN_OPTION_DEPLOY_GATE -u DEPLOYS_CONFIG PATH="$nj" "$BASH" "$plug/scripts/$1" | jq -r '.hookSpecificOutput.permissionDecision' 2>/dev/null; }
+for c in 'deploys deploy web' 'deploys rollback web' 'deploys freeze clear'; do
+  got="$(nojq before-deploy.sh "{\"cwd\":\"/w\",\"tool_input\":{\"command\":\"$c\"}}")"
+  [ "$got" = ask ] && ok "no jq: asks before $c" || fail "no jq: asks before $c" "[$got]"
+done
+got="$(nojq before-deploy.sh '{"cwd":"/w/deploys","tool_input":{"command":"ls"}}')"
+[ -z "$got" ] && ok "no jq: another command passes" || fail "no jq: another command passes" "[$got]"
+got="$(nojq before-config-edit.sh '{"tool_input":{"file_path":"/h/.config/deploys/window.json","content":"{}"}}')"
+[ "$got" = ask ] && ok "no jq: asks before an edit of the window" || fail "no jq: asks before an edit of the window" "[$got]"
+got="$(nojq before-config-edit.sh '{"tool_input":{"file_path":"/w/app.js","content":"x"}}')"
+[ -z "$got" ] && ok "no jq: another edit passes" || fail "no jq: another edit passes" "[$got]"
+rm -rf "$nj"
 
 # --- optional MCP config (not loaded by the plugin) ---
 check "mcp example: mcpServers.deploys runs the server in the app bundle, deploys off" jq -e '.mcpServers.deploys

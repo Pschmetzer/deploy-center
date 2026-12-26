@@ -18,7 +18,15 @@ input="$(cat)"
 for v in "${DEPLOYS_DEPLOY_GATE:-}" "${CLAUDE_PLUGIN_OPTION_DEPLOY_GATE:-}"; do
   case "$v" in off|false|0|no) exit 0 ;; esac
 done
-command -v jq >/dev/null 2>&1 || exit 0
+# Without jq nothing below can read the command: rather than let a deploy pass unasked, every call that names deploys or a
+# rule of the gate is asked with a fixed question (the words after "command", so a folder called deploys does not count).
+if ! command -v jq >/dev/null 2>&1; then
+  case "$input" in
+    *'"command"'*deploys*|*'"command"'*DEPLOYS_MCP_*|*'"command"'*DEPLOY_GATE*)
+      printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Deploy Center: jq is not installed, so this deploys command cannot be checked. It may deploy, roll back or lift a safeguard. Confirm only if the user asked for it."}}' ;;
+  esac
+  exit 0
+fi
 cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
 # A write to the files that hold the deploy window, rules and ignore list (sed -i, >, tee, mv, rm ...) is asked too:
 # it would lift a freeze as well as `deploys freeze clear` does.

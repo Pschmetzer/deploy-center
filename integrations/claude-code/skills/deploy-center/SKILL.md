@@ -2,7 +2,7 @@
 name: deploy-center
 description: Works with the Deploy Center `deploys` CLI for Vercel, Render, Netlify and other hosts whose Git auto-deploy is off. Use after a git push, when the user asks what is waiting to go live, when a deploy or build failed, when asked to deploy or ship, or when asked why a push did not go live.
 when_to_use: "Triggers: git push, deploy, ship it, go live, release, build failed, deploy failed, Vercel, Render, auto-deploy, deploys changed."
-allowed-tools: Bash(deploys changed *) Bash(deploys status *) Bash(deploys logs *) Bash(deploys explain *) Bash(deploys notes *) Bash(deploys diff *) Bash(deploys history *) Bash(deploys doctor *) Bash(deploys costs *) Bash(deploys risk *) Bash(deploys ci *) Bash(deploys window *) Bash(deploys state *) Bash(deploys recurring *)
+allowed-tools: Bash(deploys changed *) Bash(deploys status *) Bash(deploys logs *) Bash(deploys explain *) Bash(deploys notes *) Bash(deploys diff *) Bash(deploys history *) Bash(deploys doctor *) Bash(deploys costs *) Bash(deploys risk *) Bash(deploys ci *) Bash(deploys window --json) Bash(deploys state) Bash(deploys state --json) Bash(deploys state list) Bash(deploys state --repo *) Bash(deploys recurring *)
 ---
 
 # Deploy Center

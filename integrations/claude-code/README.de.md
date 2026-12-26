@@ -129,7 +129,9 @@ Zwei weitere Hooks, beide nur lesend, beide standardmäßig an und jeder mit eig
   aus `deploys risk` und `Deploy window: closed (…)` aus `deploys window`. Er antwortet nie *allow* und nie *deny*, deine
   eigenen Berechtigungsregeln bleiben also, wie sie sind; er sorgt nur dafür, dass ein Mensch die Frage sieht. Er wartet
   je Abfrage höchstens `DEPLOYS_HOOK_TIMEOUT` Sekunden (8) und fragt ohne die Zusatzzeile, wenn die CLI nicht antwortet.
-  Aus mit der Option `deploy_gate` oder `DEPLOYS_DEPLOY_GATE=off`. Der Befehl wird Wort für Wort gelesen, deshalb wird bei
+  Aus mit der Option `deploy_gate` oder `DEPLOYS_DEPLOY_GATE=off`. Ohne `jq` lässt sich nichts lesen, deshalb wird bei
+  jedem Befehl, der `deploys` (oder eine Regel der Sperre) nennt, und bei jeder Änderung einer geschützten Datei mit einer
+  festen Frage nachgefragt. Der Befehl wird Wort für Wort gelesen, deshalb wird bei
   Wrappern (`command`, `env`, `nohup`, `time`, `sudo`, `xargs`, `eval`), einer Option mit Wert
   (`deploys --config x deploy web`), `(…)` und `{ …; }`, Rümpfen von `for`/`if` und einem unlesbaren Programm
   (`$D deploy web`, `$(which deploys) deploy web`) immer gefragt. Eine zweite Klasse fragt vor jedem anderen
