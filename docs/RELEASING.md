@@ -34,7 +34,9 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
 5. **Appcast.** `release.sh` signs the zip for Sparkle and writes `site/appcast.xml` (the minimum macOS comes from
    the app in the zip). It prints the commands for an `appcast-<version>` pull request; installed copies see the update
    once that is merged and the website is published (see below; `./release.sh --publish --open-prs` opens that pull request and the tap's
-   itself; it merges nothing). The feed carries the `### Highlights` of the notes and a link to the full notes, not the whole list.
+   itself; it merges nothing). The feed carries the `### Highlights` of the notes (without that section the first ten bullets)
+   and a link to the full notes, not the whole list; `scripts/appcast.py --appcast site/appcast.xml --short-notes` shortens
+   entries already in the feed.
 6. **Homebrew.** It writes `Casks/deploy-center.rb` and `Formula/deploys.rb` into a clone of the tap and prints the
    commands for the pull request there. Nothing is pushed by itself.
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of

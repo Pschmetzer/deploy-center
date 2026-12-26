@@ -1,0 +1,1 @@
+- Update checks download a much smaller feed (19 KB instead of 250 KB): notes without a Highlights section keep the first ten points and a link to the rest.
