@@ -11,6 +11,7 @@
 # x-command: vercel-budget | show or set Vercel's Spend Management budget (team or project) | deploys vercel-budget [<project>] [--set <dollars>] [--yes]
 
 x_vercel_budget_main() {
+  [ "${json:-0}" != 1 ] || die_usage "vercel-budget has no --json output: run it without --json."
   local p="" amount="" yes="" team args=()
   local usage="Usage: deploys vercel-budget [<project>] [--set <dollars>] [--yes]"
   while [ "$#" -gt 0 ]; do

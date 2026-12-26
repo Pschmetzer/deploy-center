@@ -9,6 +9,7 @@
 # x-command: render-job | start a one-off job (a command) on a Render service | deploys render-job <service> "<command>" [--yes]
 
 x_render_job_main() {
+  [ "${json:-0}" != 1 ] || die_usage "render-job has no --json output: run it without --json."
   local s="" cmd="" yes="" id out
   local usage='Usage: deploys render-job <service> "<command>" [--yes]'
   while [ "$#" -gt 0 ]; do

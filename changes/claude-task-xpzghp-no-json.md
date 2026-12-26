@@ -1,0 +1,1 @@
+- `purge`, `commit-status`, `comments`, `vercel-budget` and `render-job` refuse `--json` (exit 2, a JSON error) instead of printing plain text a script cannot parse.

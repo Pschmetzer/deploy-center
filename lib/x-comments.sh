@@ -9,6 +9,7 @@
 # x-command: comments | open Vercel preview comments of a project, to read before shipping | deploys comments <project> [--branch <name>]
 
 x_comments_main() {
+  [ "${json:-0}" != 1 ] || die_usage "comments has no --json output: run it without --json."
   local p="" branch="" team args=()
   local usage="Usage: deploys comments <project> [--branch <name>]"
   while [ "$#" -gt 0 ]; do
