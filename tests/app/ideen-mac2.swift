@@ -11,6 +11,8 @@ import Foundation
     expect("ideen: decimal comma", ContentView.parseBudget("0,5"), 0.5 as Double?)
     expect("ideen: both marks", ContentView.parseBudget("1,234,567.89"), 1_234_567.89 as Double?)
     expect("ideen: full width digits are refused", ContentView.parseBudget("１２"), nil as Double?)
+    expect("costs budget: a sign or ,- around it", ["50 $", "50,- ", "1.000 €", "$1,500.50", "USD 25", ""].map { ProjectBudgetEditor.parseBudget($0) }, [50, 50, 1000, 1500.5, 25, 0])
+    expect("costs budget: unreadable keeps the old one", ["abc", "50 $ a month", "-5", "€"].map { ProjectBudgetEditor.parseBudget($0) }, [nil, nil, nil, nil])
 
     expect("ideen: quiet over midnight", Notify.quiet(hour: 2, from: 22, to: 7), true)
     expect("ideen: not quiet at noon", Notify.quiet(hour: 12, from: 22, to: 7), false)
