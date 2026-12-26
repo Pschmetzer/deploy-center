@@ -171,3 +171,8 @@ import AppKit
     expect("no price from a short count", partial.perBuild("app") == nil, true)
 
 }
+
+@MainActor func suite_summary_rows() {
+    expect("summary: both whole on one line", SummaryRows.fitsOneLine(lead: 300, trail: 200, in: 508, gap: 8), true)
+    expect("summary: one point short, two lines", SummaryRows.fitsOneLine(lead: 300, trail: 200, in: 507, gap: 8), false)
+}

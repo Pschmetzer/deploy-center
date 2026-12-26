@@ -7,6 +7,7 @@ import AppKit
 
 MainActor.assumeIsolated {
     suite_rows()
+    suite_summary_rows()
     suite_ui_setup()
     suite_pr_inbox()
     suite_pr_session()
