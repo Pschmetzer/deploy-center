@@ -1,1 +1,0 @@
-- `deploys prs set` takes a lock while it writes `prs.json`, so the app switch and a terminal call no longer overwrite each other.

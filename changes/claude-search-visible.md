@@ -1,1 +1,0 @@
-- The settings that fit a search word are now shown as "Setting: …" under the search field (with the filter chips), and a click opens Settings directly.

@@ -1,1 +1,0 @@
-- doctor: the plain-key warning shows the file name again on macOS bash 3.2 (it printed shell text).

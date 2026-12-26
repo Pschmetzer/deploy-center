@@ -1,1 +1,0 @@
-- build.sh --install no longer takes another command that only names the app for the running app.

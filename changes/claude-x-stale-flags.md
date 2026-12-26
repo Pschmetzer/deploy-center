@@ -1,1 +1,0 @@
-- `deploys stale-flags` lists feature flags in a repo that have been on or off for 30 days or more.

@@ -1,1 +1,0 @@
-- `deploys lock --for 2h web "why"` is refused now: it locked a project called `--for` and left `web` open. `unlock`, `config`, `github-budget` and `triggers` also say so when an option is mistyped instead of passing over it.

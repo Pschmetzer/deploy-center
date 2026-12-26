@@ -1,4 +1,0 @@
-- iPhone: the confirm questions name the host, a stack of deploys warns late at night, and German text uses German quotation marks.
-- iPhone: the keys page checks the GitHub token's shape, warns about every scope that can write, and says why the keychain refused a save.
-- iPhone: links find a project whatever the case of its name; the undo window lasts at least 15 s with VoiceOver or Switch Control.
-- iPhone: Insights names a migration in a big queue; the delete key removes the focused note; the setup guide opens inside Settings.

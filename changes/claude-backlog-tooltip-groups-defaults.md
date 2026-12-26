@@ -1,1 +1,0 @@
-- A failed deploy's "Last deploy" line now shows the error in one sentence in its tooltip, and each provider tab remembers which repo groups are folded.

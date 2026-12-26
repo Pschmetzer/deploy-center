@@ -1,1 +1,0 @@
-- `deploys disk free` also removes Rust `target` and SwiftPM `.build` folders of projects unchanged for 14 days (only next to their `Cargo.toml` or `Package.swift`, ignored by git and with nothing tracked).
