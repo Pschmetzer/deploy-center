@@ -26,7 +26,7 @@
       'grep -qiF -- \'' + mark + '\' <<<' + h.message + ' && exit 0\n';
     var paths = folders.map(function (f) { return "'" + f + "'"; }).join(' ');
     if (folders.length) s += '\n# A folder that is not there (seen from the project\'s root directory) is named in the build log: check the spelling.\n' +
-      'for d in ' + paths + '; do\n  [ -e "$d" ] || echo "ignore-build: no folder \'$d\' seen from $(pwd). Check the spelling.\ndone\n' +
+      'for d in ' + paths + '; do\n  [ -e "$d" ] || echo "ignore-build: no folder \'$d\' seen from $(pwd). Check the spelling."\ndone\n' +
       '\n# Skip when none of these folders changed since the last build. Whenever that cannot be told: build.\n' +
       'prev="${' + h.prev + ':-}"\n[ -n "$prev" ] || exit 1\n' +
       (o.host === 'netlify' ? '[ "$prev" != "${COMMIT_REF:-}" ] || exit 1\n' : '') +
