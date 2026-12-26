@@ -1,0 +1,1 @@
+- Mac app: the control room lists the open questions of your Claude sessions, with their age and a field to answer (`deploys questions`).
