@@ -16,6 +16,7 @@ export PATH="$tmp/bin:$PWD/tests/stubs:$PATH"
 root="$PWD"
 # deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
 yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+# shellcheck disable=SC2046  # yes_for prints several words or none
 cli() { bash "$root/deploys" "$@" $(yes_for "$@"); }
 
 # --- a last line without its newline (a crash) still links to the next entry ---

@@ -1,8 +1,0 @@
-- The Mac app shows a Vercel build that was blocked as failed (red), and a replaced Render deploy as cancelled (grey), not as still under way.
-- The two-person rule and the other team rules now hold for a production deploy on every host, not only Vercel and Render (Netlify, Cloudflare Pages, deploy hooks and the others). As there, a deploy stops when the repo's team file cannot be read.
-- Scripts in hooks.d no longer get Deploy Center's own keys (host tokens, GitLab, AI and routine keys, and their _CMD commands). Hand one over with DEPLOYS_HOOK_KEEP="RENDER_API_KEY".
-- deploys deploy-changed --when-green --yes asks for the CI verdicts four at a time, as the preview does: a round with many projects is much quicker.
-- Bug scan and local fixes: DEPLOYS_SCAN_NO_RUN=1 (or a file scan-no-run in the config folder) lets Claude only read and edit, so no code of the repo runs on your computer.
-- autofix.json no longer grows for ever: the newest 500 hand-overs are kept.
-- deploys journal verify takes seconds on a long history (50,000 lines in under 3 s instead of minutes).
-- New: deploys journal prune --before 2026-01-01 moves older history lines into an archive file beside the journal; the hash chain stays and export and report still read them.

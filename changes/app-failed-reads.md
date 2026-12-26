@@ -1,2 +1,0 @@
-- Mac app: the project details say when GitHub could not be read, instead of "None" open pull requests or "Everything merged is live".
-- Mac app: one damaged byte no longer empties the deploy history; Trash items that could not be measured show "unknown", not 0 GB; Claude account errors are shown.

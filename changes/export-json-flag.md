@@ -1,1 +1,0 @@
-- `deploys export --json` now gives JSON like `--format json`; before, the flag was ignored and CSV came out.

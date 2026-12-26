@@ -1,1 +1,0 @@
-- iPhone: a cancel whose answer got lost says so instead of looking failed; widgets say (also to VoiceOver) when their data or the planned deploy is old; the Codex widget opens the app; the terminal buttons have VoiceOver names.

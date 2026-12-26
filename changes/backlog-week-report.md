@@ -1,1 +1,0 @@
-- Mac app: Settings has "Week report as a file on Mondays" (off by default). It writes the costs and the month's history as Markdown to ~/.config/deploys/reports; demo mode leaves project names out.

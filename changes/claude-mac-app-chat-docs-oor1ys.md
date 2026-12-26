@@ -1,1 +1,0 @@
-- New docs page in English and German: the chat in the Mac app.

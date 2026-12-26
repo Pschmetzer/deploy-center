@@ -1,1 +1,0 @@
-- Red main: "Copy the job" button per red repo and suspects as links with titles; the provider-tab tooltip now says "Projects with changes waiting"; a single critical project deployed from the row menu, shortcut, "Again" or palette now asks Touch ID too (when the owner check is on).

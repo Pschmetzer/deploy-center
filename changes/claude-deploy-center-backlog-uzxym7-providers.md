@@ -1,1 +1,0 @@
-- `deploys deploy --dry-run` now says on Cloud Run and Platform.sh that nothing is built, and Clever Cloud and Scalingo report that a deploy builds.

@@ -1,1 +1,0 @@
-- While the Mac is busy, the performance agent takes a reading every minute again; before, every second one was left out. Jobs switched on from a Claude session no longer keep that session's temporary folder in their PATH.

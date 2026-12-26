@@ -1,2 +1,0 @@
-- `deploys render blueprints` lists Render Blueprints with their auto-sync setting; `deploys render blueprint-off <name>` turns auto-sync off for one (`--dry-run` to look first).
-- `deploys export-iac --keep-previews` prints the `vercel.json` lines that switch off only production deploys, so Vercel previews keep building.

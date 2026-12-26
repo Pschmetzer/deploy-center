@@ -1,1 +1,0 @@
-- The hand-out of tasks no longer stops after the first project: every cloud session starts from a fresh folder, and a project GitHub does not hand out holds up only its own tasks.

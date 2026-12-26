@@ -294,6 +294,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "requireLabel: the live commit cannot be read: refused, although this commit has the label" "$rc:$(echo "$out" | grep -c 'live now could not be read')" "1:1"
   team_live_deploy() { return 2; }; out="$(gate)"; rc=$?
   expect "requireLabel: a first deploy: this commit alone counts" "$rc:$out" "0:$H"
+  # shellcheck disable=SC2034  # read by a file that sources this one, or that this one sources
   live() { ( . lib/teamwindow.sh; VERCEL_META='def vsha: .sha; '; vercel_call() { [ -z "$1" ] || printf '%s' "$ANS"; [ -n "$ANS" ]; }; ANS="$1" team_live_deploy vercel shop >/dev/null; echo "$?" ); }
   expect "live deploy: no answer, none yet, one" "$(live '') $(live '{"id":"p1","targets":{}}') $(live '{"id":"p1","targets":{"production":{"id":"d1","meta":{"sha":"abc"},"createdAt":1000}}}')" "1 2 0"
   team_live_deploy() { echo "{\"sha\":\"$L\"}"; }

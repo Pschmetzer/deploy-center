@@ -1,1 +1,0 @@
-- New: `deploys rollback-drill` runs `rollback --dry-run` for every project and reports the ones with nothing to go back to.

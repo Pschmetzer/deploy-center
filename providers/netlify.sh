@@ -72,6 +72,7 @@ netlify_hooks_edit() {
 # curl_cfg_quote (a value for a curl config line on stdin) and http_numbered_pages from lib/http.sh, for a provider run on its own.
 # shellcheck source=../lib/http.sh
 declare -F http_soft >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
+# shellcheck disable=SC1090  # the file is named by a variable
 declare -F http_numbered_pages >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.

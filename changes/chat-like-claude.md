@@ -1,1 +1,0 @@
-- The chat looks and works like a modern AI chat: warm colours, the input field in the middle of an empty chat, answers as plain text with headings, lists, tables and code blocks to copy. Answers appear word by word, with what is being looked up. Return sends, ⇧Return starts a new line, Esc stops, ⌘N opens a new chat, and files can be dropped on the field.

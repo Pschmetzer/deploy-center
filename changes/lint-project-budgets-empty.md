@@ -1,1 +1,0 @@
-- `deploys lint` and `doctor --text` printed a raw jq error for a `project-budgets.json` without a "projects" key (for example `{}`); it is read as empty now.

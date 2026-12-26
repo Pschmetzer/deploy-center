@@ -1,5 +1,0 @@
-- `deploys journal-ask "What went live last week for acme?"`: questions in English or German, answered from the journal without a model.
-- `deploys way-back`: go back or fix forward after a bad deploy, with the reasons.
-- `deploys suggest-checks`: paths and texts to check after a deploy, read from the routes in the code.
-- `deploys off-check`: finds the host's check that is required on the branch and would stop every merge once auto-deploy is off.
-- `deploys unsigned`: the waiting commits without a verified signature. `deploys release-name` adds a title from the pull requests.

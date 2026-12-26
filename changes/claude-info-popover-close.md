@@ -1,1 +1,0 @@
-- The project details no longer grow past the screen when the pull request list is open: the list scrolls, so "Close" stays in reach.

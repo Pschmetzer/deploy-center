@@ -1,1 +1,0 @@
-- The menu bar number gets a dot after it while auto-deploy is still on for a visible project.

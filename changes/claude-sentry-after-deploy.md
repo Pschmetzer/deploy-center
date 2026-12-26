@@ -1,1 +1,0 @@
-- `deploys verify` says how many new Sentry issues appeared since the live deploy, for projects set up with `deploys sentry set` (token scope event:read).

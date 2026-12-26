@@ -1,6 +1,0 @@
-- The deploy confirmation shows your checklist points (checklists.json) as tick boxes; Deploy never waits for them.
-- A project table with sortable columns (commits, PRs, last deploy, usual build time, cost): View menu, "Project Table …".
-- Double click on a row opens its details; pinned rows are sorted by dragging; group chips have a colour each.
-- Drop a GitHub repository address on the window to link it to a project whose repository is not known.
-- Menu bar and Dock list projects with changes; from the menu bar you can deploy (after a question), open the site or the log.
-- A running build shows a progress bar against its usual time, the first load shows grey rows, and stopping a Docker stack in use from the menu asks first.
