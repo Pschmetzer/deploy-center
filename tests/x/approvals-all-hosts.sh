@@ -42,22 +42,21 @@ export CALLS="$tmp/calls"
 run() { : > "$CALLS"; bash "$app/deploys" "$@" > "$tmp/out" 2>&1; rc=$?; got="$rc:$(paste -sd';' - < "$CALLS")"; }
 need() { printf '{"projects":{"shop":{"approvals":%s}}}' "$1" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"; }
 
-run deploy shop; expect "no rule: the deploy starts as before" "$got" "0:deploy p1"
+run deploy shop --yes; expect "no rule: the deploy starts as before" "$got" "0:deploy p1"
 need 1
-for c in "deploy shop" "zfake deploy shop" "zfake deploy-json shop"; do
-
+for c in "deploy shop --yes" "zfake deploy shop --yes" "zfake deploy-json shop --yes"; do
   read -ra w <<<"$c"; run "${w[@]}"; expect "$c: refused without the approval" "$got" "1:"
 done
 has "the refusal names what is missing" "$(cat "$tmp/out")" "Approvals for shop"
 run deploy-changed --yes; expect "deploy-changed: left out, nothing starts" "$got" "0:"
-has "deploy-changed: and says so" "$(cat "$tmp/out")" "its approvals are missing"
-run zfake deploy shop --preview; expect "a preview needs none" "$got" "0:deploy shop --preview"
-export DOWN=1; run zfake deploy shop; unset DOWN
+has "deploy-changed: and says so" "$(cat "$tmp/out")" "held by the approval rule"
+run zfake deploy shop --preview --yes; expect "a preview needs none" "$got" "0:deploy shop --preview"
+export DOWN=1; run zfake deploy shop --yes; unset DOWN
 expect "a project that cannot be read is not started" "$got" "1:"
 export OK=1; rm -rf "$DEPLOYS_CONFIG/team-cache"
-run deploy shop; expect "with it: exactly the approved commit" "$got" "0:deploy p1 --sha $head"
-run zfake deploy shop; expect "with it, by the host's own command" "$got" "0:deploy shop --sha $head"
-export CAN_SHA=false; run zfake deploy shop
+run deploy shop --yes; expect "with it: exactly the approved commit" "$got" "0:deploy p1 --sha $head"
+run zfake deploy shop --yes; expect "with it, by the host's own command" "$got" "0:deploy shop --sha $head"
+export CAN_SHA=false; run zfake deploy shop --yes
 expect "a host that cannot build a given commit gets none" "$got" "0:deploy shop"
 
 echo

@@ -54,7 +54,7 @@ expect "who: an unknown one is not guessed" "$(fake who shop --limit 1 | grep -c
 : > "$DEPLOYS_JOURNAL"
 out="$(REFUSE=p1 fake deploy-changed --yes --json 2>/dev/null)"; rc=$?
 expect "approvals: skipped, the run is no failure, the others start" "$rc $(jq -c '[.[] | [.name, .action]] | sort' <<<"$out")" '0 [["api","started"],["blog","started"],["shop","skipped"]]'
-expect "approvals: the reason says how to ask" "$(jq -r '.[] | select(.name == "shop") | .reason' <<<"$out")" "its approvals are missing (deploys team ask shop)"
+expect "approvals: the reason says how to ask" "$(jq -r '.[] | select(.name == "shop") | .reason' <<<"$out")" "held by the approval rule (see above; deploys team ask shop says what it needs), not a build failure"
 expect "approvals: no failed line in the journal" "$(grep -c '"failed"' "$DEPLOYS_JOURNAL")" 0
 out="$(BREAK=p1 fake deploy-changed --yes --json 2>/dev/null)"; rc=$?
 expect "a start that really fails still fails the run" "$rc $(jq -r '.[] | select(.name == "shop") | .action' <<<"$out")" "1 failed"
