@@ -97,7 +97,7 @@ why_online() {
   esac
   if [ -s "$CONFIG_DIR/rules.json" ]; then
     r="$("$SELF" rules check --json 2>/dev/null | jq -c --arg b "${p#*:}" '[.[]? | select((.name == $b or .project == $b) and .matched == true and .action == "hold")][0] // empty' 2>/dev/null)" || r=""
-    [ -z "$r" ] || why_row rule true "a hold rule matches: $(jq -r '.rule // "rule \(.index)"' <<<"$r")" "deploys rules check"
+    [ -z "$r" ] || why_row rule true "a hold rule matches: $(jq -r '(.rule // "rule \(.index)") + (if .reason then " (\(.reason))" else "" end)' <<<"$r")" "deploys rules check"
   fi
 }
 

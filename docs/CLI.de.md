@@ -1288,8 +1288,10 @@ tägliche Deploy:
 
 Jede genannte Bedingung muss gelten. `projects` sind `<platform>/<name>` (`*` passt auf jeden Teil).
 `paths` sind Globs (`**` beliebige Ordner, `*` innerhalb eines Ordners; ohne `/` der Dateiname irgendwo);
-`onlyPaths: true` heißt, jede geänderte Datei passt, sonst genügt eine (nur GitHub, bis zu
-300 Dateien). `labels`: ein Pull Request des Head-Commits hat eins. `minAgeHours`: der älteste
+`onlyPaths: true` heißt, jede geänderte Datei passt, sonst genügt eine. Die geänderten Dateien
+werden von GitHub (unter 300 Dateien), GitLab oder Bitbucket gelesen. `labels`: ein Pull Request des Head-Commits hat eins (GitHub und GitLab;
+Bitbucket hat keine). Lassen sich Dateien oder Labels nicht lesen, hält eine `hold`-Regel, die danach fragt, zurück und sagt es
+(„changed files could not be read“); eine `deploy`- oder `notify`-Regel passt dann nicht. `minAgeHours`: der älteste
 wartende Commit ist so alt; `minAgeDays` ist dasselbe in Tagen. `minCommits` und `minPRs`: mindestens
 so viele Commits oder Pull Requests warten (erst sammeln, dann ausliefern). Bedingungen sind UND: `{"minAgeDays":3,"minPRs":200}`
 heißt drei Tage und 200 PRs; für „50 Commits oder 3 Tage“ schreibe zwei Regeln. `ciGreen`: die CI des Heads ist grün oder hat keine Checks.
