@@ -35,7 +35,8 @@ while [ "$SECONDS" -lt 7200 ] && [ $((SECONDS - last)) -lt "$idle" ]; do
       case "$old>$state" in
         building\>building) ;;
         *\>building) echo "Deploy Center: $ref is building" ;;
-        building\>failed) echo "Deploy Center: the build of $ref failed. Read-only analysis: /deploy-center:deploys-diagnose $ref" ;;
+        # other>failed: a build that started and failed between two looks. Not on the first look (no old state).
+        building\>failed|other\>failed) echo "Deploy Center: the build of $ref failed. Read-only analysis: /deploy-center:deploys-diagnose $ref" ;;
         building\>other) echo "Deploy Center: $ref finished building (deploys status shows whether it is live)" ;;
       esac
     done <<<"$now"

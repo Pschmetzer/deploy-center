@@ -1881,14 +1881,14 @@ expect "claude-code hook: only the user gets it" "$(head -1 <<<"$out" | jq -r 'k
 expect "claude-code hook: the next turn end is silent" "$(DEPLOYS_PUSH_REMINDER=turn turn)" "exit=0"
 expect "claude-code hook: a session id with a path writes no file" "$(jq -nc --arg d "$tmp/cc" '{session_id:"../x",cwd:$d,tool_input:{command:"git push"}}' | DEPLOYS_CONFIG="$tmp/turncfg" DEPLOYS_PUSH_REMINDER=turn "$hook" | jq -r .systemMessage | cut -c1-9; ls "$tmp/turncfg")" $'4 commits\npush-turn'
 # The monitor after /deploys-ship: only changes, only plain names, and it ends by itself.
-printf '%s' '[{"platform":"vercel","name":"app-web","building":false,"failed":true},{"platform":"render","name":"x; rm","building":true}]' > "$tmp/bw.json"
+printf '%s' '[{"platform":"vercel","name":"app-web","building":false,"failed":true},{"platform":"render","name":"x; rm","building":true},{"platform":"render","name":"api"}]' > "$tmp/bw.json"
 ( DEPLOYS="$tmp/bin/deploys" FAKE_STATUS_FILE="$tmp/bw.json" DEPLOYS_BUILD_WATCH_EVERY=1 DEPLOYS_BUILD_WATCH_IDLE=5 claude-code/scripts/build-watch.sh > "$tmp/bw.out"; echo "exit=$?" >> "$tmp/bw.out" ) & bw=$!
 bwstep() { printf '%s' "$1" > "$tmp/bw.new"; mv "$tmp/bw.new" "$tmp/bw.json"; }
 bwsees() { local i; for i in $(seq 1 100); do grep -q "$1" "$tmp/bw.out" && return 0; sleep 0.1; done; return 1; }
 sleep 1.5; bwstep '[{"platform":"vercel","name":"app-web","building":true}]'; bwsees building
-bwstep 'cut off'; sleep 1.2; bwstep '[{"platform":"vercel","name":"app-web","building":false,"failed":true}]'; wait "$bw"
-expect "claude-code monitor: a start and a failure, one line each, then it ends" "$(cat "$tmp/bw.out")" \
-  $'Deploy Center: vercel:app-web is building\nDeploy Center: the build of vercel:app-web failed. Read-only analysis: /deploy-center:deploys-diagnose vercel:app-web\nexit=0'
+bwstep 'cut off'; sleep 1.2; bwstep '[{"platform":"vercel","name":"app-web","building":false,"failed":true},{"platform":"render","name":"api","failed":true}]'; wait "$bw"
+expect "claude-code monitor: a start, a failure and one that failed between two looks, then it ends" "$(cat "$tmp/bw.out")" \
+  $'Deploy Center: vercel:app-web is building\nDeploy Center: the build of vercel:app-web failed. Read-only analysis: /deploy-center:deploys-diagnose vercel:app-web\nDeploy Center: the build of render:api failed. Read-only analysis: /deploy-center:deploys-diagnose render:api\nexit=0'
 expect "claude-code monitor: off by env" "$(DEPLOYS_BUILD_WATCH=off claude-code/scripts/build-watch.sh; echo "exit=$?")" "exit=0"
 expect "claude-code monitor: the file is valid and its script and skill exist" "$(jq -r '.[] | [(keys - ["name","command","description","when"] | length), .when] | join(" ")' claude-code/monitors/monitors.json) $([ -x claude-code/scripts/build-watch.sh ] && [ -f claude-code/skills/deploys-ship/SKILL.md ] && echo there)" "0 on-skill-invoke:deploys-ship there"
 expect "claude-code hook: silent without deploys" "$(DEPLOYS=/nonexistent hk "git push")" "exit=0"
