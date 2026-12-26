@@ -218,7 +218,7 @@ deploys env-diff beispiel-web --json</code></pre>
 <p>Mit <code>deploys env-diff warn on</code> nennen <code>deploys preview</code> und <code>deploys plan</code> (und die App beim Projekt) vor einem Deploy jedes Projekt, dessen Namen sich unterscheiden; nie ein Wert und nie ein Stopp.</p>
 <h2 id="env-check">4. Vor einem Deploy: was der wartende Code liest</h2>
 <p><code>env-diff</code> vergleicht zwei Umgebungen. <code>deploys env-check</code> stellt eine andere Frage: Liest der Code, der gemergt, aber noch nicht live ist, eine Variable, die Produktion nicht hat? Es durchsucht die seit dem Live-Commit hinzugefügten Zeilen nach <code>process.env.X</code>, <code>import.meta.env.X</code>, <code>os.environ</code>, <code>os.getenv</code>, <code>Deno.env.get</code> und <code>ENV["X"]</code> und vergleicht diese Namen mit denen der Produktion.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel: Vor einem Deploy: was der wartende Code liest"><code class="language-bash">deploys env-check beispiel-web &amp;&amp; deploys deploy beispiel-web</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Vor einem Deploy: was der wartende Code liest"><code class="language-bash">deploys env-check beispiel-web &amp;&amp; deploys deploy beispiel-web --yes</code></pre>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Vor einem Deploy: was der wartende Code liest (2)"><code class="language-text">Read by the waiting code of beispiel-web, not set in production:
   PAYMENTS_API_URL  (src/lib/payments.ts)
 Shared or build-time variables of the host may not be listed here.</code></pre>

@@ -98,7 +98,7 @@
     "name": "Startet ein Skript von selbst Deploys?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nur die Befehle, die du schreibst. deploy startet eines, weil du es aufrufst; deploy-changed zeigt nur die Liste, bis du --yes anhängst."
+     "text": "Nur die Befehle, die du schreibst. deploy fragt, bevor es eines startet, und braucht ohne Terminal (Cron, CI) --yes; deploy-changed zeigt nur die Liste, bis du --yes anhängst."
     }
    },
    {
@@ -196,6 +196,7 @@ case $? in
   3) echo "konnte nicht verfolgt werden" ;;
   *) echo "etwas anderes" ;;
 esac</code></pre>
+<p><code>deploy</code> und <code>rollback</code> fragen im Terminal <code>[y/N]</code>, bevor sie etwas ändern. Ohne Terminal (Cron, CI) ändern sie nichts und enden mit <code>1</code>, wenn <code>--yes</code> fehlt.</p>
 <p>Ein Projekt, dessen Stand sich nicht lesen ließ, wird genannt und zählt als Fehler (<code>1</code>), nie als aktuell. „Nichts zu deployen“ ist <code>0</code>.</p>
 <h2 id="json">2. Details mit --json lesen</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Details mit --json lesen"><code class="language-bash">deploys watch shop-web --timeout 20m --json | jq -r '.phase'   # ready, failed, canceled, timeout, unreachable
@@ -210,7 +211,7 @@ deploys doctor --text --strict || echo "eine Zeile sagt FIX"</code></pre>
 <p>Diese enden mit <code>1</code>, wenn sie etwas finden; das passt zu Cron und CI. <code>doctor</code> tut das nur mit <code>--strict</code>. Ein Aufruf der GitHub-, GitLab- oder Vercel-CLI, der nicht rechtzeitig antwortet, endet mit <code>124</code>. Die ganze Tabelle steht in der <a href="/de/docs/cli/">CLI-Referenz</a>.</p>
 
 <h2 id="faq">Fragen</h2>
-  <details><summary>Startet ein Skript von selbst Deploys?</summary><p>Nur die Befehle, die du schreibst. <code>deploy</code> startet eines, weil du es aufrufst; <code>deploy-changed</code> zeigt nur die Liste, bis du <code>--yes</code> anhängst.</p></details>
+  <details><summary>Startet ein Skript von selbst Deploys?</summary><p>Nur die Befehle, die du schreibst. <code>deploy</code> fragt, bevor es eines startet, und braucht ohne Terminal (Cron, CI) <code>--yes</code>; <code>deploy-changed</code> zeigt nur die Liste, bis du <code>--yes</code> anhängst.</p></details>
   <details><summary>Was bedeutet Exit-Code 4?</summary><p><code>--timeout</code> ist abgelaufen, bevor das Deploy fertig war. Es kann trotzdem noch live gehen, also schau mit <code>deploys watch</code> nach.</p></details>
   <details><summary>Lässt sich die Wartezeit einstellen?</summary><p>Setz <code>DEPLOYS_CLI_TIMEOUT</code> in Sekunden für die Host-CLIs; ein Aufruf, der sie überschreitet, endet mit <code>124</code>.</p></details>
 

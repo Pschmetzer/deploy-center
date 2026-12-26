@@ -1,0 +1,1 @@
+- Website and recipes: the copyable script examples that deploy now pass `--yes`, and say that `deploy` and `rollback` ask [y/N] first (without a terminal they change nothing).

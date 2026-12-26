@@ -1,6 +1,6 @@
 # Recipes
 
-Short answers to "how do I …", each a few commands to copy. Nothing here starts a build unless the line says `--yes` or names one project with `deploys deploy`; add `--dry-run` to see first. Every command is in the [CLI reference](CLI.md).
+Short answers to "how do I …", each a few commands to copy. Nothing here starts a build unless the line says `--yes` or names one project with `deploys deploy`; add `--dry-run` to see first. `deploy` and `rollback` ask [y/N] in a terminal; without one (cron, CI) they change nothing unless you pass `--yes`. Every command is in the [CLI reference](CLI.md).
 
 ## One deploy a day, only when CI is green
 
@@ -36,7 +36,7 @@ deploys rollback my-project --dry-run                    # where a rollback woul
 
 ```bash
 deploys deploy my-project --dry-run                      # what would start
-deploys deploy my-project --wait
+deploys deploy my-project --wait --yes                   # --yes: no question, a script needs it
 deploys verify my-project --path /health                 # rolls back on a 5xx unless --no-rollback
 ```
 

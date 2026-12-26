@@ -234,7 +234,7 @@ git diff A..B | deploys secrets --stdin             # a diff you pipe in</code><
 <p><code>deploys preview web</code> puts it on one page for one project: the commits and files, the risk, the rule that matches, the deploy window, the budget, your checklist points and a verdict. It starts nothing.</p>
 <pre tabindex="0" role="region" aria-label="Code example: Put the checks in front of the deploy"><code class="language-bash">deploys preview web              # everything a production deploy of web would do, in one view
 deploys plan --when-green        # the list with an estimate per build, nothing starts
-deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
+deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web --yes   # --yes: no question, a script needs it</code></pre>
 <p>A red risk is information, not a block: you read the reasons and decide. Combine it with <a href="/guides/deploy-only-when-ci-is-green/">CI that must be green</a> and <a href="/guides/automatic-rollback-after-deploy/">a rollback check</a>.</p>
 
 <h2 id="checklist">5. Your own checklist</h2>
