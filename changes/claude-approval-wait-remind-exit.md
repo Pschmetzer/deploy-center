@@ -1,0 +1,1 @@
+- `deploys approval-wait --remind --yes` now exits 0 once the reminders are sent; 1 only when one could not be sent.

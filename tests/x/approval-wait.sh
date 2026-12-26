@@ -27,6 +27,13 @@ hasnt "and the next run may remind" "$out" "remembered without a post"
 has "a second run at the same time sends nothing" "$out" "busy=1"
 expect "the reminder is for the commit that waits" "$(sort -u "$tmp/shas")" "$H"
 has "in words" "$out" "web at aaaa111: 1 of 2 approval(s), asked 30 h ago  https://github.example/pull/7"
+# The exit code of a sending run: 0 once the reminders are out, 1 only when one could not be sent.
+sendrc() ( export DEPLOYS_LIB=1 DEPLOYS_NOTIFY_SH="$1"; . ./deploys; set +e; . lib/x-approval-wait.sh
+  team_ask() { jq -nc --arg p "$1" --arg s "$H" '{project:$p, sha:$s, need:2, have:[], ready:false}'; }
+  rm -f "$DEPLOYS_CONFIG/approval-reminded.json"; x_approval_wait_main --remind --yes >/dev/null 2>&1; echo $? )
+expect "--yes: reminders sent is 0 though approvals are open" "$(sendrc "$tmp/notify.sh")" "0"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/broken.sh"
+expect "--yes: a reminder that cannot be sent is 1" "$(sendrc "$tmp/broken.sh")" "1"
 cli approval-wait --yes >/dev/null 2>&1; expect "--yes alone is a usage error" "$?" 2
 rm "$DEPLOYS_CONFIG/team-journal.jsonl"; has "no team journal: nothing waits" "$(cli approval-wait)" "No deploy waits"
 [ "$fails" = 0 ]
