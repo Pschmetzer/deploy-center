@@ -51,6 +51,8 @@ has "local: pushed the fix branch" "$(g -C "$tmp/origin.git" branch --list)" "cl
 has "local: the PR on that branch" "$(grep 'pr create' "$CALLS")" "--head claude/autofix-shop-${sha:0:7}-codex1 --base main"
 has "local: the PR title is the cause" "$(grep 'pr create' "$CALLS")" "autofix(shop): the cart can be null"
 expect "local: recorded in codex-fixes.json" "$(jq -c '.fixes[-1] | [.engine, .status, .n]' "$DEPLOYS_CONFIG/codex-fixes.json")" '["local","fired",1]'
-# A codex hand-over counts against no cap of failed builds and is not synced as one.
-expect "local: not in the PR sync of failed builds" "$(cli autofix sync >/dev/null 2>&1; grep -c 'api repos/acme-test/shop/pulls' "$CALLS")" "0"
+# A codex hand-over counts against no cap of failed builds and is not synced as one: the sync reads the state of its own
+# PR (AF_PRSYNC_SEL, lib/autofix.sh), never the list of merged ones that would start a deploy.
+: > "$CALLS"; cli autofix sync >/dev/null 2>&1
+expect "local: the sync reads only its own PR, not the merged ones of failed builds" "$(grep -o 'api repos/acme-test/shop/pulls.*' "$CALLS")" "api repos/acme-test/shop/pulls/77"
 exit "$fails"
