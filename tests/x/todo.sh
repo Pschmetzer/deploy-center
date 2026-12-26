@@ -58,4 +58,22 @@ add "Later" --done-when "pr:acme/shop#8"; todo_tick
 expect "tick: not twice within 30 minutes" "$(n '[.items[] | select(.text == "Later")] | length')" "1"
 jq '.refreshed = 0' "$TODO_FILE" > "$tmp/t" && mv "$tmp/t" "$TODO_FILE"; todo_tick
 expect "tick: a scheduled run refreshes" "$(n '[.items[] | select(.text == "Later")] | length')" "0"
+
+# dns: and env: stand-ins for the lookup and for the host's variable names
+rm -f "$TODO_FILE"; ANSWER=""; NAMES='[]'
+dnsc_lookup() { printf '%b' "$ANSWER"; }
+resolve() { PLAT=vercel; PID=prj_1; }
+vercel_env_names() { echo "$NAMES"; }
+add "Set the record" --done-when "dns:www.example.com=Target.example.net"; add "Any record" --done-when "dns:api.example.com"
+add "Set the variable" --done-when "env:shop:SMTP_HOST"
+for u in "dns:nodot" "dns:a.example.com=x y" "env:shop" "env:shop:A=b"; do
+  (x_todo_main add "no $u" --done-when "$u") >/dev/null 2>&1; expect "refused: $u" "$?" "2"
+done
+ANSWER='error\tlookup\n'; NAMES='[{"key":"SMTP_HOST","targets":["preview"]}]'; todo_refresh 2>/dev/null
+expect "dns error, variable only in preview: nothing is ticked" "$(n .open)" "3"
+ANSWER='cname\tother.example.net\n'; todo_refresh 2>/dev/null
+expect "another value: only the point without one is ticked" "$(n '[.items[].text] | sort')" '["Set the record","Set the variable"]'
+ANSWER='cname\ttarget.example.net\n'; NAMES='[{"key":"SMTP_HOST","targets":["production"]}]'; todo_refresh 2>/dev/null
+expect "record and variable there: ticked off" "$(n .open)" "0"
+has "with the reason" "$(x_todo_main list --all)" "SMTP_HOST is set in production"
 exit "$fails"

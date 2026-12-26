@@ -1,0 +1,1 @@
+- `deploys todo add … --done-when dns:name[=value]` or `env:project:NAME` ticks a point off once the DNS record or the production variable is there.
