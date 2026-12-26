@@ -5,7 +5,8 @@
 #
 # For every project's production address (its custom domain, else its URL; or the named projects), the links of the
 # home page (<a href>) and the addresses in /sitemap.xml are gathered: same site only, or other sites too with
-# --external. Up to --max (60) per site are asked with curl (HEAD, GET where HEAD is refused), one after the other.
+# --external. Up to --max (60) per site are asked with curl (HEAD, GET where HEAD is refused), six sites and six links of
+# each at a time.
 # Broken: 404, any 4xx or 5xx, or no answer; 401, 403 and 429 count as "not checked" (a login wall or a rate limit).
 # mailto:, tel:, # anchors and javascript: are left out. Most broken first; exit 1 on a broken link (--exit-zero: 0 all
 # the same). Reads only.
@@ -68,8 +69,35 @@ lc_markdown() {
     (.sites[] | .project as $p | .broken[] | "| \($p) | \(.url) | \(if .status == "000" then "no answer" else .status end) | \(.from) |") end' <<<"$1"
 }
 
+# lc_row <link\tfrom>: one checked link.
+lc_row() {
+  local l from
+  IFS=$'\t' read -r l from <<<"$1"
+  jq -nc --arg u "$l" --arg s "$(lc_status "$l")" --arg f "$from" '{url: $u, status: $s, from: $f}'
+}
+
+# lc_site <platform\x1fname\x1furl>: one row for lc_from; uses max and ext of the caller. Six links of it at a time.
+lc_site() {
+  local r eff pl nm u t origin code checked found reached links
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  t="$(mktemp -d)"
+  r="$(curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/page" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
+  read -r code eff <<<"$r"
+  eff="${eff:-$u/}"; origin="$(printf '%s' "$eff" | sed -E 's#^(https?://[^/]+).*#\1#')"   # where the home page really is
+  curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/map" "$origin/sitemap.xml" 2>/dev/null || : > "$t/map"
+  : >> "$t/page"; : >> "$t/map"
+  reached=false; case "$code" in 2*|3*) reached=true ;; esac
+  links="$( { lc_links "$(head -c 500000 "$t/page")" "$eff" "$ext" | awk '{ print $0 "\thome page" }'; lc_sitemap "$(head -c 2000000 "$t/map")" "$origin" | awk '{ print $0 "\tsitemap" }'; } | awk -F'\t' '!seen[$1]++')"
+  rm -rf "$t"
+  found="$(printf '%s' "$links" | grep -c . || true)"
+  checked="[]"
+  if [ "$reached" = true ]; then checked="$(printf '%s\n' "$links" | head -n "$max" | probe_par 6 lc_row | jq -sc .)"; fi
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson c "$checked" --argjson f "${found:-0}" --argjson r "$reached" \
+    '{platform: $p, name: $n, url: $u, checked: $c, found: $f, reached: $r}'
+}
+
 x_link_check_main() {
-  local r eff max=60 ext=0 md=0 zero=0 names=() all list rows="[]" pl nm u t origin links code checked found reached l from out usage="Usage: deploys link-check [<project>...] [--max 60] [--external] [--markdown] [--exit-zero] [--json]"
+  local max=60 ext=0 md=0 zero=0 names=() all list rows out usage="Usage: deploys link-check [<project>...] [--max 60] [--external] [--markdown] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --max) max="${2:-}"; [[ "$max" =~ ^[0-9]+$ ]] && [ "$max" -ge 1 ] && [ "$max" -le 1000 ] || die_usage "--max takes 1 to 1000"; shift ;;
@@ -91,29 +119,7 @@ x_link_check_main() {
       | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
       | [.platform, .name, ($u | sub("/+$"; ""))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  t="$(mktemp -d)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    origin="$(printf '%s' "$u" | sed -E 's#^(https?://[^/]+).*#\1#')"
-    : > "$t/page"; : > "$t/map"
-    r="$(curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/page" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
-    read -r code eff <<<"$r"
-    eff="${eff:-$u/}"; origin="$(printf '%s' "$eff" | sed -E 's#^(https?://[^/]+).*#\1#')"   # where the home page really is
-    curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/map" "$origin/sitemap.xml" 2>/dev/null || : > "$t/map"
-    reached=false; case "$code" in 2*|3*) reached=true ;; esac
-    links="$( { lc_links "$(head -c 500000 "$t/page")" "$eff" "$ext" | awk '{ print $0 "\thome page" }'; lc_sitemap "$(head -c 2000000 "$t/map")" "$origin" | awk '{ print $0 "\tsitemap" }'; } | awk -F'\t' '!seen[$1]++')"
-    found="$(printf '%s' "$links" | grep -c . || true)"
-    checked="[]"
-    if [ "$reached" = true ]; then
-      while IFS=$'\t' read -r l from; do
-        [ -n "$l" ] || continue
-        checked="$(jq -c --arg u "$l" --arg s "$(lc_status "$l")" --arg f "$from" '. + [{url: $u, status: $s, from: $f}]' <<<"$checked")"
-      done < <(printf '%s\n' "$links" | head -n "$max")
-    fi
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson c "$checked" --argjson f "${found:-0}" --argjson r "$reached" \
-      '. + [{platform: $p, name: $n, url: $u, checked: $c, found: $f, reached: $r}]' <<<"$rows")"
-  done <<<"$list"
-  rm -rf "$t"
+  rows="$(probe_par 6 lc_site <<<"$list" | jq -sc .)"
   out="$(lc_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then lc_markdown "$out"; else lc_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .broken <<<"$out")" = 0 ] || return 1

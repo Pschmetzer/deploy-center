@@ -68,8 +68,16 @@ seo_print() {
   [ "$(jq .hidden <<<"$1")" = 0 ] || echo "Remove the noindex or the \"Disallow: /\" from the production build (a staging setting?); nothing was changed here."
 }
 
+# seo_site <platform\x1fname\x1furl>: one row for seo_from.
+seo_site() {
+  local pl nm u s
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  s="$(seo_fetch "$u")"
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson s "$s" '{platform: $p, name: $n, url: $u, site: $s}'
+}
+
 x_seo_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u s out usage="Usage: deploys seo-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys seo-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -88,11 +96,7 @@ x_seo_check_main() {
       | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
       | [.platform, .name, ($u | sub("/+$"; ""))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    s="$(seo_fetch "$u")"
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson s "$s" '. + [{platform: $p, name: $n, url: $u, site: $s}]' <<<"$rows")"
-  done <<<"$list"
+  rows="$(probe_par 6 seo_site <<<"$list" | jq -sc .)"
   out="$(seo_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else seo_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .hidden <<<"$out")" = 0 ] || return 1
