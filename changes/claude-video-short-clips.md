@@ -1,0 +1,1 @@
+- Video editor: Claude can suggest five short vertical clips from a long recording, chosen from the transcript; each is a cut of its own that you open from Variants.
