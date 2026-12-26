@@ -15,6 +15,25 @@ fsay_range() {
     if (!s || !e) exit 1; for (i = s; ; i = i % 7 + 1) { printf "%s ", $i; if (i == e) break } }'
 }
 
+# fsay_date <day> <month> [year]: YYYY-MM-DD, or 1 when there is no such day. Without a year: the next time that day comes
+# (today counts).
+fsay_date() {
+  local d="$((10#$1))" m="$((10#$2))" y="${3:-}" len today first out
+  today="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then date -r "$DEPLOYS_NOW" +%Y-%m-%d 2>/dev/null || date -d "@$DEPLOYS_NOW" +%Y-%m-%d; else date +%Y-%m-%d; fi)"
+  first="${y:-${today%%-*}}"
+  [ "$m" -ge 1 ] && [ "$m" -le 12 ] && [ "$d" -ge 1 ] || return 1
+  # Eight years on: the longest wait for a 29 February.
+  local end="$((10#$first + 8))"; [ -z "${3:-}" ] || end="$((10#$first))"
+  for ((y = 10#$first; y <= end; y++)); do
+    case "$m" in 4|6|9|11) len=30 ;; 2) len=28; [ $((y % 4)) != 0 ] || { [ $((y % 100)) = 0 ] && [ $((y % 400)) != 0 ]; } || len=29 ;; *) len=31 ;; esac
+    [ "$d" -le "$len" ] || continue
+    out="$(printf '%04d-%02d-%02d' "$y" "$m" "$d")"
+    [ -n "${3:-}" ] || [[ ! "$out" < "$today" ]] || continue
+    echo "$out"; return 0
+  done
+  return 1
+}
+
 # fsay_parse "<sentence>": prints "<days|date> <from> <to>" (to may be empty), or returns 1 and says why on stderr.
 # A sentence that would close less than it says ("until monday", days on both sides of a time) is refused.
 fsay_parse() {
@@ -22,6 +41,12 @@ fsay_parse() {
   s="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[,;!?]/ /g')"
   for w in $s; do
     d=""
+    # German dates: 24.12. and 3.1.2027 (also 24.12: no clock shows that).
+    if [[ "$w" =~ ^([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})?$ ]]; then
+      w="$(fsay_date "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")" || { echo "not a date: $w" >&2; return 1; }
+    elif [[ "$w" =~ ^([0-9]{2})\.([0-9]{2})$ ]] && [ "$((10#${BASH_REMATCH[1]} * 100 + 10#${BASH_REMATCH[2]}))" -gt 2400 ]; then
+      w="$(fsay_date "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")" || { echo "not a time: $w" >&2; return 1; }
+    fi
     case "$w" in
       montag|monday|mon) d="mon" ;; dienstag|tuesday|tue|tues) d="tue" ;;
       mittwoch|wednesday|wed) d="wed" ;; donnerstag|thursday|thu|thur|thurs) d="thu" ;;
@@ -33,13 +58,12 @@ fsay_parse() {
       nach|ab|after|from|since|von) mode=from ;;
       vor|bis|before|until|till) mode=to ;;
       uhr|h|o\'clock|am|on|no|nothing|nichts|kein|keine|deploys|deploy|bitte|please|friday\'s|der|die|das|den|jeden|every|day|tag|at|um|and|und) ;;
-      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9].[0-9][0-9].[0-9][0-9][0-9][0-9])
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
         [ -z "$mode" ] || { echo "from or until a date is not one rule: name every date to close" >&2; return 1; }
-        case "$w" in *.*) w="${w:6:4}-${w:3:2}-${w:0:2}" ;; esac
         date="${date:+$date,}$w" ;;
       [0-9]|[0-9][0-9]|[0-9]:[0-9][0-9]|[0-9][0-9]:[0-9][0-9]|[0-9].[0-9][0-9]|[0-9][0-9].[0-9][0-9])
         t="${w/./:}"; h="${t%%:*}"; m="00"; case "$t" in *:*) m="${t#*:}" ;; esac
-        [ "$((10#$h))" -le 24 ] && [ "$((10#$m))" -le 59 ] || { echo "not a time: $w" >&2; return 1; }
+        [ "$((10#$h * 100 + 10#$m))" -le 2400 ] && [ "$((10#$m))" -le 59 ] || { echo "not a time: $w" >&2; return 1; }
         t="$(printf '%02d:%02d' "$((10#$h))" "$((10#$m))")"
         [ -z "$range" ] || [ -n "$mode" ] || { echo "a time after a range of days needs after or before" >&2; return 1; }
         if [ "$mode" = to ]; then to="$t"; else from="$t"; fi; mode=""; last="time"; [ -z "$days" ] || timed=1 ;;
