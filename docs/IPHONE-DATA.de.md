@@ -56,6 +56,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.render.com | `/services/{}/env-vars` | Namen der Umgebungsvariablen (Werte werden weder gezeigt noch behalten) | - |
 | `GET` | api.render.com | `/services/{}/deploys` | Deploys und Verlauf | - |
 | `GET` | api.render.com | `/services/{}/deploys/{}` | Zustand eines Deploys | - |
+| `GET` | api.render.com | `/logs` | Build- und App-Log eines Deploys | - |
 | `POST` | api.render.com | `/services/{}/deploys` | Deploy starten | Tipp, Bestätigung und Face ID |
 | `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | laufenden Deploy abbrechen | Tipp, Bestätigung und Face ID |
 | `POST` | api.render.com | `/services/{}/rollback` | zurückrollen | Tipp, Bestätigung und Face ID |
@@ -199,7 +200,8 @@ gekappt werden Projekte, der Teamblock bleibt.
   Gerät.
 - **Siri und Kurzbefehle** antworten auf dem Gerät aus den Daten der App. iOS verarbeitet womöglich, was du zu Siri
   sagst; die App gibt dafür nichts weiter.
-- **Spotlight**: der Index liegt auf dem Gerät (nicht in iCloud) und enthält Projektname, Plattform und Domain, keinen
+- **Spotlight**: der Index liegt auf dem Gerät (nicht in iCloud) und enthält Projektname, Plattform, Domain und ein von dir
+  gesetztes Kunden-Etikett (keines, das Face ID verlangt), keinen
   Commit-Text. Abschalten unter Einstellungen → Datenschutz (`noSpotlight`) oder per MDM; verborgene Namen entfernen ihn.
 - **Handoff** und das Antippen einer Mitteilung tragen nur den Projektschlüssel (`userInfo` = `project`), geprüft von
   `check-gates.py`.

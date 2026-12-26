@@ -75,6 +75,17 @@ extension PhoneStore {
         return Vercel(token: v, team: try await vercelTeam(v).id)
     }
 
+    /// The client a deploy or rollback of <p> goes out with: only in the team its row was read from. A reload during Face ID
+    /// or the undo wait may resolve another one (the MDM took the preset team away).
+    func vercel(for p: PhoneProject) async throws -> Vercel {
+        let c = try await vercel()
+        guard c.team == p.owner else {
+            throw APIError(status: 0, message: L("The Vercel team of \(p.shownName) changed. Nothing was started; refresh and try again.",
+                                                 "Das Vercel-Team von \(p.shownName) hat sich geändert. Es wurde nichts gestartet; aktualisiere und versuche es noch einmal."))
+        }
+        return c
+    }
+
     func status(_ p: PhoneProject, _ id: String) async throws -> String {
         switch p.provider {
         case .vercel: try await vercel().status(id)
@@ -145,7 +156,7 @@ extension PhoneStore {
             // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
             let typical = BuildTime.typical((await past) ?? [])
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
-            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical)
+            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical, stage: rollback ? nil : DeployStage.of(s))
             if ["ready", "live", "succeeded"].contains(s) {
                 // After an Instant Rollback a ready deploy keeps no domain until one is promoted (Vercel docs).
                 if !rollback, p.provider == .vercel, await stagedOnly(id) {
@@ -238,7 +249,7 @@ extension PhoneStore {
     func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {
         running[p.key] = "building"; say(start)
         let live = activity(p, rollback: false)
-        live?.update(PhoneProject.stateWord("building"))
+        live?.update(PhoneProject.stateWord("building"), stage: DeployStage.of("building"))
         try? await Task.sleep(for: .seconds(3))
         live?.finish(.live, L("Live (demo)", "Live (Demo)"))
         batchEnded(p.key, ok: true)

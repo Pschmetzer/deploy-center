@@ -49,7 +49,7 @@ WK_JQ='
 '
 
 workers_meta() {
-  printf '%s\n' '{"id":"workers","label":"Cloudflare Workers","noun":"worker","defaultOn":false,"onDryRun":true,"keyEnv":["CLOUDFLARE_API_TOKEN"],"keychain":"deploy-center-cloudflare","caps":{"off":true,"sha":true,"cancel":true,"rollback":false,"logs":true,"preview":false}}'
+  printf '%s\n' '{"id":"workers","label":"Cloudflare Workers","noun":"worker","deployMeans":"build","defaultOn":false,"onDryRun":true,"keyEnv":["CLOUDFLARE_API_TOKEN"],"keychain":"deploy-center-cloudflare","caps":{"off":true,"sha":true,"cancel":true,"rollback":false,"logs":true,"preview":false}}'
 }
 workers_ready() { cloudflare_ready; }
 workers_setup_hint() { echo "a Cloudflare API token with Workers Builds Configuration: Edit and Workers Scripts: Read, then: pbpaste | deploys workers set-key"; }

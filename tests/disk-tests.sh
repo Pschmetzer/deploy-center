@@ -959,12 +959,17 @@ printf '#!/bin/bash\necho p1\necho "n%s/busy/sock.log"\n' "$TMPDIR" > "$tmp/bin/
 # dev-caches: the caches build tools make again, a tool skipped while it builds. android-avds: one at a time, to the Trash.
 fill "$HOME/.gradle/caches/x" 32; fill "$HOME/.cargo/registry/x" 32; fill "$HOME/go/pkg/mod/x" 32
 fill "$HOME/Library/Developer/Xcode/DocumentationCache/x" 32; fill "$HOME/Library/Developer/Xcode/UserData/Previews/x" 32
-printf '#!/bin/bash\n[ "$1" = env ] && echo "%s/go/pkg/mod"\n[ "$1" = clean ] && echo "go $*" >> "%s"\nexit 0\n' "$HOME" "$calls" > "$tmp/bin/go"; chmod +x "$tmp/bin/go"
-expect "dev-caches: plan" "$(json=1 cli disk clear dev-caches --json | jq -r '[.items[].id] | join(",")')" "gradle,cargo,go,xcode-docs,previews"
+fill "$HOME/Library/Caches/go-build/x" 32; fill "$HOME/Library/Caches/org.swift.swiftpm/x" 32
+printf '#!/bin/bash\n[ "$1 $2" = "env GOMODCACHE" ] && echo "%s/go/pkg/mod"\n[ "$1 $2" = "env GOCACHE" ] && echo "%s/Library/Caches/go-build"\n[ "$1" = clean ] && echo "go $*" >> "%s"\nexit 0\n' "$HOME" "$HOME" "$calls" > "$tmp/bin/go"; chmod +x "$tmp/bin/go"
+expect "dev-caches: plan" "$(json=1 cli disk clear dev-caches --json | jq -r '[.items[].id] | join(",")')" "gradle,cargo,go,go-build,xcode-docs,swiftpm,previews"
 printf '#!/bin/bash\necho "/opt/homebrew/bin/cargo build"\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
 cli disk clear dev-caches --yes >/dev/null 2>&1
 expect "dev-caches: a tool that builds is left alone, the others go" "$([ -d "$HOME/.cargo/registry" ] && [ ! -e "$HOME/.gradle/caches" ] && [ ! -e "$HOME/Library/Developer/Xcode/DocumentationCache" ] && echo yes)" yes
-expect "dev-caches: go and simctl clean their own" "$(grep -cE '^(go clean -modcache|xcrun simctl --set previews delete all)$' "$calls")" 2
+expect "dev-caches: go and simctl clean their own" "$(grep -cE '^(go clean -modcache|go clean -cache|xcrun simctl --set previews delete all)$' "$calls")" 3
+expect "dev-caches: the Swift package cache goes" "$([ -e "$HOME/Library/Caches/org.swift.swiftpm" ] && echo kept || echo gone)" gone
+fill "$HOME/Library/Caches/org.swift.swiftpm/x" 32
+printf '#!/bin/bash\necho "/usr/bin/swift-package resolve"\n' > "$tmp/bin/ps"; cli disk clear dev-caches --yes >/dev/null 2>&1
+expect "dev-caches: not while Swift resolves packages" "$([ -d "$HOME/Library/Caches/org.swift.swiftpm" ] && echo kept)" kept
 AV="$HOME/.android/avd"; fill "$AV/Pixel.avd" 32; fill "$AV/Tablet.avd" 32; echo x > "$AV/Pixel.ini"
 expect "android-avds: plan" "$(json=1 cli disk clear android-avds --json | jq -r '[.items[].name] | join(",")')" "Pixel,Tablet"
 expect "android-avds: --yes alone and odd names are refused" "$(cli disk clear android-avds --yes >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear android-avds --yes --only ../avd >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"
@@ -1360,6 +1365,12 @@ printf '{"roots":["%s"]}' "$P" > "$DEPLOYS_CONFIG/clean.json"
 deps() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -c '/shop/node_modules$'; }
 expect "deps: old node_modules are listed" "$(deps)" 1
 long_ps "node $P/shop/server.js"; expect "deps: kept for a process early in a long list" "$(deps)" 0
+# Rust and Swift build folders of an idle project go too, only next to their manifest.
+calm_ps; printf 'target/\n.build/\n' >> "$P/shop/.gitignore"; mkdir -p "$P/shop/cli/target/debug" "$P/shop/mac/.build/release" "$P/shop/data/target"
+echo '[package]' > "$P/shop/cli/Cargo.toml"; echo '// swift' > "$P/shop/mac/Package.swift"; echo x > "$P/shop/data/target/keep"
+find "$P/shop" -exec touch -t 202001020304 {} +
+builds() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -E '/(target|\.build)$' | sed 's#.*/shop/##' | sort | tr '\n' ' '; }
+expect "deps: target next to Cargo.toml and .build next to Package.swift, no other target" "$(builds)" "cli/target mac/.build "
 # scratchDirs: the same for the process list and the open files (variables, so set without export).
 calm_ps; mkdir -p "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; touch -t 202001010000 "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"
 echo '{"scratchDirs":["~/.cache/acme-*"]}' > "$DEPLOYS_CONFIG/disk.json"

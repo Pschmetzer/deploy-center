@@ -55,6 +55,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.render.com | `/services/{}/env-vars` | names of env variables (values are not shown or kept) | - |
 | `GET` | api.render.com | `/services/{}/deploys` | deploys and history | - |
 | `GET` | api.render.com | `/services/{}/deploys/{}` | one deploy's state | - |
+| `GET` | api.render.com | `/logs` | build and app log of one deploy | - |
 | `POST` | api.render.com | `/services/{}/deploys` | start a deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | cancel a running deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/rollback` | roll back | tap, confirmation and Face ID |
@@ -198,7 +199,8 @@ change window, on-call, budgets, approvals per waiting project, owners and cost 
 - **Live Activities** are started with `pushType: nil` and updated by the app; no push token leaves the phone.
 - **Siri and Shortcuts** answer on the device from the app's data. iOS may process what you say to Siri; the app
   hands it nothing.
-- **Spotlight**: the index lives on the device (not in iCloud) and holds the project name, the platform and the domain,
+- **Spotlight**: the index lives on the device (not in iCloud) and holds the project name, the platform, the domain and
+  a client label you set (not one that asks for Face ID),
   no commit text. Turn it off under Settings → Privacy (`noSpotlight`), or by MDM; hidden names remove it.
 - **Handoff** and notification taps carry the project key only (`userInfo` = `project`), checked by `check-gates.py`.
 

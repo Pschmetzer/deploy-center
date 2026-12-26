@@ -1,0 +1,5 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export AZURE_ACCESS_TOKEN=az_fixture AZURE_SUBSCRIPTION_ID=00000000-0000-0000-0000-000000000000
+CONTRACT_ID=alpha.example-rg CONTRACT_NAME=alpha CONTRACT_DEPLOY=default
+# A deploying environment turns into a ready one for the `deploys watch` check.
+CONTRACT_DONE='s/"Deploying"/"Ready"/g'

@@ -426,6 +426,9 @@ struct ManagedConfig: Equatable {
     func teamAllowed(_ vercelTeam: String) -> Bool { vercelTeamIds.map { $0.contains(vercelTeam) } ?? true }
     /// renderOwnerIds left empty: all workspaces (docs/MDM.md).
     func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.isEmpty || $0.contains(renderOwner) } ?? true }
+    /// The one team the organization lists: used while none is entered, so a company phone needs only the key. With
+    /// several listed nobody can guess which is meant.
+    var presetVercelTeam: String? { vercelTeamIds?.count == 1 ? vercelTeamIds?.first : nil }
     /// The team a Vercel token reads; nil is the personal account, which vercelTeamIds leaves out.
     func vercelTeamReadable(_ team: String?) -> Bool { vercelTeamIds == nil || team.map(teamAllowed) == true }
     /// A project in readOnlyProjects: looked at, never deployed or rolled back from the phone.

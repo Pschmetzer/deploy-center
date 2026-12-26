@@ -165,10 +165,11 @@ enum SettingsText {
         return warn + " " + L("Now ≈ \(uiMoney(pace)) a month.", "Jetzt ≈ \(uiMoney(pace)) im Monat.")
     }
 
-    /// Whether a settings tab gets a dot: a platform that is on is not connected, or autofix has a routine
-    /// without its token (or the other way round).
-    static func needsLook(_ t: SettingsTab, platforms: [String], doctor: Doctor?, autofix: AutofixReport?) -> Bool {
+    /// Whether a settings tab gets a dot: a platform that is on is not connected, autofix has a routine
+    /// without its token (or the other way round), or notifications are wanted but blocked in System Settings.
+    static func needsLook(_ t: SettingsTab, platforms: [String], doctor: Doctor?, autofix: AutofixReport?, notificationsDenied: Bool = false) -> Bool {
         switch t {
+        case .general: return notificationsDenied
         case .platforms: return platforms.contains { connection($0, doctor: doctor)?.ok == false }
         case .claude: return autofix.map { $0.engine != "local" && ($0.routine != nil) != $0.token } ?? false
         default: return false

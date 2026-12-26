@@ -155,7 +155,7 @@ const FOR_CLI = new RegExp(
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
     "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
-    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|AZURESWA_[A-Z0-9_]+|AZURE_ACCESS_TOKEN(?:_CMD)?|AZURE_SUBSCRIPTION_ID|CLOUDRUN_[A-Z0-9_]+|SCALINGO_[A-Z0-9_]+|CC_API_TOKEN(?:_CMD)?|CLEVERCLOUD_[A-Z0-9_]+|PLATFORMSH_[A-Z0-9_]+|UPSUN_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
     "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
 );
@@ -247,6 +247,16 @@ export interface Caps {
   rollback: boolean;
   cancel: boolean;
   sha: boolean;
+  /** Left out for a new build (and by an older CLI). */
+  means?: "rebuild" | "restart" | "release";
+}
+
+/** What a deploy does, said before and after it, where it is not a new build; "" for a build. */
+export function meansNote(means: Caps["means"]): string {
+  if (means === "restart") return "Only a restart: nothing is built, a merged change does not go live.";
+  if (means === "rebuild") return "Builds what is already defined there again; your newest commit may not be in it.";
+  if (means === "release") return "Releases an existing version: nothing is built.";
+  return "";
 }
 
 /** `deploys providers --json` read into caps per provider id; null when it is not that list. */
@@ -261,7 +271,7 @@ export function parseCaps(stdout: string): Map<string, Caps> | null {
   const out = new Map<string, Caps>();
   for (const row of v) {
     if (!row || typeof row !== "object") continue;
-    const { id, caps } = row as { id?: unknown; caps?: unknown };
+    const { id, caps, deployMeans } = row as { id?: unknown; caps?: unknown; deployMeans?: unknown };
     if (typeof id !== "string" || !caps || typeof caps !== "object") continue;
     const c = caps as Record<string, unknown>;
     out.set(id, {
@@ -269,6 +279,7 @@ export function parseCaps(stdout: string): Map<string, Caps> | null {
       rollback: c.rollback === true,
       cancel: c.cancel === true,
       sha: c.sha === true,
+      ...(deployMeans === "rebuild" || deployMeans === "restart" || deployMeans === "release" ? { means: deployMeans } : {}),
     });
   }
   return out.size ? out : null;

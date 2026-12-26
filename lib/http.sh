@@ -9,6 +9,7 @@
 #     HTTP_AUTH  the header line, e.g. "Authorization: Bearer <key>" (a shell variable, not exported)
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
+#     HTTP_ACCEPT   the Accept header (default application/json); HTTP_EXTRA one more header line, never a secret
 #     HTTP_CACERT   a CA file for this host, when it has its own (curl --cacert)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (0 to 5, default 2) says how often a call is asked again; HTTP_DEADLINE caps all tries together.
@@ -241,6 +242,7 @@ http_call() {
   case "$maxt" in ''|0*|*[!0-9]*|?????*) maxt=60 ;; esac
   case "$tries" in [0-5]) tries=$((tries + 1)) ;; *) tries=3 ;; esac
   local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$maxt" -X "$method" -H "Accept: ${HTTP_ACCEPT:-application/json}" -K - ${HTTP_ARGS[@]+"${HTTP_ARGS[@]}"})
+  [ -z "${HTTP_EXTRA:-}" ] || args+=(-H "$HTTP_EXTRA")
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
   [ -z "${HTTP_SECRET_URL:-}" ] || { ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg=""; }
@@ -376,12 +378,12 @@ has_call() {
   cat "$e" >&2; rm -f "$e"; return 2
 }
 
-# http_paginate <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
+# http_numbered_pages <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
 # Every page of a list whose pages are numbered, joined to one array. <command…> gets the page number (from 1) as its last
 # argument and prints the answer. There is no page limit; what ends the read instead of looping, with a reason and status 1,
 # is an answer whose rows are not a list and a page that starts with the same id as the one before (a host that ignores the
 # page number): a list with a hole must not pass for the whole one.
-http_paginate() {
+http_numbered_pages() {
   local label="$1" what="$2" rows="$3" more="$4" page=1 pages="" out list first prev=""
   shift 4
   while :; do

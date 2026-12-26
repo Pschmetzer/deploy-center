@@ -26,7 +26,7 @@ x_share_all_json() {
 }
 
 # The platforms' own addresses: nobody's custom domain.
-PROBE_OWN_HOSTS='(\.vercel\.app|\.onrender\.com|\.netlify\.app|\.pages\.dev|\.workers\.dev|\.fly\.dev|\.herokuapp\.com|\.railway\.app|\.amplifyapp\.com|\.web\.app|\.firebaseapp\.com|\.deno\.dev|\.koyeb\.app|\.ondigitalocean\.app|\.github\.io|\.code\.run|\.northflank\.app|localhost)$'
+PROBE_OWN_HOSTS='(\.vercel\.app|\.onrender\.com|\.netlify\.app|\.pages\.dev|\.workers\.dev|\.fly\.dev|\.herokuapp\.com|\.railway\.app|\.amplifyapp\.com|\.web\.app|\.firebaseapp\.com|\.deno\.dev|\.koyeb\.app|\.ondigitalocean\.app|\.github\.io|\.code\.run|\.northflank\.app|\.scalingo\.io|localhost)$'
 
 # probe_sites <projects JSON> <https: 1 upgrades http://> [<name>...]: "platform\x1fname\x1furl" of each production
 # address (the custom domain, else the URL) of every project, or of the named ones.

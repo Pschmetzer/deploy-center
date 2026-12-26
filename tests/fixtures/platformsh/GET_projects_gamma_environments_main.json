@@ -1,0 +1,2 @@
+{"id": "main", "name": "main", "status": "active", "head_commit": "gggggggggggggggggggggggggggggggggggggggg", "_links": {"#redeploy": {"href": "/projects/gamma/environments/main/redeploy"}, "pf:routes": [{"href": "https://main-abc123-gamma.eu.platformsh.site/"}, {"href": "https://gamma.example.com/"}]}}
+200

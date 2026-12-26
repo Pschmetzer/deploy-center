@@ -69,7 +69,7 @@ const FOR_CLI = new RegExp(
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
     "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
-    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|AZURESWA_[A-Z0-9_]+|AZURE_ACCESS_TOKEN(?:_CMD)?|AZURE_SUBSCRIPTION_ID|CLOUDRUN_[A-Z0-9_]+|SCALINGO_[A-Z0-9_]+|CC_API_TOKEN(?:_CMD)?|CLEVERCLOUD_[A-Z0-9_]+|PLATFORMSH_[A-Z0-9_]+|UPSUN_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
     "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
 );
@@ -303,7 +303,9 @@ export async function loadHistory(run: Runner, p: { ref: string }, timeoutMs: nu
 }
 
 /** What a platform can do from here, as `deploys providers --json` says it (caps). */
-export interface Caps { preview: boolean; rollback: boolean; cancel: boolean; sha: boolean }
+export interface Caps { preview: boolean; rollback: boolean; cancel: boolean; sha: boolean; means?: DeployMeans }
+/** What a deploy does where it is not a new build (`deployMeans`); left out for "build" and by an older CLI. */
+export type DeployMeans = "rebuild" | "restart" | "release";
 
 const NONE: Caps = { preview: false, rollback: false, cancel: false, sha: false };
 const caps4 = (preview: boolean, rollback: boolean, cancel: boolean, sha: boolean): Caps => ({ preview, rollback, cancel, sha });
@@ -321,6 +323,8 @@ export const KNOWN_CAPS: Readonly<Record<string, Caps>> = {
   firebase: caps4(false, true, false, false),
   ghpages: caps4(false, false, true, false),
   northflank: caps4(false, false, false, true),
+  clevercloud: caps4(false, false, true, true),
+  platformsh: caps4(false, false, true, false),
 };
 
 /** The caps the CLI reported, per provider id; null until read (then KNOWN_CAPS answers). */
@@ -337,10 +341,11 @@ export function parseCaps(stdout: string): Map<string, Caps> | null {
   const out = new Map<string, Caps>();
   for (const row of v) {
     if (!row || typeof row !== "object") continue;
-    const { id, caps } = row as { id?: unknown; caps?: unknown };
+    const { id, caps, deployMeans } = row as { id?: unknown; caps?: unknown; deployMeans?: unknown };
     if (typeof id !== "string" || !caps || typeof caps !== "object") continue;
     const c = caps as Record<string, unknown>;
-    out.set(id, { preview: c.preview === true, rollback: c.rollback === true, cancel: c.cancel === true, sha: c.sha === true });
+    const means = deployMeans === "rebuild" || deployMeans === "restart" || deployMeans === "release" ? { means: deployMeans as DeployMeans } : {};
+    out.set(id, { preview: c.preview === true, rollback: c.rollback === true, cancel: c.cancel === true, sha: c.sha === true, ...means });
   }
   return out.size ? out : null;
 }

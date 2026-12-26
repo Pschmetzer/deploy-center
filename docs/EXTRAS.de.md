@@ -249,6 +249,12 @@ Gruppen geht der Kleinkram ins kleinste Bündel, dann werden die zwei kleinsten 
 Vorschlag: `opus`, wenn eine Aufgabe Architektur oder einen schweren Fehler nennt (ein Rennen, ein Deadlock, ein Leck,
 Datenverlust, eine unklare Ursache), `haiku`, wenn jede Aufgabe Kleinkram ist, sonst `sonnet`.
 
+Jedes Bündel sagt auch, wo es laufen würde: `local`, wenn eine Aufgabe etwas nennt, das nur der Mac hat (wie bei
+`dispatch list`), sonst `cloud`, dann mit der Zeile `dispatch start`, die es startet. Mit `--repo` werden die offenen
+Pull Requests des Repos verglichen: einer mit dem Marker der Aufgabe, mit einer Datei, die die Aufgabe nennt, oder mit
+passendem Titel steht beim Bündel und in seinem Brief, damit nichts doppelt gemacht wird. Antwortet GitHub nicht, sagt
+`plan` das.
+
 Jeder Brief enthält die Aufgaben mit ihren Markern; die Regeln „auf dem neuesten origin/main aufsetzen", „vor jedem Push
 origin/main wieder hineinmergen und die volle Typprüfung laufen lassen, nur bei Grün pushen", „Branch pushen und einen Pull
 Request mit den Markern öffnen", „nie mergen, deployen oder force-pushen"; und die Checkliste jeder Art im Bündel. Die

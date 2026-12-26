@@ -45,7 +45,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `allowMacRemote` | true/false | false: die [Mac-Fernsteuerung](REMOTE.de.md) ist aus: keine Befehle an einen Mac, keine Kopplung. Ist sie an, gelten für Deploy und Rollback über den Mac Rolle, `allowDeployFromPhone`, `allowRollbackFromPhone`, `blockedProjects`, `freezeCalendar` und `workHours` wie beim direkten, und sie stehen im Audit-Protokoll. |
 | `allowDemoMode` | true/false | false: der Demo-Modus mit erfundenen Projekten ist aus. |
 | `allowedProviders` | Liste | Beliebige aus vercel, render, github. Schlüssel für andere werden nicht genutzt. |
-| `vercelTeamIds` | Liste | Nur diese Team-IDs werden gelesen (keine privaten Projekte). |
+| `vercelTeamIds` | Liste | Nur diese Team-IDs werden gelesen (keine privaten Projekte). Bei genau einer gilt sie, solange kein Team eingetragen ist: man tippt nur den Schlüssel. |
 | `githubOrgs` | Liste | Nur Repositories dieser Besitzer werden gelesen. |
 | `blockedProjects` | Liste | Namen oder ein Präfix mit * am Ende (shop-*). |
 | `keyMaxAgeDays` | Zahl | 1 bis 3650. Ein älterer Schlüssel wird gemeldet und in der App genannt. |

@@ -63,6 +63,26 @@ expect "walk: gone from a page walked again is resolved" "$(q '[.issues[] | sele
 ! command -v node >/dev/null || expect "walk: the script is valid" "$(node --check lib/site-walk.mjs 2>&1)" ""
 expect "walk: without the driver it says what to do" "$(sw_run 2>&1 | grep -c 'site-walk setup')" "1"
 
+# --- the check after a deploy ---
+cp "$LE_FILE" "$tmp/keep"; rm -f "$LE_FILE"
+printf '#!/bin/sh\n[ "$1 $2" = "list --json" ] && echo \047[{"platform":"netlify","name":"blog","repo":"acme/blog","liveAt":5,"lastSha":"f00"}]\047\n' > "$tmp/self"; chmod +x "$tmp/self"
+real="$SELF"; SELF="$tmp/self"
+le_check netlify:blog /health/12345 502 >/dev/null
+expect "check: a bad answer is an issue with our own words" "$(q '.issues[0] | [.source, .repo, .title, .count]')" '["check","acme/blog","The check after a deploy failed: HTTP 502 at /health/:id",1]'
+expect "check: one failure is enough for the fixer" "$(le_state | jq "$LE_JQ$LE_ELIGIBLE | length" --argjson max 3)" "1"
+le_check netlify:blog /health/999 ok
+expect "check: the address passing again resolves it" "$(q '.issues[0] | [.status, .auto]')" '["resolved",true]'
+expect "check: a status that is none is refused" "$( (le_check netlify:blog / 'x; rm' >/dev/null 2>&1); echo $?)" "2"
+expect "check: a project without a repository is refused" "$( (le_check netlify:other / 500 >/dev/null 2>&1); echo $?)" "1"
+# what deploys verify sends: the path of each check, the last real status, "ok" for one that passes
+printf '#!/bin/sh\necho "$*" >> "%s/calls"\n' "$tmp" > "$tmp/self"; : > "$tmp/calls"
+( vd="$tmp/vd"; mkdir -p "$vd"; vn=3; tries=3; badlimit=3; plat=netlify; p=blog
+  vtargets=(x "https://b.example/health" "https://b.example" "https://b.example/api")
+  echo "000 503 000" > "$vd/1.codes"; echo 3 > "$vd/1.bad"; echo "200" > "$vd/2.codes"; echo 0 > "$vd/2.bad"; echo "000 000 000" > "$vd/3.codes"; echo 3 > "$vd/3.bad"
+  verify_live_errors )
+expect "verify: a bad status and a pass are sent, no answer is not" "$(cat "$tmp/calls")" "$(printf 'live-errors check netlify:blog /health 503\nlive-errors check netlify:blog / ok')"
+SELF="$real"; cp "$tmp/keep" "$LE_FILE"
+
 # --- the commands ---
 expect "list --json: for the app" "$(DEPLOYS_LIB='' cli live-errors list --json | jq -c '[.scheduled, .fix, (.failing | length), (.issues | length > 0)]')" '[false,false,1,true]'
 has "show" "$(DEPLOYS_LIB='' cli live-errors show 1)" "came back"

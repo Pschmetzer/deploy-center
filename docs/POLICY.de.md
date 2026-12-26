@@ -17,7 +17,7 @@ Die Prüfungen laufen immer in dieser Reihenfolge, und alle laufen: Eine Ablehnu
 | --- | --- | --- |
 | device | ein Code auf dem iPhone | das Gerät |
 | mdm | Deploys oder Rollbacks aus, gesperrte Projekte, höchstens N Projekte auf einmal | die Geräteverwaltung der Firma ([MDM](IPHONE.de.md)) |
-| role | die Rolle „nur ansehen“, Beobachter, ein GitHub-Login | MDM und `deploy-center.json` |
+| role | die Rolle „nur ansehen“, Beobachter, ein GitHub-Login, Beobachter-Modus am Mac | MDM, `deploy-center.json` und die Mac-Kopplung |
 | projects | Fehler in der Teamdatei, Teamregeln älter als eine Stunde, `iphone.allowDeploy`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
 | freeze | ein gemeinsamer Freeze | `deploy-center.json` |
 | window | das gemeinsame Fenster, die iPhone-Zeiten | `deploy-center.json` |
@@ -74,6 +74,7 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | `mdm.project.blocked` | mdm | mdm | Deine Organisation sperrt dieses Projekt auf dem iPhone. | Für dieses Projekt einen Mac nutzen. |
 | `mdm.bulk.max` | mdm | mdm | Mehr Projekte auf einmal, als deine Organisation erlaubt. | Weniger Projekte wählen. |
 | `role.viewer` | role | mdm | Dieses iPhone ist auf „nur ansehen“ gestellt. | Die IT um die Rolle „Deployer“ bitten. |
+| `mac.observer` | role | app | Dein Mac ist im Beobachter-Modus. | Dort abschalten, wo er gesetzt ist (deploys readonly off, DEPLOYS_READONLY oder die Beobachter des Teams), dann zum Aktualisieren ziehen. |
 | `role.observer` | role | team | Du bist Beobachter in deploy-center.json. | Einen Team-Admin bitten, dich von den Beobachtern zu nehmen. |
 | `login.unknown` | role | team | Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht. | Einen GitHub-Token hinzufügen. |
 | `role.team` | role | team | deploy-center.json erlaubt deinem GitHub-Login das nicht vom iPhone (roles, phoneUsers). | Einen GitHub-Token hinzufügen oder einen Team-Admin um eine Rolle bitten. |
