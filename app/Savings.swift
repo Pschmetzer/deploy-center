@@ -2,7 +2,7 @@
 // and the ledger (what turning it off saved since). Both read `deploys simulate --json` and
 // `deploys ledger --json` (lib/savings.sh). Every number here is an estimate and shows "≈".
 //
-// Hooks into the rest of the app, kept to two: `SavingsEntry` under the cost bar in the main
+// Hooks into the rest of the app, kept to two: `SavingsEntry` in the overview of the main
 // window (a first-run banner, later the ledger total) and `SavingsLink` in Settings > Costs.
 
 import SwiftUI
