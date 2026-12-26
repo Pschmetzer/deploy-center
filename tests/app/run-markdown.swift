@@ -16,7 +16,7 @@ func suite_run_markdown() {
     expect("run markdown: live entry", RunMarkdown.row(JournalEntry(platform: "vercel", name: "shop", result: "live", seconds: 3, detail: nil), commit: "c")?.outcome == .live, true)
 }
 
-func suite_deploy_history() {
+@MainActor func suite_deploy_history() {
     func e(_ n: String, _ p: String, _ r: String, _ s: Double?, _ sha: String?, _ t: Double) -> JournalEntry {
         JournalEntry(at: Date(timeIntervalSince1970: t), platform: p, name: n, result: r, seconds: s, detail: nil, sha: sha)
     }
@@ -35,4 +35,14 @@ func suite_deploy_history() {
     expect("preflight: 503 fails", Preflight.result(status: 503) == .status(503), true)
     expect("preflight: no answer", Preflight.result(status: nil) == .unreachable, true)
     expect("preflight: ok has no note", Preflight.note(.ok, address: "x"), "")
+    let own = ["vercel/acme-shop": "https://shop.example.com/health", "vercel/acme-docs": "not an address"]
+    expect("preflight: a project's own address wins", Preflight.address(for: "vercel/acme-shop", own: own, global: "https://staging.example.com/") ?? "-", "https://shop.example.com/health")
+    expect("preflight: else the one for all", Preflight.address(for: "vercel/acme-docs", own: own, global: " https://staging.example.com/ ") ?? "-", "https://staging.example.com/")
+    expect("preflight: nothing set, nothing asked", Preflight.address(for: "vercel/other", own: own, global: "") == nil, true)
+    var notes: String?
+    Task { @MainActor in notes = await Preflight.notes(["https://a.example.com/", "https://b.example.com/", "https://a.example.com/"]) { $0.contains("//a.") ? .status(503) : .ok } }
+    let until = Date().addingTimeInterval(5)
+    while notes == nil, Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+    expect("preflight: one note per failed address", (notes ?? "").components(separatedBy: "a.example.com").count - 1, 1)
+    expect("preflight: none for a passed one", (notes ?? "b.example").contains("b.example"), false)
 }
