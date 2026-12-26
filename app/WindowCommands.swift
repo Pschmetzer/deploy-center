@@ -77,6 +77,14 @@ enum DeployConfirm {
         return "\n\n" + lines.prefix(5).joined(separator: "\n") + more
     }
 
+    /// What a question in an alert says besides its list, as the sheet does: the red reasons, and that now is a time
+    /// marked as risky (a hint, never a stop). `live` is what goes live: previews alone say neither.
+    static func warnings(_ live: [Item], riskyTimes: String = UserDefaults.standard.string(forKey: RiskyTimes.key) ?? "",
+                         at: Date = Date(), local: TimeZone = .current) -> String {
+        guard !live.isEmpty else { return "" }
+        return riskNote(live) + (RiskyTimes.hint(riskyTimes, at: at, local: local).map { "\n\n" + $0 } ?? "")
+    }
+
     /// A Markdown list of what waits to go live, for a chat or a ticket: one line per project, names masked in demo mode.
     static func waitingList(_ items: [Item]) -> String {
         let rows = items.filter { $0.hasNewCommits }
