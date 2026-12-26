@@ -997,6 +997,7 @@ struct DeployCenterApp: App {
         // The pull requests that need you: review asked, changes requested, new comments, conflicts (app/PRInbox.swift).
         Window(L("Review Inbox", "Review-Eingang"), id: "prinbox") { PRInboxView() }
         // Every session in one window, with the form for a new one (app/SessionsHub.swift).
+        Window(L("10 minutes", "10 Minuten"), id: "tenminutes") { TenMinutesView() }.windowResizability(.contentSize)
         Window(L("All Sessions", "Alle Sitzungen"), id: "hub") { SessionsHubView() }
         // Agents: give a task to a Claude agent and chat with it, and with the running sessions (app/Agents.swift).
         Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
@@ -1220,6 +1221,7 @@ struct MenuBarContent: View {
         Button(L("Agents …", "Agents …")) { openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true) }
         Button(L("Video Editor …", "Video-Editor …")) { openWindow(id: "video"); NSApp.activate(ignoringOtherApps: true) }
         StrandedMenuSection()
+        Button(L("I have 10 minutes …", "Ich habe 10 Minuten …")) { openWindow(id: "tenminutes"); NSApp.activate(ignoringOtherApps: true) }
         PRsMenuSection()
         AppleSetupMenuSection()
         SpeedMenuSection()

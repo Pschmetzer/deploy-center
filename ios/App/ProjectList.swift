@@ -87,11 +87,12 @@ struct ProjectList: View {
     @State private var picked: [PhoneProject]?
     @Environment(\.scenePhase) private var scenePhase
     private enum ListSheet: Identifiable {
-        case select, today, buildTime, hidden, pulls(String), previews(String)
+        case select, today, tenMinutes, buildTime, hidden, pulls(String), previews(String)
         var id: String {
             switch self {
             case .select: "select"
             case .today: "today"
+            case .tenMinutes: "tenMinutes"
             case .buildTime: "buildTime"
             case .hidden: "hidden"
             case .pulls(let k): "pulls/" + k
@@ -297,6 +298,8 @@ struct ProjectList: View {
                 SelectProjectsView(store: store, asks: asks, deploy: { picked = $0 }) { text, undo in toast = (text, undo) }
                     .presentationSizing(.form)
             case .today: TodayCardView(store: store).presentationDetents([.medium, .large]).presentationSizing(.form)
+            // A deploy asks its own question once the sheet is gone, as for one picked project.
+            case .tenMinutes: TenMinutesPhoneView(projects: visible, open: { selection = $0 }, deploy: { picked = [$0] }).presentationSizing(.form)
             case .buildTime: BuildTimeView(store: store) { selection = $0 }.presentationSizing(.form)
             case .hidden: HiddenProjectsView(store: store).presentationSizing(.form)
             // Straight from the row's menu, without opening the project first (ui 124).
@@ -726,6 +729,7 @@ struct ProjectList: View {
             Section(L("Tools", "Werkzeuge")) {
                 Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
                 Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
+                Button { sheet = .tenMinutes } label: { Label(L("I have 10 minutes …", "Ich habe 10 Minuten …"), systemImage: "timer") }
                 let vercelKey = store.demo || store.token(.vercel) != nil
                 Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …") + (vercelKey ? "" : L(" (Vercel only)", " (nur Vercel)")), systemImage: "gauge.with.needle") }
                     .disabled(!vercelKey)

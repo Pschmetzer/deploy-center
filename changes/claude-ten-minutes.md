@@ -1,0 +1,1 @@
+- "I have 10 minutes": one card with one action (answer a session, open a red build or a pull request, review and deploy), then the next, on the Mac and, for red builds and waiting projects, on the iPhone.
