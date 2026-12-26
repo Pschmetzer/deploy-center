@@ -240,7 +240,8 @@ extension PhoneStore {
             }
             return
         }
-        await Notes.post(summary.text, project: nil, id: "summary", news: true, inbox: false, hiddenBody: summary.hiddenBody)
+        let urgent = NotePlan.urgent(of: events.map(\.id), domains: Set(projects.filter { $0.domain != nil }.map(\.key)))
+        await Notes.post(summary.text, project: nil, id: "summary", news: true, inbox: false, hiddenBody: summary.hiddenBody, urgentAs: urgent)
         // The history holds each one, also those behind "+N more". Muted ones are kept above.
         if !Notes.muted { for e in events { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) } }
     }

@@ -1,0 +1,1 @@
+- iPhone: a summary of several notifications that holds a failure now arrives like a single failure (active, or time-sensitive for a production domain or on call) instead of silently.

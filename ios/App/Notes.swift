@@ -79,14 +79,17 @@ enum Notes {
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
                      detail: String? = nil, category: String? = nil,
-                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true, hiddenBody: String? = nil) async {
-        let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
+                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true, hiddenBody: String? = nil,
+                     urgentAs: String? = nil) async {
+        // A summary is ranked like the failure in it (NotePlan.urgent); its own id still replaces it and masks it.
+        let rank = urgentAs ?? id
+        let onCallFailure = (rank ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
         // With "Unlock on open" or the MDM's requireAppLock the lock screen must not name projects either (IDEEN-12 C23).
         let hide = await PhoneStore.hideNames
         // notificationPreview (MDM): under counts and none no name, no cause line and no summary name.
         let masked = NoteEnterprise.masked(id: id, mode: ManagedConfig.current.preview(user: "full"))
-        let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide || masked != nil, refused: refusal != nil)
+        let plan = NotePlan.make(id: rank, project: project, projectName: projectName, hideNames: hide || masked != nil, refused: refusal != nil)
         let c = UNMutableNotificationContent()
         c.title = masked?.title ?? "Deploy Center"; c.sound = .default
         c.body = masked?.body ?? (hide ? hiddenBody ?? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n"))
@@ -96,10 +99,11 @@ enum Notes {
         // A failure may interrupt a Focus that allows it; news that something waits or is live does not (IDEEN-12 C24).
         c.interruptionLevel = plan.level == .active ? .active : .passive
         // A failure of a production domain, or any failure on call, breaks through a Focus where iOS allows time-sensitive notes.
-        if (id ?? "").hasPrefix("failed:") {
-            let hasDomain = await MainActor.run { PhoneStore.shared.projects.first { $0.key == project }?.domain != nil }
+        if let rank, rank.hasPrefix("failed:") {
+            let failed = project ?? String(rank.dropFirst("failed:".count))
+            let hasDomain = await MainActor.run { PhoneStore.shared.projects.first { $0.key == failed }?.domain != nil }
             let allowed = await UNUserNotificationCenter.current().notificationSettings().timeSensitiveSetting == .enabled
-            if NoteUrgency.timeSensitive(id: id, hasDomain: hasDomain, onCall: onCallFailure, allowed: allowed) { c.interruptionLevel = .timeSensitive }
+            if NoteUrgency.timeSensitive(id: rank, hasDomain: hasDomain, onCall: onCallFailure, allowed: allowed) { c.interruptionLevel = .timeSensitive }
         }
         c.categoryIdentifier = category ?? (project == nil ? generalCategory : id?.hasPrefix("live:") == true ? liveCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
