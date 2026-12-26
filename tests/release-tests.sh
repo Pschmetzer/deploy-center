@@ -772,6 +772,22 @@ contains "build.sh: --prune is an option" "$(bash build.sh --help 2>&1)" "--prun
 contains "build.sh: the Sparkle check interval is written down" "$(cat build.sh)" "<key>SUScheduledCheckInterval</key><integer>86400</integer>"
 contains "build.sh: a release stops on a foreign library" "$(cat build.sh)" "not packing a release"
 
+# build-docs.py security.xml: "tokens" as cost or usage is no security line, a token as a key is.
+out="$(python3 -I - "$repo/scripts/build-docs.py" <<'PY'
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+ns = {"re": re}
+exec(src[src.index("SECURITY_RE = re.compile"):src.index("def sync_changelog_feed")], ns)
+for line in ("claude-usage: tokens (input, output, cache) and an estimated cost",
+             "long sessions: context, tokens, answers",
+             "autofix gets a shorter build log: fewer tokens per run",
+             "Pushover: the app token no longer appears among the process arguments",
+             "the Claude token bar turns orange; a hook token is masked in the log"):
+    print(int(ns["security_line"](line)), end="")
+PY
+)"
+expect "build-docs: the security feed leaves token costs out and keeps keys" "$out" "00011"
+
 # verify-feed.py: the newest item of the live feed, its size and its version (IDEEN-72 #543). The download is faked.
 mkdir -p "$tmp/vf"; printf 'zipdata' > "$tmp/vf/r.zip"
 cat > "$tmp/vf/feed.xml" <<'XML'
