@@ -259,6 +259,7 @@ deploys twin-check <web> <api> [--json]             # nutzt das wartende Fronten
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
 deploys leak-check <domain> [--json]                # sind .env, .git oder Source Maps öffentlich, oder Test-Keys in den Live-Skripten (Exit 1)
 deploys backup-check supabase|render <id> [--max-age <Stunden>] [--json]   # wie alt ist das neueste Datenbank-Backup (grün, gelb, rot; Exit 1, wenn nicht grün); bei Render ist Point-in-Time-Recovery grün
+deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # die Datenbank-Migration des Projekts gegen die Produktion, Befehle aus migrate.json ([unten](#datenbank-migrationen)). DEPLOYS_MIGRATE_RETRY: Sekunden zwischen den Health-Versuchen (Standard 5)
 deploys price-radar [--days 30] [--json]   # hat der Anbieter die Preise geändert? abgerechneter Preis je Build-Minute gegen den von dir gesetzten (Exit 1: weicht ab)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM und DMARC einer Mail-Domain (Exit 1: fehlt oder schwach)
 deploys memo [<project>] ["text"|--clear] [--json]   # ein Klebezettel je Projekt („nicht deployen, bis der Kunde es sagt“); `deploy`, `plan` und `changed` zeigen ihn als Hinweis auf stderr, er sperrt nichts
@@ -473,6 +474,30 @@ deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
 `--json` gibt es bei jedem Befehl, der etwas auflistet: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` und `autofix list`.
 
 Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|false}`: `schedule status` von `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` und `night-queue`, `nightly schedule`, `guard schedule`, `status` von `pg-idle`, `cloud-move` und `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Was es dazu noch zu sagen gibt, steht daneben: `minutes`, `minFreeGB`, der letzte Lauf (`last`). `autofix engine --json` ist `{"engine": "local"|"cloud"}`, `mcp-shared status --json` ist `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` ist `{"files": […]}`.
+
+## Datenbank-Migrationen
+
+`deploys migrate <projekt>` führt die eigene Migration eines Projekts gegen die Produktion aus, ohne Zugangsdaten auf die Platte zu schreiben. Die Befehle kommen aus `~/.config/deploys/migrate.json`, nie aus dem Repository:
+
+```json
+{"projects": {"shop": {
+  "folder": "apps/web",
+  "setup": "npm ci",
+  "status": "npx prisma migrate status",
+  "dryRun": "npx prisma migrate status",
+  "dryRunExit": 1,
+  "run": "npx prisma migrate deploy",
+  "health": "https://shop.example.com/health"
+}}}
+```
+
+`status`, `dryRun` und `run` sind Pflicht. `folder` (Standard: oberste Ebene), `setup` (läuft ohne die Produktions-Variablen), `health` (Standard: die Seite des Projekts), `repo` (`owner/name`), `dryRunExit` (ein Exit-Code des Probelaufs, der kein Fehler ist) und `env` sind optional. `env` ist bei einem Vercel-Projekt `vercel`: Jeder Befehl läuft unter `vercel env run -e production`; mit `none` (sonst Standard) lädt dein Befehl seine Variablen selbst.
+
+Der Befehl checkt den Live-Commit (oder `--sha`, das auf dem Branch des Projekts liegen muss) in einen temporären Ordner aus, führt Status und Probelauf aus und hört dort auf, solange `--yes` fehlt. Die Befehle bekommen nur die grundlegenden Shell-Variablen (`PATH`, `HOME` …), nicht die Token deiner Shell. Mit `--yes` schreibt er die UTC-Zeit als Wiederherstellungspunkt ins Journal, führt die Migration aus und fragt die Health-Adresse. Werte von Variablen, die nach Geheimnis aussehen, werden aus jeder Ausgabe entfernt.
+
+Steht in der Ausgabe des Probelaufs oder in einer dort genannten `.sql`-Datei `DROP TABLE`, `DROP COLUMN`, `DROP SCHEMA`, `DELETE` oder `TRUNCATE`, läuft ohne `--allow-data-loss` nichts. Das liest Text: Lass `dryRun` das SQL oder die Namen der ausstehenden Migrationsdateien ausgeben, und halte ein Backup bereit (`deploys backup-check`).
+
+`deploys deploy` und `deploy-changed` melden, wenn die Commits eines eingerichteten Projekts Migrationsdateien hinzufügen, und nennen den Befehl. Auch Status und Probelauf führen Code deines Repositorys mit den Produktions-Variablen aus.
 
 ## Platte: was für immer weg ist, was zurückkommen kann
 
