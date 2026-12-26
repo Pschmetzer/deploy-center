@@ -74,6 +74,20 @@
       null
     ],
     "priced": false,
+    "projects30": [
+      {
+        "builds": 5,
+        "name": "atlas",
+        "platform": "vercel",
+        "usd": null
+      },
+      {
+        "builds": 2,
+        "name": "api-demo",
+        "platform": "render",
+        "usd": null
+      }
+    ],
     "top": [
       {
         "builds": 3,

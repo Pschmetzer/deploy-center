@@ -114,6 +114,10 @@ struct DetailStatusSection: View {
                         if let u = DetailStatus.domainURL(m) { Link(destination: u) { Label(m, systemImage: "globe") } }
                     }
                 }
+                if !store.ignoreLink, ManagedConfig.current.costs(user: true), let cost = (store.demo ? DemoData.feed() : store.feed)
+                    .flatMap({ CostLogic.projectMonth($0, platform: p.provider.rawValue, name: p.name) }) {
+                    Label(cost, systemImage: "creditcard").font(.callout)
+                }
                 if !store.ignoreLink, let note = (store.demo ? DemoData.feed() : store.feed).flatMap({ FeedWords.domainNote($0, domains: [d] + more) }) {
                     Label(note, systemImage: "exclamationmark.shield").font(.footnote).foregroundStyle(.secondary)
                 }

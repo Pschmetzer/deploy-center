@@ -55,7 +55,8 @@ pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|h
 # pf_local_from <now> <rates JSON {"vercel": usd/min}> [<cost centers JSON {"shop-*": "marketing"}>]: stdin is the journal.
 # Pure but for the time zone (TZ). {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds,
 # minutes, usd, complete, priced, currency, failedMinutes, failedUsd, perDayUsd[14], days30:{builds, minutes, usd}, prev30 (the 30 days before),
-# top:[{name, center, builds, failed, minutes, usd, failedUsd}] (5, dearest first), centers}} (IDEEN-74 M). A sum over a
+# top:[{name, center, builds, failed, minutes, usd, failedUsd}] (5, dearest first), projects30:[{name, platform, builds, usd}]
+# (30 days, at most 100), centers}} (IDEEN-74 M). A sum over a
 # platform without a price is null (unknown), never 0; the centers are the map of cost-centers.json (at most 100).
 # A deploy is a line that ended (live, forced, failed, cancelled), as `deploys fail-cost` counts; days are local, oldest first.
 # Each time gets the offset of its own date (strflocaltime), not that of now: across a change of summer time a deploy
@@ -99,6 +100,9 @@ pf_local_from() {
                  | map({name: .[0].name, center: center(.[0].name), builds: length, failed: (map(select(.failed)) | length),
                         minutes: ((map(.sec) | add // 0) / 60 | r2), usd: usd, failedUsd: (map(select(.failed)) | usd)})
                  | sort_by([-(.usd // -1), -.minutes, .name]) | .[0:5]),
+               projects30: ($month | map(select(.name != "")) | group_by([.platform, .name])
+                 | map({name: .[0].name, platform: .[0].platform, builds: length, usd: usd})
+                 | sort_by([-(.usd // -1), -.builds, .name, .platform]) | .[0:100]),
                centers: ($cc | to_entries | .[0:100] | from_entries)}}'
 }
 

@@ -357,7 +357,7 @@ deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-a
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone- und iPad-Sicherungen mit Gerät und Datum; eine nach der anderen in den Papierkorb
 deploys disk clear ai-models [--json]   # lokale KI-Modelle (Ollama, LM Studio, torch, Whisper, Hugging Face) mit dem Befehl jedes Werkzeugs, eines zu entfernen; nur angezeigt
 deploys disk clear media-caches [--yes] [--json]   # Render Files und Proxy Media in Final-Cut-Pro-Bibliotheken, Previews und Smart Previews neben Lightroom-Katalogen, von denen, die 30 Tage unverändert sind (DEPLOYS_MEDIA_DAYS); nie, solange die App läuft; die App erzeugt sie neu
-deploys disk clear dev-caches [--yes] [--json]   # Gradle-Caches, Cargo-Registry, Go-Modul-Cache (go clean -modcache), Xcodes Dokumentations-Cache und SwiftUI-Vorschau-Simulatoren; ein Werkzeug wird übersprungen, solange es baut (ohne --yes ein Plan)
+deploys disk clear dev-caches [--yes] [--json]   # Gradle-Caches, Cargo-Registry, Go-Modul- und Build-Cache (go clean -modcache, go clean -cache), Download-Cache der Swift-Pakete, Xcodes Dokumentations-Cache und SwiftUI-Vorschau-Simulatoren; ein Werkzeug wird übersprungen, solange es baut (ohne --yes ein Plan)
 deploys disk clear android-avds [--json] | --yes --only <folder>   # virtuelle Android-Geräte mit ihren App-Daten; einzeln in den Papierkorb, nicht solange ein Emulator läuft
 deploys disk clear derived-data [--json] | --yes [--only <folder>]   # Xcode DerivedData je Projekt aufgelistet; --yes löscht die Ordner gelöschter Projekte, --only einen Ordner; nicht solange Xcode oder ein Build läuft
 deploys dev start <projekt> [<ordner>] | list | stop      # startet "run" aus deiner eigenen ~/.config/deploys/test-logins-config.json ({"<projekt>": {"run": "npm run dev", "path": "~/Code/x"}}) in einem Worktree mit freiem Port (PORT, {port}); stop beendet nur, was es gestartet hat
@@ -1079,6 +1079,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_MCP_SERVER` | Die `server.mjs`, die `deploys mcp` startet, statt der aus der App oder dem Klon |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | Sekunden, die die Disk-Befehle für eine Größe (60) und für die Liste der offenen Dateien (30) haben: eine nicht rechtzeitig gemessene Größe steht als unbekannt da (`?`; im JSON `"kb": 0` mit `"sizeUnknown": true`), und ohne die Liste der offenen Dateien wird nichts gelöscht, was sie braucht |
+| `DEPLOYS_DOCKER_PRUNE_SECS` | Sekunden, die ein Docker-Prune von `clean`, `disk free` und `perf maint` dauern darf (Standard 600); eine hängende Engine wird danach abgebrochen |
 | `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden; geplante Jobs und `codex fix-all` 43200): danach werden er und alles, was er gestartet hat, beendet |
 | `DEPLOYS_GIT_NET_SECS` | Sekunden, die ein `git fetch`, `push` oder `ls-remote` in `prs`, `repos`, `scan`, `autofix` und ähnlichen dauern darf (Standard 900; `0` kein Limit) |
 | `DEPLOYS_GIT_CLONE_SECS` | dasselbe für einen Clone (Standard 14400, 4 Stunden) |

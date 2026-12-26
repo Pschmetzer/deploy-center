@@ -56,6 +56,7 @@ expect "costs: unknown, never 0, without a price" "$(jq -c '.costs | [.failedUsd
 echo '{"centers":{"atlas":"marketing","api-*":"platform","bad":1}}' > "$DEPLOYS_CONFIG/cost-centers.json"
 o="$(cli phone-feed --json)"; rm -f "$DEPLOYS_CONFIG/cost-centers.json"
 expect "costs: cost centers, exact name and prefix" "$(jq -c '[.costs.top[].center], .costs.centers' <<<"$o" | tr -d '\n')" '["marketing","platform"]{"atlas":"marketing","api-*":"platform"}'
+expect "costs: each project of 30 days, dearest first" "$(jq -c '[.costs.projects30[] | [.platform, .name, .builds]]' <<<"$o")" '[["vercel","atlas",5],["render","api-demo",2]]'
 
 # --- the local day: two hours east of UTC, 23:30 UTC is already the next day ---
 o="$(TZ=Etc/GMT-2 cli phone-feed --json)"

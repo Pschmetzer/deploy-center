@@ -96,6 +96,15 @@ echo '{"maintenance":{"dockerImageDays":100000}}' > "$DEPLOYS_CONFIG/perf.json";
 printf '  901     1  9000 /Applications/Docker.app/Contents/MacOS/com.docker.backend\n' > "$tmp/fxm/ps"
 mp perf maint --yes >/dev/null
 expect "perf maint: dockerImageDays" "$(grep -c '^docker image ls' "$tmp/mcalls") $(grep -c '^docker rmi' "$tmp/mcalls")" "1 0"
+# A hung engine: docker ignores SIGALRM, and its buildx helper keeps the output open. The upkeep still ends.
+cp "$tmp/mbin/docker" "$tmp/docker.ok"
+printf '#!/bin/bash\ncase "$1 $2" in "builder prune") trap "" ALRM; sleep 30 & wait ;; "info --format") exit 0 ;; esac\nexit 0\n' > "$tmp/mbin/docker"
+s=$SECONDS; r="$(DEPLOYS_DOCKER_PRUNE_SECS=2 mp perf maint --yes --json)"
+expect "perf maint: a hung prune is stopped, the step failed, the lock is free" "$([ $((SECONDS - s)) -lt 20 ] && echo quick) $(jq -r '.steps[] | select(.id == "docker") | .ok' <<<"$r") $([ -d "$DEPLOYS_CONFIG/perf/maint.lock" ] && echo locked || echo free)" "quick false free"
+s=$SECONDS; out="$(DEPLOYS_DOCKER_PRUNE_SECS=2 bash -c '. lib/clean.sh; CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DOCKER_BIN="$1" clean_docker' _ "$tmp/mbin/docker")"
+expect "clean: a hung prune is stopped and said so" "$([ $((SECONDS - s)) -lt 20 ] && echo quick) $(grep -c 'Docker build cache: no answer in time' <<<"$out")" "quick 1"
+cp "$tmp/docker.ok" "$tmp/mbin/docker"
+
 # backup: node_modules and build folders of the clean roots and of session repos (the session in worktree b of $W), not inside one another
 : > "$tmp/mcalls"
 B="$tmp/code"; mkdir -p "$B/one/node_modules/x/node_modules" "$B/one/.next" "$B/one/src" "$B/two/apps/web/.turbo"

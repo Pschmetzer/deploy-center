@@ -237,7 +237,9 @@ Drei weitere Regeln:
 - Ein Build, der in der Cloud-Sitzung durchläuft, kann bei Vercel oder Render trotzdem fehlschlagen, weil die Sitzung die Umgebungsvariablen der Plattform nicht hat. Rechne mit einigen PRs, die den Deploy nicht reparieren.
 - Die Sitzung pusht und öffnet PRs als dein GitHub-Benutzer.
 - Secrets im Log werden maskiert, wenn sie erkannt werden: bekannte Token-Präfixe (GitHub, GitLab, Stripe, AWS, Slack, Google, npm, Render, Anthropic/OpenAI, JWTs), `Authorization:`-Header, `NAME=value`, wenn der Name token, secret, password oder key sagt, `--token`-Argumente, URLs mit Passwörtern und Private-Key-Blöcke. Die ganze Liste steht in [SECURITY.md](../SECURITY.md#autofix-log-masking). Maskierung ist eine Hilfe, keine Garantie. Wenn deine Build-Logs Secrets ausgeben könnten, nutze Autofix nicht.
-- Die Erkennung läuft nur, solange dieser Mac wach ist.
+- Die Erkennung läuft nur, solange dieser Mac wach ist. Für die übrige Zeit lässt
+  [`examples/autofix-hourly.yml`](../examples/autofix-hourly.yml) Autofix aus GitHub Actions mit der Cloud-Routine
+  laufen; nimm nur einen der beiden Orte.
 - Jede Übergabe kostet einen Routine-Lauf, auch die, die in „nichts im Code zu reparieren“ enden.
 - Die Routines-API ist eine Research Preview und kann sich ändern. Die Aufrufe gehen an `DEPLOYS_ROUTINE_API` (Standard: Anthropics Routines-Endpunkt, nur https) mit dem Beta-Header `DEPLOYS_ROUTINE_BETA` (Standard `experimental-cc-routine-2026-04-01`). Benennt Anthropic die Beta um und Autofix antwortet mit einem API-Fehler über den Header, trage den neuen Namen in dieser Variablen ein (auch in der Umgebung des launchd-Jobs).
 - Keine macOS-Mitteilung unter Linux: Setze `DEPLOYS_NOTIFY_CMD` auf einen eigenen Befehl (ntfy, `notify-send`, ein Webhook über `curl`); der Text steht in `DEPLOYS_MESSAGE` und auf seinem stdin.

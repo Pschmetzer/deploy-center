@@ -1,0 +1,109 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Acme status (sample)",
+  "language": "en",
+  "description": "A sample page of Deploy Center with invented projects.",
+  "home_page_url": "https://deploycenter.app/demo/statuspage/",
+  "feed_url": "https://deploycenter.app/demo/statuspage/feed.json",
+  "items": [
+    {
+      "id": "urn:deploy-center:vercel:Website:1798189200",
+      "title": "Website went live",
+      "content_text": "Website went live (took 84 s)",
+      "date_published": "2026-12-25T09:00:00Z",
+      "date_modified": "2026-12-25T09:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:render:API:1798102800",
+      "title": "API went live",
+      "content_text": "API went live (took 131 s)",
+      "date_published": "2026-12-24T09:00:00Z",
+      "date_modified": "2026-12-24T09:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:render:API:1798099200",
+      "title": "API deploy failed",
+      "content_text": "API deploy failed (took 52 s)",
+      "date_published": "2026-12-24T08:00:00Z",
+      "date_modified": "2026-12-24T08:00:00Z",
+      "tags": [
+        "failure"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:vercel:Website:1798020000",
+      "title": "Website went live",
+      "content_text": "Website went live (took 79 s)",
+      "date_published": "2026-12-23T10:00:00Z",
+      "date_modified": "2026-12-23T10:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:netlify:Documentation:1797850800",
+      "title": "Documentation went live",
+      "content_text": "Documentation went live (took 38 s)",
+      "date_published": "2026-12-21T11:00:00Z",
+      "date_modified": "2026-12-21T11:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:vercel:Website:1797584400",
+      "title": "Website went live",
+      "content_text": "Website went live (took 88 s)",
+      "date_published": "2026-12-18T09:00:00Z",
+      "date_modified": "2026-12-18T09:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:render:API:1797328800",
+      "title": "API went live",
+      "content_text": "API went live (took 127 s)",
+      "date_published": "2026-12-15T10:00:00Z",
+      "date_modified": "2026-12-15T10:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:vercel:Website:1796792400",
+      "title": "Website went live",
+      "content_text": "Website went live (took 81 s)",
+      "date_published": "2026-12-09T05:00:00Z",
+      "date_modified": "2026-12-09T05:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    },
+    {
+      "id": "urn:deploy-center:netlify:Documentation:1796324400",
+      "title": "Documentation went live",
+      "content_text": "Documentation went live (took 41 s)",
+      "date_published": "2026-12-03T19:00:00Z",
+      "date_modified": "2026-12-03T19:00:00Z",
+      "tags": [
+        "deploy"
+      ],
+      "url": "https://deploycenter.app/demo/statuspage/"
+    }
+  ]
+}
