@@ -79,7 +79,8 @@ vercel_cli_unpause() {
   [ "$(jq -r '.paused // false' <<<"$info")" = true ] || { echo "$p is not paused; nothing to do."; return 0; }
   confirm_live "Resume $p, so its production serves again?" "$yes" "deploys vercel unpause $p" || return 1
   err="$(vercel_call "/v1/projects/$pid/unpause" --method POST 2>&1 >/dev/null)" || die "Vercel: resuming $p failed${err:+ ($err)}"
-  journal_cli vercel "$p" live "Resumed the paused project from the terminal"
+  # A note, not "live": nothing was deployed, so no statistic counts it and an open outage stays open.
+  journal_cli vercel "$p" note "Resumed the paused project from the terminal"
   echo "Resumed $p."
 }
 
