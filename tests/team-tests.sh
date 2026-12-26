@@ -59,6 +59,8 @@ case "$path" in
   repos/acme/shop/compare/*) echo '{"status":"identical"}' | answer; exit 0 ;;
 esac
 case "$path" in repos/*/pulls/*/reviews*) [ -z "${GH_REVIEWS_DOWN:-}" ] || { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; } ;; esac
+# GH_BROKEN: every address holding it answers with a server error (GH_BROKEN_HTTP: with that status instead).
+if [ -n "${GH_BROKEN:-}" ]; then case "$path" in *"$GH_BROKEN"*) echo "gh: Server Error (HTTP ${GH_BROKEN_HTTP:-500})" >&2; echo '{"message":"x"}'; exit 1 ;; esac; fi
 f="$FIX/api/$(printf '%s' "$path" | tr '/?&=' '____').json"
 [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 answer < "$f"
@@ -364,6 +366,17 @@ fresh
     "reviews of #13: gh: API rate limit exceeded (HTTP 403)"
   expect "a blocker's permission not readable: an error" "$(GH_PERM_DOWN=dev-two team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r .error)" \
     "the permission of dev-two could not be read"
+  # Approvals that cannot be read are an error too, never "Found none": the label search, the label's history, the
+  # comments (approvalComment) and the approver's permission.
+  L=dddd444dddd444dddd444dddd444dddd444dddd
+  unread() { team_approvals acme/shop $L dev-one false "${1:-false}" | jq -r '.error // "read: \([.have[].user] | join(","))"'; }
+  expect "labeled issues not readable: an error" "$(GH_BROKEN='issues?state=open' unread)" "approval labels: gh: Server Error (HTTP 500)"
+  expect "issues switched off (HTTP 410): none, not an error" "$(GH_BROKEN='issues?state=open' GH_BROKEN_HTTP=410 unread)" "read: "
+  has "a label's history not readable: an error" "$(GH_BROKEN=/events unread)" "labels of #"
+  has "comments not readable: an error" "$(GH_BROKEN=/comments unread true)" "comments of #"
+  expect "an approver's permission not readable: an error" "$(GH_PERM_DOWN=dev-two unread)" "the permission of dev-two could not be read"
+  out="$(GH_BROKEN='issues?state=open' team_gate render api acme/shop main $L 2>&1)"; rc=$?
+  expect "team_gate: unreadable labels are said, not 'Found none'" "$rc:$(echo "$out" | grep -c 'could not be read to check them'):$(echo "$out" | grep -c 'Found none')" "1:1:0"
   jq -c '. + {projects:((.projects // {}) + {api:{blockOnChangesRequested:true}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
   rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"; rc=$?

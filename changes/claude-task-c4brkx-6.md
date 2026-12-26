@@ -1,0 +1,1 @@
+- Security: when GitHub cannot be read for approval labels, comments, permissions or membership, the CLI now says the approvals could not be read instead of "Found none".
