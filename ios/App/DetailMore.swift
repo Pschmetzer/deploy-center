@@ -56,6 +56,7 @@ struct DetailMoreSection: View {
             }
         } header: { Text(L("More", "Mehr")) } footer: {
             if p.provider == .render { Text(L("Previews are listed for Vercel only.", "Vorschauen gibt es hier nur für Vercel.")) }
+            else { TermHelp(term: .preview) }
         }
     }
 

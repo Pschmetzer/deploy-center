@@ -10,6 +10,15 @@ enum RowHints {
         return i.anyFailure
     }
 
+    /// The words in a row's state line that not everyone knows; empty: no "?".
+    static func terms(state: RunState, preview: Bool, rolledBack: Bool) -> [GlossaryTerm] {
+        switch state {
+        case .done: return preview ? [.preview] : rolledBack ? [.rollback] : []
+        case .skipped(let why): return why.contains("Ignored Build Step") ? [.ignoreCommand] : []
+        default: return []
+        }
+    }
+
     /// "Live since 22:31"; plain "Live" without a time or when it is older than a day (the row may show an older deploy).
     static func liveText(since: Date?) -> String {
         guard let d = since, abs(d.timeIntervalSinceNow) < 86_400 else { return L("Live", "Live") }

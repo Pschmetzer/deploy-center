@@ -66,7 +66,7 @@ Ein Vercel-Deployment mit eigener URL, das die Produktion nicht ersetzt. `deploy
 Die Produktion geht auf den Deploy zurück, der vor dem aktuellen live war. Deploy Center überspringt einen älteren Deploy desselben Commits, damit ein Rollback wirklich ändert, was live ist.
 
 ## Ignored Build Step
-Eine Vercel-Projekteinstellung (Settings → Git → Ignored Build Step) mit einem Befehl, der entscheidet, ob gebaut wird. Endet er mit 0, überspringt Vercel den Build. In einem Monorepo überspringt `git diff --quiet HEAD^ HEAD -- .` den Build, wenn sich im Ordner des Projekts nichts geändert hat. Die App meldet dann „Skipped or canceled by Vercel (Ignored Build Step?)“.
+Eine Vercel-Projekteinstellung (Settings → Git → Ignored Build Step) mit einem Befehl, der entscheidet, ob gebaut wird. Endet er mit 0, überspringt Vercel den Build. In einem Monorepo überspringt `git diff --quiet HEAD^ HEAD -- .` den Build, wenn sich im Ordner des Projekts nichts geändert hat. Die App meldet dann „Skipped or canceled by Vercel (Ignored Build Step?)“. Auch „Ignore command“ genannt.
 
 ## Blueprint
 Renders Infrastruktur als Code: Services, beschrieben in einer `render.yaml` im Repo. Mit **Auto-Sync** wendet Render die Datei bei einem Push erneut an, was Auto-Deploy wieder einschalten kann. Trage `autoDeployTrigger: off` bei jedem Service in der Datei ein.
