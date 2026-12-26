@@ -119,6 +119,30 @@ merges_day() {
   return "$rc"
 }
 
+# merges_window <since epoch> <until epoch>: the merges of that span per owner, shaped like .today of the report
+# (`deploys evening --hours N`). Not cached: the span moves with every run. Fails when not every owner was counted.
+merges_window() {
+  local range owners o j=0 out idx n add=""
+  local -a os=() qs=()
+  command -v gh >/dev/null 2>&1 || return 1
+  range="$(jq -nr --argjson a "$1" --argjson b "$2" 'def t: todate | sub("Z$"; "+00:00"); "\($a | t)..\($b | t)"')"
+  owners="$(merges_owners "$(merges_repos)" "")"
+  [ -n "$owners" ] || return 1
+  while IFS= read -r o; do os[${#os[@]}]="$o"; qs[${#qs[@]}]="is:pr is:merged user:$o merged:$range"; done <<< "$owners"
+  while [ "$j" -lt "${#os[@]}" ]; do
+    [ "$j" = 0 ] || sleep "${DEPLOYS_MERGES_PAUSE:-2}"
+    out="$(merges_counts "${qs[@]:$j:20}")" || return 1
+    while read -r idx n; do
+      case "$idx" in ''|*[!0-9]*) return 1 ;; esac
+      case "$n" in ''|*[!0-9]*) return 1 ;; esac
+      add="$add${os[$((j + idx))]} $n"$'\n'
+    done <<< "$out"
+    j=$((j + 20))
+  done
+  printf '%s' "$add" | jq -cRs --argjson want "${#os[@]}" '[split("\n")[] | select(length > 0) | split(" ") | {owner: .[0], merged: (.[1] | tonumber)}]
+    | if length == $want then {today: {date: null, total: (map(.merged) | add), owners: .}} else error("not every owner") end' 2>/dev/null
+}
+
 # merges_report <now> <days> <repos> <owners>: the JSON answer from the cache and the journal.
 merges_report() {
   local jf; jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null

@@ -90,6 +90,22 @@ expect "evening: --hours 0 is refused" "$rc" "2"
 expect "evening: the day starts at local midnight (UTC)" "$(TZ=UTC DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --offline --no-file --json 2>/dev/null | jq -r .since)" "2027-01-15T00:00:00Z"
 expect "evening: the day starts at local midnight (Berlin)" "$(TZ=Europe/Berlin DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --offline --no-file --json 2>/dev/null | jq -r .since)" "2027-01-14T23:00:00Z"
 
+# --- --hours: GitHub counts the same hours, not the calendar day ---
+mkdir -p "$tmp/gbin"; cat > "$tmp/gbin/gh" <<'G'
+#!/bin/bash
+case "$*" in *"api graphql"*) ;; *) exit 1 ;; esac
+echo "$*" >> "$GH_LOG"
+[ -z "${GH_FAIL:-}" ] || exit 1
+for a in "$@"; do case "$a" in q[0-9]*=*) i="${a%%=*}"; echo "${i#q} 5" ;; esac; done
+G
+chmod +x "$tmp/gbin/gh"
+echo '{"owners":["acme"]}' > "$DEPLOYS_CONFIG/merges.json"
+hev() { PATH="$tmp/gbin:$PATH" GH_LOG="$tmp/gh.log" DEPLOYS_MERGES_NO_CHECKOUTS=1 DEPLOYS_NOW=1800000000 env -u DEPLOYS_LIB bash ./deploys evening --hours 3 --no-file --no-notify "$@" 2>/dev/null; }
+expect "evening --hours: GitHub's count of those hours" "$(hev --json | jq -c '.merged | [.total, .source, .day, [.owners[] | "\(.owner)=\(.merged)"]]')" '[5,"github",null,["acme=5"]]'
+expect "evening --hours: the query is the window" "$(grep -c 'is:pr is:merged user:acme merged:2027-01-15T05:00:00+00:00\.\.2027-01-15T08:00:00+00:00' "$tmp/gh.log")" "1"
+expect "evening --hours: the text says these hours" "$(hev | grep -c 'GitHub, these hours')" "1"
+expect "evening --hours: GitHub not answering leaves Deploy Center's count" "$(GH_FAIL=1 hev --json | jq -r .merged.source)" "deploy-center"
+
 # --- schedule: a launchd job at 20:00 that runs `evening`; off until turned on ---
 mkdir -p "$tmp/lc" "$tmp/agents"
 printf '#!/bin/bash\n# after bootout, print finds nothing (job_off checks that the job is really unloaded)\ncase "$1" in bootstrap) rm -f "$(dirname "$0")/gone" ;; bootout) : > "$(dirname "$0")/gone" ;; print) [ ! -e "$(dirname "$0")/gone" ] || exit 1 ;; esac\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
