@@ -3346,7 +3346,7 @@ case "${1:-} ${2:-}" in
     [ -z "$greenrisk" ] || only_green; [ "$maxn" = 0 ] || list="$(narrow_list "$list")"   # --max last, as in plan: it picks among what can start
     n="$(echo "$list" | jq length)"
     if [ "$held" != "[]" ] && [ "$json" != 1 ]; then
-      echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\""'
+      echo "$held" | jq -r '.[] | "  \(.platform)  \(.name)  held by the rule \"\(.rule.name)\"\(if .rule.reason then ": \(.rule.reason)" else "" end)"'
     fi
     if [ "$failskip" != "[]" ] && [ "$json" != 1 ]; then
       echo "$failskip" | jq -r '.[] | "  \(.platform)  \(.name)  skipped: \(.reason)"'
@@ -3418,8 +3418,8 @@ case "${1:-} ${2:-}" in
     }
     # Held by a rule: named and counted as skipped, never started.
     while IFS=$'\t' read -r plat name why; do
-      [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "held by the rule \"$why\""
-    done <<< "$(echo "$held" | jq -r '.[] | "\(.platform)\t\(.name)\t\(.rule.name)"')"
+      [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "held by the rule $why"
+    done <<< "$(echo "$held" | jq -r '.[] | "\(.platform)\t\(.name)\t\"\(.rule.name)\"\(if .rule.reason then ": \(.rule.reason)" else "" end)"')"
     # --skip-failed: failed at this commit, nothing new since. Named and counted as skipped.
     while IFS=$'\t' read -r plat name why; do
       [ -n "$plat" ] || continue; skip=$((skip+1)); say "$plat" "$name" skipped "$why"
