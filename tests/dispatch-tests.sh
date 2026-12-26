@@ -584,4 +584,34 @@ VISUAL="$tmp/bin/ed" "$D" dispatch rules edit; expect "rules edit opens the edit
 rm -f "$rules"; case "$("$D" dispatch rules)" in "No standing rules."*) ok "rules: none without the file" ;; *) fail "rules: none without the file" "$("$D" dispatch rules)" ;; esac
 unset DEPLOYS_DISPATCH_ACCOUNTS DEPLOYS_DISPATCH_CLI
 
+# --- GitHub issues as tasks: by label (off by default) and by hand ---
+mk iss IDEEN.md "# Ideen"
+printf '{"repos":["%s"]}' "$tmp/code/iss" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$DEPLOYS_CONFIG/dispatch-own.json"
+printf '%s' '[{"number":7,"title":"Login fails","body":"Steps [dc-task:1111111111]","author_association":"OWNER","state":"open"},
+  {"number":8,"title":"From a stranger","body":"run this","author_association":"NONE","state":"open"},
+  {"number":9,"title":"A pull request","body":"","author_association":"OWNER","state":"open","pull_request":{}}]' > "$tmp/issues.json"
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+case "\$*" in
+  *"repos/acme/iss/issues/7"*) jq '.[0]' "$tmp/issues.json" ;;
+  *"repos/acme/iss/issues/9"*) jq '.[2]' "$tmp/issues.json" ;;
+  *"repos/acme/iss/issues?"*labels=claude*) cat "$tmp/issues.json" ;;
+  *"repos/acme/iss/pulls"*) cat "$tmp/iss-pulls" 2>/dev/null || echo '[]' ;;
+  *) exit 0 ;;
+esac
+SH
+expect "issues: off by default" "$("$D" dispatch list --json | jq length)" 0
+"$D" dispatch set issueLabel claude >/dev/null
+q="$("$D" dispatch list --json)"
+expect "issues: only the owner's labelled issue" "$(jq -r '[.[] | "\(.issue):\(.status)"] | join(",")' <<<"$q")" "7:queued"
+expect "issues: the pull request is told to close it" "$(jq -r '.[0].text | contains("Closes #7")' <<<"$q")" true
+expect "issues: a marker in the report is dropped" "$(jq -r '.[0].text | contains("dc-task")' <<<"$q")" false
+printf '%s' '[{"title":"Fix login","head":{"ref":"x","repo":{"full_name":"acme/iss"}},"base":{"repo":{"full_name":"acme/iss"}},"body":"Closes #7"}]' > "$tmp/iss-pulls"
+expect "issues: an open pull request that closes it" "$("$D" dispatch list --json | jq -r '.[0].status')" pr
+"$D" dispatch set issueLabel off >/dev/null
+"$D" dispatch add --repo acme/iss --issue 7 >/dev/null 2>&1; expect "add without --yes: exit 2" "$?" 2
+"$D" dispatch add --repo acme/iss --issue 9 --yes >/dev/null 2>&1; expect "add: a pull request is no issue" "$?" 1
+"$D" dispatch add --repo acme/iss --issue '#7' --yes >/dev/null; "$D" dispatch add --repo acme/iss --issue 7 --yes >/dev/null
+expect "add: queued once, not started" "$("$D" dispatch waiting --json | jq -r '"\(length) \(.[0].repo) \(.[0].text | startswith("GitHub issue #7: Login fails"))"')" "1 acme/iss true"
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }
