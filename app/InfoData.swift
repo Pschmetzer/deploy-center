@@ -58,27 +58,52 @@ struct CodexOpen: Decodable, Sendable {
     }
 }
 
-/// Runs one command at a time for the buttons of the window; its text or error is shown at the bottom or in a sheet.
+/// Runs the commands of the window's buttons side by side, each with its own entry: a scan of hours must not grey
+/// out marking and settings. The same command does not start twice. Texts or errors are shown at the bottom or in a sheet.
 @MainActor final class InfoActions: ObservableObject {
     struct Page: Identifiable { let id = UUID(); let title: String; let text: String }
-    @Published private(set) var busy: String?
+    struct Job: Identifiable {
+        let id = UUID(); let what: String; let args: [String]
+        /// A run with a long time limit (a scan, a read by Claude) can be stopped by hand.
+        let cancellable: Bool
+    }
+    @Published private(set) var jobs: [Job] = []
     @Published var message: String?
     @Published var failed = false
     @Published var page: Page?
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+
+    /// This very command runs.
+    func busy(_ args: [String]) -> Bool { jobs.contains { $0.args == args } }
+    /// A verdict for this finding is being saved (`codex mark <id,id> …`): no second one meanwhile.
+    func marking(_ id: String) -> Bool {
+        jobs.contains { $0.args.starts(with: ["codex", "mark"]) && $0.args.count > 2 && $0.args[2].split(separator: ",").contains(Substring(id)) }
+    }
+    /// A setting of the scan is being saved.
+    var saving: Bool { jobs.contains { $0.args.first == "codex" && ["set", "schedule", "night"].contains($0.args.dropFirst().first ?? "") } }
+    func cancel(_ id: UUID) { tasks[id]?.cancel() }
 
     /// `then` runs after a success. `page`: the output opens in a sheet with this title, else its last line is the message.
     func run(_ what: String, _ args: [String], page title: String? = nil, timeout: Double = 60, then: @escaping () async -> Void = {}) {
-        guard busy == nil else { return }
-        busy = what; message = nil; failed = false
-        Task {
-            defer { busy = nil }
+        guard !busy(args) else { return }
+        let job = Job(what: what, args: args, cancellable: timeout >= 600)
+        jobs.append(job); message = nil; failed = false
+        tasks[job.id] = Task {
+            defer { jobs.removeAll { $0.id == job.id }; tasks[job.id] = nil }
             do {
                 let text = LogTools.maskSecrets(String(decoding: try await Tool.run(args, timeout: timeout), as: UTF8.self)).trimmingCharacters(in: .whitespacesAndNewlines)
-                if let title { page = Page(title: title, text: text) } else { message = text.split(separator: "\n").last.map(String.init) }
+                if let title { page = Page(title: title, text: text) }
+                else { message = text.split(separator: "\n").last.map(String.init); failed = false }
                 await then()
             } catch {
-                failed = true
-                message = (error as? ToolError)?.message ?? error.localizedDescription
+                if Task.isCancelled {
+                    message = L("Cancelled: \(what)", "Abgebrochen: \(what)"); failed = false
+                    // A stopped scan keeps what it had read so far.
+                    await then()
+                } else {
+                    failed = true
+                    message = (error as? ToolError)?.message ?? error.localizedDescription
+                }
             }
         }
     }

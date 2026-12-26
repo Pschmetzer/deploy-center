@@ -50,4 +50,28 @@ import Foundation
     expect("info center: going on later is kept app-wide", CodexResume.shared.at == due, true)
     CodexResume.shared.cancel()
     expect("info center: cancelled", CodexResume.shared.at == nil, true)
+
+    // A long scan leaves the other buttons alone, and it can be stopped.
+    func spin(until done: () -> Bool) {
+        let end = Date().addingTimeInterval(5)
+        while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+    }
+    let actions = InfoActions()
+    Tool.testRunner = { args in
+        if args == ["codex", "--no-notify"] { try await Task.sleep(nanoseconds: 60_000_000_000) }
+        return Data("saved".utf8)
+    }
+    actions.run("scan", ["codex", "--no-notify"], timeout: 6 * 3600)
+    actions.run("scan again", ["codex", "--no-notify"], timeout: 6 * 3600)
+    expect("info actions: the same command runs once", actions.jobs.map(\.what), ["scan"])
+    expect("info actions: a long run can be stopped", actions.jobs.first?.cancellable == true, true)
+    actions.run("saving", ["codex", "mark", "a,b", "accepted"])
+    expect("info actions: marking goes on beside the scan", actions.jobs.count, 2)
+    expect("info actions: no second verdict for a finding being saved", actions.marking("b") && !actions.marking("c"), true)
+    spin { actions.jobs.count == 1 }
+    expect("info actions: the mark is done, the scan still runs", actions.jobs.map(\.what), ["scan"])
+    if let job = actions.jobs.first { actions.cancel(job.id) }
+    spin { actions.jobs.isEmpty }
+    expect("info actions: stopped, and no error", actions.jobs.isEmpty && !actions.failed, true)
+    Tool.testRunner = nil
 }

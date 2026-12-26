@@ -133,7 +133,7 @@ struct InfoLeaks: View {
                     Button(L("Not a real key", "Kein echter Schlüssel")) { mark(h, "no-key") }
                 } else { Button(L("Open again", "Wieder öffnen")) { mark(h, "open") } }
             } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(L("What to do with it", "Was damit tun")) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(actions.busy != nil)
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(actions.jobs.contains { $0.args.first == "leaks" })
         }
     }
 
@@ -192,7 +192,7 @@ struct InfoSetup: View {
             HStack { TextField(L("Leave out folders, comma separated", "Ordner auslassen, mit Komma"), text: $skip); Button(L("Save", "Sichern")) { set("skip", skip) } }
             if let m = actions.message { Text(m).font(.caption).foregroundStyle(actions.failed ? Color.dangerText : Color.secondary) }
         }
-        .padding(14).frame(width: 460).disabled(actions.busy != nil)
+        .padding(14).frame(width: 460).disabled(actions.saving)
         .task { await load() }
     }
 
