@@ -188,11 +188,11 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Read now", systemImageName: "arrow.clockwise")
         AppShortcut(intent: IsLiveIntent(), phrases: ["Is \(\.$project) live in \(.applicationName)"],
                     shortTitle: "Is it live?", systemImageName: "dot.radiowaves.left.and.right")
-        AppShortcut(intent: MacStatusIntent(), phrases: ["How is the Mac in \(.applicationName)", "How is my Mac in \(.applicationName)"],
+        AppShortcut(intent: MacStatusIntent(), phrases: ["How is the computer in \(.applicationName)", "How is my computer in \(.applicationName)"],
                     shortTitle: "How is the Mac", systemImageName: "desktopcomputer")
         AppShortcut(intent: StopAllSessionsIntent(), phrases: ["Stop all sessions in \(.applicationName)"],
                     shortTitle: "Stop all sessions", systemImageName: "stop.circle")
-        AppShortcut(intent: LockMacIntent(), phrases: ["Lock the Mac with \(.applicationName)"],
+        AppShortcut(intent: LockMacIntent(), phrases: ["Lock the computer with \(.applicationName)"],
                     shortTitle: "Lock the Mac", systemImageName: "lock")
         // With a project: "Open Atlas in Deploy Center" (also in Spotlight and the Shortcuts gallery). Nothing starts by itself.
         AppShortcut(intent: OpenProjectIntent(), phrases: ["Open \(\.$target) in \(.applicationName)", "Show \(\.$target) in \(.applicationName)"],
@@ -207,7 +207,7 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
 /// quiet hours and Focus. Only this iPhone's notifications change; no server, nothing is deployed.
 struct TakeOnCallIntent: AppIntent {
     static let title: LocalizedStringResource = "Take over on call"
-    static let description = IntentDescription("For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone.")
+    static let description = IntentDescription("For 12 hours, production failures come through mutes, quiet hours and Focus on this device.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let shiftHours = 12.0
 

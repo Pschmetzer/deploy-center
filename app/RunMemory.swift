@@ -81,6 +81,7 @@ extension Store {
         guard answer == .alertFirstButtonReturn else { return }
         Task {
             guard await OwnerCheck.confirmLive(live.count, critical: live.contains(where: isCritical)) else { return }
+            guard await preflightOK(live) else { return }
             var why: String?
             if !live.isEmpty, let w = await deployWindow(), w.denied {
                 guard let reason = ReasonPrompt.force(w.reason ?? "") else { return }

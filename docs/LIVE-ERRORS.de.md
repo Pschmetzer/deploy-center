@@ -44,7 +44,7 @@ Er braucht Node.js und Chrome; `setup` installiert `playwright-core` von npm in 
 
 ## Deine Liste
 
-Manches löst keine Code-Änderung: ein fehlender Schlüssel, eine Datenbank-Migration, eine Freigabe, eine abgelaufene Anmeldung. Das steht auf einer Liste zum Abhaken, hinter dem Knopf **Deine Liste** im Hauptfenster (`deploys todo`).
+Manches löst keine Code-Änderung: ein fehlender Schlüssel, eine Datenbank-Migration, eine Freigabe, eine abgelaufene Anmeldung. Das steht auf einer Liste zum Abhaken, unter **Fenster → Deine Liste** im Hauptfenster (`deploys todo`).
 
 - **Von selbst**: Live-Fehler, bei denen Claude im Code nichts zu ändern fand oder aufgegeben hat, mit dem, was du laut Claude tun musst; Pull Requests, die auf eine Freigabe warten; abgelaufene Anmeldungen. Sie verschwinden von selbst, sobald sie erledigt sind. Die App sieht alle 15 Minuten nach, solange ihr Hauptfenster offen ist.
 - **Eigene**: im Fenster eintippen oder `deploys todo add "Text" --project <p> --url <https…> --note "wie"`. Eine Claude-Sitzung kann genauso Punkte eintragen.

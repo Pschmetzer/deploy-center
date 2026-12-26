@@ -245,6 +245,9 @@ Alle freiwillig, in **Einstellungen → Deploy**, sofern nicht das Zeilenmenü g
   Mit „… und vor jedem einzelnen Live-Deploy“ fragt jeder Live-Deploy aus der App, auch aus Menüleiste,
   Palette, Kurzbefehlen, bei „Nochmal“ und beim Planen. Links deployen nie, und der MCP-Server fragt
   dich im Client, bevor ein Agent deployt.
+- **Vorab-Prüfung vor dem Live-Deploy (Adresse):** zum Beispiel `/health` des Stagings. Sie muss 200 liefern
+  (GET, 8 s), sonst fragt die App vor dem Deploy nach. Ein Projekt kann eine eigene Adresse haben
+  (Zeilenmenü → Prüfung nach dem Deploy). Geplante Deploys und die CLI fragen sie nicht ab.
 - **Kritische Projekte** (Zeilenmenü → **Kritisch: zum Live-Schalten Namen tippen**): Zum Live-Gehen musst du den
   Namen des Projekts eingeben.
 - **Ein Budget pro Projekt** (Zeilenmenü → **Monatsbudget …**): USD pro Monat für seine Builds; eine Warnung
