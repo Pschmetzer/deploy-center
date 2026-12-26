@@ -87,6 +87,10 @@ expect "[x] and struck items are done" "$(txt 'Dark mode')$(txt 'Old idea')" ""
 expect "too short is no item" "$(txt 'short')" ""
 expect "in an open pull request: left out" "$(txt 'Export orders')" pr
 expect "a local database stays on this Mac" "$(jq -r '.[] | select(.text | startswith("Local postgres")) | .place' <<<"$q")" local
+# Words a web project uses too: the Mac only where the repo has an Apple app; a database name alone never.
+places() { bash -c 'CONFIG_DIR=$1; . lib/x-dispatch.sh; dispatch_places acme/x "$2"' _ "$tmp/config" "$1" <<<'[{"text":"Add a dashboard widget"},{"text":"Fix the layout on iOS Safari"},{"text":"Index the Postgres orders table"},{"text":"Cache with Redis"},{"text":"Seed the local Redis"}]' | jq -r 'map(.place) | join(" ")'; }
+expect "places: a web repo" "$(places "")" "cloud cloud cloud cloud local"
+expect "places: a repo with an Apple app" "$(places "Xcode project")" "local local cloud cloud local"
 expect "web work goes to the cloud" "$(jq -r '.[] | select(.text | startswith("Checkout")) | .place' <<<"$q")" cloud
 expect "SwiftUI in a Swift repo: local" "$(jq -r '.[] | select(.text | startswith("SwiftUI")) | .place' <<<"$q")" local
 expect "README in a Swift repo: cloud" "$(jq -r '.[] | select(.text | startswith("Update the README")) | .place' <<<"$q")" cloud
