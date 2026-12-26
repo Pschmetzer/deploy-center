@@ -42,6 +42,9 @@ struct PhoneFeed: Codable, Equatable {
     struct SLORow: Codable, Equatable { var project: String?; var deploys: Int?; var failures: Int?; var successPercent: Double?; var met: Bool? }
     struct SLO: Codable, Equatable { var days: Int?; var goalPercent: Double?; var below: Int?; var rows: [SLORow]? }
 
+    /// An open promise of `deploys promise` on the Mac, soonest first: the project and the day (YYYY-MM-DD), never the text.
+    struct PromiseRow: Codable, Equatable { var project: String?; var due: String? }
+
     var format: String?
     var version: Int?
     var at: String?
@@ -59,6 +62,7 @@ struct PhoneFeed: Codable, Equatable {
     var health: Health?
     var actions: Actions?
     var slo: SLO?
+    var promises: [PromiseRow]? = nil
 
     static let format = "deploy-center-phone-feed"
 
@@ -98,5 +102,32 @@ struct PhoneFeed: Codable, Equatable {
     /// Domains whose certificate or registration runs out within `days`, soonest first.
     func expiring(within days: Int = 14) -> [Domain] {
         (domains?.list ?? []).filter { ($0.daysLeft ?? Int.max) <= days }.sorted { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }
+    }
+}
+
+/// When a promised day is due, in words. Days are calendar days where the reader is.
+enum PromiseDue {
+    /// Days from <now> to <due> (YYYY-MM-DD); negative when it has passed. Nil for a day that is none.
+    static func days(_ due: String, now: Date, calendar: Calendar = .current) -> Int? {
+        let p = due.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, due.count == 10,
+              let day = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])),
+              calendar.component(.day, from: day) == p[2] else { return nil }
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: day).day
+    }
+
+    /// "due Friday" within a week, "due 8 Jan" after it, "due today" / "due tomorrow", "2 days overdue".
+    static func words(_ due: String, now: Date, german: Bool, calendar: Calendar = .current) -> String? {
+        guard let n = days(due, now: now, calendar: calendar) else { return nil }
+        if n < -1 { return german ? "\(-n) Tage überfällig" : "\(-n) days overdue" }
+        if n == -1 { return german ? "seit gestern fällig" : "1 day overdue" }
+        if n == 0 { return german ? "heute fällig" : "due today" }
+        if n == 1 { return german ? "morgen fällig" : "due tomorrow" }
+        guard let day = calendar.date(byAdding: .day, value: n, to: calendar.startOfDay(for: now)) else { return nil }
+        let f = DateFormatter()
+        f.calendar = calendar; f.timeZone = calendar.timeZone
+        f.locale = Locale(identifier: german ? "de_DE" : "en_GB")
+        f.dateFormat = n < 7 ? "EEEE" : "d MMM"
+        return (german ? "fällig " : "due ") + f.string(from: day)
     }
 }

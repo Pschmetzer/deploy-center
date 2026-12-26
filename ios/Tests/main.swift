@@ -1010,6 +1010,16 @@ check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && Activ
       && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
 check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")
 check(ActivityWords.startedWords(3, of: 5).hasPrefix("3 ") && ActivityWords.startedWords(3, of: 5).contains(" 5 "), "deploy all: 3 of 5 started")
+// `deploys promise` from the feed: the words for a due day (the iPhone widget), and hidden names.
+var promiseCal = Calendar(identifier: .gregorian)
+promiseCal.timeZone = TimeZone(identifier: "UTC")!
+let promiseNow = ISO8601DateFormatter().date(from: "2026-06-15T12:00:00Z")!
+let promiseFeed = PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","promises":[{"project":"shop","due":"2026-06-19"}]}"#.utf8))!
+check(promiseFeed.promises?.first?.due == "2026-06-19" && PromiseDue.words("2026-06-19", now: promiseNow, german: false, calendar: promiseCal) == "due Friday"
+      && PromiseDue.words("2026-06-15", now: promiseNow, german: false, calendar: promiseCal) == "due today"
+      && PromiseDue.words("2026-06-30", now: promiseNow, german: false, calendar: promiseCal) == "due 30 Jun"
+      && PromiseDue.words("nonsense", now: promiseNow, german: false, calendar: promiseCal) == nil, "promises: the feed reads, the due day in words")
+
 // Siri: the freeze and who is on call, from the Mac's feed (IDEEN-73 146).
 do {
     let now = Date(timeIntervalSince1970: 1_800_000_000)

@@ -58,8 +58,8 @@ extension PhoneStore {
         return snap.capped() ?? snap
     }
 
-    /// What the widgets show from the Mac's feed (they cannot read it): freeze, today, on call, certificate, the week.
-    /// <named>: false leaves names out (on call, certificate host).
+    /// What the widgets show from the Mac's feed (they cannot read it): freeze, today, on call, certificate, the week, the next promise.
+    /// <named>: false leaves names out (on call, certificate host, promised project).
     private func addFeed(to snap: inout DeploySnapshot, named: Bool) {
         let now = Date()
         var mac: Date?
@@ -80,6 +80,7 @@ extension PhoneStore {
                 snap.tls = .init(days: days, host: named ? next.host : nil, at: readAt)
             }
             snap.week = f.deploys?.perDay.map { Array($0.suffix(7)) }
+            snap.promise = f.promises?.first.flatMap { row in row.due.map { .init(due: $0, project: named ? row.project : nil) } }
         }
         // The organization's own freeze holds also without the Mac.
         if let s = Freeze.active(Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: [], macUntil: mac, now: now).spans, now: now) {

@@ -2214,7 +2214,7 @@ struct ContentView: View {
         return Row(item: item, showPlatform: showsAll, sharedChanges: repeated,
             deployedBy: Row.teamDeployer(item.lastBy, among: store.items.values.flatMap { $0 }.map(\.lastBy)), cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
-            pinned: store.isPinned(item), note: store.note(item),
+            pinned: store.isPinned(item), note: store.note(item), promise: store.promise(item.name),
             showDetails: item.repo == nil ? nil : { detailItem = item },
             // No log button where the platform has no build logs (Netlify, say): it would only fail.
             showLog: store.provider(item.platform)?.caps.logs == false ? nil : { logItem = item },

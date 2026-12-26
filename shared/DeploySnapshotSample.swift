@@ -18,6 +18,7 @@ extension DeploySnapshot {
         s.team = Team(at: Date(), onCall: "Alex", onCallUntil: Date().addingTimeInterval(86400 * 4))
         s.tls = TLSNote(days: 6, host: "shop.example", at: Date())
         s.week = [4, 7, 3, 9, 5, 2, 6]
+        s.promise = PromiseNote(due: ISO8601DateFormatter().string(from: Date().addingTimeInterval(86400 * 3)).prefix(10).description, project: "Harbor-307")
         return s
     }()
     private static let base = DeploySnapshot(

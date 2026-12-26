@@ -1,0 +1,1 @@
+- `deploys promise` shows in the Mac app: "due Friday" on the project row and a notification the day before; a new iPhone widget shows the promise that is due first.

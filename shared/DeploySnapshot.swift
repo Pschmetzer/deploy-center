@@ -138,7 +138,7 @@ struct DeploySnapshot: Codable, Equatable {
     /// iPhone, from the Mac's feed (PhoneWidgets.swift): the next certificate to run out, deploys a day of the last week,
     var tls: TLSNote? = nil
     var week: [Int]? = nil
-    var frozen: Bool? = nil    // closed or open just now; nil: unknown
+    var frozen: Bool? = nil; var promise: PromiseNote? = nil    // closed or open just now (nil: unknown); due first
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
