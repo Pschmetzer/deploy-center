@@ -15,7 +15,7 @@ cmd_deploy() {
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; vfy=""; force=""; dry=""; wto=""; ref=""; yes=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; vfy=""; force=""; dry=""; wto=""; ref=""; yes=""; unset DEPLOYS_VERCEL_ENV
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     # shellcheck disable=SC2154  # set by the caller (deploys)
@@ -23,6 +23,7 @@ cmd_deploy() {
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --verify) vfy=1; wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
+        --env) env_word_ok "${2:-}"; pv=1; export DEPLOYS_VERCEL_ENV="$2"; shift ;;   # a custom environment (staging), never production
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
@@ -30,7 +31,7 @@ cmd_deploy() {
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
-        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--verify] [--dry-run] [--force \"reason\"]";;
+        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview | --env <name>] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--verify] [--dry-run] [--force \"reason\"]";;
       esac; shift
     done
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
@@ -72,6 +73,7 @@ cmd_deploy() {
       r="$(lookup "$p")" || group_stop "$p" "$count"
       plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"; label="$(meta_str "$plat" label)"
       frozen_for "$p"
+      [ -z "${DEPLOYS_VERCEL_ENV:-}" ] || [ "$plat" = vercel ] || die "--env is for Vercel's custom environments; $p is on $label. Nothing was started."
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
       if [ -n "$ref" ]; then
         [ "$count" = 1 ] || die "--ref is for one project, not a group"
@@ -88,7 +90,7 @@ cmd_deploy() {
           '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl} + (if $m == "" then {} else {deployMeans:$m} end)')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}$(deploy_means_note "$dm"). Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (${DEPLOYS_VERCEL_ENV:-preview})}${sha:+ at ${sha:0:7}}$(deploy_means_note "$dm"). Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
