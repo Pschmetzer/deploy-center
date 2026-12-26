@@ -503,6 +503,7 @@ struct ContentView: View {
                 }
             PauseBanner(store: store)
             Divider()
+            statusRow
             footer
         }
         .frame(minWidth: 680, minHeight: 540)
@@ -2287,6 +2288,30 @@ struct ContentView: View {
         return cost.isEmpty ? split : split + " · " + cost
     }
 
+    /// What goes on around the deploys (queue, window, reads, pull requests, Claude), on lines of its own above the
+    /// footer: beside the button its long texts broke into narrow columns.
+    private var statusRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            PRsDeadCheckLine(); PRsLastRunLine()
+            FlowRow(gap: 12) {
+                QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
+                BatchProgressNote(store: store)
+                FreezeNote(reply: $store.freezeReply)
+                ThrottleNotice()
+                if !store.loading.isEmpty { SlowReadNote() }
+                PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), budgetLow: store.githubBudgetLow, refresh: reloadNow)
+                // In power-saving mode the line above says it already.
+                if PollPace.now <= 1, !store.githubBudgetLow, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
+                    ReadStamp(at: at, minutes: store.effectiveRefreshMinutes)
+                }
+                ClaudeAccountChip()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12).padding(.top, 6)
+    }
+
+    /// The selection, what it costs and takes, and the buttons.
     private var footer: some View {
         let count = selectedAll.count
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
@@ -2302,8 +2327,6 @@ struct ContentView: View {
             }
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
-            QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
-            BatchProgressNote(store: store)
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
             if hiddenTicks > 0 {
@@ -2321,14 +2344,6 @@ struct ContentView: View {
                     .help(usual + "\n" + L("The usual build time of each ticked project, from the builds this Mac has seen",
                             "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
             }
-            FreezeNote(reply: $store.freezeReply)
-            ThrottleNotice()
-            if !store.loading.isEmpty { SlowReadNote() }
-            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), budgetLow: store.githubBudgetLow, refresh: reloadNow)
-            // In power-saving mode the line above says it already.
-            if PollPace.now <= 1, !store.githubBudgetLow, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
-                ReadStamp(at: at, minutes: store.effectiveRefreshMinutes).padding(.leading, 8)
-            }
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {
@@ -2344,7 +2359,6 @@ struct ContentView: View {
                     .help(L("Ticked on another tab", "Auf einem anderen Tab angehakt"))
             }
             Spacer()
-            PRsDeadCheckLine(); PRsLastRunLine(); ClaudeAccountChip()
             if !store.observer, scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it

@@ -1,0 +1,1 @@
+- The footer is calmer: queue, deploy window, read time, pull request and Claude lines have a status line of their own above it, so long texts no longer break into narrow columns beside "Go live".
