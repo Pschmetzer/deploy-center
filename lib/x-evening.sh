@@ -8,7 +8,8 @@
 # The day is since local midnight (--hours N: the last N hours instead). The figures come from what this Mac already
 # has: the journal (went live, failed), prs-state.json of `deploys prs` (merged by Deploy Center, per owner),
 # autofix.json (fix pull requests of the autofix routine that were merged), and, unless --offline, two reads:
-# `deploys merges --days 1` (every pull request merged today per GitHub owner; the local day) and
+# `deploys merges --days 1` (every pull request merged today per GitHub owner; the local day; with --hours N the
+# same hours as the rest of the report) and
 # `deploys prs` (your pull requests still open). Reads only; starts, merges and deploys nothing.
 # The report goes to $CONFIG_DIR/evening/<date>.json and .txt (the newest 30 days are kept) and one line to af_notify.
 # Sourced by deploys; uses journal_file, prs_state, af_state, af_notify, job_on, job_off, job_plist, atomic_write,
@@ -51,7 +52,7 @@ evening_text() {
   jq -r '
     def owners: if (.merged.owners | length) > 0 then " (" + ([.merged.owners[] | "\(.owner) \(.merged)"] | join(", ")) + ")" else "" end;
     "Deploy Center, the day so far (\(.since[0:16] | sub("T"; " ")) to \(.until[0:16] | sub("T"; " ")) UTC)",
-    "  PRs merged: \(.merged.total)\(owners)\(if .merged.source == "github" then " — GitHub, day \(.merged.day); \(.merged.byDeployCenter) by Deploy Center" else " — merged by Deploy Center" end)",
+    "  PRs merged: \(.merged.total)\(owners)\(if .merged.source == "github" then " — GitHub, \(if .merged.day then "day \(.merged.day)" else "these hours" end); \(.merged.byDeployCenter) by Deploy Center" else " — merged by Deploy Center" end)",
     "  Went live: \(.live | length)\(if (.live | length) > 0 then " (\(.live | map(.name) | join(", ")))" else "" end)",
     "  Failed: \(.failed | length)", (.failed[] | "    \(.name) (\(.platform)): \(.detail)"),
     "  Fixed by autofix: \(.autofixed | length)\(if (.autofixed | length) > 0 then " (\(.autofixed | map(.project) | unique | join(", ")))" else "" end)",
@@ -117,7 +118,9 @@ x_evening_main() {
   else since="$(date -j -r "$now" -v0H -v0M -v0S +%s 2>/dev/null || date -d "$(date -d "@$now" +%Y-%m-%d) 00:00" +%s)"; fi
   if [ "$offline" = 0 ]; then
     # Each read may fail on its own (no gh, signed out, rate limit): the report still comes, with what is known.
-    gh="$("$SELF" merges --days 1 --json 2>/dev/null </dev/null)" || gh=""
+    # --hours: GitHub's count of exactly those hours (lib/x-merges.sh), not of the calendar day.
+    if [ -n "$hours" ]; then gh="$(merges_window "$since" "$now" 2>/dev/null </dev/null)" || gh=""
+    else gh="$("$SELF" merges --days 1 --json 2>/dev/null </dev/null)" || gh=""; fi
     jq -e 'type == "object" and (.today | type) == "object"' <<<"${gh:-x}" >/dev/null 2>&1 || gh="null"
     open="$("$SELF" prs --json 2>/dev/null </dev/null | jq -r 'if (.errors // [] | length) == 0 and (.summary.open | type) == "number" then .summary.open else "null" end' 2>/dev/null)" || open=""
     case "$open" in ''|*[!0-9]*) open="null" ;; esac

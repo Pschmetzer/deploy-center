@@ -1,0 +1,1 @@
+- `deploys evening --hours N` now asks GitHub for the merges of exactly those hours; it showed the count of the whole day.
