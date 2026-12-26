@@ -59,6 +59,15 @@ expect "head: a SHA-256" "$(printf '%s' "$h" | grep -cE '^[0-9a-f]{64}$')" 1
 expect "verify --expect: the line is there" "$(./deploys journal verify --expect "$h" --json | jq -c .expected.found)" true
 mv "$DEPLOYS_JOURNAL" "$tmp/data/journal-archive-2026-03.jsonl"; line 2026-04-01T10:00:00Z new-web > "$DEPLOYS_JOURNAL"; echo >> "$DEPLOYS_JOURNAL"
 expect "verify --expect: found in an archive" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 0
+# A missing hash is the slow case: every line is hashed. Thousands at a time, not one process per line.
+mkdir -p "$tmp/count"; real="$(command -v sha256sum || command -v shasum)"; hn="$(basename "$real")"
+printf '#!/bin/bash\necho x >> "%s"\nexec "%s" "$@"\n' "$tmp/count/calls" "$real" > "$tmp/count/$hn"; chmod +x "$tmp/count/$hn"
+cp "$DEPLOYS_JOURNAL" "$tmp/count/keep"
+for i in $(seq 1 300); do line 2026-04-02T10:00:00Z "many-$i"; echo; done >> "$DEPLOYS_JOURNAL"
+rc="$(PATH="$tmp/count:$PATH" ./deploys journal verify --expect "$(printf '0%.0s' $(seq 1 64))" >/dev/null 2>&1; echo $?)"
+few="$([ "$(wc -l < "$tmp/count/calls")" -lt 20 ] && echo few || wc -l < "$tmp/count/calls")"
+expect "verify --expect: a missing hash does not start one hasher per line" "$rc:$few" "1:few"
+mv "$tmp/count/keep" "$DEPLOYS_JOURNAL"
 rm "$tmp"/data/journal-archive-*.jsonl
 expect "verify --expect: a rewritten journal fails" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 1
 rm "$DEPLOYS_JOURNAL"
