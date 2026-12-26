@@ -549,6 +549,7 @@ tests/x-render-health-tests.sh lib/morning.sh
 tests/x-render-health-tests.sh lib/x-render-maintenance.sh
 tests/x-price-radar-tests.sh lib/x-price-radar.sh
 tests/x-price-radar-tests.sh lib/savings.sh
+tests/x-plan-advisor-tests.sh lib/x-plan-advisor.sh
 tests/x-leak-check-tests.sh lib/x-leak-check.sh
 tests/x-claude-md-tests.sh lib/x-claude-md.sh
 tests/x-ports-tests.sh lib/x-ports.sh

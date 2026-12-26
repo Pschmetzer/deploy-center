@@ -221,6 +221,7 @@ phone-setup-link
 pin
 plain
 plan
+plan-advisor
 policy
 ports
 pr-lead
