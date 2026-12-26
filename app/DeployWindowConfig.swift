@@ -27,6 +27,11 @@ struct DeployWindowConfig: Equatable {
         }
     }
     var deny: [Rule] = []
+    /// The file's "tz" for all rules, as `deploys window` reads it; nil is this Mac's zone. Settings writes it on its own
+    /// (`DeployWindowSettings.zoned`) and saving the rules keeps it, so it is no part of comparing two sets of rules.
+    var zone: String? = nil
+
+    static func == (a: DeployWindowConfig, b: DeployWindowConfig) -> Bool { a.deny == b.deny }
 
     static var url: URL {
         QuitApps.configDir.appendingPathComponent("window.json")
@@ -104,7 +109,7 @@ struct DeployWindowConfig: Equatable {
             return Rule(days: texts(r["days"]).map(Self.dayCode), dates: texts(r["dates"]),
                  from: text(r["from"]), to: text(r["to"]), reason: text(r["reason"]),
                  extra: r.filter { !["days", "dates", "from", "to", "reason"].contains($0.key) })
-        })
+        }, zone: root["tz"] as? String)
     }
 
     /// The file's text with `deny` replaced; other keys of `old` are kept.
@@ -133,12 +138,12 @@ struct DeployWindowConfig: Equatable {
 
     static func load() -> DeployWindowConfig { parse(try? Data(contentsOf: url)) }
 
-    /// Whether a rule for every project (no "projects" key) closes deploys at <at>, in the rule's "tz" or this Mac's zone.
+    /// Whether a rule for every project (no "projects" key) closes deploys at <at>, in the rule's "tz", else the file's, else this Mac's zone.
     func closed(at: Date, local: TimeZone = .current) -> Bool {
         deny.contains { r in
             guard r.extra["projects"] == nil else { return false }
             var cal = Calendar(identifier: .gregorian)
-            cal.timeZone = (r.extra["tz"] as? String).flatMap(TimeZone.init(identifier:)) ?? local
+            cal.timeZone = (r.extra["tz"] as? String ?? zone).flatMap(TimeZone.init(identifier:)) ?? local
             func mins(_ s: String?, _ d: Int) -> Int {
                 guard let s else { return d }
                 let p = s.split(separator: ":").compactMap { Int($0) }
