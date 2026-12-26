@@ -3,6 +3,9 @@
 # With this set, `deploys` keeps the history in DEPLOYS_CONFIG (never in the Mac app's file) and never uses
 # the real ~/.config/deploys.
 export DEPLOYS_TESTING=1
+# Files the tests make are not writable by the group, whatever this account's umask: the CLI and the integrations refuse
+# such a config file (Linux accounts often have umask 002).
+umask 022
 # No input: a stand-in that reads stdin (`$(cat)`) would wait for ever when the suite is started with an open one
 # (in the background, over ssh). A test that feeds a command pipes into it.
 exec </dev/null
