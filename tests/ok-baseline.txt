@@ -213,3 +213,4 @@ tests/x-user-view-tests.sh 4
 tests/x-webhook-check-tests.sh 3
 tests/x-whose-tests.sh 2
 tests/render-blueprints-tests.sh 10
+tests/conflicts-tests.sh 11

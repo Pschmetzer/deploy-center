@@ -25,7 +25,34 @@ struct ConflictRepo: Decodable, Equatable, Identifiable {
     var id: String { repo }
 }
 
+struct ConflictHotEntry: Decodable, Equatable, Identifiable {
+    let repo: String
+    let file: String
+    let conflicts: Int
+    let percent: Int
+    var id: String { repo + " " + file }
+}
+/// What `deploys conflicts hot --json` prints.
+struct ConflictHot: Decodable, Equatable {
+    let days: Int
+    let total: Int
+    let share: Int
+    let files: [ConflictHotEntry]
+}
+
 enum ConflictPilot {
+    static func parseHot(_ data: Data?) -> ConflictHot? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(ConflictHot.self, from: data)
+    }
+
+    /// The line above the files of the month; nil while nothing is noted. Pure.
+    static func hotSummary(_ h: ConflictHot) -> String? {
+        if h.total == 0 { return nil }
+        if h.files.count == 1 { return L("One file causes \(h.share) % of the conflicts of the last \(h.days) days.", "Eine Datei verursacht \(h.share) % der Konflikte der letzten \(h.days) Tage.") }
+        return L("These \(h.files.count) files cause \(h.share) % of the conflicts of the last \(h.days) days.", "Diese \(h.files.count) Dateien verursachen \(h.share) % der Konflikte der letzten \(h.days) Tage.")
+    }
+
     /// The list `deploys conflicts --json` prints; nil for anything else. Pure.
     static func parse(_ data: Data?) -> [ConflictRepo]? {
         guard let data else { return nil }
@@ -59,6 +86,9 @@ struct ConflictPilotCard: View {
     @State private var list: [ConflictRepo]?
     @State private var checking = false
     @State private var failed: String?
+    @State private var hot: ConflictHot?
+    @State private var asking: ConflictHotEntry?
+    @State private var note: String?
 
     var body: some View {
         Section(L("Pull requests in each other's way", "Pull Requests, die sich in die Quere kommen")) {
@@ -88,10 +118,44 @@ struct ConflictPilotCard: View {
                 }
                 .accessibilityElement(children: .contain)
             }
+            if let h = hot, let line = ConflictPilot.hotSummary(h) {
+                Text(line).font(.callout.weight(.semibold))
+                ForEach(h.files) { f in
+                    HStack {
+                        Text("\(f.percent) % · \(Demo.mask(f.repo)) · \(Demo.mask(f.file))").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        if !Demo.on { Button(L("Task: split file", "Aufgabe: Datei aufteilen")) { asking = f }.controlSize(.small) }
+                    }
+                }
+            }
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             if let l = list, !l.isEmpty {
                 Text(L("A suggestion only: nothing is held back, merged or rebased from here.", "Nur ein Vorschlag: von hier aus wird nichts zurückgehalten, gemergt oder rebased."))
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .task { await loadHot() }
+        .confirmationDialog(L("Start a Claude session that splits this file?", "Eine Claude-Sitzung starten, die diese Datei aufteilt?"),
+                            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { f in
+            Button(L("Start session", "Sitzung starten")) { Task { await split(f) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { f in
+            Text("\(f.repo) · \(f.file)")
+        }
+    }
+
+    private func loadHot() async {
+        let a = await Tool.answer(["conflicts", "hot", "--json"], timeout: 30)
+        hot = ConflictPilot.parseHot(a.data)
+    }
+
+    private func split(_ f: ConflictHotEntry) async {
+        note = L("Handing out the task …", "Die Aufgabe wird verteilt …")
+        do {
+            _ = try await Tool.run(["conflicts", "split", f.repo, f.file, "--yes"], timeout: 180)
+            note = L("Task handed out; All Sessions shows it, or it waits for room.", "Aufgabe verteilt; „Alle Sitzungen“ zeigt sie, sonst wartet sie auf einen freien Platz.")
+        } catch {
+            note = (error as? ToolError)?.message ?? error.localizedDescription
         }
     }
 
@@ -99,6 +163,8 @@ struct ConflictPilotCard: View {
         checking = true; failed = nil
         let a = await Tool.answer(["conflicts", "--json"], timeout: 180)
         let parsed = ConflictPilot.parse(a.data)
-        list = parsed; failed = parsed == nil ? a.why : nil; checking = false
+        list = parsed; failed = parsed == nil ? a.why : nil
+        await loadHot()
+        checking = false
     }
 }

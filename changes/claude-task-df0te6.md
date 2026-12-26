@@ -1,0 +1,1 @@
+- `deploys conflicts hot` names the three files behind most conflicts of the last weeks, and `deploys conflicts split` hands "split this file" to a Claude session; the Mac app shows both under "Pull requests in each other's way".
