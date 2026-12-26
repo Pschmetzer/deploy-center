@@ -1,0 +1,1 @@
+- Website: the "disable Vercel auto-deploy" guides now point to the one script that saves what it disconnects and has a matching undo.
