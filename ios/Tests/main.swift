@@ -159,6 +159,42 @@ do {
     check(t?.id == "dep-6", "Render: after a rollback the broken deploy is not offered again")
 } catch { check(false, "Render rollback target after a rollback: \(error)") }
 
+// A failure after the build is in the app log: without the running instance's lines; else the build log.
+Stub.reset()
+Stub.special = { r in
+    let q = r.url?.query ?? ""
+    guard r.url?.path == "/v1/logs" else { return nil }
+    if q.contains("type=build") { return (200, [:], #"{"logs":[{"message":"==> Build successful"}],"hasMore":false}"#) }
+    if q.contains("startTime=2025") { return (200, [:], #"{"logs":[],"hasMore":false}"#) }
+    return (200, [:], #"{"logs":[{"message":"GET /users/7","labels":[{"name":"instance","value":"i"}]},{"message":"Error: relation missing"}],"hasMore":false}"#)
+}
+do {
+    var svc = PhoneProject(provider: .render, id: "srv-1", name: "beta")
+    svc.owner = "tea-1"
+    let at = ISO8601DateFormatter().date(from: "2026-01-02T03:04:05Z")
+    let failed = try await render.buildLog(svc, DeployRecord(id: "dep-1", state: "pre_deploy_failed", at: at))
+    check(failed == ["Error: relation missing"], "Render log: a failed pre-deploy reads the app log without instance lines")
+    let update = try await render.buildLog(svc, DeployRecord(id: "dep-1", state: "update_failed", at: at))
+    check(update == ["Error: relation missing", "GET /users/7"], "Render log: a failed update keeps the new instance's output")
+    let empty = try await render.buildLog(svc, DeployRecord(id: "dep-1", state: "update_failed", at: ISO8601DateFormatter().date(from: "2025-01-02T03:04:05Z")))
+    check(empty == ["==> Build successful"], "Render log: an empty app log falls back to the build log")
+} catch { check(false, "Render app log: \(error)") }
+
+// A 403 of GitHub names the right the call needs.
+check(NeededRights.text(fineGrained: "pull_requests=write,contents=read; issues=read", classic: nil)
+      == L("The token needs the permission pull_requests=write + contents=read or issues=read.", "Das Token braucht das Recht pull_requests=write + contents=read oder issues=read."),
+      "rights: all of one set, or another set")
+check(NeededRights.text(fineGrained: nil, classic: "repo, read:org") == L("The token needs the scope repo or read:org.", "Das Token braucht den Scope repo oder read:org."),
+      "rights: a classic token's scopes")
+check(NeededRights.text(fineGrained: nil, classic: "") == nil && NeededRights.text(fineGrained: "<b>x</b>", classic: nil) == nil,
+      "rights: nothing named or a strange header: no sentence")
+Stub.reset()
+Stub.routes["/repos/o/r"] = (403, ["X-Accepted-GitHub-Permissions": "metadata=read"], #"{"message":"Resource not accessible"}"#)
+do {
+    _ = try await HTTP(base: "https://api.github.com", token: "made-up", session: Stub.session).get("/repos/o/r")
+    check(false, "rights: a 403 throws")
+} catch { check((error as? APIError)?.message.contains("metadata=read") == true, "rights: the error names the permission") }
+
 // MARK: GitHub: ETags, private repos, rewritten history
 
 Stub.reset()

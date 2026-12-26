@@ -89,7 +89,7 @@ deploys release-train [--file deploy-center.json] [--next 4] [--json]   # when t
 deploys actions-audit [--repo <owner/repo>]... [--exit-zero] [--json]   # risky patterns in the GitHub Actions workflows of your projects' repos (or the --repo given; gh). Problems: permissions: write-all, pull_request_target with a checkout of the pull request's code (a "pwn request"), and event text (a title, body, branch name, commit message) put straight into a run: script. Warnings: no permissions: block, third-party actions not pinned to a commit SHA (actions/* and github/* left out). Findings are kept in actions-audit-cache.json while a file is unchanged. Most problems first; exit 1 on a problem (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms. Reads only
 deploys ci-health [--days 14] [--repo <owner/repo>]... [--markdown] [--exit-zero] [--json]   # the GitHub Actions workflows on the default branch of your projects' repos (or the --repo given) over the last --days days (gh, at most 300 runs): each workflow's state now (its last finished run), how long it has been red, the share of finished runs that passed, and flaky runs (a failure that later passed on the same commit). Red first; exit 1 when one is red now or a repo could not be read (--exit-zero: 0 all the same). The command palette copies it as Markdown. Reads only: nothing is re-run
 deploys unreleased [--repo <owner/repo>]... [--min 1] [--markdown] [--json]   # how many commits landed on each repo's default branch since its latest release (else its newest tag), since when, the newest few and the pull requests among them, most first (gh). With more than 250 commits (GitHub's limit for one answer) the newest 200 are read and the pull requests among them are a minimum ("at least"). --min leaves out repos with fewer commits; a repo with no release and no tag is "never released". The command palette copies it as Markdown. Reads only: nothing is tagged
-deploys forecast [--warn 80] [--json]   # this month's build cost so far, projected to the end of the month (an estimate: Vercel billing, shared by the journal's deploys; Render has no billing API), with a warning near the `budget` limit; exit 1 when over
+deploys forecast [--warn 80] [--json]   # this month's build cost so far, projected to the end of the month (an estimate: Vercel billing, shared by the journal's deploys; Render's build minutes count only with `deploys price set render`), with a warning near the `budget` limit; exit 1 when over
 deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice|quota|time [--month YYYY-MM] | report|mail <client> [--month YYYY-MM] | notes <client>   # per client (cost center): Vercel cost with your markup, deploys against the agreed number (exit 1: over), a monthly report, time entries for Toggl or Harvest, a mail draft, release notes in their language ([SAVINGS.md](SAVINGS.md#clients-of-an-agency))
 deploys cost-centers [--by cost|deploys] [--days 30|--month YYYY-MM] [--json|--csv] | set <project> <center> | remove <project> | list   # Vercel build charges per cost center (cost-centers.json: an exact name or a prefix with *), with each center's share in percent; --by deploys splits by the deploys in the journal instead (Render, no price needed). A cell that starts with = + - @ is defused in the CSV
 deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]   # the build minutes behind each pull request, the dearest first: a start that names its pull requests in the journal (`deploys shipped`) has its build seconds (failed builds too) split evenly over them, priced with your price of a build minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN) where one is set; the sum, the figure per pull request and the builds that name none. The Mac app shows the top five in the Costs sheet. Reads only; `--by-author` asks GitHub who wrote each one and sums agents and people apart
@@ -185,7 +185,7 @@ deploys owners set shop team-web        # who looks after a project (free text; 
 deploys deputies set team-web sam --until 2027-01-03   # who stands in for an owner while they are away (--from too); `deploys deputies` lists them, `deputies who <p>` names the one to ask today, `deputies remove <owner>`, `deputies prune` drops the ended ones
 deploys mcp-policy set writes preview        # the MCP server's rule file for every client (writes off|preview|on, projects a,b, max-deploys, max-per-hour); it only narrows what the client's env allows; `mcp-policy` shows it, `mcp-policy clear [<rule>]`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict (`unknown` when the commits or rules could not be read). Starts nothing
-deploys timeline [--days 3 | --since <date>] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
+deploys timeline [--days 3 | --since <date>] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts, rules that refused one, and (CLI only) the guard, allowances, autofix hand-overs and settings changes (from the journal and events.jsonl; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
 deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0-100 per project, worst first (formula below); CI is read from GitHub/GitLab, --no-ci stays offline
@@ -247,12 +247,13 @@ deploys prs claude auto on|off|status               # switch to the Claude accou
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # take a required check that never runs (GitHub Actions off) out of the branch protection; only by hand
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
 deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
+deploys limit-plan [--json]                           # per Claude account: where the 7-day limit is heading, full when, Sonnet or Opus; switches nothing
 deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send a "continue" to those that still take a step (one whose turn ended reads a message only once you type there); one that asks you something is left for you
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim "done" but left files uncommitted, unpushed or without a pull request (exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
 deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
-deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
+deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
 deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
@@ -265,6 +266,9 @@ deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
 deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
 deploys build-machines [--json]                     # the build machine of each Vercel project and on-demand concurrent builds, the costly settings marked with their settings page (reads only; the app marks them in the Costs sheet)
+deploys build-machines --compare [--days 30]        # the measured builds of each project priced on the other machine sizes (list price), and how much faster a size would have to be to cost less (one request per project; --json)
+deploys ignored-builds [--days 30] [--json]         # how often the Ignored Build Step of a Vercel project skipped a build, and about how many build minutes that saved (reads only)
+deploys runtime-jump [--days 14] [--factor 1.5]     # production deploys after which billed invocations, bandwidth or runtime dollars jumped: one billing day before against one after (--json; reads only, a hint and no proof)
 deploys claude-perms [--accept] [--json]            # did Claude Code's permissions get looser: a deny rule gone, Bash(*) or mcp__* allowed for good, bypass as the default mode (user and project settings files, only read; exit 1: found; --accept takes the present state as meant)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold
@@ -305,6 +309,9 @@ deploys launch-check <domain> [--json]   # the traffic light before a new site g
 deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain (of a name with a CNAME only the CNAME) against the saved copy, before and after; --save accepts a change (exit 1: changed)
 deploys release-name [<seed>] [--days 7] [--json]   # a short stable name (like "Calm Heron") for a deploy or any SHA, from the journal; the same seed always gives the same name
 deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--current-flat R] [--target-flat R] [--json]   # the same month priced at another host from your own rates, difference and percent (exit 1: target costs more); --current-flat/--target-flat add a flat fee per month to that side; no network
+deploys render-usage [<service>...] [--days 30] [--json]   # per Render service: plan, deploy minutes of the period (an estimate from the deploys; priced with `deploys price set render`) and bandwidth from Render's metrics, "not known" where Render does not give it (reads only; exit 2: not all read)
+deploys ignore-step <project> [--command <cmd>|--remove] [--yes] [--json]   # a Vercel project's Ignored Build Step: what it is and what it would be (without --command: skip when nothing in the project's folder changed); written only with --yes, starts no build; an `ignoreCommand` in vercel.json wins over it
+deploys branch-cost [--days 30] [--project <p>] [--top 20] [--json]   # Vercel build minutes per branch, production and previews apart, priced with `deploys price set vercel`: an estimate from the deployment list, the bill does not split it (reads only; exit 2: not all read)
 deploys api-shape [<url>] [--save] [--json]   # does each saved JSON endpoint still answer with the same fields and types? --save remembers the shape (names and types, no values); a missing field or changed type is exit 1
 deploys rollback-drill [<project>...] [--json]   # a dry run of the rollback of every project: is there a deploy to go back to? Rolls nothing back (exit 1: a project has nothing); run it monthly
 deploys uptime-badge <project> [--days 7] [--json]   # the share of the last days with no failed deploy open, as 99.98 %, from the journal (deploys, not a site probe); a name with no deploy or failed deploy there is "no data" (exit 1); sends nothing
@@ -429,6 +436,7 @@ deploys deploy-changed                  # the daily deploy: shows the list; add 
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy-changed --yes --max-concurrent 2   # the next start waits while 2 builds of this run are still queued or building
 deploys deploy my-project               # one project to production, on whichever platform it is
+deploys deploy my-project --wait --verify   # once live, ask the site (as deploys verify --no-rollback): exit 1 when it fails, nothing is rolled back
 deploys redeploy my-project             # build the live commit once more, without a new push; --no-cache (Render, Coolify): without the build cache. Asks first (--yes without a terminal); the gates of deploy apply. Hosts that can only build the newest commit are refused
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
@@ -699,7 +707,7 @@ deploys ledger                          # estimate: builds and money saved since
 deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)
 deploys ledger --card saved.svg         # the totals as a card to share (SVG, 1200×630, no project names)
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
-deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month; without one, `budget` in deploy-center.json only warns
+deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month (Vercel billing, plus Render's build minutes where you set `deploys price set render`); without one, `budget` in deploy-center.json only warns
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
 deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing); `set group:acme 15` is one line for all members of that `deploys group` (a client)
 deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
@@ -835,11 +843,13 @@ deploys speed set loadguard on          # while `deploys perf` says RED or memor
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
 deploys autofix stats [--days N] [--json]   # the balance from autofix.json: hand-overs per project, how many ended in a merged fix, median time to the merge, how many fixes were deployed and after how long, and the same per kind of error (env, auth, quota, outage, dependency, code)
+deploys autofix merge <platform> <project> [--pr <n>] [--dry-run] [--yes]   # merge the fix PR when its checks are green and it is small (asks first; AUTOFIX.md)
 deploys autofix dismiss <platform> <project>         # no more automatic hand-overs of this project until its build is green
 deploys autofix never add|remove <platform> <project> | list [--json]   # a project that is never handed over automatically; it stays when the build is green, `--only` still works
 deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (on; costs build minutes, off stops them)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
+deploys hooks install --global [--yes]  # for every repo cloned or created from now on (git's init.templateDir); uninstall/status --global
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # one hooks.d script with a sample environment; without --yes it only shows what would run
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
 deploys self-update --install            # updates a copy made by install.sh: downloads the release tarball, checks its SHA-256 against checksums.txt, then swaps the folder with mv; for Homebrew, the Mac app, Docker and git checkouts it changes nothing and names their own command
@@ -849,6 +859,17 @@ deploys deploy --help                   # the help lines of one command
 `DEPLOYS_CLAUDE_HOME` (default `~/.claude`): the Claude Code folder `deploys compact` writes to besides the saved accounts.
 
 `deploys balances`: the prepaid credit of every service account (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), the projects that spend it and its state. `scan` finds the services by the variable names of your Vercel projects; `set <id> --amount <n> --account <name> --projects <a,b>` records what the billing page says (`open <id>`); in the app, "Connect" reads the amount from the billing page you signed in to, every hour (`set <id> --read <n>`). `key <id> <project>` takes a new key from stdin, asks Anthropic whether it works and has credit, and changes the variable the project already has at Vercel, in every environment that variable covers; it does not deploy. `watch` looks for "out of credit" answers in the production logs and warns, `schedule on` does so every hour. `DEPLOYS_BALANCES_FIXTURE` (tests): a folder with variable names and log lines instead of Vercel.
+
+`deploys logins` is the login hub: it shows where you are signed in (GitHub, the platforms, your apps) so that you can sign in again when needed. It never types a password and never shows a secret.
+
+```bash
+deploys logins list [--json]             # every platform and app with its state: signed-in, expiring, expired or missing
+deploys logins check [<id>] [--json]     # asks GitHub, Vercel or Render whether the key is accepted (without <id>: every platform in the list)
+deploys logins open <id>                 # opens the sign-in page in Chrome (macOS); you sign in there yourself
+deploys logins mark <id>                 # you say "I am signed in there", for apps that cannot be asked; starts the clock
+deploys logins watch                     # for a schedule: notification and exit 1 when a sign-in is about to run out or has run out
+deploys logins schedule on [hours]|off|status   # runs watch by itself (default every 4 hours)
+```
 
 `deploys logins account` keeps which account belongs to which service, so nobody has to ask twice. The Claude Code plugin hands the list to every new session (off: plugin option `accounts_hint`). Names and addresses only, never a password.
 
@@ -1054,6 +1075,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 |---|---|
 | every command | `0` done (also "nothing to deploy"); `2` a wrong call (`Usage: …`, a missing argument); `1` an error, something failed to start, or the state of some project could not be read (it is named and left out, never counted as current) |
 | `watch` | `0` live, `1` failed or canceled (`--json` tells which: `phase`), `3` the platform could not be asked (or its answer read) five times in a row, or it refused the key (401/403: no waiting), `4` `--timeout` passed first (it may still go live) |
+| `deploy --verify` | also `1` the site fails its check once live (nothing is rolled back), `3` it could not be checked |
 | `deploy --wait`, `deploy <group>` | as `watch` for the member that stopped: `1` it failed, `3` it could not be followed, also when the platform accepted the start but named no deploy id (a group stops there), `4` `--timeout` passed first (it may still go live) |
 | `verify` | `0` healthy, `1` failed and rolled back, `2` failed and not rolled back, `3` nothing was checked |
 | `ci` | `0` green (or no checks), `1` red, `2` still pending or GitHub not reachable; with `--json` always `0`, unless `--exit-code` is given |
@@ -1161,6 +1183,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_HOOK_STORE` | `keychain` or `file`: where deploy hook URLs are kept (default: keychain on a Mac) |
 | `DEPLOYS_GITLAB_TIMEOUT` | seconds a `glab` call may take before it is asked again (default 60) |
 | `DEPLOYS_GITLAB_CURL` | `1` uses curl for GitLab even when `glab` is installed |
+| `DEPLOYS_GITLAB_CACHE_SECS` | seconds GitLab comparisons and open-MR lists are kept (default 300; `0` asks every time) |
 | `DEPLOYS_VERCEL_NO_KEYCHAIN` | any value: the Vercel token of the keychain is not put in the CLI's environment |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1` lets `vercel deploy --sha` take a commit that is not on the project's branch |
 | `DEPLOYS_CHANGELOG_URL` | where the `whatsnew` extra reads the changelog when there is no CHANGELOG.md next to `deploys` (default: the one of this version's tag on GitHub) |
@@ -1279,6 +1302,12 @@ sums per month (`months`).
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its
 "no" still stops the push. `deploys hooks uninstall` puts it back. With Husky it prints the line
 to add to `.husky/pre-push` instead; with lefthook, pre-commit or simple-git-hooks the lines for their own config. The check itself reads GitHub remotes only.
+
+`deploys hooks install --global --yes` puts the check into git's template folder (`init.templateDir`; when you have none,
+`<config>/git-template` is set), so every repo you clone or `git init` from then on has it. Repos that are already there
+stay as they are: run `git init` in one (a hook it has is kept), or `deploys hooks install <repo>`. It does not use a
+global `core.hooksPath`, which would switch off every repo's own hooks; when you have one set, nothing is installed.
+`uninstall --global` takes it out again.
 
 `window.json` may name a time zone: `{"tz":"Europe/Berlin","deny":[…]}`. `deploys window` warns
 about keys and times it does not understand. A rule over midnight (`"from":"22:00","to":"06:00"`)

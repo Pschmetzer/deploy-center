@@ -27,11 +27,12 @@ In a monorepo the iPhone app first looks in the project's folder (Vercel's root 
 there is used **instead of** the root file on the phone, not on top of it. The CLI and the Mac app read the root file
 only. A central `teamFileRepo` (MDM) is read at its root only.
 
-**One file for every project (CLI).** Set `DEPLOYS_TEAM_FILE_REPO=owner/name`, or write that line into the file
+**One file for every project (CLI).** Set `DEPLOYS_TEAM_FILE_REPO=owner/name`, or write just `owner/name` (the value alone) into the file
 `team-file-repo` in the config folder (the Mac app and scheduled jobs do not inherit your shell's variables; the variable
 wins over the file). Then only the root file of that repo counts, for every project, and no project repo's file is read:
-the same as the iPhone's managed `teamFileRepo`. Its entries under `projects` apply by name. If that repo cannot be read,
-or the value is not `owner/name`, a production deploy is refused.
+the same as the iPhone's managed `teamFileRepo`. Its entries under `projects` apply by name. If that repo cannot be read
+and there is no earlier good copy, or it has no file, or the value is not `owner/name`, a production deploy is refused
+(`--force "why"` goes past it, journaled).
 
 ```json
 {
@@ -86,7 +87,8 @@ after a deploy, deploy windows). This file only says what they are.
 
 Public holidays need no dates: `{ "holidays": "DE-BY" }` closes every public holiday there, the whole day, from last
 year's to next year's (`deploys holidays` lists them). The value is `DE` (nationwide), `DE-<Land>`, `AT`, `CH` or `US`;
-`reason` replaces the holiday's name and `tz` sets the zone of the day. A value that cannot be read closes all deploys on
+The list is the one of `deploys holidays`: it leaves out local holidays (Augsburg's 8 August) and US
+observed days (Monday 5 July 2027), so add those as dated freezes. `reason` replaces the holiday's name and `tz` sets the zone of the day. A value that cannot be read closes all deploys on
 a Mac and is a problem of the file on the iPhone (so does a Deploy Center older than this key).
 
 `from` and `to` are both included: a date means the whole day, a date with `HH:MM` that minute, in `tz` (default UTC).
@@ -205,7 +207,7 @@ deploy is refused when the file is in the project's repo or in a repo named on t
 
 The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) read only these shared files, never a `deploy-center.json` in the folder you run `deploys` from: a checkout of the code to deploy could otherwise switch its own rules off. `deploys team whoami` and the other identity commands still accept a file in the current folder. With several shared files one cannot switch off what another asks for: any file can require signed commits or a ticket, the longest cooldown counts, and `--force` uses `breakGlassTeams` of the deployed repo's own file, or else you must pass every file that has the list.
 
-`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
+`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong. On a computer that knows two projects of one name (Vercel and Render, or two Render workspaces), `validate` also notes that the file's entry applies to both.
 
 `deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
 
@@ -287,6 +289,10 @@ With "Require review from Code Owners" in the branch protection, no rule changes
 says when the default branch is not protected or no CODEOWNERS line covers the file (`--json` for scripts). A pull request that changes the file can be checked with `deploys team validate` in CI
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 shows what the change does for which project.
+
+Each Mac also says, once, when a newer version of the file asks less than the one it read before (fewer approvals, an
+observer or the deploy window gone or changed, a project newly ignored, the file removed); `deploys team doctor` keeps
+the last ten of these. It is only a notice, so nobody is surprised: the rules of the new file count.
 
 ### iPhone and Mac: who reads what
 

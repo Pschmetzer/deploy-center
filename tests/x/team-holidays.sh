@@ -31,8 +31,18 @@ has "team validate: from and to do not go with it" "$out" "freeze.to: unknown ke
 
 printf '{"releaseTrain":{"days":["thu"],"at":"10:00","tz":"UTC"},"freeze":{"holidays":"DE-BY"}}' > "$tmp/train.json"
 expect "release-train skips Corpus Christi" "$(DEPLOYS_RELEASE_TRAIN_NOW=1810857600 cli release-train --file "$tmp/train.json" --next 2 --json | jq -r '.departures[0] | "\(.date) \(.skipped)"')" "2027-05-27 freeze: Corpus Christi"
-now="$(date +%Y)"
-printf '{"at":"%s-01-01T12:00:00Z","platform":"vercel","name":"web","result":"live"}\n' "$now" > "$DEPLOYS_JOURNAL"
+printf '{"at":"2027-01-01T12:00:00Z","platform":"vercel","name":"web","result":"live"}\n' > "$DEPLOYS_JOURNAL"
 printf '{"freeze":{"holidays":"DE"},%s}' "$web" > "$tmp/fb.json"
-has "freeze-breaches sees a deploy on New Year's Day" "$(DEPLOYS_NOW= cli freeze-breaches --file "$tmp/fb.json" --days 400 --exit-zero --json | jq -r '.breaches[].freeze')" "New Year"
+has "freeze-breaches sees a deploy on New Year's Day" "$(DEPLOYS_FREEZE_BREACHES_NOW=1810857600 cli freeze-breaches --file "$tmp/fb.json" --days 400 --exit-zero --json | jq -r '.breaches[].freeze')" "New Year"
+printf '{"at":"2024-07-04T12:00:00Z","platform":"vercel","name":"web","result":"live"}\n' > "$DEPLOYS_JOURNAL"
+printf '{"freeze":{"holidays":"US"},%s}' "$web" > "$tmp/fb.json"
+has "freeze-breaches expands every year of --days" "$(DEPLOYS_FREEZE_BREACHES_NOW=1810857600 cli freeze-breaches --file "$tmp/fb.json" --days 1100 --exit-zero --json | jq -r '.breaches[].freeze')" "Independence"
+
+file "{$web}"
+printf '{"freeze":{"holidays":"DE-BY"}}' > "$DEPLOYS_CONFIG/overrides.json"; rm -f "$DEPLOYS_CONFIG"/team-cache/eff.*
+has "overrides.json: a holiday entry closes its days" "$(denied)" "Corpus Christi"
+expect "overrides.json: …and only those" "$(DEPLOYS_NOW='fri 10:00 2027-05-28' denied)" ""
+rm "$DEPLOYS_CONFIG/overrides.json"
+printf '{"freeze":{"holidays":"DE","tz":[]}}' > "$tmp/tz.json"
+has "team validate: tz is text" "$(cli team validate "$tmp/tz.json")" "freeze.tz"
 exit "$fails"

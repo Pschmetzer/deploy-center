@@ -13,12 +13,12 @@ team_year() {
 # holiday_file($y): a team file with its holiday entries expanded. An entry that cannot be read keeps no from and to,
 # which closes for good (TEAM_FREEZE_RULE): never "no freeze". `deploys team validate` says what is wrong with it.
 TEAM_HOLIDAY_JQ="$HOLIDAYS_JQ"'
-  def holiday_ok: (keys - ["holidays","reason","tz"]) == [] and (.holidays | type == "string"
+  def holiday_ok: (keys - ["holidays","reason","tz"]) == [] and ((has("tz") | not) or (.tz | type == "string")) and (.holidays | type == "string"
     and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$"; "i"));
   def holiday_entry($y): . as $e
     | if (type != "object") or (has("holidays") | not) then .
       elif holiday_ok then ($e.holidays | ascii_upcase | split("-")) as $p
-        | (range($y - 1; $y + 2) as $yy | holidays($yy; $p[0]; $p[1] // "")[]
+        | (range($y - ($ARGS.named.back // 1); $y + 2) as $yy | holidays($yy; $p[0]; $p[1] // "")[]
            | {from:.date, to:.date, reason:($e.reason // .name)} + (if $e.tz then {tz:$e.tz} else {} end))
       else {reason:"the holidays \($e.holidays | tostring) cannot be read"} end;
   def holiday_list($y): if type == "array" and any(.[]; type == "object" and has("holidays")) then [.[] | holiday_entry($y)]

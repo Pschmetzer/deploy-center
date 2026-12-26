@@ -8,6 +8,10 @@ Wo es liegt: in der Journal-Datei der App (unter Linux im Konfigurationsordner);
 
 Zeilen, die `deploys` schreibt, sagen auch, wer den Befehl ausgeführt hat (`by`, siehe [TEAM.de.md](TEAM.de.md#wer-was-deployt-hat)).
 
+## Weitere Ereignisse
+
+Der Guard schaltet Auto-Deploy ab (`guard`), Ausnahmen werden erteilt und zurückgenommen (`allow`, `revoke`), fehlgeschlagene Builds gehen an Claude (`handover`), Einstellungen werden mit `deploys` geändert (`settings`: Provider, Zeitpläne von Guard und Autofix, `config import`): das steht in `events.jsonl` neben dem Journal. Nur `deploys timeline` liest die Datei und zeigt beides als einen Strom (`--result guard` behält eine Art). Sie gehört nicht zur Hash-Kette, wird nicht exportiert und behält die neuesten 2000 bis 4000 Zeilen. Was in der Mac-App ohne `deploys` umgestellt wird, steht nicht darin.
+
 ## Prüfen
 
 ```bash

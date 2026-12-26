@@ -61,6 +61,12 @@ has "…and says so" "$out" "is not owner/name"
 : > "$DEPLOYS_CONFIG/team-file-repo"
 out="$(gate)"; rc=$?
 has "an empty team-file-repo refuses, it is not 'no rules'" "$rc:$out" "1:"
+rm -f "$DEPLOYS_CONFIG/team-file-repo"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+out="$(DEPLOYS_TEAM_FILE_REPO=acme/rules DEPLOYS_NO_GITHUB=1 gate)"; rc=$?
+has "a central file never read refuses, without GitHub too" "$rc:$out" "1:"
+has "…and says so" "$out" "never read"
+out="$(DEPLOYS_TEAM_FILE_REPO=$'bad\nrepo' gate)"; rc=$?
+has "a central value with a line break refuses" "$rc:$out" "1:"
 # --- the table the iPhone's rules are checked with too (ios/Tests/team-central-tests.swift) ---
 cases=ios/Tests/fixtures/team/central-cases.json
 unset DEPLOYS_TEAM_FILE_REPO; rm -f "$DEPLOYS_CONFIG/team-file-repo" "$DEPLOYS_CONFIG/team-repos"

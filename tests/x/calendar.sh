@@ -75,6 +75,11 @@ has "month: the heading and the weekdays" "$t" "Mon     Tue     Wed"
 has "month: a marked cell" "$t" "13 F"
 has "month: the line of a day" "$t" "2027-05-20 Thu  14:30 deploy vercel:shop-web"
 has "month: without YYYY-MM it is this month" "$(cli calendar --month | head -n 1)" "2027-05"
+# names without case, a rule over midnight, a window that never opens
+echo '{"deny":[{"days":["fri"],"from":"22:00","to":"06:00","projects":["SHOP"]}]}' > "$DEPLOYS_CONFIG/window.json"
+n="$(cli calendar --month 2027-05 --project shop --json)"
+expect "month: the morning after a rule over midnight" "$(jq -c '.days[7].closed | map([.from,.to])' <<<"$n")" '[["00:00","06:00"]]'
+expect "month: its evening, the name in another case" "$(jq -c '.days[6].closed | map([.from,.to])' <<<"$n")" '[["22:00","24:00"]]'
 rm -f "$DEPLOYS_CONFIG/window.json" "$DEPLOYS_CONFIG/deploy-at.json" "$DEPLOYS_CONFIG/team-repos"; rm -rf "$DEPLOYS_CONFIG/team-cache"
 has "month: an empty month says so" "$(cli calendar --month 2027-02)" "Nothing closed or planned in this month."
 expect "month: February has 28 days" "$(cli calendar --month 2027-02 --json | jq '.days | length')" "28"

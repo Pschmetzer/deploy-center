@@ -78,7 +78,9 @@ nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
 
 Feiertage brauchen keine Daten: `{ "holidays": "DE-BY" }` sperrt jeden gesetzlichen Feiertag dort den ganzen Tag, vom
 Vorjahr bis zum nächsten Jahr (`deploys holidays` listet sie). Der Wert ist `DE` (bundesweit), `DE-<Land>`, `AT`, `CH`
-oder `US`; `reason` ersetzt den Namen des Feiertags und `tz` setzt die Zeitzone des Tages. Ein Wert, der sich nicht lesen
+oder `US`; Es gilt die Liste von
+`deploys holidays`: örtliche Feiertage (8. August in Augsburg) und in den USA die Ersatztage (Montag, 5. Juli 2027)
+fehlen; sie gehören als Freeze mit Datum dazu. `reason` ersetzt den Namen des Feiertags und `tz` setzt die Zeitzone des Tages. Ein Wert, der sich nicht lesen
 lässt, sperrt auf dem Mac alle Deploys und ist auf dem iPhone ein Fehler der Datei (ebenso bei einem Deploy Center, das
 diesen Schlüssel noch nicht kennt).
 
@@ -202,7 +204,7 @@ ein Produktions-Deploy abgelehnt, wenn die Datei im Repo des Projekts liegt oder
 
 Die Deploy-Gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) lesen nur diese geteilten Dateien, nie eine `deploy-center.json` aus dem Ordner, in dem du `deploys` startest: Sonst könnte ein Checkout des zu deployenden Codes seine eigenen Regeln abschalten. `deploys team whoami` und die übrigen Identity-Befehle nehmen weiter eine Datei im aktuellen Ordner. Bei mehreren geteilten Dateien kann eine nicht abschalten, was eine andere verlangt: Jede Datei kann signierte Commits oder ein Ticket fordern, der längste Cooldown zählt, und `--force` nimmt `breakGlassTeams` aus der Datei des deployten Repos, sonst musst du jede Datei mit dieser Liste erfüllen.
 
-`deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
+`deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt. Kennt der Computer zwei Projekte mit einem Namen (Vercel und Render oder zwei Render-Workspaces), weist `validate` außerdem darauf hin, dass der Eintrag der Datei für beide gilt.
 
 **Die Datei festhalten.** `deploys team pin owner/repo` liest die `deploy-center.json` dieses Repos aus einem Commit (dem
 gerade neuesten auf dem Default-Branch oder dem Hash, den du angibst) statt vom Kopf des Branches. Ein späterer Push ändert
@@ -273,11 +275,13 @@ In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Direc
 Eine Datei dort gilt auf dem iPhone **anstelle** der Datei in der Wurzel, nicht zusätzlich. CLI und Mac-App lesen nur
 die Datei in der Wurzel. Ein zentrales `teamFileRepo` (MDM) wird nur in seiner Wurzel gelesen.
 
-**Eine Datei für jedes Projekt (CLI).** Setze `DEPLOYS_TEAM_FILE_REPO=owner/name` oder schreibe diese Zeile in die Datei
+**Eine Datei für jedes Projekt (CLI).** Setze `DEPLOYS_TEAM_FILE_REPO=owner/name` oder schreibe nur `owner/name` (den Wert allein) in die Datei
 `team-file-repo` im Konfigordner (die Mac-App und geplante Jobs erben die Variablen deiner Shell nicht; die Variable geht
 vor der Datei). Dann zählt nur die Datei an der Wurzel dieses Repos, für jedes Projekt, und keine Datei eines
 Projekt-Repos wird gelesen: wie das verwaltete `teamFileRepo` des iPhones. Ihre Einträge unter `projects` gelten nach
-Namen. Ist das Repo nicht lesbar oder der Wert kein `owner/name`, wird ein Produktions-Deploy abgelehnt.
+Namen. Ist das Repo nicht lesbar und keine frühere
+gute Kopie da, hat es keine Datei oder ist der Wert kein `owner/name`, wird ein Produktions-Deploy abgelehnt
+(`--force "Grund"` geht daran vorbei, im Journal vermerkt).
 
 Wer `deploy-center.json` ändern kann, ändert die Regeln. Den Default-Branch schützen (die Datei wird nur von dort gelesen,
 nie aus einem anderen Zweig) und die Datei den Team-Admins geben:
@@ -294,6 +298,11 @@ Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Re
 wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Datei abdeckt (`--json` für Skripte). Ein Pull Request, der die Datei ändert, lässt sich in CI mit `deploys team validate` prüfen
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 zeigt, was die Änderung für welches Projekt bedeutet.
+
+Jeder Mac sagt außerdem einmal, wenn eine neuere Fassung der Datei weniger verlangt als die zuvor gelesene (weniger
+Freigaben, ein Beobachter oder das Deploy-Fenster weg oder geändert, ein Projekt neu ignoriert, die Datei entfernt);
+`deploys team doctor` behält die letzten zehn davon. Es ist nur ein Hinweis, damit niemand überrascht wird: es gelten die
+Regeln der neuen Datei.
 
 ### iPhone und Mac: wer liest was
 

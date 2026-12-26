@@ -30,7 +30,8 @@ func runHolidayTests(fixtures: String) {
     let y = Int(Holidays.iso(Date()).prefix(4))!
     let by = rules(#"{"holidays":"de-by"}"#), de = rules(#"[{"holidays":"DE","reason":"office closed"}]"#)
     check(by.problems.isEmpty && by.freeze.contains { $0.from == "\(y + 1)-01-06" && $0.to == $0.from } && !de.freeze.contains { $0.from == "\(y + 1)-01-06" }
+          && de.problems.isEmpty && de.freeze.contains { $0.from == "\(y + 1)-12-25" }
           && de.freeze.allSatisfy { $0.reason == "office closed" }, "holidays: a team freeze of a Land's holidays")
-    check([#"{"holidays":"DE-XX"}"#, #"{"holidays":true}"#, #"{"holidays":"DE","to":"2030-01-01"}"#].allSatisfy { !rules($0).problems.isEmpty },
+    check([#"{"holidays":"DE-XX"}"#, #"{"holidays":true}"#, #"{"holidays":"DE","to":"2030-01-01"}"#, #"{"holidays":"US","tz":123}"#].allSatisfy { !rules($0).problems.isEmpty },
           "holidays: a team freeze that cannot be read is a problem of the file")
 }

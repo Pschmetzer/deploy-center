@@ -98,7 +98,7 @@ deploys_write_cmd() {
         "schedule off") kind=weaken; text="switches the scheduled guard off" ;;
         " "*|-*) [ "$dry$n$preview" != 000 ] || text="guard" ;;
       esac ;;
-    autofix) case "$w2" in ''|-*) [ "$dry$n$preview" != 000 ] || text="autofix" ;; esac ;;
+    autofix) case "$w2" in ''|-*) [ "$dry$n$preview" != 000 ] || text="autofix" ;; merge) [ "$dry$n" != 00 ] || text="autofix merge" ;; esac ;;
     readonly) [ "$w2" != off ] || { kind=weaken; text="switches observer mode off"; } ;;
     unlock) [ -z "$w2" ] || { kind=weaken; text="unlocks a project"; } ;;
     limit)
@@ -161,7 +161,7 @@ deploys_write_cmd() {
     ci-rerun|purge|render-scale|render-job) [ -z "$w2" ] || text="$w1" ;;
     vercel-budget) case "$all" in *" --set "*|*" --set="*) text="vercel-budget --set" ;; esac ;;
     maintenance|attack-mode) case "$all" in *" on "*|*" off "*) text="$w1" ;; esac ;;
-    tag-live|comment-live|comment-next|commit-status|check-run) [ "$yes" = 0 ] || text="$w1" ;;
+    tag-live|comment-live|comment-next|commit-status|check-run|ignore-step) [ "$yes" = 0 ] || text="$w1" ;;
     agents) case "$w2" in install|update|remove|sync|learn) [ "$yes" = 0 ] || text="agents $w2" ;; esac ;;
     balances) [ "$w2" != key ] || text="balances key" ;;
     env) [ "$w2" != push ] || [ "$yes" = 0 ] || text="env push" ;;   # pull only reads from the host

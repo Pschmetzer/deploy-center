@@ -30,13 +30,14 @@ enum FreezeBreach {
 
     enum Problem: Error, Equatable { case unknownZone(String), badFreeze }
 
-    static func freezes(_ file: [String: Any]) -> Result<[Freeze], Problem> {
+    static func freezes(_ file: [String: Any], now: Date = Date(), yearsBack: Int = 1) -> Result<[Freeze], Problem> {
         var out: [Freeze] = []
         func add(_ project: String?, _ raw: Any?) -> Problem? {
             let list: [Any] = (raw as? [Any]) ?? (raw.map { [$0] } ?? [])
             // A holiday entry is one span a day, as TeamRules reads it.
+            if list.contains(where: { let f = $0 as? [String: Any]; return f?["tz"] != nil && !(f?["tz"] is String) }) { return .badFreeze }
             let spans: [[String: Any]] = list.compactMap { $0 as? [String: Any] }.flatMap { f -> [[String: Any]] in
-                guard let spec = f["holidays"] as? String, let days = Holidays.freezeDays(spec, now: Date()) else { return [f] }
+                guard let spec = f["holidays"] as? String, let days = Holidays.freezeDays(spec, now: now, yearsBack: yearsBack) else { return [f] }
                 return days.map { d in ["from": d.date, "to": d.date, "reason": f["reason"] ?? d.name, "tz": f["tz"] ?? "UTC"] }
             }
             for f in spans {
@@ -58,7 +59,7 @@ enum FreezeBreach {
 
     static func report(file: [String: Any], entries: [Entry], now: Date, days: Int) -> Result<Report, Problem> {
         let fz: [Freeze]
-        switch freezes(file) { case .success(let x): fz = x; case .failure(let p): return .failure(p) }
+        switch freezes(file, now: now, yearsBack: days / 365 + 2) { case .success(let x): fz = x; case .failure(let p): return .failure(p) }
         let names = Set((file["projects"] as? [String: Any] ?? [:]).keys)
         let since = now.addingTimeInterval(-Double(days) * 86400)
         let timed = entries.compactMap { e in date(e.at).map { (e, $0) } }.filter { $0.1 >= since && $0.1 <= now }

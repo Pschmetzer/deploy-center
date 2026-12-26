@@ -118,16 +118,24 @@ calendar_month_json() {
     def mine($l): $p == "" or $l == null or ($l | index($p)) != null;
     def on($r; $d): ($r.days == null or ($r.days | map(tostring | ascii_downcase | .[0:3]) | index($d | wd)) != null)
       and ($r.dates == null or ($r.dates | index($d | day)) != null);
-    def open($w; $d): any($w[]; on(.; $d) or ((.from // "00:00") > (.to // "24:00") and on(.; $d - 1)));
+    def open($w; $d): any($w[]; (.from // "00:00") as $f | (.to // "24:00") as $t
+      | ($f != $t and on(.; $d)) or ($f > $t and $t > "00:00" and on(.; $d - 1)));
+    # deploys compares the names of a local rule without case
+    def denies($l): $p == "" or $l == null or ($l | map(ascii_downcase) | index($p | ascii_downcase)) != null;
+    # what a rule closes on day $d; one over midnight also closes the morning after
+    def shut($d): (.from // "00:00") as $f | (.to // "24:00") as $t | {reason:(.reason // null)} as $r
+      | if $f <= $t then select($f < $t and on(.; $d)) | {from:$f, to:$t} + $r
+        else (select(on(.; $d)) | {from:$f, to:"24:00"} + $r), (select($t > "00:00" and on(.; $d - 1)) | {from:"00:00", to:$t} + $r) end;
     ($ym + "-01T12:00:00Z" | fromdateiso8601 / 86400 | floor) as $first
     | {month:$ym, project:(if $p == "" then null else $p end),
        days:[range($first; $first + 31) as $d | ($d | day) as $date | select($date | startswith($ym))
          | {date:$date, weekday:((($d + 3) % 7) + 1),
             freeze:[$fz[] | select(mine(.projects) and ((.from // "0000-01-01") | tostring | .[0:10]) <= $date
                       and $date <= ((.to // "9999-12-31") | tostring | .[0:10]))],
-            closed:[$deny[] | select(mine(.projects) and on(.; $d)) | {from:(.from // "00:00"), to:(.to // "24:00"), reason:(.reason // null)}],
+            closed:[$deny[] | select(denies(.projects)) | shut($d)],
             noWindow:[$wins[] | select(mine([.project]) and (open(.window; $d) | not)) | .project],
-            planned:[$plan[] | select((.at | strflocaltime("%Y-%m-%d")) == $date and ($p == "" or .name == $p or .name == null))
+            planned:[$plan[] | select((.at | strflocaltime("%Y-%m-%d")) == $date and ($p == "" or (if .only then (.only | index($p)) != null
+                        else (.name == $p or .name == null) and ((.exclude // []) | index($p)) == null end)))
                       | {time:(.at | strflocaltime("%H:%M")), what}]}]}'
 }
 
@@ -146,7 +154,8 @@ calendar_month_print() {
       (range(0; $cells | length; 7) as $i | $cells[$i:$i + 7] | map(pad(8)) | add | sub(" +$"; "")),
       "F freeze   x closed by a window   D planned deploy",
       "",
-      (if all($m.days[]; marks == "") then "Nothing closed or planned in this month."
+      ($m.incomplete // [] | .[] | "Incomplete, its freezes and windows are missing: \(clean)"),
+      (if all($m.days[]; marks == "") then (if ($m.incomplete // []) == [] then "Nothing closed or planned in this month." else empty end)
        else $m.days[] | select(marks != "") | "\(.date) \(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][.weekday - 1])  "
          + ([ (.freeze[] | "freeze" + (if .reason then ": " + (.reason | clean) else "" end)
                 + (if .projects and $m.project == null then " (" + (.projects | names | clean) + ")" else "" end)),
@@ -174,11 +183,16 @@ calendar_month() {
     plan="$(deployat_load | jq -c '[.[] | {at, name, what:"deploy \(.platform):\(.name)"}]')" || die "The planned deploys could not be read"
   fi
   if declare -F x_agenda_main >/dev/null; then
-    if raw="$(json=1 x_agenda_main --days 31 2>/dev/null)" && m="$(jq -c '[.runs[]? | select(.deploys and (.skipped | not) and .kind != "deploy-at") | {at, name:null, what}]' <<<"$raw" 2>/dev/null)"; then
+    if raw="$(json=1 x_agenda_main --days 31 2>/dev/null)" && m="$(jq -c '[.runs[]? | select(.deploys and (.skipped | not) and .kind != "deploy-at") | {at, name:null, what}
+      + ([.what | scan("--only ([^ )]+)") | .[0]] as $o | if ($o | length) > 0 then {only:$o} else {} end)
+      + {exclude:[.what | scan("--exclude ([^ )]+)") | .[0]]}]' <<<"$raw" 2>/dev/null)"; then
       plan="$(jq -c --argjson m "${m:-[]}" '. + $m' <<<"$plan")"
     else echo "Warning: the daily jobs could not be read (deploys agenda); only deploy-at plans are marked." >&2; fi
   fi
   at="$(calendar_month_json "$ym" "$p" "$deny" "$fz" "$wins" "$plan")" || die "The month could not be worked out"
+  # A shared file that was never read leaves its freezes out: said, never shown as an open month.
+  local unread; unread="$(jq -c '[.sources // [] | .[] | select((.found | not) and .error != null) | "\(.repo): \(.error)"]' <<<"$eff")" || unread='[]'
+  at="$(jq -c --argjson u "$unread" '. + {incomplete:$u}' <<<"$at")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$at"; else calendar_month_print <<<"$at"; fi
 }
 
