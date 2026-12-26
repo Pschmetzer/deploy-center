@@ -103,7 +103,8 @@ ${livecheck}
       brew trust pschmetzer/tap
     Without admin rights, install into your own Applications folder:
       brew install --cask --appdir="\$HOME/Applications" deploy-center
-    The app does not put the deploys command into your Terminal. For that:
+    The app does not put the deploys command into your Terminal on its own. For that, click
+    Settings > Help > Install the deploys command, or:
       brew install pschmetzer/tap/deploys
   EOS
 end
