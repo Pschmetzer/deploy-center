@@ -180,6 +180,7 @@ tests/x-on-this-day-tests.sh 1
 tests/x-park-tests.sh 10
 tests/x-ports-tests.sh 1
 tests/x-price-radar-tests.sh 11
+tests/x-plan-advisor-tests.sh 12
 tests/x-promise-tests.sh 3
 tests/x-prompt-stats-tests.sh 1
 tests/x-questions-tests.sh 8

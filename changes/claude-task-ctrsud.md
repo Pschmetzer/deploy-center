@@ -1,0 +1,1 @@
+- New `deploys plan-advisor`: compares the build minutes of the last three months with the plans you enter and says whether your plan fits, a smaller one is enough or a bigger one saves money.
