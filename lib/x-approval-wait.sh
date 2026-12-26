@@ -5,7 +5,8 @@
 #   deploys approval-wait [--hours 4] [--json]     what waits longer than that, and for whom; exit 1 when there is any
 #   deploys approval-wait --remind [--hours 4]     the same, and what a reminder would send
 #   deploys approval-wait --remind --yes           asks again in the team chat (integrations/notify/notify.sh --ask), at most
-#                                                  once per project, commit and span of --hours
+#                                                  once per project, commit and span of --hours. Exit 1 then only when a
+#                                                  reminder could not be sent
 #
 # "Asked" is the first `deploys team ask` of the project's newest asked commit in the team journal (at most 14 days old). A
 # commit that is no longer the head of the branch, or that has its approvals, does not wait. The approvals are read from
@@ -85,6 +86,12 @@ x_approval_wait_main() {
       done < <(jq -r '.[] | select(.remind) | "\(.project)\t\(.sha)"' <<<"$rows")
     fi
   fi
-  [ "$yes" = 0 ] || job_unlock "$lock"
-  [ "$failed" = 0 ] && [ "$(jq length <<<"$rows")" = 0 ]
+  if [ "$yes" = 1 ]; then
+    job_unlock "$lock"
+    # A sending run (a cron job) fails only when a reminder could not go out, not because approvals are still open.
+    # A project whose approvals could not be read got none.
+    [ "$failed" = 0 ] && [ "$(jq 'any(.[]; .error)' <<<"$rows")" = false ]
+    return
+  fi
+  [ "$(jq length <<<"$rows")" = 0 ]
 }
