@@ -38,6 +38,10 @@ try {
     const prefill = /id="ig-folders"[^>]*? value="([^"]*)"/.exec(readFileSync(new URL(`../../site/${page}/index.html`, import.meta.url), 'utf8'))[1];
     expect(`${page}: the prefilled folders skip an unchanged repository root`, spawnSync('bash', ['-c', build({ host: 'vercel', folders: prefill }).script], { cwd: dir, env: { PATH: process.env.PATH, VERCEL_GIT_PREVIOUS_SHA: git('rev-parse', 'HEAD') } }).status, 0);
   }
+  const log = (folders, cwd) => { const r = spawnSync('bash', ['-c', build({ host: 'vercel', folders }).script], { cwd, env: { PATH: process.env.PATH, VERCEL_GIT_PREVIOUS_SHA: git('rev-parse', 'HEAD') }, encoding: 'utf8' }); return [r.status, /ignore-build: /.test(r.stdout)]; };
+  expect('wrong folder: missing, named in the log', log('. ../../packages/nope', join(dir, 'apps/web')), [0, true]);
+  expect('wrong folder: outside the repository (git exit 128), built and said', log('. ..', dir), [1, true]);
+  expect('right folders: skipped, nothing said', log('. ../../packages/ui', join(dir, 'apps/web')), [0, false]);
   expect('no rule: nothing is written', build({ host: 'vercel' }).script, undefined);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);
