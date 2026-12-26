@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { deployCenterURL, journalRows } from "./lib/deploys";
-import { isFailedState } from "./lib/text";
+import { isFailedState, localDayTime } from "./lib/text";
 import { JournalRow, plain, searchJournal } from "./lib/insights";
 import { ErrorView, platformIcon, platformTag } from "./lib/ui";
 
@@ -32,7 +32,7 @@ export default function JournalSearch() {
       accessories={[
         { tag: { value: r.result || "?", color: resultColor(r.result) } },
         platformTag(r.platform),
-        { text: r.at.replace("T", " ").slice(0, 16) },
+        { text: localDayTime(r.at).join(" ") },
       ]}
       actions={
         <ActionPanel title={r.name}>

@@ -1,0 +1,1 @@
+- Raycast: Search Journal shows times on this computer, as the Timeline does, not UTC without a note; Copy Line still gives UTC.

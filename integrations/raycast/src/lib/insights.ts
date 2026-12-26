@@ -3,6 +3,8 @@
 // plain objects and short texts. No Raycast API here, so `npm test` covers it with node. None of
 // these commands starts a build, a deploy or a rollback.
 
+import { localDayTime } from "./text";
+
 function rec(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
@@ -172,11 +174,12 @@ export function parseJournal(csv: string): JournalRow[] {
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 
-/** Every word of the query must be in the project, platform, result or detail (any case). An empty query keeps all. */
+/** Every word of the query must be in the project, platform, result, detail or time (any case). The time counts both as
+ * shown (on this computer) and as the journal has it (UTC, what Copy Line gives). An empty query keeps all. */
 export function searchJournal(rows: JournalRow[], query: string, limit = 200): JournalRow[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (r: JournalRow) => {
-    const hay = `${r.name} ${r.platform} ${r.result} ${r.detail} ${r.at}`.toLowerCase();
+    const hay = `${r.name} ${r.platform} ${r.result} ${r.detail} ${r.at} ${localDayTime(r.at).join(" ")}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   };
   return rows.filter(hit).slice(0, limit);
