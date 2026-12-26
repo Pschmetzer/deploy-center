@@ -37,6 +37,13 @@ struct NotePlan: Equatable {
                         summaryArgument: name)
     }
 
+    /// The note whose urgency a summary of <ids> takes: a failure (one with a production domain first), else a
+    /// failure that stands, else none. A summary of failures is as loud as one of them.
+    static func urgent(of ids: [String], domains: Set<String>) -> String? {
+        let failed = ids.filter { $0.hasPrefix("failed:") }
+        return failed.first { domains.contains(String($0.dropFirst("failed:".count))) } ?? failed.first ?? ids.first { $0.hasPrefix("reminder:") }
+    }
+
     /// The identifier of a request: the same news replaces itself instead of piling up.
     static func identifier(id: String?, project: String?) -> String { id ?? "deploy-\(project ?? "")" }
 }

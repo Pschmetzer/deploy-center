@@ -650,6 +650,13 @@ do {
           "note plan: a failure a rule would refuse offers no deploy again")
     let s = NotePlan.make(id: "summary", project: nil, hideNames: false)
     check(s.thread == "deploy-center" && s.summaryArgument == nil && s.level == .passive, "note plan: the summary has its own thread and no name")
+    let inSummary = ["waiting:a", "reminder:r", "failed:b", "failed:c"]
+    check(NotePlan.urgent(of: inSummary, domains: ["c"]) == "failed:c" && NotePlan.urgent(of: inSummary, domains: []) == "failed:b"
+          && NotePlan.urgent(of: ["waiting:a", "reminder:r"], domains: []) == "reminder:r" && NotePlan.urgent(of: ["waiting:a", "live:b"], domains: ["b"]) == nil,
+          "note plan: a summary takes the urgency of the failure in it")
+    check(NotePlan.make(id: NotePlan.urgent(of: inSummary, domains: []), project: nil, hideNames: false).level == .active
+          && NoteUrgency.timeSensitive(id: NotePlan.urgent(of: inSummary, domains: ["c"]), hasDomain: true, onCall: false, allowed: true),
+          "note plan: a summary with failures wakes like a single one")
     check(NotePlan.make(id: "failed:site", project: "site", projectName: "Site", hideNames: true).summaryArgument == nil, "note plan: no project name with Lock the app")
     check(NotePlan.make(id: nil, project: "a", projectName: "", hideNames: false).summaryArgument == nil, "note plan: an empty name is none")
     check(NotePlan.identifier(id: "failed:a", project: "a") == "failed:a" && NotePlan.identifier(id: nil, project: "a") == "deploy-a"
