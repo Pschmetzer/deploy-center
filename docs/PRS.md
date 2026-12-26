@@ -38,6 +38,10 @@ settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.
 
 ## What a pass does
 
+Ready pull requests are merged first. While conflicts are resolved (minutes each), the list is read again between two of
+them, and what became ready meanwhile is merged right away. After 2 hours a pass starts no further conflict, so the local
+checks of repos without CI still run; a pass cut off by its time limit keeps what it did as the last run.
+
 | State | Means | What happens |
 | --- | --- | --- |
 | conflict | GitHub says `CONFLICTING` | The head branch is checked out in a temporary worktree of a cached clone and the base is merged into it. When git stops with conflicts, a headless `claude -p` resolves them there, keeping the intent of both sides, and runs the repo's checks. A normal merge commit is pushed only when no conflict marker is left and Claude ends with `RESULT: PASS`. |

@@ -1156,6 +1156,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |
+| `DEPLOYS_PRS_REFRESH` | `deploys prs run`: seconds at least between two reads of the open pull requests while conflicts are resolved; what became ready meanwhile is merged right away (default 60) |
+| `DEPLOYS_PRS_BUDGET` | `deploys prs run`: seconds after which a pass starts no further conflict, so the local checks of repos without CI still run before its time limit (default 7200) |
 | `DEPLOYS_PRS_TRAIN_WAIT` | `deploys prs` merge train: seconds between the tries of a merge GitHub refuses right after the push of the base into the branch (default 5) |
 | `DEPLOYS_PRS_TRAIN_TRIES` | `deploys prs` merge train: how often such a merge is tried (default 4) |
 | `DEPLOYS_PRSCHECK_FIXES` | how often a day `deploys prs check` tries to fix the same red pull request (default 3) |

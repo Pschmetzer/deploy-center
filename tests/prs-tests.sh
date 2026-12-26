@@ -647,5 +647,53 @@ expect "notify: a probe with no answer is not called signed out" "$(grep -c '^Cl
 expect "merge: repo names do not look like network or stack errors" "$(grep -c '^policy refused for acme/timeouts and acme/fullstack rc=1' <<<"$res")" 1
 expect "merge: stack refusal is named" "$(grep -c 'stack: part of a stack, merge it in GitHub' <<<"$res")" 1
 
+# --- ready during the conflict phase: merged before the next conflict; a pass cut off keeps what it did ---
+br feat/r1 a.txt "one from r1"; br feat/r2 a.txt "one from r2"; br feat/done g.txt done
+printf 'main for r\n' > "$seed/a.txt"; G -C "$seed" commit -qam "main moves for r"; G -C "$seed" push -q origin main
+rm -f "$tmp/claude-mode"; echo '[]' > "$tmp/agents.json"
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$*" in
+  *"api graphql"*) n="\$(cat "$tmp/read-n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/read-n"
+    if [ "\$n" = 0 ]; then cat "$tmp/answer.json"; else cat "$tmp/answer2.json"; fi ;;
+  *"pr merge"*|"auth git-credential"*) exit 0 ;;
+  *) exit 1 ;;
+esac
+SH
+chmod +x "$tmp/bin/gh"
+list() { jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}'; }
+{ node 51 feat/r1 CONFLICTING DIRTY SUCCESS; node 52 feat/r2 CONFLICTING DIRTY SUCCESS; node 53 feat/done MERGEABLE BLOCKED PENDING; } | list > "$tmp/answer.json"
+{ node 51 feat/r1 CONFLICTING DIRTY SUCCESS; node 52 feat/r2 CONFLICTING DIRTY SUCCESS; node 53 feat/done MERGEABLE CLEAN SUCCESS; } | list > "$tmp/answer2.json"
+cli prs set autoResolve on >/dev/null; cli prs set autoMerge on >/dev/null; cli prs set perRun 0 >/dev/null; cli prs set perDay 0 >/dev/null
+fresh() { rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$tmp/read-n"; : > "$tmp/gh.log"; }
+fresh; DEPLOYS_PRS_REFRESH=0 DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "ready meanwhile: merged before the next conflict" \
+  "$(jq -r '[.lastRun.actions[] | "\(.kind) \(.pr)"] | join(", ")' <<<"$state")" "resolve 51, merge 53, resolve 52"
+fresh; DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+expect "ready meanwhile: the list is not read again within the pause" "$(cat "$tmp/read-n")" 1
+
+# the budget of a pass: no further conflict once it is used up
+br feat/r3 a.txt "one from r3"; br feat/r4 a.txt "one from r4"
+printf 'main for slow\n' > "$seed/a.txt"; G -C "$seed" commit -qam "main moves again for r"; G -C "$seed" push -q origin main
+cp "$tmp/bin/claude" "$tmp/claude.orig"
+sed 's/^  -p) /  -p) sleep 2; /' "$tmp/claude.orig" > "$tmp/bin/claude"
+{ node 54 feat/r3 CONFLICTING DIRTY SUCCESS; node 55 feat/r4 CONFLICTING DIRTY SUCCESS; } | list > "$tmp/answer.json"; cp "$tmp/answer.json" "$tmp/answer2.json"
+fresh; DEPLOYS_PRS_BUDGET=1 DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "budget used up: one conflict, the next waits for the next pass" "$(act resolve 54):$(act resolve 55):$(skip 55)" \
+  "pushed::this pass has run for 0 minutes; the next one goes on"
+
+# cut off by its time limit: what it did is the last run, nothing stays "running"
+br feat/r5 a.txt "one from r5"
+printf 'main for cut\n' > "$seed/a.txt"; G -C "$seed" commit -qam "main moves once more for r"; G -C "$seed" push -q origin main
+sed 's/^  -p) /  -p) sleep 60; /' "$tmp/claude.orig" > "$tmp/bin/claude"
+{ node 53 feat/done MERGEABLE CLEAN SUCCESS; node 56 feat/r5 CONFLICTING DIRTY SUCCESS; } | list > "$tmp/answer.json"; cp "$tmp/answer.json" "$tmp/answer2.json"
+fresh; DEPLOYS_SINGLE_LIMIT=8 DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null 2>&1
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "cut off: the last run is saved, marked aborted" "$(jq -c '[.lastRun.aborted, .running, has("run"), [.lastRun.actions[] | .pr]]' <<<"$state")" '[true,null,false,[53]]'
+cp "$tmp/claude.orig" "$tmp/bin/claude"
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

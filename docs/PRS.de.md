@@ -38,6 +38,11 @@ taten, in `prs-state.json` daneben und im Journal.
 
 ## Was ein Durchlauf tut
 
+Zuerst werden die fertigen Pull Requests gemergt. Während Konflikte gelöst werden (je Minuten), wird die Liste zwischen
+zwei Konflikten neu gelesen, und was inzwischen fertig wurde, wird sofort gemergt. Nach 2 Stunden beginnt ein Durchlauf
+keinen weiteren Konflikt, damit die lokalen Prüfungen der Repos ohne CI noch laufen; ein vom Zeitlimit abgebrochener
+Durchlauf behält, was er getan hat, als letzten Durchlauf.
+
 | Zustand | Bedeutet | Was passiert |
 | --- | --- | --- |
 | conflict | GitHub sagt `CONFLICTING` | Der Head-Branch wird in einem temporären Worktree eines zwischengespeicherten Klons ausgecheckt und die Basis hineingemergt. Hält git mit Konflikten an, löst ein headless `claude -p` sie dort, behält die Absicht beider Seiten und führt die Checks des Repos aus. Ein normaler Merge-Commit wird nur gepusht, wenn kein Konfliktmarker übrig ist und Claude mit `RESULT: PASS` endet. |
