@@ -11,6 +11,12 @@ struct CleanReport: Decodable {
     let failed: Int?
     let keptRecent: Int?
     let items: [Item]
+
+    /// What an entry is, as `deploys clean --confirmed` reads it: the same folder as a whole worktree and as
+    /// its build output are two different things.
+    static func key(_ i: Item) -> String { i.kind + "\t" + i.path + "\t" + i.what }
+    static func confirmedList(_ items: [Item]) -> String { items.map(key).joined(separator: "\n") }
+    static func same(_ a: [Item], _ b: [Item]) -> Bool { Set(a.map(key)) == Set(b.map(key)) }
 }
 
 /// Before a worktree goes: its .env files and the pointers git keeps for it are copied to a private folder, so
@@ -217,7 +223,7 @@ struct DiskCleanView: View {
         do {
             // Look again first: what was confirmed must still be what goes (a worktree may have got changes since).
             let fresh = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800))
-            if Set(fresh.items.map(\.path)) != Set(report?.items.map(\.path) ?? []) {
+            if !CleanReport.same(fresh.items, report?.items ?? []) {
                 report = fresh; checkedAt = Date()
                 self.error = L("The list changed since you looked. Check it and press Delete again.", "Die Liste hat sich seit deinem Blick geändert. Prüfe sie und drücke noch einmal Löschen.")
                 return
@@ -230,7 +236,8 @@ struct DiskCleanView: View {
                 return
             }
             step = L("Deleting …", "Lösche …")
-            let r = try await PartialReport.run(CleanReport.self, args(["--yes"]), timeout: 3600)
+            let r = try await PartialReport.run(CleanReport.self, args(["--yes", "--confirmed"]),
+                                                  stdin: CleanReport.confirmedList(fresh.items), timeout: 3600)
             // Counts in "freed this month" and marks the history chart, like the cleanups of the disk panel.
             if let freed = r.freedKB, freed > 0 {
                 CleanupLog.record(id: "worktrees", kb: freed)

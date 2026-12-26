@@ -610,8 +610,8 @@ enum PartialReport {
     }
 
     /// `Tool.run`, decoded; exit 1 with a readable report is an answer too.
-    static func run<T: Decodable>(_ type: T.Type, _ args: [String], timeout: Double) async throws -> T {
-        do { return try JSONDecoder().decode(T.self, from: try await Tool.run(args, timeout: timeout)) }
+    static func run<T: Decodable>(_ type: T.Type, _ args: [String], stdin: String? = nil, timeout: Double) async throws -> T {
+        do { return try JSONDecoder().decode(T.self, from: try await Tool.run(args, stdin: stdin, timeout: timeout)) }
         catch let failure as ToolError where failure.exitCode == 1 {
             if let out = failure.output, let report = first(T.self, in: out) { return report }
             throw failure

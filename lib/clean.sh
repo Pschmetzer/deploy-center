@@ -2,6 +2,8 @@
 # lib/clean.sh — `deploys clean`: free disk space that old git worktrees hold.
 #
 #   deploys clean [--root <dir>]... [--days 2] [--worktrees] [--min-free <GB>] [--yes] [--json]
+#   --confirmed    stdin lists what may go, one "kind<TAB>path<TAB>what" per line (as --json names them): nothing
+#                  else is listed or deleted. The app sends what you confirmed.
 #   deploys clean schedule on|off|status [--min-free 60] [--worktrees|--no-worktrees]
 #                  a daily LaunchAgent that runs `clean --yes --docker`
 #   deploys clean schedule worktrees on|off   merged worktrees go too, without a click: by the daily run and every
@@ -83,8 +85,11 @@ clean_rm() {  # clean_rm <worktree> <relative dir>
   rm -rf -- "$t"
 }
 
+# With --confirmed, only an entry of that list ($only) counts; without it, every one.
+clean_confirmed() { [ "$confirmed" = 0 ] || grep -qxF -- "$1"$'\t'"$2"$'\t'"$3" <<<"$only"; }
+
 clean_main() {
-  local roots=() days="" yes=0 wts=0 wtsonly=0 dock=0 minfree="" r
+  local roots=() days="" yes=0 wts=0 wtsonly=0 dock=0 minfree="" r confirmed=0 only=""
   # Looking must not count as use: git status would otherwise rewrite the index and make a worktree "recent".
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   [ "${1:-}" != schedule ] || { shift; clean_schedule "$@"; return; }
@@ -100,8 +105,9 @@ clean_main() {
       --only-worktrees) wts=1; wtsonly=1; shift ;;                               # the perf agent's run
       --docker) dock=1; shift ;;
       --yes) yes=1; shift ;;
+      --confirmed) confirmed=1; only="$(cat)"; shift ;;
       --json) shift ;;
-      *) die "Unknown option $1. Usage: deploys clean [--root <dir>]... [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys clean [--root <dir>]... [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json] [--confirmed]" ;;
     esac
   done
   if [ ${#roots[@]} -eq 0 ]; then
@@ -154,7 +160,7 @@ clean_main() {
         [ -d "$wt" ] || continue
         if clean_recent "$wt" "$days"; then n_kept=$((n_kept+1)); continue; fi
         if declare -F disk_wt_used >/dev/null && disk_wt_used "$cwds" "$wt"; then n_kept=$((n_kept+1)); continue; fi
-        if [ "$wts" = 1 ] && [ -n "$main" ] && [ "$lk" != 1 ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] \
+        if [ "$wts" = 1 ] && clean_confirmed worktree "$wt" "$br" && [ -n "$main" ] && [ "$lk" != 1 ] && [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] \
            && ! { declare -F git_hidden_changes >/dev/null && git_hidden_changes "$wt"; } \
            && ! { declare -F disk_wt_used >/dev/null && disk_wt_used "$sessions" "$wt"; }; then
           head="$(git -C "$wt" rev-parse HEAD 2>/dev/null)"
@@ -169,6 +175,7 @@ clean_main() {
         [ "$wtsonly" = 0 ] || continue
         for d in $CLEAN_DIRS; do
           [ -d "$wt/$d" ] && [ ! -L "$wt/$d" ] || continue
+          clean_confirmed build "$wt" "$d" || continue
           git -C "$wt" check-ignore -q "$d" 2>/dev/null || continue
           [ -z "$(git -C "$wt" ls-files -- "$d" 2>/dev/null | head -n 1)" ] || continue
           kb="$(disk_kb "$wt/$d")"

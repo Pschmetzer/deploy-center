@@ -35,6 +35,10 @@ import Foundation
     let b = CleanReport.Item(kind: "build", kb: 5, repo: "/x/shop", path: "/x/shop-wt/a b", what: "node_modules")
     expect("d1 clean worktrees only", CleanBackup.worktrees([a, b, a]).count, 1)
     expect("d1 clean env files", CleanBackup.envFiles(in: [".env", ".env.local", ".envrc", "env.txt", ".env.example", "src"]), [".env", ".env.example", ".env.local"])
+    // What was confirmed: a folder shown as build output must not come back as the whole worktree.
+    expect("d1 clean: same path, other kind, is another list", CleanReport.same([a], [b]), false)
+    expect("d1 clean: order does not matter", CleanReport.same([a, b], [b, a]), true)
+    expect("d1 clean: confirmed list", CleanReport.confirmedList([b]), "build\t/x/shop-wt/a b\tnode_modules")
     expect("d1 clean folder name", CleanBackup.folderName(a), "shop-a_b")
     // Why deleting failed survives the new look, which starts with no error.
     expect("d1 clean: the failed delete stays on screen", DiskCleanView.errorToShow(deleting: "no answer", looking: nil) ?? "nil", "no answer")
