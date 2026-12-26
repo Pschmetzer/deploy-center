@@ -81,6 +81,7 @@ tasks-state.json test-logins-approved.json test-logins-config.json test-logins.j
 waiting-nudged.json webhook-check.json
 apple.json archive-queue.json claude-accounts.json cloud-sessions-hidden.json cloud-sessions.json
 desktop-sessions.json env-diff-cache.json local-sessions.json nudge.json perf.json wake-state.json
+live-errors.json page-checks.json todo.json railway-triggers.json workers-off.json argocd-off.json argocd.json coolify.json
 autodeploy-once.json guard-history.json logins-notified.json claude-perms.json rolled-back.json
 sentry-sent.json ticket-status-done.json vitals.json dispatch-own.json approval-reminded.json all-clear.json site-state.json kev-cache.json preview-label.json own-hooks.json vacation.json trial.json otel-sent.json"
 travels="$(sed -n 's/^SETTINGS_FILES="\(.*\)"$/\1/p' lib/x-settings.sh)"
