@@ -114,9 +114,15 @@ perf_procs() {
       if (w ~ /^[Pp]ython[0-9.]*$/) return a ~ /^[^ ]+ +(-[A-Za-z]+ +)*(-m +(pytest|mypy|unittest)|[^ -][^ ]*\/(pytest|mypy))( |$)/
       # What the gate hook holds besides these (integrations/claude-code/hooks/perf-gate.sh): its runs count too.
       if (a ~ / --watch(All)?( |=|$)/) return 0
+      # Node'\''s own test runner, also through tsx: --test among the options, before the first file.
+      if (w ~ /^(node|tsx)$/ && a ~ /^[^ ]+ +((--(import|require|loader|env-file) +|-r +)[^ ]+ +|-[^ ]+ +)*--test( |$)/) return 1
       if (w == "node") { s = script(a); sub(/\.m?js$/, "", s)
-        if (s ~ /^((based)?pyright|vue-tsc)$/) return 1
-        return s ~ /^(vite|nuxt|nuxi|astro|ng)$/ && a ~ / build( |$)/ }
+        if (s ~ /^((based)?pyright|vue-tsc|svelte-check)$/) return 1
+        if (s == "tsx") return a ~ / --test( |$)/
+        if (s == "astro" && a ~ / check( |$)/) return 1
+        if (s == "ng" && a ~ / test( |$)/) return 1
+        if (s == "webpack") return a !~ / serve( |$)/
+        return s ~ /^(vite|nuxt|nuxi|astro|ng|react-router)$/ && a ~ / build( |$)/ }
       if (w ~ /^ruby[0-9.]*$/) return a ~ /^[^ ]+ +(-[^ ]+ +)*([^ -][^ ]*\/)?rspec( |$)/
       if (w == "beam.smp") return a ~ / -extra ([^ ]*\/)?mix test( |$)/
       if (w == "dart") return a ~ /flutter_tools\.snapshot( +-[^ ]+)* +(build|test)( |$)/

@@ -103,8 +103,18 @@ cat > "$fx/ps" <<'ROWS'
   684     1  90000 node /w/node_modules/.bin/vite
   685     1  90000 /f/bin/cache/dart-sdk/bin/dart /f/bin/cache/flutter_tools.snapshot daemon
   686     1  90000 /opt/homebrew/bin/deno run -A server.ts
+  687     1  90000 node /w/node_modules/.bin/svelte-check --tsconfig ./tsconfig.json
+  688     1  90000 node /w/node_modules/.bin/astro check
+  689     1  90000 node --import tsx --test test/
+  690     1  90000 node /w/node_modules/.bin/tsx --test
+  691     1  90000 node /w/node_modules/.bin/webpack --mode production
+  692     1  90000 node /w/node_modules/.bin/react-router build
+  693     1  90000 node /w/node_modules/.bin/ng test --no-progress
+  694     1  90000 node /w/node_modules/.bin/webpack serve
+  695     1  90000 node /w/server.js --test
+  696     1  90000 node /w/node_modules/.bin/svelte-check --watch
 ROWS
-expect "builds: every runner the hook holds counts; watchers and daemons do not" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.checks.runs[].pid] | sort')" '[670,671,672,673,674,675,676,677,678,679]'
+expect "builds: every runner the hook holds counts; watchers and daemons do not" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -c '[.checks.runs[].pid] | sort')" '[670,671,672,673,674,675,676,677,678,679,687,688,689,690,691,692,693]'
 eval "$(sed -n "/^PERF_AWK_FN='/,/^'/p" lib/perf.sh)"
 expect "builds: not what reap stops" "$(awk "$PERF_AWK_FN"'BEGIN { print ischeck("cargo build"), ischeck("go test ./..."), ischeck("python3 -m pytest") }')" "0 0 0"
 mv "$fx/ps.keep" "$fx/ps"
@@ -469,11 +479,13 @@ expect "hook: npx tsc is heavy" "$(hk 'npx tsc --noEmit')" "2"
 expect "hook: a shell suite is heavy" "$(hk 'cd /w && bash tests/all.sh --changed')" "2"
 expect "hook: the precheck is heavy" "$(hk 'scripts/precheck.sh')" "2"
 for c in 'pnpm -r test' 'pnpm --filter web build' 'npm --prefix web -w api run build' 'yarn workspace web build' 'uv run pytest' \
-         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test' 'docker buildx build .' 'docker buildx bake' 'docker build -t shop .' 'docker buildx --builder big build .' 'mypy src' 'uv run mypy .' 'npx pyright' 'python3 -m mypy app'; do
+         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test' 'docker buildx build .' 'docker buildx bake' 'docker build -t shop .' 'docker buildx --builder big build .' 'mypy src' 'uv run mypy .' 'npx pyright' 'python3 -m mypy app' \
+         'npx svelte-check' 'npx astro check' 'node --test' 'node --import tsx --test test/' 'npx tsx --test' 'node --test test/*.test.js' 'npx webpack' 'webpack --mode production' 'react-router build' 'ng test'; do
   expect "hook: $c is heavy" "$(hk "$c")" "2"
 done
 for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"' \
-         'pip install mypy' 'pyright-langserver --stdio' 'docker buildx ls' 'docker buildx inspect' 'docker builder prune -f' 'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev'; do
+         'pip install mypy' 'pyright-langserver --stdio' 'docker buildx ls' 'docker buildx inspect' 'docker builder prune -f' 'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev' \
+         'node server.js --test' 'node --test-reporter spec app.js' 'webpack serve --mode development' 'cat webpack.config.js' 'astro dev'; do
   expect "hook: $c is not heavy" "$(hk "$c")" "0"
 done
 expect "hook: reading a suite is not" "$(hk 'cat tests/all.sh; grep -n x scripts/precheck.sh')" "0"
@@ -490,6 +502,8 @@ hl() { rm -f "$tmp/lib.args"; jq -nc --arg c "$1" '{tool_input:{command:$c}}' | 
 expect "hook: one test file is light" "$(hl 'npx vitest run src/cart.test.ts')" "1"
 expect "hook: jest with a test name is light" "$(hl 'cd app && npx jest -t "adds an item"')" "1"
 expect "hook: eslint on two files is light" "$(hl 'npx eslint src/a.ts src/b.tsx')" "1"
+expect "hook: node --test on one named file is light" "$(hl 'node --test test/cart.test.js')" "1"
+expect "hook: node --test over a glob is not" "$(hl 'node --test test/*.test.js')" "0"
 expect "hook: a full vitest run is not" "$(hl 'npx vitest run')" "0"
 expect "hook: eslint on a folder is not" "$(hl 'npx eslint .')" "0"
 expect "hook: one test file, then a full build, is not" "$(hl 'npx vitest run a.test.ts && npm run build')" "0"
@@ -506,6 +520,7 @@ expect "hook: a test file, then your own heavy command, is not light" "$(DEPLOYS
 expect "hook: two targeted runs stay light" "$(hl 'npx vitest run a.test.ts && npx eslint src/a.ts')" "1"
 expect "hook: your own pattern sees the command as written" "$(DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hl 'pnpm --filter api deploy')" "0"
 expect "hook: and it is held when red" "$(setsys 4 40 3.10 1024.00M; DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hk 'pnpm --filter api deploy'; setsys 1 61 3.10 1024.00M)" "2"
+expect "hook: node --test starts a worker pool" "$(hp 'node --test')" "1"
 expect "hook: tsc does not" "$(hp 'npx tsc --noEmit')" "0"
 expect "hook: one test file does not (light)" "$(hp 'npx vitest run src/a.test.ts')" "0"
 setsys 1 61 3.10 1024.00M

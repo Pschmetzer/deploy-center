@@ -1,0 +1,1 @@
+- The load brake now also holds and counts `svelte-check`, `astro check`, `react-router build`, `webpack` builds, `ng test`, `node --test` and `tsx --test`. A copy of the hook in `~/.claude/hooks` learns them when you copy it again.
