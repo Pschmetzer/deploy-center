@@ -29,9 +29,15 @@ ignored_list() {
 # out. `failing` still lists it and `timeline` still shows it.
 PRMERGE_JQ='def prmerge_failed: .result == "failed" and .platform == "github" and ((.name // "") | tostring | contains("#"));'
 
-INSIGHTS_JQ="$PRMERGE_JQ"'
+# zone: the offset of the local zone at that time, "UTC+2" ("UTC" when it is none). Not %Z: jq gives the winter name in summer.
+ZONE_JQ='def zone: (floor) as $t | (((($t | strflocaltime("%Y-%m-%dT%H:%M:%SZ") | fromdateiso8601) - $t) / 60) | floor) as $m
+  | if $m == 0 then "UTC" else "UTC" + (if $m < 0 then "-" else "+" end) + (($m | fabs) as $a | "\($a / 60 | floor)" + (if $a % 60 > 0 then ":\($a % 60)" else "" end)) end;'
+
+INSIGHTS_JQ="$PRMERGE_JQ$ZONE_JQ"'
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+  # The local calendar day of an epoch time as a day number, and the name of the zone it was taken in.
+  def localday: strflocaltime("%Y-%m-%d") + "T00:00:00Z" | fromdateiso8601 / 86400;
   def started: .followUp != true and ((.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started"))));
   def kind: if started then "deploy" else (.result // "other" | clean) end;
   # The starts from a terminal (result other) that no later line of that project on that host says the end of. Platform

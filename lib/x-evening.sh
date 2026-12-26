@@ -48,9 +48,10 @@ evening_from() {
 # evening_text: stdin is evening JSON; the lines of the report.
 evening_text() {
   local j; j="$(cat)"
-  jq -r '
+  jq -r "$ZONE_JQ"'
     def owners: if (.merged.owners | length) > 0 then " (" + ([.merged.owners[] | "\(.owner) \(.merged)"] | join(", ")) + ")" else "" end;
-    "Deploy Center, the day so far (\(.since[0:16] | sub("T"; " ")) to \(.until[0:16] | sub("T"; " ")) UTC)",
+    def local: fromdateiso8601 | strflocaltime("%Y-%m-%d %H:%M");
+    "Deploy Center, the day so far (\(.since | local) to \(.until | local) \(.until | fromdateiso8601 | zone))",
     "  PRs merged: \(.merged.total)\(owners)\(if .merged.source == "github" then " — GitHub, day \(.merged.day); \(.merged.byDeployCenter) by Deploy Center" else " — merged by Deploy Center" end)",
     "  Went live: \(.live | length)\(if (.live | length) > 0 then " (\(.live | map(.name) | join(", ")))" else "" end)",
     "  Failed: \(.failed | length)", (.failed[] | "    \(.name) (\(.platform)): \(.detail)"),

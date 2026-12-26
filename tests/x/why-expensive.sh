@@ -10,6 +10,6 @@ expect "the biggest project" "$(jq -c '.causes[0] | [.kind, .project, .share]' <
 expect "failed builds" "$(jq -c '.causes[1] | [.kind, .builds, .minutes, .share]' <<<"$j")" '["failed",2,20,36]'
 expect "a busy day" "$(jq -c '.causes[2] | [.kind, .builds, .usual]' <<<"$j")" '["busyDay",4,1]'
 has "text" "$(cli why-expensive)" "failed builds burned 20 minutes, 36% of all."
-expect "empty journal" "$(DEPLOYS_JOURNAL="$tmp/none" cli why-expensive)" "No timed builds in the journal for the last 7 days."
+expect "empty journal" "$(TZ=UTC DEPLOYS_JOURNAL="$tmp/none" cli why-expensive)" "No timed builds in the journal for the last 7 days (UTC)."
 cli why-expensive --days 0 >/dev/null 2>&1; expect "--days 0 exits 2" "$?" "2"
 exit "$fails"
