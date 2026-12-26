@@ -155,6 +155,14 @@ expect "a page too heavy for GitHub is asked again with fewer pull requests" "$(
 rm -f "$tmp/gh-heavy"
 touch "$tmp/gh-broken"; expect "GitHub not read: an error entry" "$(cli prs --json | jq '.errors | length')" 1; rm -f "$tmp/gh-broken"
 
+# The last pass's reason for leaving one out, with its row and as a list.
+k1="$(cli prs --json | jq -r '[.prs[] | select(.pr == 1)][0].key')"
+cp "$DEPLOYS_CONFIG/prs-state.json" "$tmp/state.keep" 2>/dev/null || echo '{}' > "$tmp/state.keep"
+jq --arg k "$k1" '.lastRun = {skips: [{repo: "acme/web", pr: 1, key: $k, why: "a session works on this branch"}, {repo: "acme/web", pr: 2, key: "acme/web#2:old", why: "from an older commit"}]}' "$tmp/state.keep" > "$DEPLOYS_CONFIG/prs-state.json"
+expect "skip: the reason is with its row, only at the same commit" "$(cli prs --json | jq -c '[.prs[] | select(.skip) | [.pr, .skip]]')" '[[1,"a session works on this branch"]]'
+expect "skip: listed in the text" "$(cli prs | grep -A1 'skipped in the last pass:' | tail -n 1)" "    acme/web#1  conflict – not handled: a session works on this branch"
+cp "$tmp/state.keep" "$DEPLOYS_CONFIG/prs-state.json"
+
 # --- run: --yes, opt-in ---
 cli prs run >/dev/null 2>&1; expect "run without --yes: exit 2" "$?" 2
 out="$(cli prs run --yes)"

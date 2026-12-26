@@ -259,7 +259,7 @@ Nur Anzeige und Mitteilung: nichts wird zurückgehalten, geschlossen, gemergt od
 ## Warum merged mein Pull Request nicht?
 
 `deploys prs` zeigt den Zustand jedes einzelnen, und `deploys prs run --yes` endet mit einer Zeile „skipped“ und dem
-Grund für jeden, den es in Ruhe gelassen hat. Die Meldungen sind englisch; hier stehen sie so, wie du sie siehst.
+Grund für jeden, den es in Ruhe gelassen hat. Die Meldungen sind englisch; hier stehen sie so, wie du sie siehst. Bis zum nächsten Durchlauf zeigen `deploys prs` und die App diese Gründe unter „skipped“ bzw. „übersprungen“.
 
 | Es steht da | Warum | Was tun |
 | --- | --- | --- |
