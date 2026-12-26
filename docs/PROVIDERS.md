@@ -4,10 +4,10 @@ Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today the
 `vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, with Cloudflare's token), `argocd.sh`, `amplify.sh`,
 `digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy: apps, revisions, logs and cancel; it starts nothing), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch), `scalingo.sh` (Scalingo, a deployment of the linked branch), `azureswa.sh` (Azure Static Web Apps, read-only), `cloudrun.sh` (Cloud Run, a redeploy of the latest revision), `clevercloud.sh` (Clever Cloud, a deployment of the application), `platformsh.sh` (Platform.sh / Upsun, a redeploy of the production environment) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
-list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
+list to edit to load it: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
-`doctor`, `where`, `list`) call only the functions below. A new provider changes nothing outside
-its own file, its fixtures and its tests.
+`doctor`, `where`, `list`) call only the functions below. Other parts of the repository still keep
+their own lists of hosts: see the [checklist](#checklist-for-a-new-provider).
 
 The script finds the folder next to itself, following symlinks (a `~/bin/deploys` link keeps
 working). `DEPLOYS_DIR` overrides this; the Docker image sets it to `/usr/local/lib/deploys`.
@@ -348,5 +348,59 @@ team id, domain or key.
 
 - `providers/<p>.sh` with every function, `"defaultOn":false` in `_meta`.
 - `tests/fixtures/<p>/`, and `bash tests/script-tests.sh` passes.
-- A line in `CHANGELOG.md` under Unreleased.
-- The app (A2) reads `deploys providers --json` and needs no change for a new provider.
+- A `- ` line in `changes/<branch>.md` (not in `CHANGELOG.md`).
+
+The app reads `deploys providers --json`, so the new host gets its tab and its switch in Settings
+without a change. The places below name hosts by hand. Go through them and add yours where it
+applies. To find entries this list misses, search for an existing host: `git grep -niE "koyeb|amplify"`.
+
+**CLI (`deploys`, `lib/`)**
+
+| Where | What is listed |
+| --- | --- |
+| `deploys`, `provider_doc_url` | the docs page, when its address is not `/docs/<p>/` |
+| `deploys`, `safe_arg` | hosts whose names hold a `/` |
+| `deploys`, `af_mask` | token prefixes that are cut out of logs |
+| `lib/names.sh`, `resolve_service` | hosts that take ids: the shape of an id, so a name is looked up |
+| `lib/words.sh` | extra flags of `off`, `on`, `add`, `remove` |
+| `lib/x-pin.sh` | what `pin restore` can roll back to |
+| `lib/x-dns-check.sh` | the DNS targets of the host |
+| `lib/x-probe.sh`, `lib/x-redirect-check.sh`, `lib/domains.sh` | the host's own domains (`*.example.app`) |
+| `lib/x-provider-status.sh` | the status page |
+| `lib/risk.sh` | the token variable a hook must not get, deploy commands in workflows, config files of the host |
+| `lib/x-env-reach.sh` | token variables that count as a hosting token |
+
+**Mac app and iPhone app**
+
+| Where | What is listed |
+| --- | --- |
+| `app/Tool.swift`, `envPrefixes` | the prefix of the host's variables. Without it, a key from the environment does not reach the script from the app |
+| `app/Providers.swift` | status page, label, "coming soon" |
+| `app/SessionLogins.swift`, `SessionAccess.closed` | the console's domain, which a session never gets to |
+| `ios/App/ApprovalInbox.swift` | the config file pattern, the same as in `lib/risk.sh` |
+
+**Integrations**
+
+| Where | What is listed |
+| --- | --- |
+| `integrations/mcp/server.mjs`, `integrations/raycast/src/lib/text.ts`, `integrations/vscode/src/cli.ts` | environment variables handed on to `deploys` |
+| `integrations/vscode/src/cli.ts`, `model.ts` | capabilities and names |
+| `integrations/raycast/src/lib/text.ts`, `ui.tsx` | names and colors |
+| `integrations/vscode/package.json`, `integrations/raycast/package.json`, `integrations/claude-code/.claude-plugin/plugin.json` | keywords |
+| `integrations/alfred/deploys-error.sh` | names |
+| `integrations/hooks/pre-push` | hosts that build every pushed branch |
+
+**Docs, website and checks**
+
+| Where | What is listed |
+| --- | --- |
+| `docs/providers/<p>.md` and `<p>.de.md`, `docs/providers/README.md` and `.de.md` | the host's page and the overview |
+| `docs/PROVIDERS.md` and `PROVIDERS.de.md` | the list at the top, the tables above |
+| `docs/UNINSTALL.md` and `.de.md` | the keychain item `deploy-center-<p>` |
+| `scripts/build-docs.py` | `PAGES`, the German description, the trademark line |
+| `scripts/check-docs.py` | `PROVIDER_NAMES`. It fails until the name is in the files of `HOST_LISTS` |
+| `scripts/check-site.py` | `KNOWN_HOSTS`, when a page names the host's domain |
+| `.github/ISSUE_TEMPLATE/platform-request.yml` | the hosts that are there already |
+
+Then run `python3 scripts/build-man.py` and `python3 scripts/build-facts.py`, which read `providers/`,
+and `python3 scripts/check-docs.py`.
