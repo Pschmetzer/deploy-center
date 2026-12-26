@@ -2105,9 +2105,6 @@ check(paged?.list.count == 1000 && paged?.notes.isEmpty == false && !Stub.seen.c
 // A project with no deploy among the newest 100 of the team still shows its own newest one.
 check(paged?.list.first { $0.id == "prj_3" }?.latestId == "dpl_3", "vercel projects: latestDeployments as the fallback")
 
-check(TypedText.restored("git status", now: "") == "git status" && TypedText.restored("git status", now: "ls") == "ls",
-      "remote: a command that was not sent comes back, never over newer text")
-
 // The background budget: a quick load answers, a hanging one is cancelled and reads as "not done".
 let quick = await withBudget(.seconds(5)) { true }
 let slow = await withBudget(.milliseconds(50)) { (try? await Task.sleep(for: .seconds(30))) != nil }
@@ -2123,6 +2120,9 @@ let noteNow = Date()
 let detail = WaitingDetail.text(commits: 3, prs: 2, since: noteNow.addingTimeInterval(-2 * 86_400), now: noteNow)
 check(detail.hasPrefix(" (3 ") && detail.contains("2 PRs") && detail.hasSuffix(")") && WaitingDetail.text(commits: nil, prs: 0, since: noteNow, now: noteNow) == "",
       "waiting note: commits, PRs and age; nothing when unknown")
+
+check(TypedText.restored("git status", now: "") == "git status" && TypedText.restored("git status", now: "ls") == "ls",
+      "remote: a command that was not sent comes back, never over newer text")
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
