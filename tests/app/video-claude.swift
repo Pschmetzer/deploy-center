@@ -16,6 +16,12 @@ import Foundation
     let ready = [ClaudePrompt.openings(path, ["/tmp/demo/a.json", "/tmp/demo/b.json"]), ClaudePrompt.weakSpots(path), ClaudePrompt.title(path),
                  ClaudePrompt.translate(path, to: "Deutsch", into: "/tmp/demo/a.json"), ClaudePrompt.firstCut("/tmp/demo/raw", like: path, into: "/tmp/demo/a.json")]
     expectSame("claude: every ready prompt names the cut and says the files are data", ready.map { $0.contains(ClaudePrompt.quoted(path)) && $0.contains(ClaudePrompt.data) }, [true, true, true, true, true])
+    let shorts = ClaudePrompt.shortClips(path, (1...5).map { "/tmp/demo/edit_decisions-clip-\($0).json" })
+    expectSame("claude: five clips, each its own file, upright, by the transcript",
+               [shorts.contains(ClaudePrompt.quoted(path)), shorts.contains("edit_decisions-clip-5.json"), shorts.contains("1080x1920"),
+                shorts.contains("metadata.subtitles.lines"), shorts.contains(ClaudePrompt.data)], [true, true, true, true, true])
+    expectSame("claude: the clip prompt comes through the link unchanged",
+               ClaudeOpen.url(prompt: shorts).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first?.value } == shorts, true)
     // What the link carries is the prompt as written.
     let odd = ClaudePrompt.change("/a b/it's &=+#? 100%.json", "a & b = c + #d?")
     expectSame("claude: every prompt comes through the link unchanged", (ready + [odd]).map { p in

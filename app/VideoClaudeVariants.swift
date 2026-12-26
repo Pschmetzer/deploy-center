@@ -30,6 +30,10 @@ struct VideoVariants: View {
                     Text(Demo.mask(u.lastPathComponent)).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     if let s = VideoProject.summary(u.path) {
+                        // A clip suggestion also says where in the recording it lies.
+                        if u.lastPathComponent.contains("-clip-") {
+                            Text(L("from ", "ab ") + Duration.seconds(s.at).formatted(.time(pattern: .minuteSecond))).foregroundStyle(.secondary).monospacedDigit()
+                        }
                         Text(Duration.seconds(s.length).formatted(.time(pattern: .minuteSecond))).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }

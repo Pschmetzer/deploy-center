@@ -44,6 +44,14 @@ struct VideoClaudeMenu: View {
             Button(L("Three other openings", "Drei andere Anfänge")) {
                 p.askClaude { path in ClaudePrompt.openings(path, (1...3).map { beside("opening-\($0)") }) }
             }
+            Button(L("Five short vertical clips", "Fünf kurze Hochkant-Clips")) {
+                p.askClaude { path in ClaudePrompt.shortClips(path, (1...5).map { beside("clip-\($0)") }) }
+                p.note = L("Send the prompt in Claude. The clips then show under Variants; open the ones you want.",
+                           "Schick den Prompt in Claude ab. Die Clips stehen danach unter Varianten; öffne die, die du willst.")
+            }
+            .disabled(p.subtitleLines.isEmpty)
+            .help(L("From what is said: make subtitles first. Each suggestion is a cut of its own.",
+                    "Nach dem Gesagten: erst Untertitel erstellen. Jeder Vorschlag ist ein eigener Schnitt."))
             Button(L("Find weak spots, as markers", "Schwache Stellen als Marker")) { p.askClaude(ClaudePrompt.weakSpots) }
             Button(L("Title, description, hashtags", "Titel, Beschreibung, Hashtags")) { p.askClaude(ClaudePrompt.title) }
             Menu(L("Translate subtitles", "Untertitel übersetzen")) {
