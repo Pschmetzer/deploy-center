@@ -130,7 +130,7 @@ def page(lang):
     values = {
         "lang": lang, "csp": CSP, "title": t["title"], "desc": e(t["desc"]), "url": url,
         "en": SITE + "/facts/", "de": SITE + "/de/fakten/", "locale": t["locale"], "theme": THEME,
-        "ld": json.dumps(ld, ensure_ascii=False, indent=1), "skip": t["skip"], "home": home, "homename": t["home"],
+        "ld": json.dumps(ld, ensure_ascii=False, indent=1), "skip": t["skip"], "docs": ("/de" if lang == "de" else "") + "/docs/getting-started/", "home": home, "homename": t["home"],
         "h1": t["h1"], "answer": t["answer"], "other": t["other"], "otherlang": other_lang, "switch": t["switch"],
         "caption": t["caption"], "rows": rows, "cite": t["cite"],
         "imprint": "Impressum", "privacy": "/datenschutz.html" if lang == "de" else "/privacy.html",
@@ -174,7 +174,7 @@ def page(lang):
 <a class="skip" href="#main">%(skip)s</a>
 <nav class="top" aria-label="Main"><div class="wrap">
   <a class="brand" href="%(home)s"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
-  <div class="links"><a href="/docs/getting-started/">Docs</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+  <div class="links"><a href="%(docs)s">Docs</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
