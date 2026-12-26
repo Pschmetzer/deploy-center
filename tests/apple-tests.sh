@@ -1,5 +1,6 @@
 #!/bin/bash
 # deploys apple: saves team, key and issuer, copies the key with mode 600, says what is missing. Made-up values only.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -u
 cd "$(dirname "$0")/.." || exit 1
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT

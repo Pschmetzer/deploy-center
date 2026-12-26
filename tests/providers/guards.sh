@@ -1,5 +1,6 @@
 #!/bin/bash
 # Small guards of the providers, the API calls replaced by shell functions.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 cd "$(dirname "$0")/../.." || exit 1
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp" CONFIG_DIR="$tmp/config" XDG_CONFIG_HOME="$tmp/config"

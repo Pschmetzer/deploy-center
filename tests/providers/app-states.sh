@@ -1,8 +1,9 @@
 #!/bin/bash
 # The app knows the states of Vercel and Render (app/Model.swift, Platform) by name. Every state their providers
 # read as a phase must be handled there, or a deploy ends on the host while its row keeps "running":
-# queued and building in DeployState.known, every end in Store.ended, and Row.look must colour it like its phase.
+# queued and building in DeployWord.inProgress, every end in Store.ended, and Row.look must colour it like its phase.
 # Reads the sources only (no Swift, no network). Run: tests/providers/app-states.sh (tests/script-tests.sh runs it too).
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -20,27 +21,36 @@ phases() {  # phases <file> <variable>
       done
 }
 
-known="$(sed -n '/static let known/,/]$/p' app/DeployState.swift | grep -o '"[a-z_]*"')"
+# The app names states as cases of the DeployWord enum (app/DeployState.swift): "<raw value> <case>" lines.
+words="$(sed -n '/^enum DeployWord/,/^}$/p' app/DeployState.swift | sed -n 's/^    case //p' | tr ',' '\n' \
+  | sed -n 's/^ *\([A-Za-z]*\) *= *"\([a-z_]*\)" *$/\2 \1/p; s/^ *\([A-Za-z]*\) *$/\1 \1/p')"
+known="$(sed -n '/static let inProgress/,/]$/p' app/DeployState.swift | sed 's/.*= *\[//')"
 ended="$(sed -n '/private func ended(/,/^    }$/p' app/Store.swift | grep -E '^ +case \(')"
 look="$(sed -n '/static func look(_ raw/,/^    }$/p' app/Row.swift)"
 ok_words="$(printf '%s\n' "$look" | grep 'return .ok')"
 cancel_words="$(printf '%s\n' "$look" | grep 'return .cancelled')"
 fail_words="$(printf '%s\n' "$look" | grep 'return .failed')"
 
+word() { printf '%s\n' "$words" | awk -v r="$1" '$1 == r { print $2; exit }'; }   # word <raw state>: its case
+# names <text> <regex before> <case>: the text names exactly this case (.canceled is not .cancelled).
+names() { printf '%s\n' "$1" | grep -qE "$2\\.$3([^A-Za-z]|\$)"; }
+
 check() {  # check <platform> <state> <phase>
-  local p="$1" s="$2" ph="$3"
+  local p="$1" s="$2" ph="$3" w
+  w="$(word "$s")"
+  [ -n "$w" ] || { fail "$p $s" "no case of DeployWord: the app does not know this state"; return; }
   case "$ph" in
     queued|building)
-      printf '%s\n' "$known" | grep -qx "\"$s\"" && ok "$p $s is a known running state" || fail "$p $s" "not in DeployState.known" ;;
+      names "$known" "" "$w" && ok "$p $s is a known running state" || fail "$p $s" "not in DeployWord.inProgress" ;;
     *)
-      printf '%s\n' "$ended" | grep -qF "(.$p, \"$s\")" && ok "$p $s ends the row" || fail "$p $s" "no case in Store.ended: the row stays running" ;;
+      names "$ended" "\\(\\.$p, " "$w" && ok "$p $s ends the row" || fail "$p $s" "no case in Store.ended: the row stays running" ;;
   esac
   case "$ph" in
-    ready) printf '%s' "$ok_words" | grep -qF "\"$s\"" && ok "$p $s looks live" || fail "$p $s" "Row.look does not show it as live" ;;
-    canceled) printf '%s' "$cancel_words" | grep -qF "\"$s\"" && ok "$p $s looks cancelled" || fail "$p $s" "Row.look does not show it as cancelled" ;;
+    ready) names "$ok_words" "" "$w" && ok "$p $s looks live" || fail "$p $s" "Row.look does not show it as live" ;;
+    canceled) names "$cancel_words" "" "$w" && ok "$p $s looks cancelled" || fail "$p $s" "Row.look does not show it as cancelled" ;;
     failed)
       # Item.isFailureState: a word with "fail" in it, or "error".
-      { case "$s" in *fail*|error) true ;; *) false ;; esac || printf '%s' "$fail_words" | grep -qF "\"$s\""; } \
+      { case "$s" in *fail*|error) true ;; *) false ;; esac || names "$fail_words" "" "$w"; } \
         && ok "$p $s looks failed" || fail "$p $s" "Row.look does not show it as failed" ;;
   esac
 }

@@ -27,6 +27,7 @@ struct DeployWindowHint: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .alwaysThere()
         .task {
             guard let w = try? await Tool.json(["window", "--json"], as: WindowReply.self, timeout: 30), w.denied else { return }
             closed = w.reason ?? ""
