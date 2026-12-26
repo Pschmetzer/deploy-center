@@ -55,6 +55,8 @@ func runHardeningTests() {
                                     osVersion: "26.1", newestMajor: 26)
     var items = SecurityCheck.run(facts)
     check(SecurityCheck.light(items) == .green && items.count == 7, "security check: all green \(items.filter { $0.light != .green }.map(\.id))")
+    // Keychain.protection sets "when unlocked", with no tie to Face ID: the check says no more than that.
+    check(items.first { $0.id == "strict" }.map { $0.detail.contains("unlocked") && !$0.detail.contains("Face ID") } == true, "security check: strict protection claims no Face ID binding")
     facts.osVersion = "18.7"
     check(SecurityCheck.run(facts).first { $0.id == "os" }?.light == .yellow, "security check: iOS 18 is one release behind 26, not many")
     facts.strictKeys = false

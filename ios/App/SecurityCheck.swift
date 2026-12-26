@@ -56,7 +56,7 @@ enum SecurityCheck {
         add("lock", f.appLock ? .green : .yellow, f.appLock ? ("App lock on", "App-Sperre an") : ("App lock off", "App-Sperre aus"),
             f.appLock ? ("Face ID when the app opens.", "Face ID beim Öffnen der App.") : ("Anyone with the unlocked phone sees the projects. Settings › Lock the app.", "Wer das entsperrte iPhone hat, sieht die Projekte. Einstellungen › App sperren."))
         add("strict", f.strictKeys ? .green : .yellow, f.strictKeys ? ("Strict key protection on", "Strenger Schlüsselschutz an") : ("Strict key protection off", "Strenger Schlüsselschutz aus"),
-            f.strictKeys ? ("Keys are read only with Face ID.", "Schlüssel werden nur mit Face ID gelesen.") : ("Keys are readable after the first unlock (needed for background checks).", "Schlüssel sind nach dem ersten Entsperren lesbar (für Hintergrundprüfungen nötig)."))
+            f.strictKeys ? ("Keys entered here are readable only while the device is unlocked.", "Hier eingetragene Schlüssel sind nur bei entsperrtem Gerät lesbar.") : ("Keys are readable after the first unlock (needed for background checks).", "Schlüssel sind nach dem ersten Entsperren lesbar (für Hintergrundprüfungen nötig)."))
         let old = f.keyAgeDays.filter { $0.value > f.keyMaxAgeDays }.keys.sorted()
         if f.keyAgeDays.isEmpty, f.keysFromMac {
             add("keys", .green, ("Keys come from the Mac", "Schlüssel kommen vom Mac"), ("Their age is looked after on the Mac.", "Um ihr Alter kümmert sich der Mac."))
