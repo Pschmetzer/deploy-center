@@ -217,6 +217,7 @@ preview:--json
 timeline:--days --since --until --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
+local-apps:status run tick schedule --yes --json
 migrate:--status --dry-run --yes --sha --allow-data-loss
 weeks:--days --project --by-project --json
 export:--format --what --days --since --until --project --check --out

@@ -260,6 +260,7 @@ deploys twin-check <web> <api> [--json]             # does the waiting frontend 
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
 deploys leak-check <domain> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
 deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green); at Render, point-in-time recovery is green
+deploys local-apps [status|run <app> --yes|tick --yes|schedule on|off]   # your own Mac apps, built, installed and restarted after a merge ([below](#local-mac-apps)). DEPLOYS_LOCALAPPS_WAIT: seconds it waits for an app to quit or start (tests)
 deploys migrate shop [--status|--dry-run|--yes] [--sha <commit>] [--allow-data-loss]   # the project's own database migration against production, commands from migrate.json ([below](#database-migrations)). DEPLOYS_MIGRATE_RETRY: seconds between the health tries (default 5)
 deploys price-radar [--days 30] [--json]   # has the host changed its prices? billed price per build minute against the one you set (exit 1: it differs)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
@@ -493,6 +494,19 @@ deploys list                            # every project on every provider that i
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `shortcuts`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
 
 What can be switched on and off answers `{"on": true|false}` with `--json`: `schedule status` of `repos`, `repos clean`, `repos rescue`, `clean`, `disk`, `prs` and `night-queue`, `nightly schedule`, `guard schedule`, `status` of `pg-idle`, `cloud-move` and `idle-archive`, `prs claude auto status`, `env-diff warn status`, `disk auto-all`. Where there is more to say it is next to it: the `minutes`, `minFreeGB`, the `last` run. `autofix engine --json` is `{"engine": "local"|"cloud"}`, `mcp-shared status --json` is `{"registered", "shared", "answers", "processes", "mb"}`, `settings list --json` is `{"files": […]}`.
+
+## Local Mac apps
+
+`deploys local-apps` keeps Mac apps you build yourself up to date with their main branch. It is off without `~/.config/deploys/local-apps.json`:
+
+```json
+{"apps": [{"name": "Shop Helper", "repo": "~/Code/shop-helper", "branch": "main",
+  "build": "./build.sh", "product": "build/Shop Helper.app", "install": "~/Applications/Shop Helper.app"}]}
+```
+
+`name` is the app's name as macOS knows it, `repo` a local checkout, `build` the command that leaves the app at `product` (default `build/<name>.app`), `branch` defaults to `main`. Turn updates on with `deploys local-apps schedule on` (or in Settings in the app; it needs the file). `status` shows each app; `run <app> --yes` updates one now, also in front of you and on a busy Mac.
+
+Every minute it looks (and fetches every 10 minutes): a newer commit than the one installed is built in a temporary worktree while the load guard is green, then put in place with a rename, and the version before stays beside it as `.<app>.app.previous`. A running app is asked to quit once you have not used it for 5 minutes (it is not in front, or you have not typed or moved the mouse) and is opened again. It is never force-quit: one that does not quit is asked again 10 minutes later. If the new version does not stay open, the version before comes back and that commit is left alone. An app that is closed is not opened.
 
 ## Database migrations
 
